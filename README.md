@@ -54,6 +54,7 @@ Run commands across the whole monorepo from the root, or scope any command to on
 
 | Command | What it runs |
 | --- | --- |
+| `npm run clean` | Cleans compiled `dist/` artifacts across TypeScript course workspaces. |
 | `npm run arch` | Enforces package metadata, version parity, `LICENSE` parity, zero cross-course imports, and zero circular imports (`scripts/check-arch.mjs`). |
 | `npm run typecheck` | Runs `tsc --noEmit` on all TypeScript courses (`go`, `java`, `math`, `python`). |
 | `npm run build` | Builds all TypeScript courses and compiles JSON study exports (`toolkit`, `cheatsheet`, `flashcards`, `glossary`). |
