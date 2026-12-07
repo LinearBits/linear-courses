@@ -1,0 +1,436 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const algorithmsPractice = [
+  {
+    topicId: "go-graphs-traversal",
+    meta: {
+      id: "ext-go-streetlight-hops",
+      title: "Streetlight Signal Hops",
+      difficulty: "Medium",
+      summary: "Count the fewest directed relays from one streetlight to another.",
+      tags: ["go-micro","breadth-first-search","directed-graph"],
+      timeComplexity: "O(n + m)",
+      spaceComplexity: "O(n + m)",
+    },
+    statement: "Read n, m, start, and goal, then m directed relay pairs u v. Streetlights are numbered 0 through n−1. Each relay costs one hop. Print the fewest hops from start to goal, or −1 if unreachable. There are at most 100,000 lights and 200,000 relays.",
+    sample: { stdin: "5 5 0 4\n0 1\n0 2\n2 3\n3 4\n3 0\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Mark the source",
+        explanation: "Start at light 0 with distance zero. Every other light starts unvisited.",
+        rows: [["frontier",[0]],["depth",[0]]],
+      },
+      {
+        label: "Visit one-hop nodes",
+        explanation: "The directed neighbors of 0 are 1 and 2. Mark them as soon as they join the queue.",
+        rows: [["frontier",[1,2]],["depth",[1]]],
+      },
+      {
+        label: "Advance one layer",
+        explanation: "Only light 2 opens an unseen neighbor. Light 3 is two hops from the source.",
+        rows: [["frontier",[3]],["depth",[2]]],
+      },
+      {
+        label: "Reach the goal",
+        explanation: "From 3 discover 4. Skip its other relay to 0 because 0 was already reached.",
+        rows: [["goal",[4]],["answer",[3]]],
+      },
+    ],
+    similar: ["ext-go-cancel-first-stop","ext-go-paint-batches"],
+  },
+  {
+    topicId: "go-graphs-traversal",
+    meta: {
+      id: "ext-go-pond-count",
+      title: "Count the Ponds",
+      difficulty: "Medium",
+      summary: "Flood each new pond with BFS, marking water cells as they are discovered.",
+      tags: ["go-micro","flood-fill","grid-bfs"],
+      timeComplexity: "O(r·c)",
+      spaceComplexity: "O(r·c)",
+    },
+    statement: "Read r and c, then r strings of c characters each, where # is water and . is land. Water cells that share an edge belong to the same pond; touching only at a corner does not join ponds. Print the number of ponds. 1 ≤ r, c ≤ 1,000.",
+    sample: { stdin: "3 4\n##..\n.#.#\n#..#\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Scan for water",
+        explanation: "Scan row by row. The # at row 0, column 0 is unvisited water, so it starts pond one.",
+        rows: [["row 0",["#","#",".","."]],["row 1",[".","#",".","#"]],["row 2",["#",".",".","#"]]],
+      },
+      {
+        label: "Flood pond one",
+        explanation: "BFS turns each discovered cell into land before queueing it, so (0,1) and (1,1) are never counted again.",
+        rows: [["row 0",[".",".",".","."]],["row 1",[".",".",".","#"]],["row 2",["#",".",".","#"]]],
+      },
+      {
+        label: "Flood pond two",
+        explanation: "The scan reaches (1,3) and starts pond two. Its edge neighbor (2,3) joins the same flood.",
+        rows: [["row 0",[".",".",".","."]],["row 1",[".",".",".","."]],["row 2",["#",".",".","."]]],
+      },
+      {
+        label: "Count the last pond",
+        explanation: "(2,0) touches no other water, so it forms pond three on its own.",
+        rows: [["ponds",[3]]],
+      },
+    ],
+    similar: ["ext-go-streetlight-hops","ext-go-ferry-network"],
+  },
+  {
+    topicId: "go-graphs-traversal",
+    meta: {
+      id: "ext-go-wifi-reach",
+      title: "Office Wi-Fi Reach",
+      difficulty: "Medium",
+      summary: "Seed every router into one BFS queue to find each desk's nearest signal.",
+      tags: ["go-micro","multi-source-bfs","grid-bfs"],
+      timeComplexity: "O(r·c)",
+      spaceComplexity: "O(r·c)",
+    },
+    statement: "Read r and c, then r rows of c characters describing an office floor: R is a router, . is a desk and # is a wall. A signal moves between edge-adjacent cells that are not walls, one hop per move. For every desk find the fewest hops to its nearest router. Print the largest of those distances among the desks some router reaches, or 0 if none is reached, then the number of desks no router reaches. 1 ≤ r, c ≤ 1,000. Seed every router into one BFS queue at distance 0.",
+    sample: { stdin: "3 5\nR..#.\n.#.##\n....R\n", stdout: "3 1\n" },
+    trace: [
+      {
+        label: "Seed every router",
+        explanation: "Both routers enter the queue at distance 0 before any desk is visited, so the two waves spread together.",
+        rows: [["row 0",["R",".",".","#","."]],["row 1",[".","#",".","#","#"]],["row 2",[".",".",".",".","R"]]],
+      },
+      {
+        label: "Spread one hop",
+        explanation: "Distance 1 reaches (1,0) and (0,1) from the left router and (2,3) from the right one. Each cell is marked before it is queued.",
+        rows: [["row 0",[0,1,".","#","."]],["row 1",[1,"#",".","#","#"]],["row 2",[".",".",".",1,0]]],
+      },
+      {
+        label: "Second wave",
+        explanation: "Distance 2 reaches (2,0), (0,2) and (2,2). A cell that already holds a distance is never queued again.",
+        rows: [["row 0",[0,1,2,"#","."]],["row 1",[1,"#",".","#","#"]],["row 2",[2,".",2,1,0]]],
+      },
+      {
+        label: "Finish the waves",
+        explanation: "(2,1) and (1,2) get distance 3, the farthest any reached desk sits from its nearest router.",
+        rows: [["row 0",[0,1,2,"#","."]],["row 1",[1,"#",3,"#","#"]],["row 2",[2,3,2,1,0]]],
+      },
+      {
+        label: "Count the dark desk",
+        explanation: "The desk at (0,4) is walled in and still holds −1. Print the farthest distance, 3, and one unreached desk.",
+        rows: [["farthest",[3]],["dark",[1]]],
+      },
+    ],
+    similar: ["ext-go-pond-count","ext-go-streetlight-hops"],
+  },
+  {
+    topicId: "go-graphs-traversal",
+    meta: {
+      id: "ext-go-deployment-waves",
+      title: "Deployment Waves",
+      difficulty: "Medium",
+      summary: "Peel Kahn's queue one frozen level at a time to plan parallel deploy waves.",
+      tags: ["go-micro","topological-sort","kahn"],
+      timeComplexity: "O(n log n + m)",
+      spaceComplexity: "O(n + m)",
+    },
+    statement: "Read n services numbered 0 to n−1 and m dependency pairs a b, each meaning service b cannot deploy until service a has. A wave deploys, all at once, every service whose dependencies all deployed in earlier waves. Print the number of waves, then one line per wave listing its services in increasing order. If a dependency cycle keeps some services from ever deploying, finish with a line stuck k, where k is the number of services that never deploy, including those that only wait on a cycle. 1 ≤ n ≤ 100,000 and 0 ≤ m ≤ 200,000; pairs may repeat, and a may equal b. Process Kahn's queue one frozen level at a time.",
+    sample: { stdin: "7 7\n0 2\n1 2\n2 3\n1 4\n4 3\n5 6\n6 5\n", stdout: "3\n0 1\n2 4\n3\nstuck 2\n" },
+    trace: [
+      {
+        label: "Count indegrees",
+        explanation: "Each pair a b appends b to a's list and raises b's indegree. Services 0 and 1 wait on nothing, so they seed the queue.",
+        rows: [["service",[0,1,2,3,4,5,6]],["indegree",[0,0,2,2,1,1,1]]],
+      },
+      {
+        label: "Freeze wave one",
+        explanation: "end := len(queue) freezes the current level. Sort that segment, deploy 0 and 1, and lower the indegree of every service they unblock.",
+        rows: [["wave 1",[0,1]],["indegree",[0,0,0,2,0,1,1]]],
+      },
+      {
+        label: "Release wave two",
+        explanation: "2 and 4 reached 0 and were appended after the frozen end, so they form the next level. Deploying them releases 3.",
+        rows: [["wave 2",[2,4]],["indegree",[0,0,0,0,0,1,1]]],
+      },
+      {
+        label: "Ship the last wave",
+        explanation: "3 deploys alone. Nothing new reaches 0, so the queue runs out after five services.",
+        rows: [["wave 3",[3]],["deployed",[5]]],
+      },
+      {
+        label: "Report the cycle",
+        explanation: "5 and 6 wait on each other, so neither indegree can reach 0. Seven services minus five deployed leaves 2 stuck.",
+        rows: [["service",[5,6]],["indegree",[1,1]],["stuck",[2]]],
+      },
+    ],
+    similar: ["ext-go-streetlight-hops","ext-go-wifi-reach"],
+  },
+  {
+    topicId: "go-dp-backtracking",
+    meta: {
+      id: "ext-go-toll-stairs",
+      title: "Toll Stairs",
+      difficulty: "Easy",
+      summary: "Keep the two previous costs to find the cheapest stair route.",
+      tags: ["go-micro","dynamic-programming","rolling-state"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read n ≥ 1 followed by n nonnegative tolls. Start immediately before stair 0. Each move advances one or two stairs, and only landed stairs charge their toll. You must land on stair n−1. Print the minimum total. n is at most 100,000 and each toll at most 1,000,000.",
+    sample: { stdin: "5\n5 1 2 8 1\n", stdout: "4\n" },
+    trace: [
+      {
+        label: "Start before stair 0",
+        explanation: "You can land on stair 0 for five or jump to stair 1 for one.",
+        rows: [["tolls",[5,1,2,8,1]],["best",[5,1]]],
+      },
+      {
+        label: "Price stair 2",
+        explanation: "The cheaper prior cost is one. Add two to reach stair 2 for three.",
+        rows: [["prior",[5,1]],["next",[3]]],
+      },
+      {
+        label: "Price stair 3",
+        explanation: "The last two costs are one and three. Landing here costs nine in total.",
+        rows: [["prior",[1,3]],["next",[9]]],
+      },
+      {
+        label: "Finish on stair 4",
+        explanation: "The cheaper prior cost is three. Add the final toll for a total of four.",
+        rows: [["prior",[3,9]],["answer",[4]]],
+      },
+    ],
+    similar: ["ext-go-battery-ledger","ext-go-packet-halves"],
+  },
+  {
+    topicId: "go-dp-backtracking",
+    meta: {
+      id: "ext-go-orchard-path",
+      title: "Orchard Harvest Path",
+      difficulty: "Medium",
+      summary: "Tabulate right-or-down harvests, using −1 for fenced or unreachable cells.",
+      tags: ["go-micro","dynamic-programming","grid-dp"],
+      timeComplexity: "O(r·c)",
+      spaceComplexity: "O(r·c)",
+    },
+    statement: "Read r and c, then r rows of c integers describing an orchard: each cell holds its number of apples, from 0 to 1,000,000, or −1 for a fence. A picker starts at the top-left cell, moves only right or down to the bottom-right cell, never enters a fence, and collects the apples of every cell it visits. Print the most apples one route can collect, or −1 if every route is fenced off. 1 ≤ r, c ≤ 500. Tabulate the best total for every cell, and mark cells no route reaches with −1, since 0 apples is a real answer.",
+    sample: { stdin: "3 4\n2 0 3 -1\n1 -1 4 1\n5 2 1 3\n", stdout: "14\n" },
+    trace: [
+      {
+        label: "Read the orchard",
+        explanation: "Each cell holds its apples, and −1 marks a fence. The picker moves only right or down from the top-left corner.",
+        rows: [["row 0",[2,0,3,-1]],["row 1",[1,-1,4,1]],["row 2",[5,2,1,3]]],
+      },
+      {
+        label: "Fill the first row",
+        explanation: "best[r][c] is the most apples on any route that ends at that cell. Row 0 can only be entered from the left, and the fence stays −1.",
+        rows: [["best 0",[2,2,5,-1]]],
+      },
+      {
+        label: "Ignore fenced parents",
+        explanation: "(1,2) cannot come from the fence at (1,1), so it takes 5 from above for 9. (1,3) skips the fence above and takes 9 from its left for 10.",
+        rows: [["best 0",[2,2,5,-1]],["best 1",[3,-1,9,10]]],
+      },
+      {
+        label: "Take the larger parent",
+        explanation: "(2,1) can only come from its left, 8, for 10. (2,2) compares 9 above with 10 on its left and keeps 10 before adding its 1.",
+        rows: [["best 1",[3,-1,9,10]],["best 2",[8,10,11]]],
+      },
+      {
+        label: "Read the corner",
+        explanation: "The corner takes max(10, 11) + 3 = 14. A corner still holding −1 would mean every route is fenced off.",
+        rows: [["best 2",[8,10,11,14]],["answer",[14]]],
+      },
+    ],
+    similar: ["ext-go-toll-stairs","ext-go-pond-count"],
+  },
+  {
+    topicId: "go-dp-backtracking",
+    meta: {
+      id: "ext-go-lock-combos",
+      title: "Combination Lock Sums",
+      difficulty: "Medium",
+      summary: "Choose, explore, and undo digits, cloning each combination that fits.",
+      tags: ["go-micro","backtracking","pruning"],
+      timeComplexity: "O(C(9, k) · k)",
+      spaceComplexity: "O(k) plus the output",
+    },
+    statement: "Read k and a target. Choose k distinct digits from 1 to 9 whose sum equals the target. Print each choice on its own line with its digits in increasing order, and list the lines in lexicographic order. Print none if no choice exists. 1 ≤ k ≤ 9 and 1 ≤ target ≤ 60.",
+    sample: { stdin: "3 9\n", stdout: "1 2 6\n1 3 5\n2 3 4\n" },
+    trace: [
+      {
+        label: "Choose the smallest",
+        explanation: "Start with digit 1. Eight remains, and every later digit must be larger.",
+        rows: [["path",[1]],["left",[8]]],
+      },
+      {
+        label: "Record a clone",
+        explanation: "Choosing 2 and then 6 uses three digits with nothing left. Append a clone so later undos cannot change the stored answer.",
+        rows: [["path",[1,2,6]],["left",[0]]],
+      },
+      {
+        label: "Undo and retry",
+        explanation: "Remove 6, then 2. Choosing 3 next leads to 1 3 5; larger second digits leave no room for a larger third.",
+        rows: [["path",[1,3,5]],["left",[0]]],
+      },
+      {
+        label: "Restart from 2",
+        explanation: "Undo back to an empty path. Starting with 2 yields 2 3 4, the last valid combination.",
+        rows: [["combo 1",[1,2,6]],["combo 2",[1,3,5]],["combo 3",[2,3,4]]],
+      },
+    ],
+    similar: ["ext-go-toll-stairs","ext-go-packet-halves"],
+  },
+  {
+    topicId: "go-bits-math-strings",
+    meta: {
+      id: "ext-go-feature-flags",
+      title: "Feature Flag Mask",
+      difficulty: "Easy",
+      summary: "Set, clear, flip and test 64 flags in one uint64 with |, &^, ^ and &.",
+      tags: ["go-micro","bit-manipulation","masks"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read n commands for 64 feature flags stored in one uint64 mask, all off at first. Each command is on K, off K, flip K or test K with 0 ≤ K ≤ 63: on sets bit K, off clears it, flip toggles it, and test prints yes when flag K is on and no otherwise. After the last command print the mask as an unsigned decimal number, then how many flags are on. 1 ≤ n ≤ 100,000. Apply |, &^, ^ and & to a one-bit mask built with a shift.",
+    sample: { stdin: "7\non 0\non 3\nflip 5\ntest 3\noff 3\ntest 3\nflip 0\n", stdout: "yes\nno\n32 1\n" },
+    trace: [
+      {
+        label: "Set two flags",
+        explanation: "Each command builds bit := uint64(1) << K. on ORs it into the mask, so flags 0 and 3 are on and the mask is 9.",
+        rows: [["bit",[5,4,3,2,1,0]],["mask",[0,0,1,0,0,1]],["value",[9]]],
+      },
+      {
+        label: "Flip flag 5",
+        explanation: "flip XORs the bit, turning flag 5 on. The mask becomes 32 + 8 + 1 = 41.",
+        rows: [["bit",[5,4,3,2,1,0]],["mask",[1,0,1,0,0,1]],["value",[41]]],
+      },
+      {
+        label: "Test flag 3",
+        explanation: "mask & bit keeps only bit 3. The result is nonzero, so print yes.",
+        rows: [["mask",[1,0,1,0,0,1]],["& bit 3",[0,0,1,0,0,0]],["print",["yes"]]],
+      },
+      {
+        label: "Clear with &^",
+        explanation: "off runs mask &^= bit, Go's bit-clear operator, which removes bit 3 and keeps the rest. The next test prints no.",
+        rows: [["mask",[1,0,0,0,0,1]],["value",[33]],["print",["no"]]],
+      },
+      {
+        label: "Count the flags",
+        explanation: "flip 0 turns flag 0 off, leaving 32. Print the mask, then bits.OnesCount64(mask), which is 1.",
+        rows: [["mask",[1,0,0,0,0,0]],["answer",[32,1]]],
+      },
+    ],
+    similar: ["ext-go-duplicate-parcel","ext-go-unicode-stamps"],
+  },
+  {
+    topicId: "go-bits-math-strings",
+    meta: {
+      id: "ext-go-unicode-stamps",
+      title: "Distinct Unicode Stamps",
+      difficulty: "Easy",
+      summary: "Use a rune set to count distinct nonspace characters.",
+      tags: ["go-micro","unicode","sets"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(k) distinct runes",
+    },
+    statement: "Read one UTF-8 line of up to 10,000 bytes. Count distinct Unicode code points, ignoring whitespace recognized by unicode.IsSpace. Keep case distinct and do not normalize combining marks. Print the count.",
+    sample: { stdin: "a 🌿 a é\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Read code points",
+        explanation: "Range yields one rune per Unicode code point. A stamp may occupy several UTF-8 bytes.",
+        rows: [["stamps",["a","🌿","a","é"]]],
+      },
+      {
+        label: "Ignore spaces",
+        explanation: "Skip whitespace without adding it to the set. Insert the first two stamps.",
+        rows: [["seen",["a","🌿"]]],
+      },
+      {
+        label: "Collapse repeats",
+        explanation: "The second a is the same rune, so adding it does not change the set.",
+        rows: [["repeat",["a"]],["size",[2]]],
+      },
+      {
+        label: "Count the last rune",
+        explanation: "The separate code point é is new. The final set contains three keys.",
+        rows: [["seen",["a","🌿","é"]],["answer",[3]]],
+      },
+    ],
+    similar: ["ext-go-duplicate-parcel","ext-go-invoice-in-cents"],
+  },
+  {
+    topicId: "go-bits-math-strings",
+    meta: {
+      id: "ext-go-sensor-log",
+      title: "Sensor Log Parser",
+      difficulty: "Easy",
+      summary: "Parse each token with strconv and count the ones that return an error.",
+      tags: ["go-micro","parsing","errors"],
+      timeComplexity: "O(total characters)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read n, then n whitespace-delimited tokens from a sensor log. A token is a valid reading when strconv.ParseInt(token, 10, 64) accepts it: an optional sign followed by decimal digits that fit in signed 64 bits. Print the sum of the valid readings and the number of invalid tokens. n is at most 100,000, each token has at most 25 characters, and every valid reading has an absolute value of at most 10^12.",
+    sample: { stdin: "5\n12 -4 3.5 +7 x9\n", stdout: "15 2\n" },
+    trace: [
+      {
+        label: "Read each token",
+        explanation: "Read every token as a string first; only the parser decides whether it is a number.",
+        rows: [["tokens",["12","-4","3.5","+7","x9"]]],
+      },
+      {
+        label: "Check each error",
+        explanation: "ParseInt returns a value and an error. 3.5 and x9 return errors, while the sign in +7 is accepted.",
+        rows: [["valid",["12","-4","+7"]],["invalid",["3.5","x9"]]],
+      },
+      {
+        label: "Sum the values",
+        explanation: "Add only the values whose error is nil. The total is 12 − 4 + 7.",
+        rows: [["values",[12,-4,7]],["sum",[15]]],
+      },
+      {
+        label: "Report both counts",
+        explanation: "Print the sum, then the number of rejected tokens.",
+        rows: [["sum",[15]],["invalid",[2]]],
+      },
+    ],
+    similar: ["ext-go-unicode-stamps","ext-go-invoice-in-cents"],
+  },
+  {
+    topicId: "go-bits-math-strings",
+    meta: {
+      id: "ext-go-run-length-banner",
+      title: "Run-Length Banner",
+      difficulty: "Medium",
+      summary: "Compress consecutive bytes in one pass with strings.Builder.",
+      tags: ["go-micro","strings","builder"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read one non-empty ASCII token of up to 200,000 lowercase letters. Scan maximal runs of identical consecutive bytes and append each run to a strings.Builder: write the letter once, followed by its decimal run count only when the run has length 2 or more. Print the compressed string.",
+    sample: { stdin: "aaabccccd\n", stdout: "a3bc4d\n" },
+    trace: [
+      {
+        label: "Scan input bytes",
+        explanation: "Nine ASCII letters form four maximal runs: aaa, b, cccc, and d.",
+        rows: [["in",["a","a","a","b","c","c","c","c","d"]]],
+      },
+      {
+        label: "Flush run of three",
+        explanation: "Write byte a and its decimal count 3 into the pre-sized strings.Builder.",
+        rows: [["run",["a","3"]],["buf",["a","3"]]],
+      },
+      {
+        label: "Keep singleton plain",
+        explanation: "Run b has length 1, so write byte b alone with no trailing digit.",
+        rows: [["run",["b"]],["buf",["a","3","b"]]],
+      },
+      {
+        label: "Flush run of four",
+        explanation: "Four consecutive c bytes append c followed by 4 into the same buffer.",
+        rows: [["run",["c","4"]],["buf",["a","3","b","c","4"]]],
+      },
+      {
+        label: "Finish final byte",
+        explanation: "Append singleton d and call builder.String() once to print a3bc4d.",
+        rows: [["out",["a3","b","c4","d"]]],
+      },
+    ],
+    similar: ["ext-go-unicode-stamps","ext-go-sensor-log"],
+  },
+] satisfies readonly CoursePractice[];

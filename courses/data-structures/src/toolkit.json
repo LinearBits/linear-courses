@@ -1,0 +1,1712 @@
+{
+  "schema": 1,
+  "courseId": "data-structures",
+  "title": "Data Structures & SQL Engineering Workbench",
+  "subtitle": "Interactive representation selector, linear-probe & binary-heap layout simulator, cache-locality tradeoff matrix, Go/SQL invariant comparator, stack-and-heap pointer tracer, bug clinic, invariant deck, and production storage engine case studies.",
+  "decisionTree": {
+    "id": "ds-selection-wizard",
+    "title": "Data Structure & Relational Query Selector",
+    "summary": "Navigate from access pattern, ordering invariant, and memory-locality constraints to the exact in-memory data structure or SQL query plan.",
+    "rootId": "root",
+    "nodes": {
+      "root": {
+        "prompt": "What is the primary bottleneck or data shape you are designing for?",
+        "context": "Every high-performance algorithm starts by picking the container or index whose invariant makes the hot operation cheap.",
+        "options": [
+          {
+            "label": "Contiguous indexed sequence (arrays, slices, sliding windows, strings)",
+            "nextId": "linear-access"
+          },
+          {
+            "label": "Order-disciplined frontier or pointer-linked chain (LIFO, FIFO, node surgery)",
+            "nextId": "frontier-or-chain"
+          },
+          {
+            "label": "Keyed, ordered, prefix, or priority lookup (hash maps, BSTs, tries, heaps)",
+            "nextId": "lookup-family"
+          },
+          {
+            "label": "Hierarchical parent/child trees, 2D matrices, or relational SQL tables",
+            "nextId": "spatial-or-relational"
+          }
+        ]
+      },
+      "linear-access": {
+        "prompt": "How does your algorithm read or mutate the contiguous sequence?",
+        "context": "Contiguous backing arrays maximize CPU prefetcher throughput and L1/L2 cache-line utilization.",
+        "options": [
+          {
+            "label": "O(1) random index access or pair/target search across array elements",
+            "nextId": "sorted-or-random"
+          },
+          {
+            "label": "Contiguous subarray or substring window governed by a sum, count, or uniqueness rule",
+            "nextId": "window-shape"
+          },
+          {
+            "label": "Character normalization, anagram grouping, or palindrome symmetry",
+            "nextId": "string-pattern"
+          }
+        ]
+      },
+      "sorted-or-random": {
+        "prompt": "Are the elements sorted so a single endpoint or midpoint check eliminates candidates?",
+        "context": "Sorted order turns O(N²) pair scans into O(N) converging walks and O(N) membership scans into O(log N) halving.",
+        "options": [
+          {
+            "label": "Yes — sorted sequence where converging endpoints prune impossible pairs in O(1) space",
+            "result": {
+              "title": "Sorted Slice + Converging Two Pointers",
+              "recommendation": "Place left at 0 and right at len(nums)-1. If nums[left]+nums[right] is too small, advance left; if too large, retreat right. Every comparison discards an entire row or column of pair combinations.",
+              "complexity": "O(1) random access · O(N) sweep · O(1) extra space",
+              "snippet": "left, right := 0, len(nums)-1\nfor left < right {\n\tsum := nums[left] + nums[right]\n\tif sum == target { return []int{left, right} }\n\tif sum < target { left++ } else { right-- }\n}",
+              "itemIds": ["arrays-two-pointer-sorted"]
+            }
+          },
+          {
+            "label": "No — unsorted sequence needing O(1) indexed reads/writes and amortized O(1) tail appends",
+            "result": {
+              "title": "Pre-Sized Dynamic Array / Go Slice ([]T)",
+              "recommendation": "Use a contiguous slice pre-allocated with make([]T, 0, n) when capacity is predictable. Direct base + i*sizeof(T) addressing touches zero pointer indirections.",
+              "complexity": "O(1) index · Amortized O(1) append · O(N) middle insert/delete",
+              "snippet": "buf := make([]int, 0, expectedN)\nfor _, v := range incoming {\n\tbuf = append(buf, v) // zero reallocations within cap\n}",
+              "itemIds": ["arrays-fixed-window", "arrays-two-pointer-sorted"]
+            }
+          }
+        ]
+      },
+      "window-shape": {
+        "prompt": "Is the window width fixed at K elements or elastic based on a validity invariant?",
+        "context": "Recomputing a window from scratch costs O(N·K); updating entering and leaving boundaries costs O(N).",
+        "options": [
+          {
+            "label": "Fixed width K — maintain a rolling sum or count as the window shifts by 1",
+            "result": {
+              "title": "Fixed-Size Sliding Window Accumulator",
+              "recommendation": "Seed the first K elements once, then at each index r >= K add nums[r] and subtract nums[r-K]. Never rescan interior elements.",
+              "complexity": "O(N) time · O(1) space",
+              "snippet": "sum := 0\nfor i := 0; i < k; i++ { sum += nums[i] }\nbest := sum\nfor r := k; r < len(nums); r++ {\n\tsum += nums[r] - nums[r-k]\n\tif sum > best { best = sum }\n}",
+              "itemIds": ["arrays-fixed-window"]
+            }
+          },
+          {
+            "label": "Variable width — grow right and contract left whenever the window breaks its rule",
+            "result": {
+              "title": "Elastic Sliding Window with `for` Contraction Loop",
+              "recommendation": "Advance right to admit one element, then run a `for` loop advancing left until the window invariant holds again. Each index enters once and leaves at most once.",
+              "complexity": "O(N) amortized time · O(1) or O(U) state",
+              "snippet": "left := 0\nfor right, x := range nums {\n\tstate.add(x)\n\tfor !state.valid() {\n\t\tstate.remove(nums[left])\n\t\tleft++\n\t}\n\tbest = max(best, right-left+1)\n}",
+              "itemIds": ["arrays-sliding-window-invariant"]
+            }
+          }
+        ]
+      },
+      "string-pattern": {
+        "prompt": "Which character invariant governs your string operation?",
+        "context": "Avoid repeatedly slicing/concatenating immutable strings or sorting words when fixed-width frequency arrays or two pointers suffice.",
+        "options": [
+          {
+            "label": "Order-independent letter multiset (anagram detection, grouping, or window match)",
+            "result": {
+              "title": "Fixed-Width Frequency Signature ([26]int)",
+              "recommendation": "Count character occurrences into a value-typed [26]int (or [256]int for ASCII bytes). Value arrays are directly comparable and usable as Go map keys without heap allocations.",
+              "complexity": "O(N) time · O(1) signature size",
+              "snippet": "var sig [26]int\nfor i := 0; i < len(word); i++ {\n\tsig[word[i]-'a']++\n}\ngroups[sig] = append(groups[sig], word)",
+              "itemIds": ["strings-frequency-signatures"]
+            }
+          },
+          {
+            "label": "Palindrome symmetry or in-place normalized boundary comparison",
+            "result": {
+              "title": "Converging String Pointers / 2N - 1 Center Expansion",
+              "recommendation": "Use inward pointers skipping ignored runes for validation, or expand outward around every single-char (i, i) and between-char (i, i+1) center to find longest palindromic substrings in O(1) space.",
+              "complexity": "O(N) boundary check · O(N²) center expansion · O(1) space",
+              "snippet": "expand := func(l, r int) (int, int) {\n\tfor l >= 0 && r < len(s) && s[l] == s[r] { l--; r++ }\n\treturn l + 1, r - 1\n}",
+              "itemIds": ["strings-two-pointer-invariant", "strings-expand-around-center"]
+            }
+          }
+        ]
+      },
+      "frontier-or-chain": {
+        "prompt": "Do you need O(1) disciplined ends (LIFO / FIFO) or O(1) interior node splicing?",
+        "context": "Queues and stacks impose strict temporal order on pending work; linked lists trade random access for local O(1) pointer surgery.",
+        "options": [
+          {
+            "label": "LIFO nesting, call/undo history, or next-greater / sliding-extremum queries",
+            "nextId": "stack-or-monotonic"
+          },
+          {
+            "label": "FIFO arrival processing or unweighted shortest-path level exploration",
+            "result": {
+              "title": "Ring-Buffer FIFO Queue & Level-Batch BFS",
+              "recommendation": "Use a circular ring buffer (head, tail, size) for O(1) enqueue/dequeue without array shifting or backing-slice retention. Snapshot len(q) per level when distance rings matter, and mark visited on enqueue.",
+              "complexity": "O(1) enqueue/dequeue · O(V + E) BFS",
+              "snippet": "for len(q) > 0 {\n\tlevelWidth := len(q)\n\tfor i := 0; i < levelWidth; i++ {\n\t\tu := q[0]; q = q[1:]\n\t\tfor _, v := range adj[u] {\n\t\t\tif !seen[v] { seen[v] = true; q = append(q, v) }\n\t\t}\n\t}\n\tdist++\n}",
+              "itemIds": ["stacks-queues-queue-bfs"]
+            }
+          },
+          {
+            "label": "Pointer-chained nodes needing O(1) splice/reversal, cycle checks, or midpoint lookup",
+            "nextId": "linked-list-move"
+          }
+        ]
+      },
+      "stack-or-monotonic": {
+        "prompt": "Are you matching nested obligations or maintaining dominance across a scan?",
+        "context": "A plain stack remembers every open scope; a monotonic stack/deque eagerly evicts dominated candidates.",
+        "options": [
+          {
+            "label": "Newest open obligation must resolve first (delimiter matching, AST frames, undo stack)",
+            "result": {
+              "title": "Slice-Backed LIFO Stack",
+              "recommendation": "Push with stack = append(stack, x) and pop from stack[len(stack)-1]. Always guard len(stack) == 0 before peeking or popping on closing tokens.",
+              "complexity": "O(1) push/pop/peek · O(N) worst-case space",
+              "snippet": "stack := make([]byte, 0, len(s))\nfor i := 0; i < len(s); i++ {\n\tif opener(s[i]) { stack = append(stack, s[i]); continue }\n\tif len(stack) == 0 || !matches(stack[len(stack)-1], s[i]) { return false }\n\tstack = stack[:len(stack)-1]\n}",
+              "itemIds": ["stacks-queues-lifo-invariants"]
+            }
+          },
+          {
+            "label": "Resolve next-greater/smaller elements or track max/min across a sliding window",
+            "result": {
+              "title": "Monotonic Stack / Monotonic Index Deque",
+              "recommendation": "Store indices in monotonic value order. Each incoming element pops smaller (or larger) indices whose answer has arrived; for sliding windows, also evict stale front indices < right-k+1.",
+              "complexity": "O(N) amortized time (each index pushed once, popped at most once)",
+              "snippet": "for i, val := range temps {\n\tfor len(st) > 0 && temps[st[len(st)-1]] < val {\n\t\tprev := st[len(st)-1]; st = st[:len(st)-1]\n\t\tans[prev] = i - prev\n\t}\n\tst = append(st, i)\n}",
+              "itemIds": ["stacks-queues-monotonic-stack"]
+            }
+          }
+        ]
+      },
+      "linked-list-move": {
+        "prompt": "Which linked-list invariant does your operation depend on?",
+        "context": "Linked lists forbid O(1) indexing; every safe mutation preserves reachability to the unvisited tail.",
+        "options": [
+          {
+            "label": "In-place reversal, head-safe node deletion, or list splicing",
+            "result": {
+              "title": "Dummy Sentinel Head + Three-Pointer Surgery",
+              "recommendation": "Attach dummy := &ListNode{Next: head} whenever the head itself can change, and always stash next := curr.Next before overwriting curr.Next.",
+              "complexity": "O(1) per pointer rewire · O(1) extra space",
+              "snippet": "var prev *ListNode\ncurr := head\nfor curr != nil {\n\tnext := curr.Next // save tail before rewiring\n\tcurr.Next = prev\n\tprev = curr\n\tcurr = next\n}",
+              "itemIds": ["linked-lists-save-next-first"]
+            }
+          },
+          {
+            "label": "Cycle detection or single-pass middle discovery in O(1) memory",
+            "result": {
+              "title": "Floyd Fast & Slow Pointers (Tortoise and Hare)",
+              "recommendation": "Advance slow by 1 link and fast by 2 links while fast != nil && fast.Next != nil. If a cycle exists they must collide inside the loop; on a finite list, slow lands at the midpoint.",
+              "complexity": "O(N) time · O(1) space",
+              "snippet": "slow, fast := head, head\nfor fast != nil && fast.Next != nil {\n\tslow = slow.Next\n\tfast = fast.Next.Next\n\tif slow == fast { return true }\n}",
+              "itemIds": ["linked-lists-cycle-detection", "linked-lists-find-middle"]
+            }
+          }
+        ]
+      },
+      "lookup-family": {
+        "prompt": "What kind of key, order, prefix, or priority query dominates your workload?",
+        "context": "Hash maps discard key order for O(1) equality lookup; trees, tries, and heaps preserve just enough structure for ordered, prefix, or extremum queries.",
+        "options": [
+          {
+            "label": "Average O(1) exact-key lookup, counting, complement pair, or prefix-sum frequency",
+            "nextId": "hash-pattern"
+          },
+          {
+            "label": "Ordered predecessor/successor, floor/ceiling, or sorted range scan [lo, hi]",
+            "result": {
+              "title": "Balanced Binary Search Tree (AVL / Red-Black / B-Tree)",
+              "recommendation": "Maintain strict left < node < right ordering with O(log N) height balancing. Inorder traversal yields sorted keys, and pruning subtrees outside [lo, hi] answers range queries in O(log N + K).",
+              "complexity": "O(log N) search/insert/delete · O(log N + K) range query",
+              "snippet": "func rangeCollect(n *TreeNode, lo, hi int, out *[]int) {\n\tif n == nil { return }\n\tif n.Val > lo { rangeCollect(n.Left, lo, hi, out) }\n\tif n.Val >= lo && n.Val <= hi { *out = append(*out, n.Val) }\n\tif n.Val < hi { rangeCollect(n.Right, lo, hi, out) }\n}",
+              "itemIds": ["trees-recursion-subtree", "trees-four-traversals"]
+            }
+          },
+          {
+            "label": "Shared string prefixes, autocomplete completions, or prefix match counts",
+            "nextId": "trie-pattern"
+          },
+          {
+            "label": "Dynamic min/max priority extraction, top-K selection, or live streaming median",
+            "nextId": "heap-pattern"
+          }
+        ]
+      },
+      "hash-pattern": {
+        "prompt": "What state should your hash table index as you scan?",
+        "context": "Querying the map before inserting the current element avoids matching an element with itself and handles duplicates cleanly.",
+        "options": [
+          {
+            "label": "Element frequencies, last-seen indices, or partner complements (target - x)",
+            "result": {
+              "title": "One-Pass Hash Map (Frequency / Complement Index)",
+              "recommendation": "Check index[target-x] before recording index[x] = i. Pre-size with make(map[K]V, n) to prevent incremental bucket splits during bulk loads.",
+              "complexity": "Expected O(1) lookup/insert · O(N) pass · O(N) space",
+              "snippet": "seen := make(map[int]int, len(nums))\nfor i, x := range nums {\n\tif j, ok := seen[target-x]; ok { return []int{j, i} }\n\tseen[x] = i\n}",
+              "itemIds": ["hash-maps-frequency-table", "hash-maps-complement-lookup"]
+            }
+          },
+          {
+            "label": "Subarrays summing to K even when negative numbers break sliding windows",
+            "result": {
+              "title": "Prefix-Sum Frequency Map (freq[sum - k])",
+              "recommendation": "Because prefix[r] - prefix[l] == k rearranges to prefix[l] == prefix[r] - k, seed freq[0] = 1 for subarrays starting at index 0 and accumulate ans += freq[sum-k] at every step.",
+              "complexity": "O(N) time · O(N) space",
+              "snippet": "freq := map[int]int{0: 1}\nsum, count := 0, 0\nfor _, x := range nums {\n\tsum += x\n\tcount += freq[sum-k]\n\tfreq[sum]++\n}",
+              "itemIds": ["hash-maps-prefix-sum-counting"]
+            }
+          }
+        ]
+      },
+      "trie-pattern": {
+        "prompt": "Do you need boolean word/prefix checks or prefix cardinality & autocomplete?",
+        "context": "A trie trades per-node branching pointers for O(L) lookup time that never degrades as dictionary size N grows to millions.",
+        "options": [
+          {
+            "label": "Distinguish complete dictionary words from shared prefixes in O(L)",
+            "result": {
+              "title": "Prefix Trie with Terminal `isEnd` Markers",
+              "recommendation": "Walk one character edge per step from root. `StartsWith` succeeds whenever the path exists; `Search` requires both a non-nil landing node and `node.isEnd == true`.",
+              "complexity": "O(L) insert / search / startsWith",
+              "snippet": "curr := root\nfor i := 0; i < len(word); i++ {\n\tc := word[i] - 'a'\n\tif curr.next[c] == nil { return false }\n\tcurr = curr.next[c]\n}\nreturn curr.isEnd",
+              "itemIds": ["trees-trie-tree-of-characters", "tries-prefix-paths"]
+            }
+          },
+          {
+            "label": "Answer prefix counts in O(P) or collect sorted completions beneath a prefix",
+            "result": {
+              "title": "Pass-Count Trie + Two-Phase Prefix DFS Collector",
+              "recommendation": "Increment `node.passCount` on every node along `Insert` for O(P) prefix cardinality, and implement autocomplete by walking the prefix once and running lexicographic DFS from that subtrie root.",
+              "complexity": "O(P) prefix count · O(P + M) autocomplete collection",
+              "snippet": "node := walkPrefix(root, prefix)\nif node == nil { return nil }\nvar out []string\ndfsCollect(node, []byte(prefix), &out)",
+              "itemIds": ["tries-prefix-counts", "tries-prefix-walk-collect"]
+            }
+          }
+        ]
+      },
+      "heap-pattern": {
+        "prompt": "Are you maintaining a single priority frontier / top-K set or a live two-sided median?",
+        "context": "Heaps avoid full O(N log N) sorting when you only ever inspect or extract the extreme element.",
+        "options": [
+          {
+            "label": "Dynamic min/max scheduling or top-K largest elements in a large stream",
+            "result": {
+              "title": "Implicit Array Binary Heap / Size-K Min-Heap Gatekeeper",
+              "recommendation": "To keep the K largest items, maintain a min-heap capped at size K: the smallest keeper sits at h[0] as the gatekeeper, evicting weaker items in O(log K).",
+              "complexity": "O(1) peek · O(log N) push/pop · O(N log K) top-K",
+              "snippet": "if h.Len() < k {\n\theap.Push(h, x)\n} else if x > (*h)[0] {\n\t(*h)[0] = x\n\theap.Fix(h, 0)\n}",
+              "itemIds": ["heaps-invariant-sift", "heaps-priority-queue-top-k"]
+            }
+          },
+          {
+            "label": "Order-statistic median across dynamically arriving numbers",
+            "result": {
+              "title": "Two-Heap Median Partition (Max-Heap Low + Min-Heap High)",
+              "recommendation": "Keep lower half in a max-heap `lo` and upper half in a min-heap `hi` with `lo.Len() == hi.Len()` or `lo.Len() == hi.Len()+1` and `max(lo) <= min(hi)`.",
+              "complexity": "O(log N) insert · O(1) median query",
+              "snippet": "heap.Push(lo, x)\nheap.Push(hi, heap.Pop(lo))\nif hi.Len() > lo.Len() {\n\theap.Push(lo, heap.Pop(hi))\n}",
+              "itemIds": ["heaps-streaming-median"]
+            }
+          }
+        ]
+      },
+      "spatial-or-relational": {
+        "prompt": "Which hierarchical, spatial, or relational structure are you operating on?",
+        "context": "Tree walks depend on visit timing, 2D grids depend on row-major stride and boundary invariants, and SQL engines depend on B+ Tree index sargability and row grain.",
+        "options": [
+          {
+            "label": "Hierarchical parent/child binary or N-ary tree",
+            "result": {
+              "title": "Subtree Postorder Aggregation / Level-Order BFS",
+              "recommendation": "Use postorder when a parent's answer depends on child summaries (height, diameter, LCA), preorder when passing top-down constraints (`(min, max)` BST bounds), and queue BFS for level-by-level views.",
+              "complexity": "O(N) time · O(H) recursion stack or O(W) queue width",
+              "snippet": "func height(root *TreeNode) int {\n\tif root == nil { return 0 }\n\treturn 1 + max(height(root.Left), height(root.Right))\n}",
+              "itemIds": ["trees-recursion-subtree", "trees-four-traversals"]
+            }
+          },
+          {
+            "label": "2D row-major matrix (sorted grid search, in-place rotation, or ring traversal)",
+            "result": {
+              "title": "Row-Major 2D Matrix (Staircase / Transpose+Reverse / Four-Bound Spiral)",
+              "recommendation": "Iterate row-outer, col-inner to ride sequential cache lines; start at top-right/bottom-left for O(R+C) staircase elimination; rotate 90° clockwise via transpose + row reverse; track top/bottom/left/right bounds for spirals.",
+              "complexity": "O(R + C) staircase search · O(R · C) traversal in O(1) space",
+              "snippet": "r, c := 0, cols-1\nfor r < rows && c >= 0 {\n\tif grid[r][c] == target { return true }\n\tif grid[r][c] > target { c-- } else { r++ }\n}",
+              "itemIds": ["matrices-staircase-elimination", "matrices-in-place-rotation", "matrices-spiral-boundaries"]
+            }
+          },
+          {
+            "label": "Relational SQL tables requiring joins, grouped filters, or per-group rankings",
+            "nextId": "sql-query-shape"
+          }
+        ]
+      },
+      "sql-query-shape": {
+        "prompt": "What relational grain and index contract must your SQL query uphold?",
+        "context": "Relational bugs come from accidentally multiplying row grain in joins, breaking B+ Tree index order with functions, or letting NULL poison anti-joins.",
+        "options": [
+          {
+            "label": "Retain unmatched left rows or isolate missing matches (anti-join)",
+            "result": {
+              "title": "Indexed LEFT JOIN / NULL-Safe Anti-Join (`NOT EXISTS` / `IS NULL`)",
+              "recommendation": "Use `INNER JOIN` when both sides must match, `LEFT JOIN` + `COUNT(right.pk)` to keep zero-count parents, and `LEFT JOIN ... WHERE right.pk IS NULL` (or `NOT EXISTS`) instead of `NOT IN` when nullable columns exist.",
+              "complexity": "O(N + M) hash join or O(N log M) B+ Tree index nested-loop",
+              "snippet": "SELECT c.id, c.name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.id IS NULL;",
+              "itemIds": ["database-joins-and-anti-joins"]
+            }
+          },
+          {
+            "label": "Filter raw tuples before aggregation and group summaries after aggregation",
+            "result": {
+              "title": "Sargable `WHERE` Range Scan + `GROUP BY` + `HAVING`",
+              "recommendation": "Keep indexed columns bare in `WHERE` (half-open ranges `created_at >= ... AND created_at < ...`) so PostgreSQL/MySQL can seek the B+ Tree leaf range before `GROUP BY`, then apply aggregate thresholds in `HAVING`.",
+              "complexity": "O(log N + K) B+ Tree range seek + O(K) hash/sort aggregate",
+              "snippet": "SELECT dept_id, COUNT(*) AS hires\nFROM employees\nWHERE hired_at >= '2026-01-01' AND hired_at < '2027-01-01'\nGROUP BY dept_id\nHAVING COUNT(*) >= 5;",
+              "itemIds": ["database-where-vs-having"]
+            }
+          },
+          {
+            "label": "Rank or take top-K rows per group without collapsing individual rows",
+            "result": {
+              "title": "Partitioned Window Ranking (`DENSE_RANK` / `ROW_NUMBER`)",
+              "recommendation": "Compute `DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC)` inside a CTE and filter `WHERE rnk <= 3` in the outer query, backed by composite index `(dept_id, salary DESC)`.",
+              "complexity": "O(N) streamed over composite B+ Tree index or O(N log N) window sort",
+              "snippet": "WITH ranked AS (\n  SELECT id, dept_id, salary,\n         DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rnk\n  FROM employees\n)\nSELECT id, dept_id, salary FROM ranked WHERE rnk <= 3;",
+              "itemIds": ["database-ranking-within-groups"]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "calculators": [
+    {
+      "id": "ds-layout-probe-calc",
+      "title": "Open-Addressed Hash Probing & Implicit Binary-Heap Layout Simulator",
+      "summary": "Explore how element count N and load factor α govern power-of-two bucket sizing and expected linear-probe lookups, alongside implicit array binary-heap indexing (2i+1 / 2i+2) and balanced vs. degenerate BST height.",
+      "preset": "ds-operations",
+      "inputs": [
+        {
+          "id": "elements",
+          "label": "Stored Elements (N)",
+          "kind": "range",
+          "min": 64,
+          "max": 16384,
+          "step": 64,
+          "defaultValue": 1024
+        },
+        {
+          "id": "loadFactor",
+          "label": "Target Hash Load Factor (α)",
+          "kind": "range",
+          "min": 30,
+          "max": 95,
+          "step": 5,
+          "defaultValue": 75,
+          "unit": "%"
+        },
+        {
+          "id": "heapNode",
+          "label": "Heap Array Index (i)",
+          "kind": "number",
+          "min": 0,
+          "max": 50,
+          "step": 1,
+          "defaultValue": 3
+        }
+      ],
+      "notes": [
+        "Linear probing primary clustering: Donald Knuth's expected probe count for successful lookups is 0.5 · (1 + 1 / (1 - α)), while misses spike quadratically as 0.5 · (1 + 1 / (1 - α)²). Above α ≈ 0.75–0.80, adjacent occupied slots coalesce into long clusters that cross 64-byte CPU cache lines.",
+        "Power-of-two bucket masking: rounding capacity up to B = 2^k replaces ~20-cycle integer division (`hash % B`) with a single-cycle bitwise mask (`hash & (B - 1)`), which is why production hash tables rehash around 75%–87.5% occupancy.",
+        "Implicit array binary heap (`2i+1` / `2i+2`): packing a complete binary tree into a contiguous slice maps index `i` to left child `2i + 1`, right child `2i + 2`, and parent `floor((i - 1) / 2)` with zero pointer overhead and hot upper levels resident in L1 cache.",
+        "Balanced BST vs. skewed degeneration: self-balancing trees (AVL, Red-Black, B+ Tree) bound height to ceil(log₂(N + 1)), whereas inserting sorted arrivals into a naive BST degenerates into an O(N) linked list."
+      ]
+    }
+  ],
+  "comparisonMatrices": [
+    {
+      "id": "ds-sql-tradeoff-matrix",
+      "title": "Data Structures & SQL Access-Method Tradeoff Matrix",
+      "summary": "Compare 15 core representations across Access, Insert/Delete, Search, Memory Locality, and production engineering tradeoffs.",
+      "columns": [
+        "Access",
+        "Insert / Delete",
+        "Search",
+        "Memory Locality"
+      ],
+      "rows": [
+        {
+          "name": "Static Array ([N]T)",
+          "category": "Contiguous",
+          "badges": ["Zero-Alloc", "Cache-Optimal"],
+          "values": [
+            "O(1) direct",
+            "N/A (fixed length)",
+            "O(N) scan / O(log N) sorted",
+            "Contiguous stack/inline; 100% cache-line dense"
+          ],
+          "takeaway": "Best for fixed alphabets ([26]int signatures), small lookup tables, and zero-GC hot paths.",
+          "itemId": "strings-frequency-signatures"
+        },
+        {
+          "name": "Dynamic Array / Slice ([]T)",
+          "category": "Contiguous",
+          "badges": ["Default Sequence"],
+          "values": [
+            "O(1) index",
+            "Amortized O(1) tail / O(N) middle",
+            "O(N) scan / O(log N) sorted",
+            "Contiguous heap block; hardware prefetcher friendly"
+          ],
+          "takeaway": "Default sequential container; pre-size capacity with make([]T, 0, n) and avoid O(N) front shifts.",
+          "itemId": "arrays-two-pointer-sorted"
+        },
+        {
+          "name": "Singly Linked List",
+          "category": "Pointer Chain",
+          "badges": ["O(1) Head Splice"],
+          "values": [
+            "O(N) sequential",
+            "O(1) after known node",
+            "O(N) pointer chase",
+            "Scattered heap nodes; 1 cache miss per hop"
+          ],
+          "takeaway": "Use for intrusive freelist chains or lock-free stacks; always save curr.Next before rewiring.",
+          "itemId": "linked-lists-save-next-first"
+        },
+        {
+          "name": "Doubly Linked List",
+          "category": "Pointer Chain",
+          "badges": ["O(1) Unlink"],
+          "values": [
+            "O(N) sequential",
+            "O(1) unlink given *Node",
+            "O(N) pointer chase",
+            "Scattered nodes + 2x pointer overhead (Prev/Next)"
+          ],
+          "takeaway": "Pair with a HashMap (*Node values) to build O(1) LRU/LFU eviction queues with dummy head/tail sentinels.",
+          "itemId": "linked-lists-find-middle"
+        },
+        {
+          "name": "Open-Addressed Hash Map",
+          "category": "Key-Value",
+          "badges": ["Linear / SwissTable"],
+          "values": [
+            "N/A (unordered)",
+            "Expected O(1) amortized",
+            "Expected O(1) key lookup",
+            "High — flat bucket array probed within 64B cache lines"
+          ],
+          "takeaway": "Fastest point lookups when load factor α <= 0.78 and keys/values fit inline; requires tombstones or backshift delete.",
+          "itemId": "hash-maps-frequency-table"
+        },
+        {
+          "name": "Chained Hash Map",
+          "category": "Key-Value",
+          "badges": ["Bucket Chains"],
+          "values": [
+            "N/A (unordered)",
+            "Expected O(1) amortized",
+            "Expected O(1), O(N) adversarial",
+            "Moderate — Go packs 8 KV pairs per bucket before overflow"
+          ],
+          "takeaway": "Graceful under higher load factors and large payloads; randomized hash seeds defend against collision DoS.",
+          "itemId": "hash-maps-complement-lookup"
+        },
+        {
+          "name": "Array-Backed Stack",
+          "category": "Frontier",
+          "badges": ["LIFO"],
+          "values": [
+            "O(1) top peek",
+            "Amortized O(1) push / O(1) pop",
+            "O(N) diagnostic scan",
+            "Excellent — top-of-stack stays hot in L1 cache"
+          ],
+          "takeaway": "Models nested scopes, iterative DFS frames, and undo history without recursive call-stack overflow.",
+          "itemId": "stacks-queues-lifo-invariants"
+        },
+        {
+          "name": "Ring-Buffer Queue",
+          "category": "Frontier",
+          "badges": ["FIFO"],
+          "values": [
+            "O(1) front/back peek",
+            "Amortized O(1) enqueue / O(1) dequeue",
+            "O(N) scan",
+            "Contiguous circular array; wraps via (head + 1) & mask"
+          ],
+          "takeaway": "Eliminates O(N) front memmove and Go `q = q[1:]` backing-array memory leaks in BFS and worker queues.",
+          "itemId": "stacks-queues-queue-bfs"
+        },
+        {
+          "name": "Monotonic Deque",
+          "category": "Frontier",
+          "badges": ["Window Extremum"],
+          "values": [
+            "O(1) window max/min at front",
+            "Amortized O(1) push/evict",
+            "O(1) current extremum",
+            "Contiguous ring of indices; <= 2 ops per element"
+          ],
+          "takeaway": "Maintains sorted candidate indices to answer sliding-window max/min in O(N) instead of O(N log K).",
+          "itemId": "stacks-queues-monotonic-stack"
+        },
+        {
+          "name": "Binary Search Tree (Balanced)",
+          "category": "Ordered Tree",
+          "badges": ["AVL / Red-Black"],
+          "values": [
+            "O(log N) by rank (augmented)",
+            "O(log N) with rotations",
+            "O(log N) exact/floor/ceil + O(log N + K) range",
+            "Low — pointer-chased heap nodes per tree level"
+          ],
+          "takeaway": "Use when dynamic inserts interleave with predecessor, successor, or ordered range queries.",
+          "itemId": "trees-four-traversals"
+        },
+        {
+          "name": "Binary Min/Max Heap",
+          "category": "Priority",
+          "badges": ["Implicit Array"],
+          "values": [
+            "O(1) min/max root peek",
+            "O(log N) sift-up / sift-down, O(N) heapify",
+            "O(N) arbitrary key search",
+            "High near root — flat array indices 2i+1 and 2i+2"
+          ],
+          "takeaway": "Maintains partial order solely to expose the extremum; size-K min-heap solves top-K in O(N log K).",
+          "itemId": "heaps-invariant-sift"
+        },
+        {
+          "name": "Two-Heap Median Tracker",
+          "category": "Priority",
+          "badges": ["Order Statistic"],
+          "values": [
+            "O(1) live median",
+            "O(log N) balanced push",
+            "O(1) partition boundary",
+            "High — two compact slice-backed heaps"
+          ],
+          "takeaway": "Max-heap of lower half + min-heap of upper half tracks streaming 50th/Pth percentiles in O(log N).",
+          "itemId": "heaps-streaming-median"
+        },
+        {
+          "name": "Prefix Trie",
+          "category": "String Tree",
+          "badges": ["Shared Prefixes"],
+          "values": [
+            "O(L) path walk",
+            "O(L) character insert/delete",
+            "O(L) word/prefix, O(P + M) autocomplete",
+            "Low-to-Moderate — compact via radix path compression"
+          ],
+          "takeaway": "Lookup cost depends only on query length L, not corpus size N; augment nodes with passCount and isEnd.",
+          "itemId": "tries-prefix-paths"
+        },
+        {
+          "name": "2D Row-Major Matrix",
+          "category": "Spatial Grid",
+          "badges": ["flat[r*cols+c]"],
+          "values": [
+            "O(1) cell (r, c)",
+            "O(1) cell / O(R·C) resize",
+            "O(R + C) staircase / O(R·C) BFS",
+            "High on row-wise loops; severe stride misses on column-outer loops"
+          ],
+          "takeaway": "Flatten to 1D slice `grid[r*cols+c]` for tight cache locality and traverse row-outer, column-inner.",
+          "itemId": "matrices-staircase-elimination"
+        },
+        {
+          "name": "SQL B+ Tree Index",
+          "category": "Relational Storage",
+          "badges": ["8KB Pages", "Leaf Chain"],
+          "values": [
+            "O(log_B N) page hops (3–4 levels)",
+            "O(log_B N) page modify / split",
+            "O(log_B N + K/B) range scan",
+            "Very high — high-fanout 8KB pages + doubly-linked leaves"
+          ],
+          "takeaway": "Powers =, <, BETWEEN, ORDER BY, and prefix LIKE 'abc%'; broken by wrapping indexed columns in functions.",
+          "itemId": "database-where-vs-having"
+        }
+      ]
+    }
+  ],
+  "idiomTranslators": [
+    {
+      "id": "ds-sql-idiom-translator",
+      "title": "Data Structure & SQL Invariant Refactorings",
+      "summary": "Side-by-side upgrades from fragile, allocation-heavy, or index-breaking patterns to cache-friendly, invariant-preserving Go and SQL idioms.",
+      "beforeLabel": "Naive / Fragile Representation",
+      "afterLabel": "Cache & Invariant Optimal",
+      "pairs": [
+        {
+          "id": "idiom-queue-front-pop",
+          "title": "Slice Front-Shift / Backing-Array Leak vs. Circular Ring Buffer",
+          "category": "Queues & Memory",
+          "metric": "O(N²) shifts -> O(1) wrap",
+          "beforeCode": "// Either copies O(N) elements per dequeue:\ncopy(q, q[1:])\nq = q[:len(q)-1]\n// Or leaks popped pointers in the backing array:\nhead := q[0]\nq = q[1:]",
+          "afterCode": "type RingQueue[T any] struct {\n\tbuf                []T\n\thead, tail, count int\n}\nfunc (q *RingQueue[T]) Pop() T {\n\tv := q.buf[q.head]\n\tvar zero T\n\tq.buf[q.head] = zero // release reference for GC\n\tq.head = (q.head + 1) & (len(q.buf) - 1)\n\tq.count--\n\treturn v\n}",
+          "whyItMatters": "Shifting a dynamic array on dequeue turns an N-step BFS into O(N²), while reslicing `q = q[1:]` pins earlier backing-array slots in memory and prevents garbage collection until reallocation.",
+          "itemId": "stacks-queues-queue-bfs"
+        },
+        {
+          "id": "idiom-linked-list-reversal",
+          "title": "Clobbering `curr.Next` vs. Three-Pointer In-Place Surgery",
+          "category": "Linked Lists",
+          "metric": "Severed tail -> O(1) space reversal",
+          "beforeCode": "var prev *ListNode\ncurr := head\nfor curr != nil {\n\tcurr.Next = prev // BUG: original curr.Next is lost!\n\tprev = curr\n\tcurr = curr.Next // jumps backward to prev instead of advancing\n}",
+          "afterCode": "var prev *ListNode\ncurr := head\nfor curr != nil {\n\tnext := curr.Next // 1. Anchor unvisited suffix\n\tcurr.Next = prev  // 2. Reverse current link\n\tprev = curr       // 3. Advance reversed head\n\tcurr = next       // 4. Step into saved suffix\n}",
+          "whyItMatters": "In singly linked lists, `curr.Next` is the sole handle to the remaining suffix. Saving `next := curr.Next` before mutating `curr.Next` is the foundational pointer-surgery invariant.",
+          "itemId": "linked-lists-save-next-first"
+        },
+        {
+          "id": "idiom-string-builder",
+          "title": "Repeated String Concatenation (`+=`) vs. Pre-Sized `strings.Builder`",
+          "category": "Strings & Allocation",
+          "metric": "O(N²) bytes copied -> O(N) single buffer",
+          "beforeCode": "out := \"\"\nfor _, tok := range tokens {\n\t// Allocates a brand-new immutable string and copies prefix every iteration\n\tout += normalize(tok) + \",\"\n}",
+          "afterCode": "var b strings.Builder\nb.Grow(totalBytes) // capacity for normalized tokens and trailing commas\nfor _, tok := range tokens {\n\tb.WriteString(normalize(tok))\n\tb.WriteByte(',')\n}\nout := b.String()",
+          "whyItMatters": "Repeated string concatenation copies the growing prefix on each iteration. A pre-sized `strings.Builder` writes each normalized token and comma once, preserving the trailing comma and the empty-input result.",
+          "itemId": "strings-two-pointer-invariant"
+        },
+        {
+          "id": "idiom-sql-correlated-to-window",
+          "title": "Correlated Per-Row Subquery vs. Partitioned Window Function",
+          "category": "SQL Analytics",
+          "metric": "Per-row higher-salary count -> Partitioned ranking",
+          "beforeCode": "SELECT e1.id, e1.dept_id, e1.salary\nFROM employees e1\nWHERE e1.dept_id IS NOT NULL\n  AND e1.salary IS NOT NULL\n  AND 3 > (\n    SELECT COUNT(DISTINCT e2.salary)\n    FROM employees e2\n    WHERE e2.dept_id = e1.dept_id AND e2.salary > e1.salary\n  );",
+          "afterCode": "WITH ranked AS (\n  SELECT id, dept_id, salary,\n         DENSE_RANK() OVER (\n           PARTITION BY dept_id ORDER BY salary DESC\n         ) AS salary_rank\n  FROM employees\n  WHERE dept_id IS NOT NULL AND salary IS NOT NULL\n)\nSELECT id, dept_id, salary\nFROM ranked\nWHERE salary_rank <= 3;",
+          "whyItMatters": "Both queries return the top three distinct known salaries per assigned department and include ties. The correlated count can recompute higher salaries for each row. `DENSE_RANK()` ranks each department in salary order.",
+          "itemId": "database-ranking-within-groups"
+        },
+        {
+          "id": "idiom-sql-sargable-range",
+          "title": "Function-Wrapped Timestamp vs. Sargable Range Predicate",
+          "category": "SQL Indexing",
+          "metric": "Function filter -> Indexable half-open range",
+          "beforeCode": "-- PostgreSQL must evaluate the year expression rather than compare raw keys:\nSELECT customer_id, SUM(total_cents)\nFROM orders\nWHERE EXTRACT(YEAR FROM created_at) = 2026\nGROUP BY customer_id;",
+          "afterCode": "-- Half-open bounds can use an ordinary index on created_at:\nSELECT customer_id, SUM(total_cents)\nFROM orders\nWHERE created_at >= '2026-01-01'\n  AND created_at <  '2027-01-01'\nGROUP BY customer_id;",
+          "whyItMatters": "An ordinary B-tree on `created_at` orders raw timestamp values. Half-open bounds include every instant in 2026 while keeping the column indexable. For `TIMESTAMPTZ`, both examples use the session time zone to define the calendar year.",
+          "itemId": "database-where-vs-having"
+        },
+        {
+          "id": "idiom-skewed-tree-explicit-stack",
+          "title": "Unbounded Recursion on Skewed Tree vs. Explicit Iterative Stack",
+          "category": "Trees & Call Stack",
+          "metric": "Stack overflow at depth 10⁵ -> Heap-safe O(H) slice",
+          "beforeCode": "func sumTree(n *TreeNode) int {\n\tif n == nil { return 0 }\n\t// Degenerate 100k-deep chain exhausts thread stack:\n\treturn n.Val + sumTree(n.Left) + sumTree(n.Right)\n}",
+          "afterCode": "func sumTree(root *TreeNode) int {\n\tif root == nil { return 0 }\n\tst, total := []*TreeNode{root}, 0\n\tfor len(st) > 0 {\n\t\tn := st[len(st)-1]; st = st[:len(st)-1]\n\t\ttotal += n.Val\n\t\tif n.Right != nil { st = append(st, n.Right) }\n\t\tif n.Left != nil  { st = append(st, n.Left) }\n\t}\n\treturn total\n}",
+          "whyItMatters": "Untrusted inputs (deeply nested JSON/DOM or sorted insertions into an unbalanced tree) have height `H = N`. An explicit `[]*TreeNode` stack lives on the heap and pushes right-before-left for exact preorder.",
+          "itemId": "trees-four-traversals"
+        },
+        {
+          "id": "idiom-scan-min-to-heap",
+          "title": "Repeated Linear Min-Scan / Full Sort vs. Bounded Binary Min-Heap",
+          "category": "Heaps & Priority",
+          "metric": "O(N log N) + O(N) RAM -> O(N log K) + O(K) RAM",
+          "beforeCode": "// Materializes and sorts all N items just to keep top K:\nsort.Ints(stream)\nreturn stream[len(stream)-k:]",
+          "afterCode": "// Min-heap of size K keeps smallest winner at (*h)[0] as gatekeeper:\nh := &IntMinHeap{}\nfor _, x := range stream {\n\tif h.Len() < k {\n\t\theap.Push(h, x)\n\t} else if x > (*h)[0] {\n\t\t(*h)[0] = x\n\t\theap.Fix(h, 0)\n\t}\n}",
+          "whyItMatters": "When `N = 50,000,000` and `K = 100`, sorting buffers 400 MB and performs ~1.3B comparisons; a size-100 min-heap fits in a single L1 cache page and filters most items with one `x <= (*h)[0]` check.",
+          "itemId": "heaps-priority-queue-top-k"
+        },
+        {
+          "id": "idiom-immutable-composite-key",
+          "title": "Mutable / Stringified Map Keys vs. Immutable Value-Struct / Array Key",
+          "category": "Hash Maps",
+          "metric": "Zero key-mutation corruption + 0 fmt.Sprintf allocs",
+          "beforeCode": "// Either allocates a string key on every lookup:\nkey := fmt.Sprintf(\"%d:%d\", row, col)\n// Or wraps a mutable pointer/slice whose hash semantics drift if mutated:\ngrid[*coordPtr] = val",
+          "afterCode": "type CellKey struct {\n\tRow, Col int32\n}\nvisited := make(map[CellKey]bool, expectedCells)\nvisited[CellKey{Row: r, Col: c}] = true // copied by value, immutable key",
+          "whyItMatters": "Mutating an object's fields after inserting it into a hash table strands the entry in the wrong bucket forever. Value-typed Go structs and fixed `[26]int` arrays are copied by value and hashed directly without heap strings.",
+          "itemId": "hash-maps-frequency-table"
+        }
+      ]
+    }
+  ],
+  "memoryInspectors": [
+    {
+      "id": "ds-pointer-heap-inspector",
+      "title": "Stack, Pointer & Backing-Array State Tracer",
+      "summary": "Step frame-by-frame through pointer rewiring, O(1) HashMap + Doubly-Linked-List LRU promotion, implicit array min-heap sift-up, and shared-prefix Trie insertion.",
+      "scenarios": [
+        {
+          "id": "mem-sll-reversal",
+          "title": "(a) Singly-Linked List In-Place Reversal (prev / curr / next)",
+          "code": "var prev *ListNode\ncurr := head // 10 -> 20 -> 30 -> nil\nfor curr != nil {\n\tnext := curr.Next\n\tcurr.Next = prev\n\tprev = curr\n\tcurr = next\n}\nreturn prev",
+          "steps": [
+            {
+              "label": "Initial chain before loop",
+              "explanation": "`head` and `curr` point to node n1 (10), `prev` is nil, and forward Next links form 10 -> 20 -> 30 -> nil.",
+              "stack": [
+                { "name": "prev", "value": "nil" },
+                { "name": "curr", "value": "0x100", "targetId": "n1" },
+                { "name": "next", "value": "unset" }
+              ],
+              "heap": [
+                {
+                  "id": "n1",
+                  "kind": "ListNode @0x100",
+                  "fields": [
+                    { "label": "Val", "value": "10" },
+                    { "label": "Next", "value": "-> n2 (0x140)" }
+                  ]
+                },
+                {
+                  "id": "n2",
+                  "kind": "ListNode @0x140",
+                  "fields": [
+                    { "label": "Val", "value": "20" },
+                    { "label": "Next", "value": "-> n3 (0x180)" }
+                  ]
+                },
+                {
+                  "id": "n3",
+                  "kind": "ListNode @0x180",
+                  "fields": [
+                    { "label": "Val", "value": "30" },
+                    { "label": "Next", "value": "nil" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Iteration 1: Save n2, reverse n1.Next -> nil",
+              "explanation": "`next := curr.Next` rescues n2 (0x140) before `curr.Next = prev` turns n1 into the new tail pointing to nil. Then `prev` becomes n1 and `curr` steps to n2.",
+              "stack": [
+                { "name": "prev", "value": "0x100", "targetId": "n1" },
+                { "name": "curr", "value": "0x140", "targetId": "n2" },
+                { "name": "next", "value": "0x140", "targetId": "n2" }
+              ],
+              "heap": [
+                {
+                  "id": "n1",
+                  "kind": "ListNode @0x100",
+                  "header": "reversed prefix",
+                  "fields": [
+                    { "label": "Val", "value": "10" },
+                    { "label": "Next", "value": "nil", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "n2",
+                  "kind": "ListNode @0x140",
+                  "header": "unvisited suffix",
+                  "fields": [
+                    { "label": "Val", "value": "20" },
+                    { "label": "Next", "value": "-> n3 (0x180)" }
+                  ]
+                },
+                {
+                  "id": "n3",
+                  "kind": "ListNode @0x180",
+                  "fields": [
+                    { "label": "Val", "value": "30" },
+                    { "label": "Next", "value": "nil" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Iteration 2: Save n3, reverse n2.Next -> n1",
+              "explanation": "`next` anchors n3 (0x180), `n2.Next` flips backward to `prev` (n1), and `prev` advances to n2 (20 -> 10 -> nil) while `curr` moves to n3.",
+              "stack": [
+                { "name": "prev", "value": "0x140", "targetId": "n2" },
+                { "name": "curr", "value": "0x180", "targetId": "n3" },
+                { "name": "next", "value": "0x180", "targetId": "n3" }
+              ],
+              "heap": [
+                {
+                  "id": "n1",
+                  "kind": "ListNode @0x100",
+                  "fields": [
+                    { "label": "Val", "value": "10" },
+                    { "label": "Next", "value": "nil" }
+                  ]
+                },
+                {
+                  "id": "n2",
+                  "kind": "ListNode @0x140",
+                  "header": "reversed head",
+                  "fields": [
+                    { "label": "Val", "value": "20" },
+                    { "label": "Next", "value": "-> n1 (0x100)", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "n3",
+                  "kind": "ListNode @0x180",
+                  "header": "unvisited suffix",
+                  "fields": [
+                    { "label": "Val", "value": "30" },
+                    { "label": "Next", "value": "nil" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Iteration 3 & termination: n3.Next -> n2, curr == nil",
+              "explanation": "`next` becomes nil, `n3.Next` points to n2, `prev` becomes n3, and `curr` becomes nil — terminating the loop with `prev` heading 30 -> 20 -> 10 -> nil in O(1) extra space.",
+              "stack": [
+                { "name": "prev", "value": "0x180 (returned)", "targetId": "n3" },
+                { "name": "curr", "value": "nil" },
+                { "name": "next", "value": "nil" }
+              ],
+              "heap": [
+                {
+                  "id": "n3",
+                  "kind": "ListNode @0x180",
+                  "header": "new head",
+                  "fields": [
+                    { "label": "Val", "value": "30" },
+                    { "label": "Next", "value": "-> n2 (0x140)", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "n2",
+                  "kind": "ListNode @0x140",
+                  "fields": [
+                    { "label": "Val", "value": "20" },
+                    { "label": "Next", "value": "-> n1 (0x100)" }
+                  ]
+                },
+                {
+                  "id": "n1",
+                  "kind": "ListNode @0x100",
+                  "header": "new tail",
+                  "fields": [
+                    { "label": "Val", "value": "10" },
+                    { "label": "Next", "value": "nil" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mem-lru-dll-hashmap",
+          "title": "(b) LRU Cache Doubly-Linked List + HashMap O(1) Promotion",
+          "code": "func (c *LRU) Get(key string) (int, bool) {\n\te, ok := c.index[key]\n\tif !ok { return 0, false }\n\t// 1. Unlink e from current position\n\te.Prev.Next = e.Next\n\te.Next.Prev = e.Prev\n\t// 2. Splice e right after dummy head (MRU)\n\te.Next = c.head.Next\n\te.Prev = c.head\n\tc.head.Next.Prev = e\n\tc.head.Next = e\n\treturn e.Val, true\n}",
+          "steps": [
+            {
+              "label": "Cache state before `Get(\"b\")` (cap=2: MRU=\"a\", LRU=\"b\")",
+              "explanation": "Dummy sentinels `head` and `tail` bracket active nodes `head <-> eA(\"a\":1) <-> eB(\"b\":2) <-> tail`. The HashMap stores direct `*Entry` pointers for O(1) node lookup.",
+              "stack": [
+                { "name": "key", "value": "\"b\"" },
+                { "name": "c.index", "value": "map[string]*Entry", "targetId": "idx" }
+              ],
+              "heap": [
+                {
+                  "id": "idx",
+                  "kind": "HashMap",
+                  "header": "len=2",
+                  "fields": [
+                    { "label": "\"a\"", "value": "-> eA (0x210)" },
+                    { "label": "\"b\"", "value": "-> eB (0x250)" }
+                  ]
+                },
+                {
+                  "id": "eA",
+                  "kind": "DLL Entry @0x210",
+                  "header": "MRU",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"a\": 1" },
+                    { "label": "Prev / Next", "value": "head <-> eB" }
+                  ]
+                },
+                {
+                  "id": "eB",
+                  "kind": "DLL Entry @0x250",
+                  "header": "LRU victim candidate",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"b\": 2" },
+                    { "label": "Prev / Next", "value": "eA <-> tail" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Step 1: O(1) HashMap hit + O(1) neighbor bypass unlink",
+              "explanation": "`c.index[\"b\"]` jumps straight to `eB` without scanning. Because `eB.Prev` (eA) and `eB.Next` (sentinel tail) are non-nil, `eB.Prev.Next = eB.Next` and `eB.Next.Prev = eB.Prev` detach `eB` with zero nil branches.",
+              "stack": [
+                { "name": "e", "value": "0x250", "targetId": "eB" },
+                { "name": "c.head.Next", "value": "0x210", "targetId": "eA" }
+              ],
+              "heap": [
+                {
+                  "id": "eA",
+                  "kind": "DLL Entry @0x210",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"a\": 1" },
+                    { "label": "Prev / Next", "value": "head <-> tail", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "eB",
+                  "kind": "DLL Entry @0x250",
+                  "header": "detached",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"b\": 2" },
+                    { "label": "Prev / Next", "value": "unlinked (ready to splice)", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Step 2: Splice `eB` after `head` as new MRU",
+              "explanation": "`eB` wires between `head` and `eA` (`head <-> eB <-> eA <-> tail`). Now `\"b\"` is MRU and `\"a\"` becomes the LRU node sitting at `tail.Prev`.",
+              "stack": [
+                { "name": "e", "value": "0x250 (MRU)", "targetId": "eB" },
+                { "name": "tail.Prev", "value": "0x210 (LRU)", "targetId": "eA" }
+              ],
+              "heap": [
+                {
+                  "id": "eB",
+                  "kind": "DLL Entry @0x250",
+                  "header": "promoted MRU",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"b\": 2" },
+                    { "label": "Prev / Next", "value": "head <-> eA", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "eA",
+                  "kind": "DLL Entry @0x210",
+                  "header": "new LRU",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"a\": 1" },
+                    { "label": "Prev / Next", "value": "eB <-> tail", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "idx",
+                  "kind": "HashMap",
+                  "header": "len=2 (unchanged)",
+                  "fields": [
+                    { "label": "\"a\"", "value": "-> eA (0x210)" },
+                    { "label": "\"b\"", "value": "-> eB (0x250)" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Step 3: Subsequent `Put(\"c\", 3)` evicts `tail.Prev` (`\"a\"`) in O(1)",
+              "explanation": "Because `eA` carries its own `Key: \"a\"`, evicting `victim := tail.Prev` unlinks `eA` and executes `delete(c.index, victim.Key)` in O(1), inserting `eC(\"c\":3)` at MRU.",
+              "stack": [
+                { "name": "victim", "value": "eA (\"a\" evicted)" },
+                { "name": "inserted", "value": "0x290", "targetId": "eC" }
+              ],
+              "heap": [
+                {
+                  "id": "idx",
+                  "kind": "HashMap",
+                  "header": "len=2",
+                  "fields": [
+                    { "label": "\"b\"", "value": "-> eB (0x250)" },
+                    { "label": "\"c\"", "value": "-> eC (0x290)", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "eC",
+                  "kind": "DLL Entry @0x290",
+                  "header": "MRU",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"c\": 3", "highlight": true },
+                    { "label": "Prev / Next", "value": "head <-> eB" }
+                  ]
+                },
+                {
+                  "id": "eB",
+                  "kind": "DLL Entry @0x250",
+                  "header": "LRU",
+                  "fields": [
+                    { "label": "Key/Val", "value": "\"b\": 2" },
+                    { "label": "Prev / Next", "value": "eC <-> tail" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mem-heap-sift-up",
+          "title": "(c) Implicit Array Binary Min-Heap Sift-Up (`i` vs `(i-1)/2`)",
+          "code": "func pushMinHeap(h []int, x int) []int {\n\th = append(h, x)\n\ti := len(h) - 1\n\tfor i > 0 {\n\t\tp := (i - 1) / 2\n\t\tif h[p] <= h[i] { break }\n\t\th[p], h[i] = h[i], h[p]\n\t\ti = p\n\t}\n\treturn h\n}",
+          "steps": [
+            {
+              "label": "Append `4` at leaf slot `i = 5`",
+              "explanation": "Existing min-heap `[5, 9, 8, 14, 12]` appends `4` at `i = 5` (right child of `p = (5-1)/2 = 2`, whose value is `8`). Completeness holds; heap order at `i = 5` is locally violated (`8 > 4`).",
+              "stack": [
+                { "name": "i", "value": "5" },
+                { "name": "p = (i-1)/2", "value": "2" },
+                { "name": "h header", "value": "len=6, cap=8", "targetId": "heapArr" }
+              ],
+              "heap": [
+                {
+                  "id": "heapArr",
+                  "kind": "[]int Backing Array",
+                  "header": "complete binary tree",
+                  "fields": [
+                    { "label": "[0] root", "value": "5 (L=1, R=2)" },
+                    { "label": "[1] L", "value": "9 (L=3, R=4)" },
+                    { "label": "[2] R (parent p)", "value": "8 (L=5)" },
+                    { "label": "[3..4] leaves", "value": "14, 12" },
+                    { "label": "[5] new leaf i", "value": "4 (violates h[2]=8 > 4)", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Swap 1: `h[5]=4` <-> `h[2]=8`, climb to `i = 2`",
+              "explanation": "Since `h[2]=8 > h[5]=4`, swap slots 2 and 5. Now `i = 2` compares against its parent `p = (2-1)/2 = 0` (`h[0]=5`). Because `5 > 4`, one more sift-up swap is needed.",
+              "stack": [
+                { "name": "i", "value": "2" },
+                { "name": "p = (i-1)/2", "value": "0" },
+                { "name": "compare", "value": "h[0]=5 > h[2]=4 (swap)" }
+              ],
+              "heap": [
+                {
+                  "id": "heapArr",
+                  "kind": "[]int Backing Array",
+                  "header": "sift-up level 1",
+                  "fields": [
+                    { "label": "[0] root (parent p)", "value": "5" },
+                    { "label": "[1] L", "value": "9" },
+                    { "label": "[2] R (curr i)", "value": "4", "highlight": true },
+                    { "label": "[3..4] leaves", "value": "14, 12" },
+                    { "label": "[5] leaf", "value": "8", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Swap 2 & termination: `h[2]=4` <-> `h[0]=5`, `i = 0`",
+              "explanation": "Swapping slots 0 and 2 places `4` at root `h[0]` and pushes `5` down to `h[2]` (still `<= h[5]=8`). With `i == 0`, the loop terminates in `log₂(6) = 2` array swaps and zero pointer allocations.",
+              "stack": [
+                { "name": "i", "value": "0 (root reached)" },
+                { "name": "min peek h[0]", "value": "4" }
+              ],
+              "heap": [
+                {
+                  "id": "heapArr",
+                  "kind": "[]int Backing Array",
+                  "header": "min-heap invariant restored",
+                  "fields": [
+                    { "label": "[0] root", "value": "4 (min)", "highlight": true },
+                    { "label": "[1] L", "value": "9 (<= 14, 12)" },
+                    { "label": "[2] R", "value": "5 (<= 8)", "highlight": true },
+                    { "label": "[3..4] leaves", "value": "14, 12" },
+                    { "label": "[5] leaf", "value": "8" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mem-trie-shared-prefix",
+          "title": "(d) Prefix Trie Shared-Node Insertion (\"cat\", \"car\", \"cart\")",
+          "code": "func (t *TrieNode) Insert(word string) {\n\tcurr := t\n\tcurr.passCount++\n\tfor i := 0; i < len(word); i++ {\n\t\tc := word[i] - 'a'\n\t\tif curr.next[c] == nil { curr.next[c] = &TrieNode{} }\n\t\tcurr = curr.next[c]\n\t\tcurr.passCount++\n\t}\n\tcurr.isEnd = true\n}",
+          "steps": [
+            {
+              "label": "Insert `\"cat\"`: allocate spine `n0 -c-> n1 -a-> n2 -t-> n3`",
+              "explanation": "First word allocates three child nodes along `'c'`, `'a'`, `'t'`, sets `passCount = 1` along the path, and marks `n3.isEnd = true`.",
+              "stack": [
+                { "name": "word", "value": "\"cat\"" },
+                { "name": "curr", "value": "n3 ('t')", "targetId": "n3" }
+              ],
+              "heap": [
+                {
+                  "id": "n0_n2",
+                  "kind": "Trie Prefix Path",
+                  "header": "n0 -> 'c'(n1) -> 'a'(n2)",
+                  "fields": [
+                    { "label": "n1 ('c')", "value": "pass=1, isEnd=false, next={'a': n2}" },
+                    { "label": "n2 ('a')", "value": "pass=1, isEnd=false, next={'t': n3}", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "n3",
+                  "kind": "TrieNode ('t')",
+                  "header": "word=\"cat\"",
+                  "fields": [
+                    { "label": "passCount", "value": "1" },
+                    { "label": "isEnd", "value": "true", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Insert `\"car\"`: reuse `'c' -> 'a'` (`passCount=2`), branch `'r' -> n4`",
+              "explanation": "`\"car\"` shares existing nodes `n1` and `n2` without allocating duplicates, increments their `passCount` to 2, and attaches only one new leaf `n4` on edge `'r'`.",
+              "stack": [
+                { "name": "word", "value": "\"car\"" },
+                { "name": "curr", "value": "n4 ('r')", "targetId": "n4" }
+              ],
+              "heap": [
+                {
+                  "id": "n0_n2",
+                  "kind": "Trie Shared Prefix",
+                  "header": "prefix \"ca\" shared by 2 words",
+                  "fields": [
+                    { "label": "n1 ('c')", "value": "pass=2, isEnd=false, next={'a': n2}", "highlight": true },
+                    { "label": "n2 ('a')", "value": "pass=2, isEnd=false, next={'t': n3, 'r': n4}", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "n3",
+                  "kind": "TrieNode ('t')",
+                  "fields": [
+                    { "label": "state", "value": "pass=1, isEnd=true (\"cat\")" }
+                  ]
+                },
+                {
+                  "id": "n4",
+                  "kind": "TrieNode ('r')",
+                  "header": "word=\"car\"",
+                  "fields": [
+                    { "label": "passCount", "value": "1" },
+                    { "label": "isEnd", "value": "true", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Insert `\"cart\"`: extend `n4` (`-t-> n5`) while keeping `n4.isEnd = true`",
+              "explanation": "`\"cart\"` walks through `n1('c')`, `n2('a')`, and `n4('r')` — bumping `n1/n2.passCount` to 3 and `n4.passCount` to 2 — then adds `n5('t')`. Because `n4.isEnd` stays `true`, both `Search(\"car\")` and `Search(\"cart\")` return `true`, while `Search(\"ca\")` returns `false`.",
+              "stack": [
+                { "name": "word", "value": "\"cart\"" },
+                { "name": "curr", "value": "n5 ('t')", "targetId": "n5" }
+              ],
+              "heap": [
+                {
+                  "id": "n0_n2",
+                  "kind": "Trie Shared Prefix",
+                  "header": "prefixCount(\"ca\") == 3 in O(2) steps",
+                  "fields": [
+                    { "label": "n1 ('c') / n2 ('a')", "value": "pass=3, isEnd=false", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "n4",
+                  "kind": "TrieNode ('r')",
+                  "header": "internal word + prefix",
+                  "fields": [
+                    { "label": "passCount", "value": "2 (\"car\", \"cart\")", "highlight": true },
+                    { "label": "isEnd", "value": "true (preserves \"car\")" },
+                    { "label": "next['t']", "value": "-> n5" }
+                  ]
+                },
+                {
+                  "id": "n5",
+                  "kind": "TrieNode ('t')",
+                  "header": "word=\"cart\"",
+                  "fields": [
+                    { "label": "passCount", "value": "1" },
+                    { "label": "isEnd", "value": "true", "highlight": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refactorClinics": [
+    {
+      "id": "ds-sql-refactor-clinic",
+      "title": "Data Structure & SQL Invariant Bug Clinic",
+      "summary": "Diagnose 8 subtle production and interview bugs spanning sentinel boundaries, tree range bounds, SQL three-valued NULL logic, join grain, heap sifting, sliding windows, BFS deduplication, and Trie terminal flags.",
+      "drills": [
+        {
+          "id": "drill-dummy-head-deletion",
+          "title": "Linked-List Deletion Fails When Target Is at `head`",
+          "category": "Linked Lists",
+          "symptom": "`removeElements([7, 7, 3, 7], 7)` returns `[7, 3]` instead of `[3]`, leaving leading target nodes attached at the head.",
+          "buggyCode": "func removeElements(head *ListNode, target int) *ListNode {\n\tcurr := head\n\tfor curr != nil && curr.Next != nil {\n\t\tif curr.Next.Val == target {\n\t\t\tcurr.Next = curr.Next.Next\n\t\t} else {\n\t\t\tcurr = curr.Next\n\t\t}\n\t}\n\treturn head\n}",
+          "prompt": "Why does the head node escape deletion, and what is the cleanest O(1)-space fix?",
+          "choices": [
+            {
+              "label": "Prepend a `dummy := &ListNode{Next: head}` sentinel so every real node — including `head` — has a predecessor `curr`.",
+              "correct": true,
+              "fixedCode": "func removeElements(head *ListNode, target int) *ListNode {\n\tdummy := &ListNode{Next: head}\n\tcurr := dummy\n\tfor curr.Next != nil {\n\t\tif curr.Next.Val == target {\n\t\t\tcurr.Next = curr.Next.Next\n\t\t} else {\n\t\t\tcurr = curr.Next\n\t\t}\n\t}\n\treturn dummy.Next\n}",
+              "feedback": "Spot on! A dummy sentinel gives the original head a predecessor (`dummy`), unifying head deletion, consecutive head deletions (`[7, 7]`), and interior deletion into one loop returning `dummy.Next`."
+            },
+            {
+              "label": "Unconditionally advance `curr = curr.Next` even after `curr.Next = curr.Next.Next`.",
+              "feedback": "Advancing `curr` right after bypassing `curr.Next` would skip inspecting the newly promoted `curr.Next` and still never inspects `head` itself."
+            },
+            {
+              "label": "Check `if head.Val == target { head = head.Next }` once before the loop.",
+              "feedback": "An `if` only strips a single matching head node — on `[7, 7, 3]`, the second `7` becomes the new head and still survives."
+            }
+          ]
+        },
+        {
+          "id": "drill-bst-local-parent-trap",
+          "title": "BST Validator Checks Only Immediate Children Instead of Ancestor Range",
+          "category": "Trees & BSTs",
+          "symptom": "Tree `[10, 5, 15, nil, nil, 6, 20]` (where `6` is left child of `15` in the right subtree of `10`) is falsely accepted as a valid BST even though `6 < 10`.",
+          "buggyCode": "func isValidBST(n *TreeNode) bool {\n\tif n == nil { return true }\n\tif n.Left != nil && n.Left.Val >= n.Val { return false }\n\tif n.Right != nil && n.Right.Val <= n.Val { return false }\n\treturn isValidBST(n.Left) && isValidBST(n.Right)\n}",
+          "prompt": "Which invariant repair enforces the global BST property across every ancestor?",
+          "choices": [
+            {
+              "label": "Thread strict `(low, high)` pointer/int64 bounds down recursion: going left tightens `high = &n.Val`, going right tightens `low = &n.Val`.",
+              "correct": true,
+              "fixedCode": "func isValidBST(root *TreeNode) bool {\n\tvar walk func(n *TreeNode, low, high *int) bool\n\twalk = func(n *TreeNode, low, high *int) bool {\n\t\tif n == nil { return true }\n\t\tif (low != nil && n.Val <= *low) || (high != nil && n.Val >= *high) {\n\t\t\treturn false\n\t\t}\n\t\treturn walk(n.Left, low, &n.Val) && walk(n.Right, &n.Val, high)\n\t}\n\treturn walk(root, nil, nil)\n}",
+              "feedback": "Exactly right. Every node in `10`'s right subtree inherits `low = 10`, immediately rejecting `6 <= 10`, and pointer bounds avoid `math.MinInt` / `math.MaxInt` sentinel collisions."
+            },
+            {
+              "label": "Change `>=` and `<=` to strict `>` and `<` so duplicate keys pass.",
+              "feedback": "Loosening local comparisons makes validation even weaker and still misses `6` inside the right subtree of `10`."
+            },
+            {
+              "label": "Compare `n.Val` against `n.Left.Right` and `n.Right.Left` grandchildren.",
+              "feedback": "A violation can occur 50 levels deeper, not just at grandchildren; only ancestor bounds `(low, high)` or strictly increasing inorder state covers arbitrary depth."
+            }
+          ]
+        },
+        {
+          "id": "drill-sql-not-in-null",
+          "title": "SQL `NOT IN` Returns 0 Rows When Subquery Emits a Single `NULL`",
+          "category": "SQL Anti-Joins",
+          "symptom": "Querying employees who manage nobody returns an empty result set because the CEO row has `manager_id IS NULL`.",
+          "buggyCode": "SELECT e.id, e.name\nFROM employees e\nWHERE e.id NOT IN (\n  SELECT manager_id FROM employees\n);",
+          "prompt": "Why does one `NULL` wipe out the entire result, and how should the anti-join be written?",
+          "choices": [
+            {
+              "label": "In SQL three-valued logic, `e.id <> NULL` evaluates to `UNKNOWN`, so `x NOT IN (1, 2, NULL)` is never `TRUE`; rewrite with `NOT EXISTS` (or `LEFT JOIN ... IS NULL`).",
+              "correct": true,
+              "fixedCode": "SELECT e.id, e.name\nFROM employees e\nWHERE NOT EXISTS (\n  SELECT 1\n  FROM employees sub\n  WHERE sub.manager_id = e.id\n);",
+              "feedback": "Correct! `x NOT IN (a, NULL)` expands to `x <> a AND x <> NULL`, which simplifies to `FALSE` or `UNKNOWN` for every non-matching `x`. `NOT EXISTS` checks row existence under two-valued emptiness and uses an index on `employees(manager_id)`."
+            },
+            {
+              "label": "Add `DISTINCT` inside `SELECT DISTINCT manager_id` so `NULL` appears only once.",
+              "feedback": "Even a single `NULL` in `NOT IN (...)` forces `e.id <> NULL` -> `UNKNOWN`, still returning zero rows."
+            },
+            {
+              "label": "Replace `WHERE` with `HAVING e.id NOT IN (...)` after `GROUP BY e.id`.",
+              "feedback": "`HAVING` uses the exact same three-valued `UNKNOWN` truth table as `WHERE` and still drops every row."
+            }
+          ]
+        },
+        {
+          "id": "drill-sql-left-join-count-star",
+          "title": "`LEFT JOIN` + `COUNT(*)` Reports 1 Order for Customers With 0 Orders",
+          "category": "SQL Aggregation",
+          "symptom": "Customers who have never placed an order appear in the report with `order_count = 1` instead of `0`.",
+          "buggyCode": "SELECT c.id, c.name, COUNT(*) AS order_count\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name;",
+          "prompt": "How do you preserve zero-order customers while counting `0` accurately?",
+          "choices": [
+            {
+              "label": "Count a non-nullable right-table column (`COUNT(o.id)`) instead of `COUNT(*)`, since `COUNT(expr)` ignores `NULL`-padded unmatched rows.",
+              "correct": true,
+              "fixedCode": "SELECT c.id, c.name, COUNT(o.id) AS order_count\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name;",
+              "feedback": "Exactly! `LEFT JOIN` emits one row `(c.id, c.name, o.id = NULL)` for an unmatched customer. `COUNT(*)` counts rows (giving 1), whereas `COUNT(o.id)` counts non-NULL `o.id` values (giving 0)."
+            },
+            {
+              "label": "Add `WHERE o.id IS NOT NULL` before `GROUP BY`.",
+              "feedback": "Filtering `WHERE o.id IS NOT NULL` turns the `LEFT JOIN` into an `INNER JOIN`, completely dropping customers with 0 orders instead of reporting 0."
+            },
+            {
+              "label": "Switch from `LEFT JOIN` to `INNER JOIN` and use `COALESCE(COUNT(*), 0)`.",
+              "feedback": "`INNER JOIN` eliminates unmatched customers before `GROUP BY` ever runs, so `COALESCE` never sees them."
+            }
+          ]
+        },
+        {
+          "id": "drill-heap-sift-down-smaller-child",
+          "title": "Binary Min-Heap Sift-Down Compares Only Against Left Child",
+          "category": "Heaps",
+          "symptom": "Popping the minimum from `[2, 9, 4, 12]` promotes left child `9` above right child `4`, leaving `[9, 12, 4]` with `9 > 4` at the root!",
+          "buggyCode": "func siftDown(h []int, i int) {\n\tfor 2*i+1 < len(h) {\n\t\tleft := 2*i + 1\n\t\tif h[i] <= h[left] { break }\n\t\th[i], h[left] = h[left], h[i]\n\t\ti = left\n\t}\n}",
+          "prompt": "What must `siftDown` inspect before swapping parent `i` downward?",
+          "choices": [
+            {
+              "label": "Select `smallest` between `left = 2*i+1` and `right = 2*i+2` (when `right < len(h) && h[right] < h[left]`), then swap `i` with `smallest` if `h[smallest] < h[i]`.",
+              "correct": true,
+              "fixedCode": "func siftDown(h []int, i int) {\n\tfor {\n\t\tsmallest := i\n\t\tleft, right := 2*i+1, 2*i+2\n\t\tif left < len(h) && h[left] < h[smallest] { smallest = left }\n\t\tif right < len(h) && h[right] < h[smallest] { smallest = right }\n\t\tif smallest == i { break }\n\t\th[i], h[smallest] = h[smallest], h[i]\n\t\ti = smallest\n\t}\n}",
+              "feedback": "Spot on! Because sibling order is unconstrained in a binary heap (`h[left]` can be larger or smaller than `h[right]`), only the smaller child can legally become parent of the other child."
+            },
+            {
+              "label": "Always swap `h[left]` and `h[right]` first so `h[left] <= h[right]`.",
+              "feedback": "Swapping `h[left]` and `h[right]` arbitrarily can violate the heap property between the moved node and its own grandchildren!"
+            },
+            {
+              "label": "Run `siftUp(h, len(h)-1)` after popping instead of `siftDown(h, 0)`.",
+              "feedback": "`siftUp` only repairs a single leaf-to-root path and ignores violations at the root `h[0]`."
+            }
+          ]
+        },
+        {
+          "id": "drill-sliding-window-if-vs-for",
+          "title": "Sliding Window Shrinks Left With `if` Instead of `for`",
+          "category": "Sliding Windows",
+          "symptom": "With `nums = [1, 1, 1, 10]` and `limit = 10`, the code reports length 3 at the last index. That window has sum 12. The longest valid window ending there is `[10]`, with length 1.",
+          "buggyCode": "left, sum := 0, 0\nlengths := make([]int, len(nums))\nfor right, x := range nums {\n\tsum += x\n\tif sum > limit {\n\t\tsum -= nums[left]\n\t\tleft++\n\t}\n\tlengths[right] = right - left + 1\n}",
+          "prompt": "For nonnegative values and `limit >= 0`, how do you keep the longest valid window ending at each index?",
+          "choices": [
+            {
+              "label": "Replace `if sum > limit` with `for sum > limit` so the window is valid before recording its length.",
+              "correct": true,
+              "fixedCode": "left, sum := 0, 0\nlengths := make([]int, len(nums))\nfor right, x := range nums {\n\tsum += x\n\tfor sum > limit {\n\t\tsum -= nums[left]\n\t\tleft++\n\t}\n\tlengths[right] = right - left + 1\n}",
+              "feedback": "Adding 10 requires removing all three preceding 1s. The lengths are `[1, 2, 3, 1]`. Each element enters and leaves once, so the algorithm takes O(N) time."
+            },
+            {
+              "label": "Reset `left = right` and `sum = x` whenever `sum > limit`.",
+              "feedback": "Resetting `left = right` discards valid shorter suffixes ending at `right` (for example on `[2, 4, 4], limit = 8`, suffix `[4, 4]` has length 2)."
+            },
+            {
+              "label": "Recompute `sum` from `nums[left : right+1]` inside an inner loop.",
+              "feedback": "Resumming still fails if `left` only steps once, and turns an O(N) sliding window back into O(N²)."
+            }
+          ]
+        },
+        {
+          "id": "drill-bfs-visited-on-dequeue",
+          "title": "Grid BFS Marks `visited` on Dequeue Instead of Enqueue",
+          "category": "Queues & BFS",
+          "symptom": "On an open 200 × 200 four-neighbor grid, the queue receives 79,601 entries for 40,000 cells. Cells can be queued again before their first dequeue.",
+          "buggyCode": "q := [][2]int{{0, 0}}\nfor len(q) > 0 {\n\tcell := q[0]; q = q[1:]\n\tif visited[cell[0]][cell[1]] { continue }\n\tvisited[cell[0]][cell[1]] = true\n\tfor _, nb := range neighbors(cell) {\n\t\tif !visited[nb[0]][nb[1]] {\n\t\t\tq = append(q, nb)\n\t\t}\n\t}\n}",
+          "prompt": "When must `visited` be set so each cell enters the FIFO queue at most once?",
+          "choices": [
+            {
+              "label": "Mark `visited[0][0] = true` initially and set `visited[nr][nc] = true` at the exact moment `nb` is enqueued.",
+              "correct": true,
+              "fixedCode": "q := [][2]int{{0, 0}}\nvisited[0][0] = true\nfor len(q) > 0 {\n\tcell := q[0]; q = q[1:]\n\tfor _, nb := range neighbors(cell) {\n\t\tif !visited[nb[0]][nb[1]] {\n\t\t\tvisited[nb[0]][nb[1]] = true\n\t\t\tq = append(q, nb)\n\t\t}\n\t}\n}",
+              "feedback": "Two frontier cells can both enqueue the same neighbor before it is visited. The dequeue guard expands each cell at most once, so the traversal remains O(V + E). Marking visited on enqueue gives each cell exactly one queue entry."
+            },
+            {
+              "label": "Switch the FIFO queue to a LIFO stack so neighbors pop immediately.",
+              "feedback": "Switching to a stack destroys breadth-first ring order and no longer finds shortest unweighted paths!"
+            },
+            {
+              "label": "Scan `q` linearly before `append(q, nb)` to deduplicate.",
+              "feedback": "Scanning `q` on every neighbor check adds O(V) work per edge, degrading BFS to O(V · E)."
+            }
+          ]
+        },
+        {
+          "id": "drill-trie-prefix-vs-word",
+          "title": "Trie `Search` Returns `true` on Uncommitted Prefixes",
+          "category": "Tries",
+          "symptom": "After inserting only `\"cart\"`, `trie.Search(\"car\")` erroneously returns `true`.",
+          "buggyCode": "func (t *TrieNode) Search(word string) bool {\n\tcurr := t\n\tfor i := 0; i < len(word); i++ {\n\t\tc := word[i] - 'a'\n\t\tif curr.next[c] == nil { return false }\n\t\tcurr = curr.next[c]\n\t}\n\treturn true\n}",
+          "prompt": "What separates `Search(word)` from `StartsWith(prefix)` in a Trie?",
+          "choices": [
+            {
+              "label": "Have `Insert` set `curr.isEnd = true` on the terminal node, and have `Search` return `curr.isEnd` while `StartsWith` returns `true`.",
+              "correct": true,
+              "fixedCode": "func (t *TrieNode) Search(word string) bool {\n\tcurr := t\n\tfor i := 0; i < len(word); i++ {\n\t\tc := word[i] - 'a'\n\t\tif curr.next[c] == nil { return false }\n\t\tcurr = curr.next[c]\n\t}\n\treturn curr.isEnd\n}",
+              "feedback": "Spot on! Path existence only proves `word` is a prefix of some inserted word (`\"cart\"`). The `isEnd` boolean on the landing node records whether a word actually terminated there."
+            },
+            {
+              "label": "Check that all 26 children of `curr` are `nil` (i.e., `curr` is a leaf).",
+              "feedback": "Checking for a leaf fails whenever both `\"car\"` and `\"cart\"` are inserted — `'r'` has child `'t'` yet is still a complete word!"
+            },
+            {
+              "label": "Check `curr.passCount == 1` at the end of the walk.",
+              "feedback": "`passCount` counts all words passing through `'r'` (which is 1 for `\"cart\"` alone!), so `curr.passCount == 1` still falsely accepts `\"car\"`."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "referenceDecks": [
+    {
+      "id": "ds-sql-invariant-deck",
+      "title": "Data Structures & SQL Invariant Reference Deck",
+      "summary": "14 rapid-recall engineering cards with Go/SQL signatures, Big-O bounds, core invariants, and edge-case gotchas.",
+      "cards": [
+        {
+          "id": "ref-converging-two-pointers",
+          "category": "Arrays",
+          "title": "Converging Two-Pointer Sweep",
+          "signature": "left, right := 0, len(nums)-1; for left < right { ... }",
+          "complexity": "O(N) time · O(1) space",
+          "rules": [
+            "Requires monotonic (sorted) order or symmetric endpoint geometry.",
+            "Every comparison must prove that either `left` or `right` can never participate in a better/valid pair.",
+            "Skip duplicate values (`for left < right && nums[left] == nums[left-1] { left++ }`) after recording unique k-sum tuples."
+          ],
+          "gotcha": "Using `left <= right` on pair problems lets an element pair with itself at `left == right`.",
+          "itemId": "arrays-two-pointer-sorted"
+        },
+        {
+          "id": "ref-elastic-sliding-window",
+          "category": "Arrays",
+          "title": "Elastic Sliding Window Invariant",
+          "signature": "for r, x := range a { add(x); for !valid() { drop(a[l]); l++ }; update(r-l+1) }",
+          "complexity": "O(N) amortized · O(1)/O(U) space",
+          "rules": [
+            "Expand `right` by 1 each outer iteration; shrink `left` in a `for` loop until validity returns.",
+            "For longest valid window, update answer after shrinking; for shortest valid window, update inside `for valid()` before shrinking.",
+            "Monotonic cost required: expanding must never make an invalid window valid (fails on arbitrary negative numbers for sum >= K)."
+          ],
+          "gotcha": "Negative elements break sum monotonicity — switch to prefix-sum hash map or monotonic prefix deque.",
+          "itemId": "arrays-sliding-window-invariant"
+        },
+        {
+          "id": "ref-string-runes-and-builder",
+          "category": "Strings",
+          "title": "UTF-8 Rune Scanning & `strings.Builder`",
+          "signature": "var b strings.Builder; b.Grow(n); for _, r := range s { b.WriteRune(r) }",
+          "complexity": "O(N) time · O(N) single buffer",
+          "rules": [
+            "`s[i]` indexes raw UTF-8 bytes; `for i, r := range s` decodes Unicode code points (`rune`).",
+            "Convert to `[]rune(s)` when two-pointer indexing must step over multi-byte characters.",
+            "Use fixed `[26]int` or `[256]int` count arrays as allocation-free anagram signatures."
+          ],
+          "gotcha": "Slicing a multi-byte UTF-8 character mid-codepoint (`s[:k]`) corrupts text; slice at rune byte boundaries.",
+          "itemId": "strings-two-pointer-invariant"
+        },
+        {
+          "id": "ref-hash-complement-prefix",
+          "category": "Hash Maps",
+          "title": "Complement & Prefix-Sum Hash Lookup",
+          "signature": "freq := map[int]int{0: 1}; sum += x; ans += freq[sum-k]; freq[sum]++",
+          "complexity": "Expected O(1) per step · O(N) total",
+          "rules": [
+            "Query `seen[partner]` before inserting `seen[x]` so an element never matches itself.",
+            "Seed `freq[0] = 1` so subarrays starting at index 0 (`sum - k == 0`) are counted.",
+            "Store counts (`int`) when counting subarrays, or earliest index (`if _, ok := first[sum]; !ok`) when maximizing length."
+          ],
+          "gotcha": "Incrementing `freq[sum]++` before `ans += freq[sum-k]` double-counts empty subarrays when `k == 0`!",
+          "itemId": "hash-maps-prefix-sum-counting"
+        },
+        {
+          "id": "ref-sentinel-pointer-surgery",
+          "category": "Linked Lists",
+          "title": "Sentinel Dummy Head & Pointer Rewiring",
+          "signature": "dummy := &ListNode{Next: head}; next := curr.Next; curr.Next = prev",
+          "complexity": "O(N) time · O(1) space",
+          "rules": [
+            "Allocate a stack-local `dummy := ListNode{Next: head}` whenever node 0 may be deleted, moved, or swapped.",
+            "Always stash `next := curr.Next` before overwriting `curr.Next`.",
+            "Terminate merged or partitioned sublists explicitly (`tail.Next = nil`) to avoid accidental cycles."
+          ],
+          "gotcha": "Returning `head` instead of `dummy.Next` discards head-level insertions or deletions.",
+          "itemId": "linked-lists-save-next-first"
+        },
+        {
+          "id": "ref-floyd-fast-slow",
+          "category": "Linked Lists",
+          "title": "Floyd Tortoise-and-Hare Cycle & Midpoint",
+          "signature": "for fast != nil && fast.Next != nil { slow = slow.Next; fast = fast.Next.Next }",
+          "complexity": "O(N) time · O(1) space",
+          "rules": [
+            "Relative speed `2 - 1 = 1` guarantees `fast` never jumps over `slow` inside a cycle.",
+            "To find cycle entry after collision: reset one pointer to `head` and step both by 1 until they meet.",
+            "On even-length finite lists, starting `(head, head)` lands `slow` at upper mid; starting `(head, head.Next)` lands at lower mid (ideal for merge-sort split)."
+          ],
+          "gotcha": "Checking `fast.Next != nil` without `fast != nil` panics when `fast` steps onto `nil` after an even node.",
+          "itemId": "linked-lists-cycle-detection"
+        },
+        {
+          "id": "ref-monotonic-stack-deque",
+          "category": "Stacks & Queues",
+          "title": "Monotonic Stack & Sliding-Window Deque",
+          "signature": "for len(st) > 0 && a[st[len(st)-1]] < a[i] { idx := pop(); ans[idx] = i }",
+          "complexity": "O(N) amortized · O(N) or O(K) space",
+          "rules": [
+            "Store indices (not just values) so you can compute widths `i - idx` and expire out-of-window indices `dq[0] <= i - k`.",
+            "Non-increasing stack resolves Next Greater Element; non-decreasing stack resolves Next Smaller / Histogram rectangle span.",
+            "Each index enters once and exits at most once: total inner-loop work across all N steps is <= N pops."
+          ],
+          "gotcha": "On duplicate values, never use strict `<` on both left-boundary and right-boundary sweeps or equal bars will double-count subarrays.",
+          "itemId": "stacks-queues-monotonic-stack"
+        },
+        {
+          "id": "ref-bfs-ring-queue",
+          "category": "Stacks & Queues",
+          "title": "Level-Batch BFS & Multi-Source Frontier",
+          "signature": "width := len(q); for i := 0; i < width; i++ { ... }",
+          "complexity": "O(V + E) time · O(V) space",
+          "rules": [
+            "BFS guarantees shortest path only when every edge has equal (unit) non-negative weight.",
+            "Seed all starting sources into `q` at distance 0 before the loop for simultaneous multi-source wave expansion.",
+            "Mark `visited[v] = true` on enqueue, never waiting until dequeue."
+          ],
+          "gotcha": "Reading `len(q)` directly in `for i := 0; i < len(q); i++` mixes newly enqueued next-level nodes into the current level!",
+          "itemId": "stacks-queues-queue-bfs"
+        },
+        {
+          "id": "ref-tree-dfs-orders",
+          "category": "Trees",
+          "title": "Preorder, Inorder, Postorder & BST Bounds",
+          "signature": "walk(n.Left, low, &n.Val); walk(n.Right, &n.Val, high)",
+          "complexity": "O(N) time · O(H) stack (O(log N) balanced, O(N) skewed)",
+          "rules": [
+            "Preorder: top-down context passing & serialization; Inorder: sorted key stream on BSTs; Postorder: bottom-up subtree height, balance, diameter, and deletion.",
+            "Distinguish return value to parent (e.g., best single downward branch) from global optimum updated at each node (e.g., `leftGain + node.Val + rightGain`).",
+            "Thread `(low, high)` ancestor bounds for BST validation."
+          ],
+          "gotcha": "Serialize null children explicitly (e.g., `#`) in preorder — preorder alone without null markers cannot uniquely reconstruct general binary trees.",
+          "itemId": "trees-four-traversals"
+        },
+        {
+          "id": "ref-prefix-trie-node",
+          "category": "Tries",
+          "title": "Prefix Trie (`next`, `passCount`, `isEnd`)",
+          "signature": "type TrieNode struct { next [26]*TrieNode; passCount int; isEnd bool }",
+          "complexity": "O(L) insert/search · O(P + M) autocomplete",
+          "rules": [
+            "Root represents the empty string `\"\"`; edges represent characters.",
+            "`passCount` answers `CountWordsStartingWith(prefix)` in `O(|prefix|)` without subtree traversal.",
+            "Prune Trie edges (`curr.next[c] = nil`) during word-search board backtracking once `passCount` drops to 0."
+          ],
+          "gotcha": "When decrementing `passCount` on `Delete(word)`, verify `Search(word)` is `true` first so absent words don't corrupt ancestor counts.",
+          "itemId": "tries-prefix-counts"
+        },
+        {
+          "id": "ref-binary-heap-topk",
+          "category": "Heaps",
+          "title": "Implicit Array Heap & Size-K Gatekeeper",
+          "signature": "parent := (i-1)/2; left, right := 2*i+1, 2*i+2",
+          "complexity": "O(N) heapify · O(log N) push/pop · O(N log K) top-K",
+          "rules": [
+            "Bottom-up `heap.Init` sifts down indices `n/2 - 1` down to `0` in linear `O(N)` time, beating N repeated pushes (`O(N log N)`).",
+            "Use a **min-heap** of size K to keep the K **largest** values (and a **max-heap** of size K to keep the K **smallest**).",
+            "Go `container/heap`: negate ints or flip `Less(i, j) { return h[i] > h[j] }` for a max-heap."
+          ],
+          "gotcha": "Calling `h.Push(x)` method directly instead of `heap.Push(h, x)` appends without sifting and silently breaks heap order!",
+          "itemId": "heaps-invariant-sift"
+        },
+        {
+          "id": "ref-two-heap-median",
+          "category": "Heaps",
+          "title": "Two-Heap Streaming Median Partition",
+          "signature": "lo (MaxHeap) | hi (MinHeap): len(lo) in {len(hi), len(hi)+1}, max(lo) <= min(hi)",
+          "complexity": "O(log N) AddNum · O(1) FindMedian",
+          "rules": [
+            "Order invariant: every value in max-heap `lo` is `<=` every value in min-heap `hi`.",
+            "Size invariant: `0 <= lo.Len() - hi.Len() <= 1`.",
+            "Canonical 3-step insert: push to `lo`, pop `lo` top into `hi`, and if `hi.Len() > lo.Len()`, pop `hi` top back into `lo`."
+          ],
+          "gotcha": "Integer overflow when averaging two large ints: compute `float64(loTop)/2.0 + float64(hiTop)/2.0` or `float64(loTop + hiTop) / 2.0` in float64.",
+          "itemId": "heaps-streaming-median"
+        },
+        {
+          "id": "ref-matrix-staircase-spiral",
+          "category": "Matrices",
+          "title": "2D Matrix Staircase, Rotation & Spiral",
+          "signature": "transpose: m[r][c], m[c][r] = m[c][r], m[r][c] (for c > r); reverse each row",
+          "complexity": "O(R + C) staircase · O(R · C) rotation/spiral in O(1) space",
+          "rules": [
+            "Staircase search on row-and-col sorted matrix must start at top-right `(0, cols-1)` or bottom-left `(rows-1, 0)` where one direction increases and the other decreases.",
+            "90° clockwise rotation = transpose upper triangle (`c := r + 1`) + reverse each row; 90° counter-clockwise = transpose + reverse each column.",
+            "Four-bound spiral (`top, bottom, left, right`): re-check `top <= bottom` before bottom-row pass and `left <= right` before left-col pass."
+          ],
+          "gotcha": "Swapping `m[r][c]` across all `(r, c)` instead of `c > r` transposes twice and leaves the matrix unchanged!",
+          "itemId": "matrices-in-place-rotation"
+        },
+        {
+          "id": "ref-sql-joins-windows-sargable",
+          "category": "Database & SQL",
+          "title": "SQL Join Grain, Sargable Index & Window Rank",
+          "signature": "DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC)",
+          "complexity": "O(log_B N + K/B) B+ Tree seek · O(N log N) window sort",
+          "rules": [
+            "Execution pipeline: `FROM/JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `SELECT` (window functions run here!) -> `DISTINCT` -> `ORDER BY` -> `LIMIT`.",
+            "`ROW_NUMBER`: `1,2,3` (no ties); `RANK`: `1,1,3` (skips after ties); `DENSE_RANK`: `1,1,2` (no gaps — standard for top-N distinct tiers).",
+            "Put right-table filters on `LEFT JOIN` inside `ON` if unmatched left rows should survive, or in `WHERE` (`IS NULL`) for anti-joins."
+          ],
+          "gotcha": "Referencing a window alias (`rnk <= 3`) directly in the same `WHERE` clause fails because `WHERE` executes before `SELECT` — wrap in a CTE or `QUALIFY`.",
+          "itemId": "database-ranking-within-groups"
+        }
+      ]
+    }
+  ],
+  "realWorldScenarios": [
+    {
+      "id": "rws-postgres-btree-mvcc",
+      "title": "PostgreSQL B+ Tree 8KB Slotted Pages, Composite Indexes & MVCC",
+      "system": "PostgreSQL (`nbtree` Storage Engine)",
+      "domain": "Relational Databases",
+      "problem": "Serve tens of thousands of point lookups, range scans, and `ORDER BY ... LIMIT` queries per second over hundreds of millions of rows while concurrent writers update tuples without blocking readers.",
+      "courseConcept": "Balanced Search Trees, Sargable Range Predicates & Join Grain",
+      "architectureMove": "Packs ~200–400 separator keys per 8 KB B+ Tree internal page so 100M rows require only height 3–4 (internal pages pinned in shared_buffers RAM), links leaf pages doubly for forward/backward range scans without re-climbing the tree, and implements Lehman-Yao right-link concurrency + MVCC heap/index deduplication.",
+      "metrics": [
+        "8 KB page fanout ~300 -> height <= 4 for 100M+ rows",
+        "Index-only scan: 0 heap fetches when visibility map bits are all-visible",
+        "Non-sargable function wrapper degrades 0.2 ms index seek into multi-second sequential scan"
+      ],
+      "itemIds": ["database-where-vs-having", "database-joins-and-anti-joins"]
+    },
+    {
+      "id": "rws-redis-dict-rehashing",
+      "title": "Redis `dict` Incremental Rehashing & Compact `listpack` Encoding",
+      "system": "Redis Keyspace & Hash/ZSet Internals",
+      "domain": "In-Memory Caching",
+      "problem": "Maintain sub-millisecond P999 tail latency on a single-threaded event loop even when resizing a 50-million-key hash table or storing millions of small hashes.",
+      "courseConcept": "Hash Table Load Factor, Rehash Amortization & Contiguous Locality",
+      "architectureMove": "Maintains two hash tables `ht[0]` and `ht[1]` per `dict`. Instead of freezing the server to rehash 50M entries at once, Redis increments `rehashidx` and migrates 1 bucket on every command (plus 1 ms idle cron slices). Small hashes/lists below threshold skip pointer-heavy buckets altogether and pack sequentially in a flat cache-local `listpack` byte array.",
+      "metrics": [
+        "0 stop-the-world resize spikes: O(1) single-bucket migration per op",
+        "Up to 5x–8x lower RAM on small hashes via pointer-free listpack",
+        "SipHash-1-3 randomized seeding prevents hash-flooding O(N) chains"
+      ],
+      "itemIds": ["hash-maps-frequency-table", "hash-maps-complement-lookup"]
+    },
+    {
+      "id": "rws-rocksdb-lsm-memtable",
+      "title": "RocksDB LSM-Tree MemTable, Bloom Filters & K-Way Heap Compaction",
+      "system": "RocksDB / Pebble (Meta, CockroachDB, Kafka Streams)",
+      "domain": "Write-Intensive Storage Engines",
+      "problem": "Sustain hundreds of thousands of random key-value writes per second on SSDs without suffering random-write B+ Tree page amplification.",
+      "courseConcept": "Ordered Search Structures, Probabilistic Membership & Min-Heap K-Way Merge",
+      "architectureMove": "Buffers incoming writes in an in-memory ordered SkipList `MemTable` + sequential WAL, flushes immutable MemTables to sorted `SSTable` files, uses per-SSTable Bloom filter bitsets to skip 99% of negative disk reads in O(k) hashes, and runs background compaction via a Binary Min-Heap merging K sorted SSTable iterators.",
+      "metrics": [
+        "10 bits/key Bloom filter eliminates ~99% of unnecessary SSTable disk seeks",
+        "O(N log K) min-heap merge streams multi-GB SSTables in constant RAM",
+        "Sequential SSTable flushes cut SSD write amplification vs in-place page updates"
+      ],
+      "itemIds": ["heaps-priority-queue-top-k", "arrays-two-pointer-sorted"]
+    },
+    {
+      "id": "rws-browser-dom-undo-stacks",
+      "title": "Browser DOM Layout Trees & Editor Command Undo/Redo Stacks",
+      "system": "Chromium Blink / Rich Collaborative Editors",
+      "domain": "Rendering Engines & UI Systems",
+      "problem": "Compute cascading styles, bounding boxes, and hit-testing across 10,000+ nested UI elements at 60–120 fps while supporting instant multi-step Undo/Redo.",
+      "courseConcept": "Preorder/Postorder Tree Walks & Dual LIFO Stacks",
+      "architectureMove": "Runs preorder traversal to inherit parent CSS styles downward, postorder traversal to aggregate intrinsic child dimensions upward into parent layout boxes, and maintains paired `undoStack` + `redoStack` of invertible delta operations (clearing `redoStack` on fresh user edits).",
+      "metrics": [
+        "16.6 ms (60 Hz) / 8.3 ms (120 Hz) frame budget for dirty-subtree layout",
+        "O(1) Undo/Redo command dispatch via inverse patch records",
+        "Subtree dirty-bit pruning skips clean DOM branches entirely"
+      ],
+      "itemIds": ["trees-recursion-subtree", "stacks-queues-lifo-invariants"]
+    },
+    {
+      "id": "rws-autocomplete-prefix-trie",
+      "title": "Sub-10ms Search-Bar Typeahead with Top-K Cached Prefix Tries",
+      "system": "Query Typeahead & IDE Symbol Completion Engines",
+      "domain": "Search & Information Retrieval",
+      "problem": "Return the top-8 ranked query completions on every keystroke within <5 ms across a 20-million-phrase query corpus.",
+      "courseConcept": "Prefix Tries, Radix Compression & Bounded Min-Heap Top-K",
+      "architectureMove": "Compresses single-child character chains into Radix Trie edge slices (`\"inter\"` as one edge instead of 5 pointer hops) and precomputes a bounded top-8 min-heap summary directly on every hot prefix node during offline index build — turning live autocomplete from O(P + Subtree) DFS into pure O(P) path walk.",
+      "metrics": [
+        "O(|prefix|) live serving latency (<1 ms in-memory walk, independent of 20M corpus)",
+        "60%–75% fewer Trie nodes via radix path compression",
+        "Zero runtime sorting by caching top-K completions per prefix node"
+      ],
+      "itemIds": ["tries-prefix-paths", "tries-prefix-walk-collect"]
+    },
+    {
+      "id": "rws-kernel-timer-minheap",
+      "title": "Runtime Timer Schedulers: 4-Ary Min-Heaps & Hashed Timer Wheels",
+      "system": "Go Runtime Timers / Linux Kernel & Netty I/O Timeouts",
+      "domain": "Operating Systems & Network Runtimes",
+      "problem": "Track millions of concurrent RPC deadlines, TCP retransmit timers, and `time.After` sleeps while firing the earliest expired deadline immediately.",
+      "courseConcept": "Implicit Array d-Ary Min-Heaps & Ring-Buffer Buckets",
+      "architectureMove": "Go's runtime stores per-P timers in a contiguous 4-ary implicit array min-heap (`children 4i+1..4i+4`), halving tree height and fitting 4 sibling timestamps in one 64-byte cache line for sift-down; high-connection proxies pair this with hierarchical ring-buffer timer wheels for O(1) timeout insertion and cancellation.",
+      "metrics": [
+        "4-ary heap cuts sift-down depth by 2x vs binary heap and packs 4 children per cache line",
+        "O(1) next-deadline peek drives `epoll_wait` / `kevent` sleep duration",
+        "Per-processor (P) sharded heaps eliminate global timer lock contention"
+      ],
+      "itemIds": ["heaps-invariant-sift", "stacks-queues-queue-bfs"]
+    }
+  ]
+}

@@ -1,0 +1,982 @@
+[
+  {
+    "id": "fc-def-design-constant-time-state",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"MAP PLUS LIST\" in the context of System Design and give an example.",
+    "back": "Pair direct lookup with explicit recency order and keep both structures synchronized.\nExamples: e, ok := byKey[key] · order.MoveToFront(e) · delete(byKey, old.key)",
+    "hint": "Designing an O(1) LRU cache",
+    "href": "items/design-constant-time-state.html"
+  },
+  {
+    "id": "fc-anat-design-constant-time-state",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `e, ok := byKey[key]` play in \"Designing an O(1) LRU cache\"?",
+    "back": "direct lookup, no scan — The map finds the node, the list orders it, and every change touches both.",
+    "hint": "Anatomy of get and evict",
+    "href": "items/design-constant-time-state.html"
+  },
+  {
+    "id": "fc-bug-design-constant-time-state",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The ghost key):\norder.Remove(order.Back()) // evict\nOutput: get(2) = 2",
+    "back": "Key 2 was evicted but kept its map entry, so get read a detached node. Delete from both!\nFix:\ndelete(byKey, old.(*entry).key)\nOutput: get(2) = -1",
+    "hint": "Eviction just unlinks the back node. Who needs to touch the map?",
+    "href": "items/design-constant-time-state.html"
+  },
+  {
+    "id": "fc-def-design-running-counters",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"UPDATE ON WRITE\" in the context of System Design and give an example.",
+    "back": "Update a small aggregate on every write so each read is a lookup instead of a scan.\nExamples: rows[r] += d · if abs(rows[r]) == n · slots[t]--",
+    "hint": "Answer queries from running counters",
+    "href": "items/design-running-counters.html"
+  },
+  {
+    "id": "fc-anat-design-running-counters",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `d := 1; if p == 2 { d = -1 }` play in \"Answer queries from running counters\"?",
+    "back": "one signed counter, two players — Four counters summarize the board, so a move never rescans the grid.",
+    "hint": "Anatomy of a Tic-Tac-Toe move",
+    "href": "items/design-running-counters.html"
+  },
+  {
+    "id": "fc-bug-design-running-counters",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The negative space):\nif slots[t] >= 0 { slots[t]--; return true }\nOutput: addCar(3) = true, slots[3] = -1",
+    "back": "No small spaces were left! Refuse at zero, or the counter goes negative and lies.\nFix:\nif slots[t] == 0 { return false }\nOutput: addCar(3) = false, slots[3] = 0",
+    "hint": "Zero is still non-negative, so the small car fits. The math checks out!",
+    "href": "items/design-running-counters.html"
+  },
+  {
+    "id": "fc-def-design-array-index-map",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"SWAP WITH LAST\" in the context of System Design and give an example.",
+    "back": "Keep values dense in an array, map each value to its slot, and delete by moving the last value into the hole.\nExamples: i := pos[v] · vals[i] = last; pos[last] = i · vals = vals[:len(vals)-1]",
+    "hint": "O(1) insert, delete, and getRandom",
+    "href": "items/design-array-index-map.html"
+  },
+  {
+    "id": "fc-anat-design-array-index-map",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `i, ok := pos[v]` play in \"O(1) insert, delete, and getRandom\"?",
+    "back": "find the hole in O(1) — The array never has holes, so rand.Intn(len(vals)) picks every member fairly.",
+    "hint": "Anatomy of an O(1) remove",
+    "href": "items/design-array-index-map.html"
+  },
+  {
+    "id": "fc-bug-design-array-index-map",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The stale slot):\nvals[i] = last // pos[last] can wait\nOutput: vals=[1 3] pos[3]=2",
+    "back": "pos[3] pointed past the end, so remove(3) would panic. Record the moved slot first!\nFix:\nvals[i] = last; pos[last] = i\nOutput: remove(3): vals=[1] pos=map[1:0]",
+    "hint": "The value moved and the array is dense. The map will catch up on its own!",
+    "href": "items/design-array-index-map.html"
+  },
+  {
+    "id": "fc-def-design-rate-limiters",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"COOLDOWN STAMP\" in the context of System Design and give an example.",
+    "back": "Store only the time facts the rule needs, change them only on accepted calls, and match the window to the contract.\nExamples: t0, ok := last[msg] · if ok && t < t0+10 · last[msg] = t",
+    "hint": "Rate limiting with per-key timestamps",
+    "href": "items/design-rate-limiters.html"
+  },
+  {
+    "id": "fc-anat-design-rate-limiters",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `last := map[string]int{}` play in \"Rate limiting with per-key timestamps\"?",
+    "back": "message -> last accepted time — Only accepted calls write the map, so a refusal can never extend the cooldown.",
+    "hint": "Anatomy of a cooldown check",
+    "href": "items/design-rate-limiters.html"
+  },
+  {
+    "id": "fc-bug-design-rate-limiters",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The sticky stamp):\nlast[msg] = t // stamp every call\nOutput: foo @1 true, @10 false, @11 false",
+    "back": "The refused call at 10 restamped foo, so 11 was blocked too. Stamp accepted calls only!\nFix:\nif ok && t < t0+10 { return false }\nOutput: foo @1 true, @10 false, @11 true",
+    "hint": "Stamping every call keeps the map fresh. More data, better limits!",
+    "href": "items/design-rate-limiters.html"
+  },
+  {
+    "id": "fc-def-design-versioned-state",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"LAST AT OR BEFORE\" in the context of System Design and give an example.",
+    "back": "Record per-key histories in version order and answer past reads with a binary search for the last version at or before the query.\nExamples: h := hist[i] · return h[k].snap > s · return h[j-1].val",
+    "hint": "Versioned state and time-travel reads",
+    "href": "items/design-versioned-state.html"
+  },
+  {
+    "id": "fc-anat-design-versioned-state",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `h := hist[i]` play in \"Versioned state and time-travel reads\"?",
+    "back": "one sorted history per index — An unchanged snapshot has no pair of its own, so read the newest pair at or before it.",
+    "hint": "Anatomy of a snapshot get",
+    "href": "items/design-versioned-state.html"
+  },
+  {
+    "id": "fc-bug-design-versioned-state",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The exact-match miss):\nif p.snap == s { return p.val } // exact\nOutput: get(0, 1) = 0",
+    "back": "Nothing changed after snapshot 0, so 5 still holds. Take the last pair at or before s!\nFix:\nreturn h[j-1].val // last snap <= s\nOutput: get(0, 1) = 5",
+    "hint": "set(0,5), snap, snap. Snapshot 1 has no pair, so the value must be 0!",
+    "href": "items/design-versioned-state.html"
+  },
+  {
+    "id": "fc-def-design-resumable-iterators",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"CURSOR IN FIELDS\" in the context of System Design and give an example.",
+    "back": "Keep the cursor and any buffered leftovers in fields so each call continues exactly where the last one stopped.\nExamples: it.idx += 2 · it.enc[it.idx] -= n · r.n4 = read4(r.buf4)",
+    "hint": "Iterators that resume between calls",
+    "href": "items/design-resumable-iterators.html"
+  },
+  {
+    "id": "fc-anat-design-resumable-iterators",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `for it.idx < len(it.enc) && n > it.enc[it.idx] {` play in \"Iterators that resume between calls\"?",
+    "back": "this run cannot cover n — The index and remaining count are fields, so the next call resumes mid-run.",
+    "hint": "Anatomy of RLE next(n)",
+    "href": "items/design-resumable-iterators.html"
+  },
+  {
+    "id": "fc-bug-design-resumable-iterators",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The forgotten leftovers):\nn4 := read4(buf4) // fresh buffer per call\nOutput: read(1)=1 \"a\", read(3)=0 \"\"",
+    "back": "read4 already took b and c, and the local buffer dropped them. Keep the buffer in fields!\nFix:\nif r.i4 == r.n4 { r.n4 = read4(r.buf4); r.i4 = 0 }\nOutput: read(1)=1 \"a\", read(3)=2 \"bc\"",
+    "hint": "Every read gets its own fresh buffer. Clean, stateless, elegant!",
+    "href": "items/design-resumable-iterators.html"
+  },
+  {
+    "id": "fc-def-design-interval-sets",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"HALF-OPEN OVERLAP\" in the context of System Design and give an example.",
+    "back": "Use half-open intervals, a strict overlap test, and a sorted disjoint list so bookings, coverage, and painting follow one rule.\nExamples: s1 < e2 && s2 < e1 · [10, 20) then [20, 30) · if b.start <= r { merge }",
+    "hint": "Interval sets that stay disjoint",
+    "href": "items/design-interval-sets.html"
+  },
+  {
+    "id": "fc-anat-design-interval-sets",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `for _, b := range booked {` play in \"Interval sets that stay disjoint\"?",
+    "back": "accepted bookings are disjoint — Half-open [start, end) makes touching bookings disjoint, so both are accepted.",
+    "hint": "Anatomy of a calendar booking",
+    "href": "items/design-interval-sets.html"
+  },
+  {
+    "id": "fc-bug-design-interval-sets",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The touching clash):\nif start <= b.end && b.start <= end\nOutput: book(10,20)=true book(20,30)=false",
+    "back": "A half-open interval never contains its end. Strict < on both sides lets them touch.\nFix:\nif start < b.end && b.start < end\nOutput: book(10,20)=true book(20,30)=true",
+    "hint": "Inclusive checks are safer. Ten-to-twenty and twenty-to-thirty both claim 20!",
+    "href": "items/design-interval-sets.html"
+  },
+  {
+    "id": "fc-def-design-tries-and-stacks",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"ONE WALK PER PATH\" in the context of System Design and give an example.",
+    "back": "Model path-shaped data as a trie and nested or postfix work as a stack so each operation touches only its own path.\nExamples: for _, part := range parts · node = node.kids[part] · stack = stack[:len(stack)-1]",
+    "hint": "Tries and stacks as structured state",
+    "href": "items/design-tries-and-stacks.html"
+  },
+  {
+    "id": "fc-anat-design-tries-and-stacks",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `node := root` play in \"Tries and stacks as structured state\"?",
+    "back": "every path starts here — Each operation costs one walk over its own segments, however large the tree grows.",
+    "hint": "Anatomy of a path walk",
+    "href": "items/design-tries-and-stacks.html"
+  },
+  {
+    "id": "fc-bug-design-tries-and-stacks",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The swapped operands):\nleft := pop(); right := pop()\nOutput: 10 2 / 3 + => 3",
+    "back": "A stack is last-in, first-out: 2 came off first. Right first, or 10 / 2 turns into 2 / 10!\nFix:\nright := pop(); left := pop()\nOutput: 10 2 / 3 + => 8",
+    "hint": "Pop the left operand first. Left comes first in the expression, after all!",
+    "href": "items/design-tries-and-stacks.html"
+  },
+  {
+    "id": "fc-def-design-load-balancing",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"RELEASE THEN ASSIGN\" in the context of System Design and give an example.",
+    "back": "Rotate a cursor for round robin, release finished servers by end time, and choose the next free server by rule.\nExamples: busy[0].end <= t · idx = (idx + 1) % len(s) · heap.Push(busy, job{end, id})",
+    "hint": "Assigning requests to servers",
+    "href": "items/design-load-balancing.html"
+  },
+  {
+    "id": "fc-anat-design-load-balancing",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `if len(s) == 0 { return \"\" }` play in \"Assigning requests to servers\"?",
+    "back": "never compute % 0 — The cursor always names the next server, even after the list shifts under it.",
+    "hint": "Anatomy of round robin with removal",
+    "href": "items/design-load-balancing.html"
+  },
+  {
+    "id": "fc-bug-design-load-balancing",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The early advance):\nidx = (idx + 1) % len(s); return s[idx]\nOutput: next: B A B",
+    "back": "A never got the first request! Read the cursor's server first, then advance.\nFix:\nsrv := s[idx]; idx = (idx + 1) % len(s)\nOutput: next: A B A",
+    "hint": "Advance, then serve. Same rotation, one line shorter!",
+    "href": "items/design-load-balancing.html"
+  },
+  {
+    "id": "fc-def-design-invariants-and-tests",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"CHECKABLE INVARIANT\" in the context of System Design and give an example.",
+    "back": "State the contract, write the invariant every method restores, and test call sequences that cross every boundary.\nExamples: toLong[toShort[u]] == u · check() // after every call · put(1,1); put(2,2); get(1)",
+    "hint": "Choosing invariants and testing an API",
+    "href": "items/design-invariants-and-tests.html"
+  },
+  {
+    "id": "fc-anat-design-invariants-and-tests",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `func (c *Codec) check() {` play in \"Choosing invariants and testing an API\"?",
+    "back": "tests run it after every call — Asserting the invariant after every call turns silent drift into a loud, local failure.",
+    "hint": "Anatomy of an invariant check",
+    "href": "items/design-invariants-and-tests.html"
+  },
+  {
+    "id": "fc-bug-design-invariants-and-tests",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The single-call test):\nput(1,1); get(1)\nOutput: get(1) = 1",
+    "back": "Only a sequence reaches eviction, and the stale map entry survived it. Test call sequences!\nFix:\nput(1,1); put(2,2); get(1); put(3,3); get(2)\nOutput: get(2) = 2 (want -1)",
+    "hint": "Every method passed its own test. The cache is clearly correct!",
+    "href": "items/design-invariants-and-tests.html"
+  },
+  {
+    "id": "fc-def-design-thread-safety",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"ONE LOCK PER INVARIANT\" in the context of System Design and give an example.",
+    "back": "Guard each check-then-act sequence with one lock so concurrent calls never see or break a half-restored invariant.\nExamples: mu.Lock(); defer mu.Unlock() · if slots[t] == 0 { return false } · atomic.AddInt64(&hits, 1)",
+    "hint": "Thread-safe designs and atomic updates",
+    "href": "items/design-thread-safety.html"
+  },
+  {
+    "id": "fc-anat-design-thread-safety",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `func (p *Parking) AddCar(t int) bool {` play in \"Thread-safe designs and atomic updates\"?",
+    "back": "many goroutines call this — The lock spans the check and the write, so no other call can slip in between them.",
+    "hint": "Anatomy of a thread-safe addCar",
+    "href": "items/design-thread-safety.html"
+  },
+  {
+    "id": "fc-bug-design-thread-safety",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The last space, twice):\nif p.slots[t] > 0 { p.take(t) } // take() locks\nOutput: 2 callers: true, true; slots[t] = -1",
+    "back": "Both callers passed the check before either took the lock. Lock the whole method!\nFix:\np.mu.Lock(); defer p.mu.Unlock()\nOutput: 2 callers: true, false; slots[t] = 0",
+    "hint": "The write is locked inside take(), so the counter is safe. Ship it!",
+    "href": "items/design-thread-safety.html"
+  },
+  {
+    "id": "fc-def-design-capacity-estimates",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"ESTIMATE THE PEAK\" in the context of System Design and give an example.",
+    "back": "Turn users and actions into requests per second, storage, and cache size, then let those numbers choose the design.\nExamples: qps := dau * perUser / 86400 · peak := 3 * qps · bytes := perDay * recSize * days",
+    "hint": "Back-of-the-envelope capacity estimates",
+    "href": "items/design-capacity-estimates.html"
+  },
+  {
+    "id": "fc-anat-design-capacity-estimates",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `const day = 86_400 // seconds, about 1e5` play in \"Back-of-the-envelope capacity estimates\"?",
+    "back": "the one constant to remember — Each line is a rate, a size, or a duration, so every result carries a unit.",
+    "hint": "Anatomy of a Tiny URL estimate",
+    "href": "items/design-capacity-estimates.html"
+  },
+  {
+    "id": "fc-bug-design-capacity-estimates",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The quiet average):\nservers := math.Ceil(1e8 / 86400 / 1000)\nOutput: 1,157 reads/s -> 2 servers",
+    "back": "Evenings run at three times the average. Size for the peak, or the site falls over at 8 pm!\nFix:\nservers := math.Ceil(3 * 1e8 / 86400 / 1000)\nOutput: 3,472 reads/s -> 4 servers",
+    "hint": "About a thousand reads a second. Two servers at 1,000 each, with room to spare!",
+    "href": "items/design-capacity-estimates.html"
+  },
+  {
+    "id": "fc-def-design-cache-invalidation",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"DELETE AFTER COMMIT\" in the context of System Design and give an example.",
+    "back": "Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.\nExamples: v, ok := cache.Get(key) · db.Write(key, v); cache.Delete(key) · cache.Set(key, v, ttl)",
+    "hint": "Caching reads and invalidating on writes",
+    "href": "items/design-cache-invalidation.html"
+  },
+  {
+    "id": "fc-anat-design-cache-invalidation",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `if v, ok := cache.Get(key); ok {` play in \"Caching reads and invalidating on writes\"?",
+    "back": "hit: no database trip — Reads fill the cache and writes only delete from it, so every cached value came from a committed read.",
+    "hint": "Anatomy of a cache-aside read",
+    "href": "items/design-cache-invalidation.html"
+  },
+  {
+    "id": "fc-bug-design-cache-invalidation",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The early delete):\ncache.Delete(k); db.Write(k, v2)\nOutput: after update: cache k = v1 until TTL",
+    "back": "A reader refilled v1 between your delete and your write. Commit first, then delete!\nFix:\ndb.Write(k, v2); cache.Delete(k)\nOutput: after update: next get(k) = v2",
+    "hint": "Clear the cache first, then write. Nobody can read the old value now!",
+    "href": "items/design-cache-invalidation.html"
+  },
+  {
+    "id": "fc-def-design-consistent-hashing",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"NEXT POINT CLOCKWISE\" in the context of System Design and give an example.",
+    "back": "Place servers and keys on one hash ring so each key belongs to the next server clockwise and a pool change moves only nearby keys.\nExamples: i, _ := slices.BinarySearch(points, h) · if i == len(points) { i = 0 } · return owner[points[i]]",
+    "hint": "Partitioning keys with consistent hashing",
+    "href": "items/design-consistent-hashing.html"
+  },
+  {
+    "id": "fc-anat-design-consistent-hashing",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `h := hash32(key)` play in \"Partitioning keys with consistent hashing\"?",
+    "back": "same hash as the server points — Points stay sorted, so finding a key's server is one binary search and one wrap check.",
+    "hint": "Anatomy of a ring lookup",
+    "href": "items/design-consistent-hashing.html"
+  },
+  {
+    "id": "fc-bug-design-consistent-hashing",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The open circle):\ni, _ := slices.BinarySearch(p, h); return own[p[i]]\nOutput: h=250: index out of range [3] with length 3",
+    "back": "No point is at or after 250, so wrap to the first one. Close the circle!\nFix:\nif i == len(p) { i = 0 }\nOutput: h=250 -> p[0] = 40, server A",
+    "hint": "Every hash lands somewhere among the sorted points, so the search always finds an owner!",
+    "href": "items/design-consistent-hashing.html"
+  },
+  {
+    "id": "fc-def-design-replication-quorums",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"OVERLAPPING QUORUMS\" in the context of System Design and give an example.",
+    "back": "Stamp every write with a version, make write and read quorums overlap, and return the newest version a read quorum sees.\nExamples: ok := w+r > n · if rep.Version > best.Version { best = rep } · go repair(stale, best)",
+    "hint": "Replicas, versions, and quorum reads",
+    "href": "items/design-replication-quorums.html"
+  },
+  {
+    "id": "fc-anat-design-replication-quorums",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `replies := askAll(key)` play in \"Replicas, versions, and quorum reads\"?",
+    "back": "all N replicas, answering async — Arrival order means nothing; only the version decides which reply is current.",
+    "hint": "Anatomy of a quorum read",
+    "href": "items/design-replication-quorums.html"
+  },
+  {
+    "id": "fc-bug-design-replication-quorums",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The fastest replica):\nrep := <-replies; return rep.Value\nOutput: get(x) = 4 (version 7)",
+    "back": "The first replica to answer had missed the write. Wait for R replies and keep the highest version!\nFix:\nif rep.Version > best.Version { best = rep }\nOutput: get(x) = 9 (version 8)",
+    "hint": "Why wait for two replies? The first one in is the quickest answer!",
+    "href": "items/design-replication-quorums.html"
+  },
+  {
+    "id": "fc-def-design-idempotent-retries",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"SAME KEY, SAME RESULT\" in the context of System Design and give an example.",
+    "back": "Expect messages to arrive at least once, claim each idempotency key before the effect, and acknowledge only after its result is recorded.\nExamples: claimed := db.Claim(key) // unique insert · r := processor.Charge(cents, key) · db.Complete(key, r); msg.Ack()",
+    "hint": "Retries, queues, and idempotency keys",
+    "href": "items/design-idempotent-retries.html"
+  },
+  {
+    "id": "fc-anat-design-idempotent-retries",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `if !db.Claim(msg.Key) {` play in \"Retries, queues, and idempotency keys\"?",
+    "back": "unique insert: one delivery wins — The key is claimed before the charge and sent with it, so a crash at any point replays or resumes instead of charging twice.",
+    "hint": "Anatomy of an idempotent handler",
+    "href": "items/design-idempotent-retries.html"
+  },
+  {
+    "id": "fc-bug-design-idempotent-retries",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The double charge):\ntx.Begin(); charge(card, 50); tx.Save(key); tx.Commit()\nOutput: crash before Commit: charged 50, then 50 again",
+    "back": "A rollback can't undo the processor's charge. Claim the key first and send it with the charge!\nFix:\ndb.Claim(key); charge(card, 50, key)\nOutput: crash, redelivery: processor returns charge #1",
+    "hint": "The key and the charge commit in one transaction. What could go wrong?",
+    "href": "items/design-idempotent-retries.html"
+  },
+  {
+    "id": "fc-def-design-token-buckets",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"REFILL ON READ\" in the context of System Design and give an example.",
+    "back": "Refill tokens from elapsed time, cap the bucket at its burst size, and spend each token with one atomic check.\nExamples: b.tokens = min(cap, b.tokens+dt*rate) · if b.tokens < 1 { return false } · b.tokens--",
+    "hint": "Token buckets and distributed rate limits",
+    "href": "items/design-token-buckets.html"
+  },
+  {
+    "id": "fc-anat-design-token-buckets",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `dt := now.Sub(b.last).Seconds()` play in \"Token buckets and distributed rate limits\"?",
+    "back": "time since the last update — No timer refills the bucket; each call settles the elapsed time first, then decides.",
+    "hint": "Anatomy of a token-bucket check",
+    "href": "items/design-token-buckets.html"
+  },
+  {
+    "id": "fc-bug-design-token-buckets",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The hoarded tokens):\nb.tokens += dt * b.rate\nOutput: idle 1 h: tokens = 7,200, burst = 7,200",
+    "back": "An hour of silence just bought 7,200 requests at once. Cap the bucket at its burst size!\nFix:\nb.tokens = min(b.cap, b.tokens+dt*b.rate)\nOutput: idle 1 h: tokens = 20, burst = 20",
+    "hint": "Quiet users earned their tokens. Let them spend their savings!",
+    "href": "items/design-token-buckets.html"
+  },
+  {
+    "id": "fc-def-design-slos-and-percentiles",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"WATCH THE TAIL\" in the context of System Design and give an example.",
+    "back": "Count good and total events, read latency from percentiles instead of the mean, and spend an error budget instead of chasing 100%.\nExamples: sli := float64(good) / float64(total) · budget := (1 - 0.999) * float64(total) · p99 := percentile(hist, 0.99)",
+    "hint": "Metrics, percentiles, and error budgets",
+    "href": "items/design-slos-and-percentiles.html"
+  },
+  {
+    "id": "fc-anat-design-slos-and-percentiles",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `bounds := []int{10, 50, 100, 300, 1000}` play in \"Metrics, percentiles, and error budgets\"?",
+    "back": "bucket upper bounds in ms — Each request bumps a few counters; ratios and percentiles are read later from the counts.",
+    "hint": "Anatomy of a latency histogram",
+    "href": "items/design-slos-and-percentiles.html"
+  },
+  {
+    "id": "fc-bug-design-slos-and-percentiles",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The comfortable mean):\navg := sum / float64(len(lat))\nOutput: mean = 59.5 ms",
+    "back": "Five requests in a hundred took a full second. Watch the tail, not the mean!\nFix:\np99 := percentile(hist, 0.99)\nOutput: p99 = 1,000 ms",
+    "hint": "Under 60 ms on average. Users must love us!",
+    "href": "items/design-slos-and-percentiles.html"
+  },
+  {
+    "id": "fc-mc-lru-cache-core",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "LRU Cache — Recognition cue:\nGiven a positive capacity and a series of get(key)/put(key, value) calls, return each get's value or −1, evicting the least recently used key when a new key meets a full cache. O(1) lookup plus O(1) reordering signals a map over a linked list.",
+    "back": "Invariant: Between calls, the map and the list hold exactly the same keys, and the list runs from most to least recently used, so the node at tail.prev is always the key to evict.\nMoves: get(key): look the key up in the map. On a miss return −1; on a hit unlink its node, relink it right behind head, and return its value. → put(key, value) on a key already in the map: overwrite the node's value and move the node behind head. The size does not change. → put on a new key: if the map already holds capacity keys, unlink tail.prev and delete its key from the map, then link a new node behind head.\nPitfall: Unlinking the evicted node but keeping its key in the map: with capacity 2, put(1,1), put(2,2), get(1), put(3,3), get(2) returns 2 from a detached node instead of −1.",
+    "hint": "The map finds the node; the list ranks it; a touch moves it to the front.",
+    "href": "items/lru-cache-core.html"
+  },
+  {
+    "id": "fc-mc-prep-design-amount-of-new-area-painted-each-day",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Amount of New Area Painted Each Day — Recognition cue:\nGiven paint[i] = [start, end), the stretch painted on day i, return how much of each day's stretch no earlier day covered. Every unit is counted once across overlapping days, so old paint must be hopped over, not rescanned.",
+    "back": "Invariant: Between days, jump[i] = 0 exactly for bare cells, and every cell in [i, jump[i]) is painted, so a hop never skips a bare cell and each cell is counted by the first day to reach it.\nMoves: Size jump[] by the largest end. Cell i is the unit [i, i + 1), and jump[i] = 0 marks it bare. → For day [s, e), walk i from s while i < e: a bare cell is counted, gets jump[i] = i + 1, and i moves to i + 1. → A painted cell is hopped: save nxt = jump[i], set jump[i] = e, and continue from nxt. Once i reaches or passes e, record the day's count.\nPitfall: Leaping straight to the day's end from a painted cell: in [[1,4],[2,5]], day 2 jumps from cell 2 to 5, skips bare cell 4, and the answer becomes [3, 0] instead of [3, 1].",
+    "hint": "Bare cells eat paint; painted cells hand you a pointer past the paint.",
+    "href": "items/prep-design-amount-of-new-area-painted-each-day.html"
+  },
+  {
+    "id": "fc-mc-prep-design-design-an-expression-tree-with-evaluate-function",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Design an Expression Tree With Evaluate Function — Recognition cue:\nGiven the postfix tokens of an arithmetic expression (integers and + − × ÷), build its binary expression tree and return what evaluate() computes, with division truncating toward zero. Postfix order signals a stack build.",
+    "back": "Invariant: Every node on the builder's stack is a finished subtree, so an operator always finds its right operand on top and its left operand just below it.\nMoves: Scan the tokens left to right; a number becomes a leaf node pushed onto the stack. → An operator pops right = first pop and left = second pop, then pushes a node holding the operator over them. → The last node left is the root; evaluate() returns a leaf's value or applies the operator to both children's results.\nPitfall: Taking the first pop as the left child: on 10 2 / 3 + the tree computes 2 / 10 = 0, adds 3, and returns 3 instead of 8.",
+    "hint": "Numbers push, operators pop two; the second pop is the left one.",
+    "href": "items/prep-design-design-an-expression-tree-with-evaluate-function.html"
+  },
+  {
+    "id": "fc-mc-prep-design-design-in-memory-file-system",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Design In-Memory File System — Recognition cue:\nGiven ls, mkdir, addContentToFile and readContentFromFile calls on absolute paths, return each ls (a file's own name, or a directory's entries in lexicographic order) and each read's content; add creates the file or appends to it. Slash-split paths signal a trie.",
+    "back": "Invariant: Each node is one path segment, so every path is exactly one walk from the root; a node becomes a file once content is written to it, and it keeps every appended piece in order.\nMoves: Split the path on \"/\" and skip empty pieces, so \"/\" is the root itself; walk one child per segment. → mkdir and addContentToFile walk in create mode, making missing nodes; add then appends its content to the last node and marks it a file. → ls walks to the node: a file returns [its name], a directory its child names sorted; read returns the file's content.\nPitfall: Listing a file node's own children: ls(\"/docs/readme\") returns [] instead of [\"readme\"]. Overwriting instead of appending turns \"hello\" + \" world\" into \" world\".",
+    "hint": "One segment, one drawer; ls sorts, add appends.",
+    "href": "items/prep-design-design-in-memory-file-system.html"
+  },
+  {
+    "id": "fc-mc-prep-design-design-parking-system",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Design Parking System — Recognition cue:\nGiven the numbers of big, medium and small spaces, answer each addCar(carType) with whether a car of that size (1, 2 or 3) can take a free space of its own size. Fixed sizes and yes/no answers signal three counters.",
+    "back": "Invariant: slots[t] always equals the free spaces of size t: it starts at its capacity, drops by one on each successful park, and never goes below 0.\nMoves: Store the capacities as slots[1..3] = big, medium, small, so carType indexes its own counter. → addCar(t): if slots[t] is 0, return false and change nothing. → Otherwise decrement slots[t] and return true; a car never takes a space of another size.\nPitfall: Guarding with slots[t] >= 0: with capacities 1, 1, 0, addCar(3) passes 0 ≥ 0, returns true instead of false, and leaves the small counter at −1.",
+    "hint": "Three counters, not cars: spend one or refuse.",
+    "href": "items/prep-design-design-parking-system.html"
+  },
+  {
+    "id": "fc-mc-prep-design-design-tic-tac-toe",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Design Tic-Tac-Toe — Recognition cue:\nDesign an n × n Tic-Tac-Toe where move(row, col, player) returns that player once the move completes a full row, column or diagonal of their marks, else 0. Only whole lines matter, so keep one running total per line.",
+    "back": "Invariant: rows[r], cols[c], diag and anti each equal (player-1 marks − player-2 marks) on that line, so a line is entirely one player's exactly when its total is ±n.\nMoves: Set d = +1 for player 1 and −1 for player 2, then add d to rows[row] and cols[col]. → Add d to diag when row  col and to anti when row + col  n − 1; the center of an odd board takes both. → If |rows[row]|, |cols[col]|, |diag| or |anti| equals n, return player; otherwise return 0.\nPitfall: Testing the anti-diagonal as row + col == n instead of n − 1: on 3×3 it tracks (1,2) and (2,1), so player 2's win on (0,2), (1,1), (2,0) returns 0.",
+    "hint": "Lines, not cells: +1 for one player, −1 for the other, ±n wins.",
+    "href": "items/prep-design-design-tic-tac-toe.html"
+  },
+  {
+    "id": "fc-mc-prep-design-detect-squares",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Detect Squares — Recognition cue:\nDesign add(point) and count(point): count returns how many ways three stored points (duplicates counted separately) form an axis-aligned square of positive area with the query. The query is one corner, so a diagonal corner pins the rest.",
+    "back": "Invariant: cnt[(x, y)] always equals how many times (x, y) was added, so each diagonal corner p contributes cnt[p] × cnt[(px, qy)] × cnt[(qx, py)] squares.\nMoves: add(p): increment cnt[(x, y)]; a repeated point raises its count instead of being ignored. → count(q): walk the distinct stored points and keep those with px ≠ qx and |px − qx| = |py − qy| as diagonal corners. → Add cnt[p] × cnt[(px, qy)] × cnt[(qx, py)] for each diagonal corner (a missing corner counts 0) and return the sum.\nPitfall: Dropping the px ≠ qx guard: with (0,0), (0,1), (1,0) and (1,1) stored, count(1,1) pairs the query with itself as a side-0 square and returns 2 instead of 1.",
+    "hint": "Pick the diagonal corner; the other two are forced, so multiply the counts.",
+    "href": "items/prep-design-detect-squares.html"
+  },
+  {
+    "id": "fc-mc-prep-design-dot-product-of-two-sparse-vectors",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Dot Product of Two Sparse Vectors — Recognition cue:\nDesign a SparseVector from an integer array plus dotProduct(other), returning the dot product of two equal-length vectors that are mostly zeros. Mostly-zero input signals storing only the nonzero (index, value) pairs.",
+    "back": "Invariant: Each vector keeps its nonzero (index, value) pairs in increasing index order, and every pair behind either cursor has already been multiplied or shown to have no partner.\nMoves: Construct: scan nums left to right and keep (i, nums[i]) for every nonzero entry, so the pairs come out sorted by index. → dotProduct: put a cursor on each pair list; when the indices are equal, add the product of the values and advance both. → When the indices differ, advance only the cursor on the smaller index; stop once either list runs out and return the sum.\nPitfall: Zipping the two pair lists by position: [1,0,0,2,3] · [0,3,0,4,0] pairs 0:1 with 1:3 and 3:2 with 3:4 and returns 11 instead of 8.",
+    "hint": "Equal indices multiply; the smaller index steps alone.",
+    "href": "items/prep-design-dot-product-of-two-sparse-vectors.html"
+  },
+  {
+    "id": "fc-mc-prep-design-exclusive-time-of-functions",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Exclusive Time of Functions — Recognition cue:\nGiven n functions and a time-ordered log of id:start:t / id:end:t entries from a single-threaded CPU (an end includes tick t), return each function's exclusive running time. Properly nested calls signal a call stack.",
+    "back": "Invariant: Every tick before prev that ran while the stack was non-empty has been credited to exactly one function, the call on top during that tick; idle ticks, spent with an empty stack, are credited to none.\nMoves: On id:start:t, if the stack is non-empty, credit t − prev to the function on top; then push id and set prev = t. → On id:end:t, credit t − prev + 1 to the function on top (tick t is work), pop it, and set prev = t + 1. → After the last log, return the totals; a paused caller simply owns the ticks again once its child is popped.\nPitfall: Reading an end as a boundary (credit t − prev, then prev = t): on 0:start:0, 1:start:2, 1:end:5, 0:end:6 function 1 gets 3 ticks, and the answer is [3, 3] instead of [3, 4].",
+    "hint": "The top frame owns the gap; ends are inclusive, starts are not.",
+    "href": "items/prep-design-exclusive-time-of-functions.html"
+  },
+  {
+    "id": "fc-mc-prep-design-find-servers-that-handled-most-number-of-requests",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Find Servers That Handled Most Number of Requests — Recognition cue:\nGiven k servers and timed requests (arrival, load), request i takes the first free server at or after i mod k, wrapping, or is dropped; return every busiest server. Expiring jobs plus a next-free-id search signal a busy heap and a ranked free set.",
+    "back": "Invariant: Before request i is placed, every server whose end time is ≤ its arrival is back in the free set, and the Fenwick tree counts exactly the free ids, so one rank query finds the first free id at or after i mod k.\nMoves: Pop every busy server whose end time ≤ arrival[i] off the min-heap and mark its id free in the Fenwick tree. → before = free ids below i mod k; take free id #(before+1), or #1 when before equals the free total; skip the request if none is free. → Mark that server busy until arrival + load and bump handled[id]; at the end return every id whose count equals the maximum.\nPitfall: Releasing only servers with end < arrival: for k = 3, arrivals 1–6 and loads 4,4,3,1,2,1, server 0 ends at 5 as request 4 arrives, so it is dropped and the answer is [0], not [0,2].",
+    "hint": "Start at i mod k, walk forward, wrap once; nothing free, nothing counted.",
+    "href": "items/prep-design-find-servers-that-handled-most-number-of-requests.html"
+  },
+  {
+    "id": "fc-mc-prep-design-guess-the-word",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Guess the Word — Recognition cue:\nGiven a word list containing a hidden secret and master.guess(word), which returns how many positions match exactly, find the secret within 10 guesses. Match-count feedback signals guessing the word that splits the survivors best, then filtering by the reply.",
+    "back": "Invariant: Every surviving candidate matches each past guess in exactly as many positions as the secret did, so the secret is never filtered out and the candidate list only shrinks.\nMoves: For each candidate, group the candidates by how many positions they share with it; guess the one whose largest group is smallest (earliest on ties). → Read its score m from master.guess; if m equals the word length (6), that guess was the secret, so stop. → Otherwise keep only words w ≠ guess with exactly m same-position matches against the guess, and repeat for at most 10 guesses.\nPitfall: Filtering by shared letters instead of same positions drops the secret (acckzz vs abcczz: 5 shared letters, score 4). Always guessing the first survivor overruns 10 guesses in about 1 of 15 random 100-word games.",
+    "hint": "Guess the best splitter; keep only the equally scored.",
+    "href": "items/prep-design-guess-the-word.html"
+  },
+  {
+    "id": "fc-mc-prep-design-insert-delete-getrandom-o1",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Insert Delete GetRandom O(1) — Recognition cue:\nDesign a set with insert(val) and remove(val), each returning whether the set changed, plus getRandom() uniform over current members, all O(1) on average. O(1) random access plus O(1) delete signals a dense array paired with a value→index map.",
+    "back": "Invariant: The array holds each live value exactly once with no holes, and the map records every value's slot (pos[array[i]] == i), so a uniform random index is a uniform random member.\nMoves: insert(v): if pos already has v return false; otherwise set pos[v] = len(array), append v and return true. → remove(v): if v is absent return false; i = pos[v]; copy the last value into slot i and set its pos to i; pop the tail, delete pos[v]. → getRandom(): return array[rand(0, len − 1)], which is fair because the array has no holes.\nPitfall: Moving the last value into the hole without updating its map entry: after removing 2 from [1,2,3], pos[3] still says 2, so remove(3) writes past the end of the 2-slot array (a Go panic).",
+    "hint": "Delete by hauling the tail into the hole.",
+    "href": "items/prep-design-insert-delete-getrandom-o1.html"
+  },
+  {
+    "id": "fc-mc-prep-design-load-balancer",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Load Balancer — Recognition cue:\nGiven a server list and a stream of next/add/remove calls, hand out servers in round-robin order and keep the turn order fair as the pool changes. Cycling through a list with a wrapping cursor signals index = (index + 1) % len.",
+    "back": "Invariant: While the list is non-empty, index names the server that answers the next call and stays in [0, len); every advance is taken modulo the length the list has at that moment.\nMoves: nextServer: if the pool is empty return nothing; else take servers[index], then set index = (index + 1) % len. → addServer: append the name unless it is already present; the cursor does not move. → removeServer: delete the name at position i; if i < index, decrement index; if index ≥ len, reset it to 0.\nPitfall: Advancing before reading: for [A, B] the calls answer B, A, B instead of A, B, A, so the first server never takes the first request.",
+    "hint": "Serve, then step — and step modulo now, not modulo then.",
+    "href": "items/prep-design-load-balancer.html"
+  },
+  {
+    "id": "fc-mc-prep-design-log-analyzer",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Log Analyzer — Recognition cue:\nGiven log lines fed to ingest(line), report() must return TOTAL plus a count per level, where the level is a line's first token upper-cased without its trailing colon. Counting lines by a derived key signals a running total plus a hash map.",
+    "back": "Invariant: total equals the number of lines ingested, and byLevel[L] equals the number of non-blank lines whose normalized first token is L; the lines themselves are never kept.\nMoves: ingest: total++, then split the line on whitespace and stop if it has no token. → level = first token upper-cased with one trailing ':' removed; byLevel[level]++. → report: return {TOTAL: total} plus every byLevel entry.\nPitfall: Keying by the raw first token keeps its colon: the sample reports \"INFO:\" 2 instead of INFO 2, and \"INFO retry ok\" lands in a separate INFO bucket.",
+    "hint": "Split once, upper the key, add one.",
+    "href": "items/prep-design-log-analyzer.html"
+  },
+  {
+    "id": "fc-mc-prep-design-logger-rate-limiter",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Logger Rate Limiter — Recognition cue:\nGiven (timestamp, message) calls in time order, return true when a message may print, i.e. it has not printed in the last 10 seconds. A per-key cooldown checked in O(1) signals a hash map from message to its last printed time.",
+    "back": "Invariant: logs[m] is the timestamp of m's last printed call, which refused calls never change, so a call prints exactly when m is absent or timestamp ≥ logs[m] + 10.\nMoves: Look up the message's last printed time t in the map. → If t exists and timestamp < t + 10, return false and leave the map unchanged. → Otherwise store logs[message] = timestamp and return true.\nPitfall: Restamping on a refused call: foo prints at 1 and is refused at 10 but restamped to 10, so the call at 11 is refused too (11 − 10 < 10) instead of printing.",
+    "hint": "Stamp only what you print.",
+    "href": "items/prep-design-logger-rate-limiter.html"
+  },
+  {
+    "id": "fc-mc-prep-design-my-calendar-i",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "My Calendar I — Recognition cue:\nGiven book(start, end) calls for half-open intervals, return true and keep the booking only if it overlaps no accepted booking; touching ends are fine. Accepting or rejecting against a growing set of intervals signals a strict pairwise overlap test.",
+    "back": "Invariant: Accepted bookings are pairwise disjoint, so a new booking is legal exactly when start < otherEnd && otherStart < end is false for every stored booking.\nMoves: Keep every accepted booking in a list. → For book(start, end), test each stored [s, e) with start < e && s < end; on the first hit return false. → If nothing clashes, append [start, end) and return true.\nPitfall: Using ≤ in the overlap test: 20 ≤ 20 makes [20,30) clash with [10,20), so the example returns true, false, false instead of true, false, true.",
+    "hint": "Share a middle, lose the booking; touch an end, keep it.",
+    "href": "items/prep-design-my-calendar-i.html"
+  },
+  {
+    "id": "fc-mc-prep-design-phone-directory",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Phone Directory — Recognition cue:\nGiven addContact/lookup/suggest calls with each number added once, return a contact's name by exact number and, in the order they were added, the names of every contact whose number starts with a prefix. Exact lookup plus prefix queries over digit strings signals a hash map beside a digit trie.",
+    "back": "Invariant: Every trie node, the root included, lists in insertion order the names of all contacts whose number passes through it, so suggest(prefix) is exactly the list at the prefix's node.\nMoves: addContact: map[number] = name, then append name at the root and at every node along the number's digits, creating missing children. → lookup: read map[number]; the trie is never touched. → suggest: walk the prefix digits from the root and return a copy of that node's names, or [] when a digit child is missing.\nPitfall: Appending the name only at the last digit node: suggest(\"12\") then returns [] although Alice (123) and Bob (124) both sit below it.",
+    "hint": "The map answers one; the digit node already holds the many.",
+    "href": "items/prep-design-phone-directory.html"
+  },
+  {
+    "id": "fc-mc-prep-design-random-pick-index",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Random Pick Index — Recognition cue:\nGiven an array with duplicates, build pick(target) that returns an index i with nums[i] == target, every such index equally likely — a uniform choice over an unknown number of matches signals reservoir sampling.",
+    "back": "Invariant: After the scan has met k matches, res holds each of those k indices with probability exactly 1/k — which is why the k-th match takes the seat with probability 1/k.\nMoves: Start each pick with cnt = 0 and res = -1, then scan nums left to right, skipping every value that is not the target. → On a match at i, increment cnt and draw rand(cnt); when it is 0 (probability 1/cnt), set res = i. → When the scan ends, return res — one pass, O(1) extra space, nothing stored between picks.\nPitfall: Replacing the held index on a coin flip instead of with probability 1/cnt: on [1,2,3,3,3] with target 3, index 4 comes back half the time instead of one time in three.",
+    "hint": "The k-th match wins the seat one time in k.",
+    "href": "items/prep-design-random-pick-index.html"
+  },
+  {
+    "id": "fc-mc-prep-design-range-module",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Range Module — Recognition cue:\nImplement addRange, queryRange and removeRange over half-open ranges [left, right) with endpoints up to 10⁹, where queryRange asks whether every point is tracked — coverage of huge ranges signals a sorted list of merged intervals.",
+    "back": "Invariant: The intervals stay sorted, disjoint and non-touching, so [l, r) is tracked exactly when one single interval contains all of it.\nMoves: addRange(l, r): copy intervals ending before l, absorb every next one starting ≤ r into [min(start, l), max(end, r)), copy the rest. → queryRange(l, r): binary-search the first interval whose end > l; answer true only if it starts ≤ l and ends ≥ r. → removeRange(l, r): keep intervals outside [l, r); cut an overlapping one down to its non-empty pieces [start, l) and [r, end).\nPitfall: Answering query(12,18) true because both ends are tracked: after add(10,20), add(15,25), remove(14,16) the intervals are [10,14) and [16,25), and the hole [14,16) makes it false.",
+    "hint": "Absorb on add, clip on remove, never let two segments touch.",
+    "href": "items/prep-design-range-module.html"
+  },
+  {
+    "id": "fc-mc-prep-design-read-n-characters-given-read4-ii-call-multiple-times",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Read N Characters Given Read4 II - Call Multiple Times — Recognition cue:\nGiven read4(buf4), which reads up to 4 characters of a file, implement read(buf, n) returning how many characters it copied — and read is called many times, so characters fetched past n must survive to the next call.",
+    "back": "Invariant: Between calls buf4 holds read4's last delivery with i4 of its n4 characters handed out, so every character read4 produced is either already returned or waiting in buf4[i4:n4].\nMoves: Keep buf4, i4 and n4 as fields, not locals, so unread characters survive between read calls. → While fewer than n characters are copied: if i4 == n4, set n4 = read4(buf4) and i4 = 0, and stop when n4 is 0. → Copy buf[copied++] = buf4[i4++]; return copied — anything left in buf4 waits for the next call.\nPitfall: Calling read4 at the start of every read: over the file abc, read(1) then read(3) overwrites the tin still holding b and c with read4's empty result, so the second call returns 0, not 2.",
+    "hint": "Drain the tin before refilling it; whatever is left stays in the tin.",
+    "href": "items/prep-design-read-n-characters-given-read4-ii-call-multiple-times.html"
+  },
+  {
+    "id": "fc-mc-prep-design-rle-iterator",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "RLE Iterator — Recognition cue:\nGiven a run-length encoding [count, value, …], implement next(n) that consumes the next n elements and returns the last one, or -1 if fewer than n remain — counts up to 10⁹ mean you walk the pairs and never expand them.",
+    "back": "Invariant: The pair under idx still owns encoding[idx] unconsumed copies of encoding[idx+1], and every pair before idx is fully spent — one index plus one decremented count record all progress.\nMoves: While idx is in range and n > encoding[idx]: n -= encoding[idx] and idx += 2 — that pair is fully spent. → If idx ran off the end, return -1: the stream is exhausted and stays exhausted. → Otherwise subtract n from encoding[idx] and return encoding[idx+1], leaving idx on that pair.\nPitfall: Moving idx past a pair that only partly covered the call: next(4) on [3,0,2,2,1,1] then drops the leftover 2, so the following next(2) returns -1 instead of 1.",
+    "hint": "Spend whole pairs, bite into one; the bitten pair stays put.",
+    "href": "items/prep-design-rle-iterator.html"
+  },
+  {
+    "id": "fc-mc-prep-design-snapshot-array",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Snapshot Array — Recognition cue:\nImplement an array with set(index, val), snap() returning a snapshot id, and get(index, snapId) returning the value at that snapshot — many snapshots of a big, mostly unchanged array signal a per-index history searched by id.",
+    "back": "Invariant: Each index keeps (snapId, value) pairs in strictly increasing snapId order, the first one stamped 0 (seeded as (0, 0)), so its value at snapshot s is the last pair stamped ≤ s.\nMoves: Seed every index with the pair (0, 0) and keep a current snap id sid = 0. → set(i, v): if index i's last pair is stamped sid, overwrite its value; otherwise append (sid, v). snap(): return sid, then sid++. → get(i, s): binary-search index i's pairs for the last one stamped ≤ s and return its value.\nPitfall: Searching for an exact snapId: after set(0,5), snap(), snap(), index 0 has no pair stamped 1, so get(0,1) misses the answer 5 — take the last pair stamped ≤ s.",
+    "hint": "Stamp the write, then hunt the last stamp that is not too new.",
+    "href": "items/prep-design-snapshot-array.html"
+  },
+  {
+    "id": "fc-mc-prep-design-tiny-url",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Tiny URL — Recognition cue:\nDesign a URL shortener: encode(longUrl) returns a short link host/<code> (the same link for a repeated URL) and decode(shortUrl) returns the original — unique, collision-free codes signal a counter written in base 62.",
+    "back": "Invariant: The counter only climbs, so every new URL gets a code no URL has held, and toShort (long → link) and toLong (link → long) stay exact inverses.\nMoves: encode: if toShort already holds the URL, return that link — a repeat never burns an id. → Otherwise nextID++, write it in base 62 after host + \"/\", and store toShort[long] = link and toLong[link] = long. → decode: return toLong[shortUrl], or nothing (Go ok = false, None, null) when that link was never issued.\nPitfall: Hashing the long URL into its code instead of counting: two URLs can land on the same code, the second write overwrites the first, and decode sends the first link to the wrong page.",
+    "hint": "One counter, two maps, base62 in between.",
+    "href": "items/prep-design-tiny-url.html"
+  },
+  {
+    "id": "fc-mc-prep-design-version-control-snapshot",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Version Control Snapshot — Recognition cue:\nImplement set(key, value), which creates the next version (version 0 is the empty map, so the k-th set makes version k), get(key, version), which returns (value, true) as of that version or (0, false), and currentVersion(). Reading any past version signals immutable whole-map snapshots.",
+    "back": "Invariant: history[v] is the complete map after the v-th set (history[0] is empty) and never changes once appended, so get(k, v) reads exactly one page.\nMoves: Start with history = [{}]: version 0 is the empty map, and the k-th set creates version k. → set(k, v): copy history[last], write k = v in the copy, and append it; currentVersion() is len(history) − 1. → get(k, ver): out of range → (0, false); otherwise (history[ver][k], true), or (0, false) when k is absent there.\nPitfall: Appending the same map object instead of a copy: every version shares one map, so after set(a,1), set(b,2) the call get(b, 1) answers (2, true) instead of (0, false).",
+    "hint": "Copy the top page, write on the copy, staple it on.",
+    "href": "items/prep-design-version-control-snapshot.html"
+  },
+  {
+    "id": "fc-mc-prep-design-dictionary-and-spell",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Dictionary and Spell — Recognition cue:\nDesign a dictionary with addWord(word), search(word) for an exact stored word, and suggest(prefix, limit) returning the lexicographically smallest limit stored words with that prefix. Prefix queries over shared stems signal a trie.",
+    "back": "Invariant: Every added word is a root-to-node path whose last node carries a word flag, so the words starting with a prefix are exactly the flagged nodes in that prefix node's subtree.\nMoves: addWord walks one node per letter, creating missing children, and flags the node where the word ends. → search walks the word: a missing child means false; otherwise return the last node's word flag. → suggest walks to the prefix node ([] if missing), then runs a DFS over children in letter order, collecting flagged paths until it holds limit words.\nPitfall: Walking children in insertion order and sorting afterwards: with cat, cats, car, card stored, suggest(\"ca\", 3) keeps cat, cats, car and returns [car, cat, cats] instead of [car, card, cat].",
+    "hint": "Landing means typed, flag means stored, letter-order subtree means suggested.",
+    "href": "items/prep-design-dictionary-and-spell.html"
+  },
+  {
+    "id": "fc-mc-prep-design-find-median-from-data-stream",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Find Median From Data Stream — Recognition cue:\nGiven a stream of integers, support addNum(num) and findMedian(), the middle value or the mean of the two middles, after every add. Asking for the median of a still-growing stream signals two heaps split at the middle.",
+    "back": "Invariant: low (a max-heap) holds the smaller half and high (a min-heap) the larger: every low value ≤ every high value, and low holds as many values as high or exactly one more.\nMoves: addNum: push num onto the max-heap low, then pop low's top and push it onto the min-heap high. → If high now holds more values than low, pop high's top and push it back onto low. → findMedian: return low's top when low is larger, else (low.top + high.top) / 2 computed as a float.\nPitfall: Evening sizes without the cross-over pass: pushing into low and moving a top only when low is two ahead leaves 3 on low's top after 1, 2, 3, so findMedian returns 3, not 2.",
+    "hint": "In the low door, out the high door, then even the sizes.",
+    "href": "items/prep-design-find-median-from-data-stream.html"
+  },
+  {
+    "id": "fc-mc-prep-design-meeting-rooms-iii",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Meeting Rooms III — Recognition cue:\nGiven n rooms and meetings [start, end), assign each by start time to the lowest free room or delay it (same length) into the room that frees first, then return the most-booked room (lowest on ties). Lowest-free plus soonest-free signals two min-heaps.",
+    "back": "Invariant: Before meeting [s, e) is placed, every room whose booking ends at or before s is back in the free heap, and the busy heap orders the remaining rooms by (end, room).\nMoves: Sort meetings by start; push rooms 0..n−1 into a free min-heap; a busy min-heap holds (end, room). → For [s, e): move every busy room with end ≤ s back to free; if one is free, pop the lowest and book it until e. → Otherwise pop the (end, room) minimum and book it until end + (e − s); count each booking and return the lowest room with the max count.\nPitfall: Ending a delayed meeting at its original end instead of keeping its length: [2,7] delayed to 5 frees room 1 at 7, so [3,4] lands there too and the answer becomes 1 instead of 0.",
+    "hint": "Free rooms go by number, busy rooms go by clock.",
+    "href": "items/prep-design-meeting-rooms-iii.html"
+  },
+  {
+    "id": "fc-mc-prep-design-random-pick-with-weight",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Random Pick With Weight — Recognition cue:\nGiven positive weights w, implement pickIndex() returning index i with probability w[i] / sum(w) — static weights plus a proportional draw signal prefix sums searched with a random ticket.",
+    "back": "Invariant: prefix[i] = w[0] + … + w[i], so index i owns exactly the tickets prefix[i−1]+1 … prefix[i]: the ranges tile 1..total once, each as wide as its weight.\nMoves: Constructor: build the prefix sums once — w = [1,3] gives prefix = [1,4], and total = prefix[last] = 4. → pickIndex(): draw an integer ticket uniformly from 1..total (rand(total) + 1). → Lower-bound binary search: return the first index i with prefix[i] ≥ ticket.\nPitfall: Drawing the ticket from 0..total−1 but keeping the prefix[i] ≥ ticket search: on w = [1,3], tickets 0 and 1 both map to index 0, so it comes back half the time instead of a quarter.",
+    "hint": "Stack the weights into a ruler; the ticket stops at the first mark it cannot pass.",
+    "href": "items/prep-design-random-pick-with-weight.html"
+  },
+  {
+    "id": "fc-mc-prep-design-sequentially-ordinal-rank-tracker",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Sequentially Ordinal Rank Tracker — Recognition cue:\nImplement add(name, score) and get(), where the i-th get returns the i-th best location added so far (higher score first, smaller name on ties) — a rank that only moves down while adds keep coming signals two heaps split at that rank.",
+    "back": "Invariant: After i gets, a worst-first heap holds the best i + 1 locations (all of them while fewer exist) and a best-first heap holds all the others, so the worst-first root is always the next answer.\nMoves: Rank by score descending, then name ascending; keep selected (worst-first), candidates (best-first) and a get counter. → add: if selected holds fewer than gets + 1, push there; else if the newcomer beats its root, swap them (root → candidates); else push to candidates. → get: read selected's root name, count the get, move candidates' top into selected, and return the name.\nPitfall: Popping the best location off a single heap on each get: after gets have served branta, alps and bradford, orlando (score 3) arrives and the 4th get returns orlando instead of bradford.",
+    "hint": "The left root is the next answer; every get moves the border one place right.",
+    "href": "items/prep-design-sequentially-ordinal-rank-tracker.html"
+  },
+  {
+    "id": "fc-mc-prep-design-stock-price-fluctuation",
+    "category": "Pattern Recall",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Stock Price Fluctuation — Recognition cue:\nProcess update(timestamp, price) records where a repeated timestamp corrects its price, and answer current(), maximum() and minimum() — corrections that silently invalidate old prices signal a timestamp map plus lazy heaps.",
+    "back": "Invariant: The timestamp → price map is the truth; a heap slip (price, t) is live exactly when map[t] still equals price, so a confirmed heap top is the true maximum or minimum.\nMoves: update(t, p): set map[t] = p and latest = max(latest, t), then push (p, t) onto both the max-heap and the min-heap. → maximum/minimum: while map[top.t] ≠ top.price, pop the stale top; return the first top the map confirms. → current(): return map[latest] — the price at the largest timestamp, corrections included.\nPitfall: Returning the heap top without checking the map: after update(1,10), update(2,5) and the correction update(1,3), maximum still answers 10 instead of 5.",
+    "hint": "The map is the truth; the heaps hold slips until the map disowns them.",
+    "href": "items/prep-design-stock-price-fluctuation.html"
+  },
+  {
+    "id": "fc-ref-ref-latency-numbers",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "Latency Numbers",
+    "front": "Latency Numbers Every Designer Should Know (L1 ~1ns · RAM ~100ns · NVMe ~25us · Intra-AZ ~0.5ms · Cross-Region ~75ms) — key invariant & complexity?",
+    "back": "CPU L1/L2 cache: 1–4 ns; Main RAM reference: ~100 ns (100x slower than L1). · Random NVMe SSD read: 15–50 us; Sequential SSD throughput: 3–7 GB/s. · Same-AZ TCP round trip: ~0.3–0.5 ms; Cross-AZ (same region): 1–2 ms. · US East <-> US West RTT: ~65–75 ms; US <-> Europe/Asia RTT: 80–180 ms.\nComplexity: Orders of Magnitude\nGotcha: 50 serial cross-AZ SQL queries add 50–100 ms of pure wire RTT before a single CPU instruction runs.",
+    "hint": "Latency Numbers",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-capacity-envelope",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "Capacity Math",
+    "front": "QPS, Bandwidth & Storage Back-of-the-Envelope Rules (Avg QPS = (DAU * opsPerDay) / 86,400 · Peak QPS ≈ 3 * Avg QPS) — key invariant & complexity?",
+    "back": "1M requests/day ≈ 12 QPS average (~36 QPS peak); 100M requests/day ≈ 1,160 QPS average. · Daily storage = Writes/day * PayloadBytes; Annual = Daily * 365 (plus 1.3x–2x index & replication overhead). · Cache sizing: 20% of active daily read dataset in RAM typically serves 80%+ of read traffic (Pareto working set).\nComplexity: 10^5 sec/day shortcut\nGotcha: Always distinguish bits per second (network NIC Gbps) from Bytes (storage TB/GB): 1 Byte = 8 bits.",
+    "hint": "Capacity Math",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-availability-nines",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "Reliability & SLA",
+    "front": "Availability Nines & Serial vs. Parallel SLA Math (Serial: A_total = prod(A_i) · Active-Active: A_pair = 1 - (1 - A)^2) — key invariant & complexity?",
+    "back": "99.9% (3 nines) = 8.76 hr/yr (43.8 min/mo); 99.95% = 4.38 hr/yr; 99.99% (4 nines) = 52.6 min/yr. · Five serial synchronous services each at 99.9% drop composite availability to 99.9%^5 ≈ 99.50% (43.8 hr/yr downtime). · Remove non-essential dependencies from the synchronous path or serve cached stale-while-revalidate fallbacks.\nComplexity: Error Budget\nGotcha: Two replicas sharing one database primary, config push, or availability zone fail together — errors are correlated, not independent.",
+    "hint": "Reliability & SLA",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-quorum-pacelc",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "Distributed Storage",
+    "front": "Quorum Overlap (W + R > N) & PACELC Theorem (Strict Quorum: W + R > N and W > N/2 · Common N=3, W=2, R=2) — key invariant & complexity?",
+    "back": "When W + R > N, the read replica set and latest write replica set intersect in at least one node. · PACELC: If Partition (P) trade off Availability vs Consistency; Else (E, normal ops) trade off Latency vs Consistency. · Leaderless W+R>N with sloppy quorum / LWW is still NOT linearizable without read-repair / consensus CAS (Paxos/Raft).\nComplexity: 1 Quorum RTT\nGotcha: Wall-clock Last-Write-Wins (LWW) silently drops concurrent writes when NTP clocks skew by even a few milliseconds.",
+    "hint": "Distributed Storage",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-lru-cache-invariant",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "OOD Invariants",
+    "front": "LRU Cache Dual-Structure Invariant (Map<K, Node<K,V>> + Sentinel DoublyLinkedList (head <-> MRU ... LRU <-> tail)) — key invariant & complexity?",
+    "back": "Dummy head and tail sentinels eliminate null-pointer branches on unlink(node) and insertAfterHead(node). · Every live key exists in both Map and List; every Node stores its own key so tail.prev eviction deletes from Map in O(1). · Updating an existing key overwrites node.value and promotes to MRU without changing size or evicting.\nComplexity: O(1) get · O(1) put\nGotcha: A get(key) miss must return -1 without mutating size or recency order.",
+    "hint": "OOD Invariants",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-consistent-hashing-vnodes",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "Load Balancing",
+    "front": "Consistent Hashing Ring & Virtual Node Balance (ring = sorted[(hash(`${nodeId}#${v}`), nodeId)] · ceilingSearch(hash(key))) — key invariant & complexity?",
+    "back": "Adding or removing 1 node in an N-node ring remaps only ~K/N keys instead of ~(N-1)/N under hash(k) % N. · 100–200 virtual nodes per physical host reduce key-count standard deviation to <5–10% and allow weighted hardware tiers. · Consistent Hashing with Bounded Loads caps each host at (1 + epsilon) * avgLoad to prevent clockwise cascade.\nComplexity: O(log(N*V)) lookup\nGotcha: With only 1 token per physical host (no virtual nodes), hash spacing variance leaves some hosts with 3x–5x average load.",
+    "hint": "Load Balancing",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-mvcc-time-travel",
+    "category": "Domain Reference",
+    "topicId": "design-latency-and-scale-deck",
+    "topicTitle": "Versioned State",
+    "front": "MVCC Snapshot History & Binary-Search Time Travel (history[key] = [(v0, val0), (v3, val3), ...] · rightmost ver <= querySnap) — key invariant & complexity?",
+    "back": "Record a new pair only when set(key, val) mutates a key; multiple writes within the same snapshot overwrite history.at(-1). · Historical get(key, snapId) binary-searches for upper_bound(snapId) - 1 in that key's monotonically sorted version list. · Coalescing unchanged keys reduces memory from O(S * N) full-array copies to O(total writes).\nComplexity: O(1) set · O(log V) get\nGotcha: Querying a snapId earlier than a key's first write returns the default initial value (e.g., 0 or null), not history[0].",
+    "hint": "Versioned State",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-api-idempotency",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "API Resilience",
+    "front": "API Idempotency Headers & Atomic State Recovery (Idempotency-Key: <client-uuid> · UNIQUE (tenant_id, idempotency_key)) — key invariant & complexity?",
+    "back": "Scope idempotency keys per authenticated tenant so two tenants cannot collide or probe each other's keys. · Hash the canonical request payload; return 422 Unprocessable Entity if a client reuses the same key with different parameters. · Store serialized status + response body with a 24h–72h TTL so retried network drops replay the exact original result.\nComplexity: O(1) indexed lookup\nGotcha: Only cache terminal outcomes or clean retryable failures; release or advance keys cleanly if a transient pre-effect error occurs.",
+    "hint": "API Resilience",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-rate-limiting-contracts",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "Traffic Control",
+    "front": "Rate-Limiting Algorithms & HTTP Quota Headers (429 Too Many Requests · Retry-After · RateLimit-Remaining · RateLimit-Reset) — key invariant & complexity?",
+    "back": "Token Bucket: O(1) state, permits bursts up to bucket capacity while enforcing long-run refill rate. · Sliding-Window Counter: blends prevWindow * (1 - elapsedRatio) + currWindow in O(1) space without fixed-window boundary 2x spikes. · Always return Retry-After with jitter guidance so throttled SDKs back off instead of hammering the gateway.\nComplexity: O(1) Token / Window\nGotcha: Refused requests must never deduct tokens, append timestamps, or extend per-key cooldown deadlines.",
+    "hint": "Traffic Control",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-outbox-cdc",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "Async Messaging",
+    "front": "Transactional Outbox & Idempotent Consumer Contract (Producer: ACID(State + Outbox) · Consumer: Dedupe(event_id) + Process) — key invariant & complexity?",
+    "back": "Tail the outbox table via WAL/binlog CDC (Debezium) or SKIP LOCKED polling batches ordered by sequence. · Include event_id, aggregate_id (partition key), schema_version, and occurred_at on every envelope. · Consumers must tolerate duplicate delivery and out-of-partition reorderings using event_id + entity version checks.\nComplexity: At-Least-Once + Idempotent\nGotcha: Publishing to Kafka inside an uncommitted DB transaction leaks phantom events whenever the DB transaction rolls back.",
+    "hint": "Async Messaging",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-sharding-invariants",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "Sharding",
+    "front": "Sharding Key Selection & Hot-Partition Mitigation (ShardKey = highCardinality(tenant_id, bucket) · Avoid monotonic timestamp-only keys) — key invariant & complexity?",
+    "back": "Choose a shard key that co-locates the 95% common query pattern on a single shard to avoid scatter-gather fan-out. · Never range-shard purely by current timestamp — 100% of live writes will slam the newest range tablet. · Mitigate celebrity/jumbo-tenant skew with salted composite keys (key#0..S-1) or dedicated isolated tenant cells.\nComplexity: O(1) single-shard route\nGotcha: Cross-shard secondary indexes either slow every write (global sync index) or require scatter-gather across all shards (local index).",
+    "hint": "Sharding",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-cursor-pagination-intervals",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "Streams & Ranges",
+    "front": "Keyset Cursor Pagination & Half-Open [start, end) Intervals (Cursor: base64(last_sort_val, last_id) · Overlap: a.start < b.end && b.start < a.end) — key invariant & complexity?",
+    "back": "Always include a unique tie-breaker column (e.g., id) in keyset cursors so identical timestamps never drop rows across pages. · Represent time/byte spans as half-open [start, end): length is end - start, and adjacent [10, 20) + [20, 30) touch cleanly without overlap. · Keep merged interval sets sorted and disjoint so coverage and conflict checks run in O(log N) binary search.\nComplexity: O(log N) seek\nGotcha: Using <= instead of strict < on half-open intervals falsely flags back-to-back [10, 20) and [20, 30) bookings as conflicting.",
+    "hint": "Streams & Ranges",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-red-metrics",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "Observability",
+    "front": "RED Metrics for Request-Driven Microservices (Rate (req/s) · Errors (5xx / failed req/s) · Duration (p50, p95, p99, p99.9)) — key invariant & complexity?",
+    "back": "Track latency with HDR histograms / native exponential buckets — never average pre-computed p99s across pods! · Alert on multi-window SLO error-budget burn rate (e.g., 2% budget burned in 1 hour) rather than noisy raw CPU spikes. · Propagate W3C traceparent context + remaining deadline budget across every RPC and async outbox header.\nComplexity: Service-Level Telemetry\nGotcha: Averages hide tail pain: if 99% of calls take 5ms and 1% time out at 10,000ms, the mean looks fine (~105ms) while 1 in 20 multi-RPC pages fail.",
+    "hint": "Observability",
+    "href": "workbench.html#reference"
+  },
+  {
+    "id": "fc-ref-ref-use-metrics",
+    "category": "Domain Reference",
+    "topicId": "design-api-sharding-observability-deck",
+    "topicTitle": "Observability",
+    "front": "USE Metrics for Compute, Storage & Queue Resources (Utilization (% busy) · Saturation (queue depth / wait) · Errors (drops / ECC / resets)) — key invariant & complexity?",
+    "back": "Inspect every hardware and pool resource (CPU runqueue, DB connection pool, disk I/O queue, NIC ring buffer, GC pause) for U, S, and E. · By Kingman's queueing formula, tail wait time explodes non-linearly ~(rho / (1 - rho)) once utilization rho exceeds 75%–80%. · Pair resource saturation alerts with adaptive concurrency limits (Little's Law: L = lambda * W) to shed excess load before queues blow up.\nComplexity: Resource Bottleneck Check\nGotcha: 5-minute average CPU utilization of 40% can conceal 100% micro-burst saturation and dropped packets on a single hot thread.",
+    "hint": "Observability",
+    "href": "workbench.html#reference"
+  }
+]

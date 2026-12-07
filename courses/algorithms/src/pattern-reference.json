@@ -1,0 +1,1576 @@
+{
+  "lessons": [
+    {
+      "id": "bfs",
+      "title": "Breadth-First Search",
+      "oneLine": "Explore by layer, then stop as soon as the target layer is fully processed.",
+      "idea": "BFS keeps a queue of the current frontier, so every node is visited in shortest-hop order.",
+      "whenToUse": "Shortest-path on unweighted graphs, connected components, and level-based expansion.",
+      "complexity": "O(V + E) time, O(V) space.",
+      "patterns": [
+        "queue growth by wave",
+        "first time seen => shortest distance"
+      ],
+      "pitfalls": [
+        "Not marking visited when enqueuing causes duplicate visits.",
+        "Forgetting to track depth/level makes shortest path reconstruction harder.",
+        "Using BFS where edge weights vary silently returns wrong shortest-cost results."
+      ],
+      "implementations": [
+        {
+          "title": "Canonical unweighted shortest path",
+          "summary": "Track distance and parent from the source; the first time a node is discovered, its hop distance is final and parent[] rebuilds the route.",
+          "lang": "go",
+          "code": "func shortestPathUnweighted(graph [][]int, src int) ([]int, []int) {\n  n := len(graph)\n  dist := make([]int, n)\n  parent := make([]int, n)\n  for i := range dist { dist[i] = -1; parent[i] = -1 }\n  dist[src] = 0\n\n  q := []int{src}\n  for len(q) > 0 {\n    u := q[0]\n    q = q[1:]\n    for _, v := range graph[u] {\n      if dist[v] != -1 { continue }\n      dist[v] = dist[u] + 1\n      parent[v] = u\n      q = append(q, v)\n    }\n  }\n  return dist, parent\n}\n"
+        },
+        {
+          "title": "Multi-source queue for nearest zero / fire spread",
+          "summary": "Seed queue with all starts so distances represent distance to the nearest source.",
+          "lang": "go",
+          "code": "func nearestSource(grid [][]int) [][]int {\n  type pair struct{ x, y int }\n  rows, cols := len(grid), len(grid[0])\n  dist := make([][]int, rows)\n  q := []pair{}\n  for r := range dist {\n    dist[r] = make([]int, cols)\n    for c := range dist[r] {\n      dist[r][c] = -1\n      if grid[r][c] == 0 {\n        dist[r][c] = 0\n        q = append(q, pair{r, c})\n      }\n    }\n  }\n  dirs := [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}\n  for len(q) > 0 {\n    p := q[0]\n    q = q[1:]\n    for _, d := range dirs {\n      nr, nc := p.x+d[0], p.y+d[1]\n      if nr < 0 || nr >= rows || nc < 0 || nc >= cols || dist[nr][nc] != -1 { continue }\n      dist[nr][nc] = dist[p.x][p.y] + 1\n      q = append(q, pair{nr, nc})\n    }\n  }\n  return dist\n}\n"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "bfs-queue-wave",
+          "title": "Wavefront expansion",
+          "note": "Source node spreads outward layer by layer through its frontier.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "src",
+                "label": "source",
+                "meta": "dist=0",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "q",
+                "label": "queue",
+                "meta": "frontier",
+                "accent": "violet",
+                "x": 220,
+                "y": 0
+              },
+              {
+                "id": "vis",
+                "label": "visited",
+                "accent": "mint",
+                "x": 110,
+                "y": 112
+              },
+              {
+                "id": "target",
+                "label": "target",
+                "meta": "first hit",
+                "accent": "amber",
+                "x": 220,
+                "y": 224
+              }
+            ],
+            "edges": [
+              [
+                "src",
+                "q"
+              ],
+              [
+                "q",
+                "vis"
+              ],
+              [
+                "q",
+                "target"
+              ]
+            ]
+          }
+        },
+        {
+          "id": "bfs-shortest-recon",
+          "title": "Shortest distance + parent",
+          "note": "Parent edges reconstruct the exact shortest route.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "start",
+                "label": "start",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "neighbor",
+                "label": "neighbor",
+                "accent": "violet",
+                "x": 190,
+                "y": 0
+              },
+              {
+                "id": "parent",
+                "label": "parent[]",
+                "meta": "route",
+                "accent": "mint",
+                "x": 0,
+                "y": 112
+              },
+              {
+                "id": "dist",
+                "label": "dist[]",
+                "accent": "amber",
+                "x": 190,
+                "y": 112
+              }
+            ],
+            "edges": [
+              [
+                "start",
+                "neighbor"
+              ],
+              [
+                "neighbor",
+                "dist"
+              ],
+              [
+                "start",
+                "parent"
+              ],
+              [
+                "neighbor",
+                "parent"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dfs",
+      "title": "Depth-First Search",
+      "oneLine": "Go deep first, then backtrack; great for exhaustive traversal and cycle checks.",
+      "idea": "DFS follows one path to completion while exploring branches and only then returns to try alternatives.",
+      "whenToUse": "Connectivity checks, tree traversals, exhaustive search with pruning, and cycle checks.",
+      "complexity": "O(V + E) time, O(V) recursion/stack space.",
+      "patterns": [
+        "recursive entry/exit",
+        "backtrack after branch"
+      ],
+      "pitfalls": [
+        "Mutating shared state and not reverting on backtrack corrupts sibling branches.",
+        "Recursive DFS on very deep graphs can overflow the call stack; switch to an explicit stack.",
+        "Marking visited too late causes duplicate work or cycles."
+      ],
+      "implementations": [
+        {
+          "title": "Recursive DFS (graph/tree)",
+          "summary": "Simple recursive scaffold with a single visited check at entry.",
+          "lang": "go",
+          "code": "func dfs(u int, graph [][]int, seen []bool) {\n  seen[u] = true\n  for _, v := range graph[u] {\n    if seen[v] {\n      continue\n    }\n    dfs(v, graph, seen)\n  }\n}"
+        },
+        {
+          "title": "Iterative DFS with explicit stack",
+          "summary": "Avoid recursion depth limits with an explicit stack; pushing neighbors in reverse keeps the recursive visit order.",
+          "lang": "go",
+          "code": "func iterativeDFS(start int, graph [][]int) []int {\n  seen := make([]bool, len(graph))\n  order := []int{}\n  stack := []int{start}\n\n  for len(stack) > 0 {\n    u := stack[len(stack)-1]\n    stack = stack[:len(stack)-1]\n    if seen[u] {\n      continue\n    }\n    seen[u] = true\n    order = append(order, u)\n    for i := len(graph[u]) - 1; i >= 0; i-- {\n      v := graph[u][i]\n      if !seen[v] {\n        stack = append(stack, v)\n      }\n    }\n  }\n  return order\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "dfs-stack",
+          "title": "Call stack + backtracking",
+          "note": "Recursive branch stack naturally captures path context.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "root",
+                "label": "root",
+                "accent": "blue",
+                "x": 108,
+                "y": 0
+              },
+              {
+                "id": "push",
+                "label": "push",
+                "accent": "violet",
+                "x": 216,
+                "y": 80
+              },
+              {
+                "id": "branch",
+                "label": "branch",
+                "meta": "depth",
+                "accent": "mint",
+                "x": 0,
+                "y": 160
+              },
+              {
+                "id": "back",
+                "label": "backtrack",
+                "accent": "amber",
+                "x": 216,
+                "y": 160
+              }
+            ],
+            "edges": [
+              [
+                "root",
+                "push"
+              ],
+              [
+                "push",
+                "branch"
+              ],
+              [
+                "push",
+                "back"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "2-coloring",
+      "title": "2-Coloring / Bipartite Check",
+      "oneLine": "Color graph nodes with two colors and verify no edge connects same color.",
+      "idea": "Each component must allow parity-consistent coloring; odd cycles invalidate bipartiteness.",
+      "whenToUse": "Conflict partitioning, matching teams into two sets, and two-color constraints.",
+      "complexity": "O(V + E) time, O(V) space.",
+      "patterns": [
+        "alternate colors",
+        "odd cycle rejection"
+      ],
+      "pitfalls": [
+        "Checking only one connected component misses failures in disconnected graphs.",
+        "Restarting DFS from a visited node hides uncolored components.",
+        "Confusing \"two heaps\" logic with actual bipartite invariants."
+      ],
+      "implementations": [
+        {
+          "title": "BFS bipartite validation",
+          "summary": "Seed every unvisited component, assign colors, and reject when an edge violates parity.",
+          "lang": "go",
+          "code": "func isBipartite(graph [][]int) bool {\n  n := len(graph)\n  color := make([]int, n)\n  for i := range color { color[i] = -1 }\n\n  for i := 0; i < n; i++ {\n    if color[i] != -1 { continue }\n    color[i] = 0\n    q := []int{i}\n    for len(q) > 0 {\n      u := q[0]; q = q[1:]\n      for _, v := range graph[u] {\n        if color[v] == -1 {\n          color[v] = color[u] ^ 1\n          q = append(q, v)\n          continue\n        }\n        if color[v] == color[u] { return false }\n      }\n    }\n  }\n  return true\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "bicolor",
+          "title": "Parity propagation",
+          "note": "Constraint flow enforces alternating assignment across edges.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "start",
+                "label": "start",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "c0",
+                "label": "color 0",
+                "accent": "violet",
+                "x": 180,
+                "y": 0
+              },
+              {
+                "id": "c1",
+                "label": "color 1",
+                "accent": "mint",
+                "x": 0,
+                "y": 120
+              },
+              {
+                "id": "conflict",
+                "label": "conflict?",
+                "accent": "pink",
+                "x": 180,
+                "y": 120,
+                "meta": "reject"
+              }
+            ],
+            "edges": [
+              [
+                "start",
+                "c0"
+              ],
+              [
+                "start",
+                "c1"
+              ],
+              [
+                "c0",
+                "conflict"
+              ],
+              [
+                "c1",
+                "conflict"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "binary-search",
+      "title": "Binary Search",
+      "oneLine": "Drop half the search interval every step by maintaining a monotonic invariant.",
+      "idea": "The key contract: every move preserves a valid answer range.",
+      "whenToUse": "Sorted arrays, monotone predicates, and \"binary search on answer\" loops.",
+      "complexity": "O(log n) time, O(1) space.",
+      "patterns": [
+        "midpoint invariant",
+        "safe boundary shrink"
+      ],
+      "pitfalls": [
+        "Mismatched loop condition (<= vs <) causes infinite or missed last element.",
+        "Computing the midpoint as (l + r) / 2 can overflow with large indexes or narrow int types; use l + (r - l) / 2.",
+        "Applying binary search to non-monotone feasibility predicates."
+      ],
+      "implementations": [
+        {
+          "title": "Lower bound with invariant",
+          "summary": "Find first index >= target in ascending array.",
+          "lang": "go",
+          "code": "func lowerBound(nums []int, target int) int {\n  l, r := 0, len(nums)\n  for l < r {\n    m := l + (r-l)/2\n    if nums[m] < target {\n      l = m + 1\n    } else {\n      r = m\n    }\n  }\n  return l\n}"
+        },
+        {
+          "title": "Binary search answer pattern",
+          "summary": "Reusable template for minimal feasible value.",
+          "lang": "go",
+          "code": "// feasible(x) is the problem's monotone check: false below the answer, true from it up to hi (hi must pass).\nfunc minFeasible(lo, hi int) int {\n  for lo < hi {\n    mid := lo + (hi-lo)/2\n    if feasible(mid) {\n      hi = mid\n    } else {\n      lo = mid + 1\n    }\n  }\n  return lo\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "bs-band",
+          "title": "Halving invariant lanes",
+          "note": "Left/right bounds converge with each probe.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "l",
+                "label": "left",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "m",
+                "label": "mid",
+                "accent": "violet",
+                "x": 120,
+                "y": 0
+              },
+              {
+                "id": "r",
+                "label": "right",
+                "accent": "amber",
+                "x": 240,
+                "y": 0
+              },
+              {
+                "id": "invariant",
+                "label": "feasible?",
+                "accent": "mint",
+                "x": 120,
+                "y": 120
+              }
+            ],
+            "edges": [
+              [
+                "l",
+                "m"
+              ],
+              [
+                "m",
+                "r"
+              ],
+              [
+                "m",
+                "invariant"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-pointers",
+      "title": "Two Pointers",
+      "oneLine": "Move one or two indexes in a monotone relationship to avoid repeated work.",
+      "idea": "Two bounded indexes often reduce quadratic scans to linear time because each pointer only ever moves in one direction.",
+      "whenToUse": "Pair-sum scans, partitioning, dedup, slow/fast pointer loops.",
+      "complexity": "O(n) time, O(1) space (plus output).",
+      "patterns": [
+        "sorted precondition",
+        "safe pointer transitions"
+      ],
+      "pitfalls": [
+        "Assuming unsorted input can be solved with two pointers.",
+        "Forgetting to increment the correct pointer on equality decisions.",
+        "Off-by-one when using exclusive/inclusive intervals."
+      ],
+      "implementations": [
+        {
+          "title": "Two-sum on sorted list",
+          "summary": "Classic inward-moving window for O(n).",
+          "lang": "go",
+          "code": "func twoSum(nums []int, target int) []int {\n  l, r := 0, len(nums)-1\n  for l < r {\n    sum := nums[l] + nums[r]\n    if sum == target { return []int{l, r} }\n    if sum < target { l++ } else { r-- }\n  }\n  return nil\n}"
+        },
+        {
+          "title": "Sliding duplicate removal",
+          "summary": "A read pointer scans while a write pointer compacts unique values in O(1) extra memory.",
+          "lang": "go",
+          "code": "func removeDuplicates(nums []int) int {\n  if len(nums) == 0 { return 0 }\n  slow := 1\n  for fast := 1; fast < len(nums); fast++ {\n    if nums[fast] != nums[slow-1] {\n      nums[slow] = nums[fast]\n      slow++\n    }\n  }\n  return slow\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "tp-inward",
+          "title": "Inward pointers",
+          "note": "Pointers converge as condition decides who moves.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "l",
+                "label": "left",
+                "meta": "small",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "r",
+                "label": "right",
+                "meta": "large",
+                "accent": "amber",
+                "x": 240,
+                "y": 0
+              },
+              {
+                "id": "sum",
+                "label": "sum",
+                "accent": "violet",
+                "x": 120,
+                "y": 104
+              },
+              {
+                "id": "answer",
+                "label": "answer",
+                "accent": "mint",
+                "x": 120,
+                "y": 188
+              }
+            ],
+            "edges": [
+              [
+                "l",
+                "sum"
+              ],
+              [
+                "r",
+                "sum"
+              ],
+              [
+                "sum",
+                "answer"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sliding-window",
+      "title": "Sliding Window",
+      "oneLine": "Maintain running aggregate for a contiguous segment and move two borders.",
+      "idea": "Each index is usually inserted and removed at most once.",
+      "whenToUse": "Minimum/maximum window problems and subarray constraints.",
+      "complexity": "O(n) time for fixed-size or constraint-driven windows.",
+      "patterns": [
+        "expand with right",
+        "shrink with left when invalid"
+      ],
+      "pitfalls": [
+        "Not shrinking the window when it violates constraints.",
+        "Recomputing aggregate from scratch inside loops.",
+        "Forgetting to include current candidate before comparing best."
+      ],
+      "implementations": [
+        {
+          "title": "Longest substring without repeats",
+          "summary": "Track last seen positions, contract on duplicate character.",
+          "lang": "go",
+          "code": "func lengthOfLongestSubstring(s string) int {\n  last := [256]int{}\n  for i := range last { last[i] = -1 }\n  left, ans := 0, 0\n  for right := 0; right < len(s); right++ {\n    ch := s[right]\n    if p := last[ch]; p >= left { left = p + 1 }\n    if right-left+1 > ans { ans = right-left+1 }\n    last[ch] = right\n  }\n  return ans\n}"
+        },
+        {
+          "title": "Fixed window sum",
+          "summary": "Fixed-size window to find best contiguous sum in O(n).",
+          "lang": "go",
+          "code": "func maxSumK(nums []int, k int) int {\n  if k <= 0 || len(nums) < k { return 0 }\n  total := 0\n  for i := 0; i < k; i++ { total += nums[i] }\n  best := total\n  for i := k; i < len(nums); i++ {\n    total += nums[i] - nums[i-k]\n    if total > best { best = total }\n  }\n  return best\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "sw-range",
+          "title": "Expand + shrink",
+          "note": "Invariant: window always satisfies constraints.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "L",
+                "label": "left",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "R",
+                "label": "right",
+                "accent": "amber",
+                "x": 220,
+                "y": 0
+              },
+              {
+                "id": "agg",
+                "label": "aggregate",
+                "accent": "mint",
+                "x": 110,
+                "y": 100
+              },
+              {
+                "id": "ok",
+                "label": "valid",
+                "accent": "violet",
+                "x": 110,
+                "y": 190,
+                "meta": "ans"
+              }
+            ],
+            "edges": [
+              [
+                "L",
+                "R"
+              ],
+              [
+                "R",
+                "agg"
+              ],
+              [
+                "L",
+                "agg"
+              ],
+              [
+                "agg",
+                "ok"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sorting",
+      "title": "Sorting",
+      "oneLine": "Introduce order once, then solve queries with cheaper downstream passes.",
+      "idea": "Sorted data enables linear scans, binary search, and clean interval reasoning.",
+      "whenToUse": "Top-k extraction, pre-processing for 2-pointer/dp, duplicates grouping.",
+      "complexity": "O(n log n) comparison sort; subsequent pass usually O(n).",
+      "patterns": [
+        "stable comparator",
+        "post-sort invariant"
+      ],
+      "pitfalls": [
+        "Forgetting stability requirements in custom comparisons.",
+        "Ignoring secondary keys leaves tie order unspecified, so results can differ between runs or languages.",
+        "Sorting dominated by I/O; don’t over-optimize before reducing constants."
+      ],
+      "implementations": [
+        {
+          "title": "Comparator sort, then take the top k",
+          "summary": "Sort by value, largest first, with an explicit tie-breaker (smaller id first), then take the first k items.",
+          "lang": "go",
+          "code": "func topKByValue(items [][2]int, k int) [][2]int {\n  sort.Slice(items, func(i, j int) bool {\n    if items[i][0] != items[j][0] { return items[i][0] > items[j][0] }\n    return items[i][1] < items[j][1]\n  })\n  if len(items) < k { k = len(items) }\n  return items[:k]\n}\n"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "sorting-pipeline",
+          "title": "Sort then solve",
+          "note": "Pre-order unlocks linear reasoning in most variants.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "raw",
+                "label": "raw data",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "sort",
+                "label": "sort",
+                "meta": "n log n",
+                "accent": "violet",
+                "x": 150,
+                "y": 0
+              },
+              {
+                "id": "scan",
+                "label": "scan",
+                "accent": "mint",
+                "x": 300,
+                "y": 0
+              }
+            ],
+            "edges": [
+              [
+                "raw",
+                "sort"
+              ],
+              [
+                "sort",
+                "scan"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dp",
+      "title": "Dynamic Programming",
+      "oneLine": "Convert exponential recursion into memoized subproblem reuse.",
+      "idea": "Identify overlapping subproblems and dependencies, then fill from base case to target.",
+      "whenToUse": "Optimization, counting paths, partitions, knapsack, edit distance.",
+      "complexity": "O(states × transitions) time, O(states) space.",
+      "patterns": [
+        "state definition",
+        "transition equation",
+        "order of fill"
+      ],
+      "pitfalls": [
+        "Wrong state dimensions miss part of the search space.",
+        "Filling in the wrong dependency order yields incomplete transitions.",
+        "Ignoring memory optimization opportunities when constraints allow."
+      ],
+      "implementations": [
+        {
+          "title": "Fibonacci table (bottom-up)",
+          "summary": "Filling the table bottom-up solves each overlapping subproblem once, turning exponential recursion into linear time.",
+          "lang": "go",
+          "code": "func fibTable(n int) int {\n  if n <= 1 { return n }\n  dp := make([]int, n+1)\n  dp[0], dp[1] = 0, 1\n  for i := 2; i <= n; i++ {\n    dp[i] = dp[i-1] + dp[i-2]\n  }\n  return dp[n]\n}\n"
+        },
+        {
+          "title": "0/1 knapsack (space optimized)",
+          "summary": "Roll previous row to one array when each item used at most once.",
+          "lang": "go",
+          "code": "func knapsack(weights, values []int, cap int) int {\n  dp := make([]int, cap+1)\n  for i := 0; i < len(weights); i++ {\n    w, v := weights[i], values[i]\n    for c := cap; c >= w; c-- {\n      if cand := dp[c-w] + v; cand > dp[c] {\n        dp[c] = cand\n      }\n    }\n  }\n  return dp[cap]\n}\n"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "dp-table",
+          "title": "State → transition → answer",
+          "note": "Topological fill order from smaller states to bigger states.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "state",
+                "label": "state",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "trans",
+                "label": "transition",
+                "accent": "violet",
+                "x": 160,
+                "y": 80
+              },
+              {
+                "id": "best",
+                "label": "best",
+                "accent": "mint",
+                "x": 320,
+                "y": 0
+              }
+            ],
+            "edges": [
+              [
+                "state",
+                "trans"
+              ],
+              [
+                "trans",
+                "best"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "greedy",
+      "title": "Greedy",
+      "oneLine": "Commit to the locally optimal choice only when it can be proved globally safe.",
+      "idea": "An exchange argument shows that any optimal solution can be rewritten to use the greedy choice without getting worse.",
+      "whenToUse": "Scheduling, interval partitioning, MST/Huffman, selecting earliest deadlines.",
+      "complexity": "Typically O(n log n) due to sort.",
+      "patterns": [
+        "sort by comparator",
+        "exchange proof"
+      ],
+      "pitfalls": [
+        "No proof => many wrong accepted-by-intuition solutions.",
+        "Wrong tie-breaker changes algorithm outcome.",
+        "Local proof can fail when future dependencies exist."
+      ],
+      "implementations": [
+        {
+          "title": "Activity selection (max non-overlap)",
+          "summary": "Sort by end time and pick earliest finishing first.",
+          "lang": "go",
+          "code": "func maxActivities(intervals [][2]int) int {\n  sort.Slice(intervals, func(i, j int) bool { return intervals[i][1] < intervals[j][1] })\n  count, last := 0, -1<<31\n  for _, it := range intervals {\n    if it[0] >= last {\n      count++\n      last = it[1]\n    }\n  }\n  return count\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "greedy-proof",
+          "title": "Exchange-safe choice",
+          "note": "Replace a poor local decision with the greedy pick.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "alt",
+                "label": "alternative",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "greedy",
+                "label": "greedy pick",
+                "accent": "mint",
+                "x": 160,
+                "y": 0
+              },
+              {
+                "id": "state",
+                "label": "state",
+                "accent": "violet",
+                "x": 80,
+                "y": 110
+              }
+            ],
+            "edges": [
+              [
+                "alt",
+                "greedy"
+              ],
+              [
+                "greedy",
+                "state"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "backtracking",
+      "title": "Backtracking",
+      "oneLine": "Build candidates incrementally, prune dead branches, then undo state.",
+      "idea": "A depth-first decision tree with reversible state changes explores all valid solutions.",
+      "whenToUse": "Combinatorics, permutations, partitioning, puzzle solvers.",
+      "complexity": "Exponential; pruning decides practical bounds.",
+      "patterns": [
+        "choose -> explore -> undo"
+      ],
+      "pitfalls": [
+        "Not restoring mutable state when backing out.",
+        "Adding duplicates due to missing pruning invariants.",
+        "Not short-circuiting when solution target is found."
+      ],
+      "implementations": [
+        {
+          "title": "Subsets generation",
+          "summary": "Classic include/exclude branch recursion.",
+          "lang": "go",
+          "code": "func subsets(nums []int) [][]int {\n  out := [][]int{}\n  cur := []int{}\n  var dfs func(int)\n  dfs = func(i int) {\n    if i == len(nums) {\n      out = append(out, append([]int(nil), cur...))\n      return\n    }\n    cur = append(cur, nums[i])\n    dfs(i + 1)\n    cur = cur[:len(cur)-1]\n    dfs(i + 1)\n  }\n  dfs(0)\n  return out\n}"
+        },
+        {
+          "title": "Backtracking with constraint pruning",
+          "summary": "Track the partial sum and cut a branch once it overshoots the target (valid only for non-negative numbers).",
+          "lang": "go",
+          "code": "func sumSubsets(nums []int, target int) bool {\n  cur := 0\n  var dfs func(int) bool\n  dfs = func(i int) bool {\n    if cur == target { return true }\n    if i == len(nums) || cur > target { return false }\n    cur += nums[i]\n    if dfs(i + 1) { return true }\n    cur -= nums[i]\n    return dfs(i + 1)\n  }\n  return dfs(0)\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "bt-tree",
+          "title": "Decision tree",
+          "note": "Prune invalid branches and backtrack cleanly.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "root",
+                "label": "root",
+                "accent": "blue",
+                "x": 110,
+                "y": 0
+              },
+              {
+                "id": "take",
+                "label": "take",
+                "meta": "recurse",
+                "accent": "mint",
+                "x": 0,
+                "y": 110
+              },
+              {
+                "id": "skip",
+                "label": "skip",
+                "meta": "recurse",
+                "accent": "violet",
+                "x": 220,
+                "y": 110
+              },
+              {
+                "id": "leaf",
+                "label": "leaf",
+                "accent": "amber",
+                "x": 110,
+                "y": 220
+              }
+            ],
+            "edges": [
+              [
+                "root",
+                "take"
+              ],
+              [
+                "root",
+                "skip"
+              ],
+              [
+                "take",
+                "leaf"
+              ],
+              [
+                "skip",
+                "leaf"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "union-find",
+      "title": "Union-Find (DSU)",
+      "oneLine": "Disjoint sets with near-constant find/union operations after path compression.",
+      "idea": "Keep component representative in parent pointers; unions weld roots.",
+      "whenToUse": "Connectivity checks, dynamic components, Kruskal MST, cycle detection.",
+      "complexity": "Amortized near O(1) per op with compression/rank.",
+      "patterns": [
+        "find with compression",
+        "union by rank/size"
+      ],
+      "pitfalls": [
+        "Forgetting to compress path causes O(depth) chains.",
+        "Union without balancing risks linear-depth trees.",
+        "Not checking connectivity after union may leave stale component answers."
+      ],
+      "implementations": [
+        {
+          "title": "DSU core",
+          "summary": "Parent + size arrays plus iterative find.",
+          "lang": "go",
+          "code": "type DSU struct { p, sz []int }\nfunc NewDSU(n int) DSU { p := make([]int, n); sz := make([]int, n); for i := 0; i < n; i++ { p[i], sz[i] = i, 1 }; return DSU{p, sz} }\nfunc (d DSU) find(x int) int {\n  for d.p[x] != x { d.p[x] = d.p[d.p[x]]; x = d.p[x] }\n  return x\n}\nfunc (d DSU) union(a, b int) bool {\n  ra, rb := d.find(a), d.find(b)\n  if ra == rb { return false }\n  if d.sz[ra] < d.sz[rb] { ra, rb = rb, ra }\n  d.p[rb] = ra\n  d.sz[ra] += d.sz[rb]\n  return true\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "dsu-compress",
+          "title": "Union by size",
+          "note": "Smaller components attach to larger roots.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "a",
+                "label": "a",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "b",
+                "label": "b",
+                "accent": "violet",
+                "x": 120,
+                "y": 0
+              },
+              {
+                "id": "ra",
+                "label": "rootA",
+                "accent": "mint",
+                "x": 0,
+                "y": 110
+              },
+              {
+                "id": "rb",
+                "label": "rootB",
+                "accent": "amber",
+                "x": 120,
+                "y": 110
+              },
+              {
+                "id": "union",
+                "label": "union",
+                "accent": "pink",
+                "x": 220,
+                "y": 55
+              }
+            ],
+            "edges": [
+              [
+                "a",
+                "ra"
+              ],
+              [
+                "b",
+                "rb"
+              ],
+              [
+                "ra",
+                "union"
+              ],
+              [
+                "rb",
+                "union"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mst",
+      "title": "Minimum Spanning Tree",
+      "oneLine": "Select the lightest edges that keep the graph fully connected without creating cycles.",
+      "idea": "MST is a global optimization problem: the selected edges must connect all vertices with minimum total weight.",
+      "whenToUse": "Network design, clustering via connectivity budget, and infrastructure optimization on undirected weighted graphs.",
+      "complexity": "Kruskal O(E log E), Prim O((V + E) log V) with binary heap.",
+      "patterns": [
+        "global greedy by edge weight",
+        "cycle checks before union"
+      ],
+      "pitfalls": [
+        "Running MST on disconnected graphs returns a spanning forest, not a spanning tree.",
+        "For Prim, using visited-only guards is correct only if you always pop the current best frontier edge.",
+        "Mixing 0-based and 1-based node ids in parent/adjacency arrays causes out-of-range or wrong merges."
+      ],
+      "implementations": [
+        {
+          "title": "Kruskal with DSU",
+          "summary": "Sort edges by weight, then add an edge when it connects two different components.",
+          "lang": "go",
+          "code": "type Edge struct {\n  u, v, w int\n}\n\ntype DSU struct {\n  p, sz []int\n}\n\nfunc NewDSU(n int) DSU {\n  p := make([]int, n)\n  sz := make([]int, n)\n  for i := range p {\n    p[i], sz[i] = i, 1\n  }\n  return DSU{p, sz}\n}\n\nfunc (d DSU) find(x int) int {\n  if d.p[x] != x {\n    d.p[x] = d.find(d.p[x])\n  }\n  return d.p[x]\n}\n\nfunc (d DSU) union(a, b int) bool {\n  ra, rb := d.find(a), d.find(b)\n  if ra == rb {\n    return false\n  }\n  if d.sz[ra] < d.sz[rb] {\n    ra, rb = rb, ra\n  }\n  d.p[rb] = ra\n  d.sz[ra] += d.sz[rb]\n  return true\n}\n\nfunc mstKruskal(n int, edges []Edge) ([]Edge, int) {\n  sort.Slice(edges, func(i, j int) bool { return edges[i].w < edges[j].w })\n  dsu := NewDSU(n)\n  out := []Edge{}\n  total := 0\n\n  for _, e := range edges {\n    if dsu.union(e.u, e.v) {\n      out = append(out, e)\n      total += e.w\n      if len(out) == n-1 {\n        break\n      }\n    }\n  }\n  return out, total\n}\n"
+        },
+        {
+          "title": "Prim with frontier min-heap",
+          "summary": "Grow a tree from one seed, repeatedly expanding via the cheapest connecting edge.",
+          "lang": "go",
+          "code": "type Pair struct { d, node int }\n\n// MinHeap: any min-heap of Pair ordered by d, with Push(Pair), Pop() Pair and Len() int.\nfunc mstPrim(n int, g [][]Pair) int {\n  if n == 0 { return 0 }\n  visited := make([]bool, n)\n  dist := make([]int, n)\n  for i := range dist { dist[i] = 1 << 30 }\n  dist[0] = 0\n\n  pq := &MinHeap{}\n  pq.Push(Pair{0, 0})\n  total := 0\n\n  for pq.Len() > 0 {\n    p := pq.Pop()\n    u := p.node\n    if visited[u] {\n      continue\n    }\n    visited[u] = true\n    total += p.d\n\n    for _, e := range g[u] {\n      if !visited[e.node] && e.d < dist[e.node] {\n        dist[e.node] = e.d\n        pq.Push(Pair{e.d, e.node})\n      }\n    }\n  }\n  for _, seen := range visited {\n    if !seen {\n      return -1\n    }\n  }\n  return total\n}\n"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "mst-kruskal",
+          "title": "Kruskal edge sweep",
+          "note": "Sorted edges are accepted only if they connect new components.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "e1",
+                "label": "edge",
+                "meta": "w1",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "skip",
+                "label": "skip",
+                "meta": "cycle",
+                "accent": "pink",
+                "x": 180,
+                "y": 110
+              },
+              {
+                "id": "add",
+                "label": "add",
+                "meta": "union",
+                "accent": "mint",
+                "x": 180,
+                "y": 0
+              },
+              {
+                "id": "forest",
+                "label": "forest",
+                "accent": "violet",
+                "x": 280,
+                "y": 56
+              }
+            ],
+            "edges": [
+              [
+                "e1",
+                "skip"
+              ],
+              [
+                "e1",
+                "add"
+              ],
+              [
+                "add",
+                "forest"
+              ]
+            ]
+          }
+        },
+        {
+          "id": "mst-prim",
+          "title": "Prim frontier growth",
+          "note": "A growing tree keeps absorbing the cheapest valid frontier connection.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "root",
+                "label": "seed",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "pq",
+                "label": "frontier",
+                "accent": "violet",
+                "x": 140,
+                "y": 0
+              },
+              {
+                "id": "u",
+                "label": "chosen edge",
+                "accent": "amber",
+                "x": 0,
+                "y": 116
+              },
+              {
+                "id": "tree",
+                "label": "tree",
+                "accent": "mint",
+                "x": 280,
+                "y": 116
+              }
+            ],
+            "edges": [
+              [
+                "root",
+                "pq"
+              ],
+              [
+                "pq",
+                "u"
+              ],
+              [
+                "u",
+                "tree"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dijkstra",
+      "title": "Dijkstra's shortest path",
+      "oneLine": "Greedy extraction of settled shortest node with min-heap yields shortest distances for non-negative edges.",
+      "idea": "Settled distance values never need revisiting; relaxing outgoing edges updates frontier.",
+      "whenToUse": "Weighted non-negative shortest paths and graph routing variants.",
+      "complexity": "O((V + E) log V) with binary heap.",
+      "patterns": [
+        "settled nodes",
+        "edge relaxation"
+      ],
+      "pitfalls": [
+        "Works only with non-negative edge weights.",
+        "Stale heap entries must be skipped using distance guard.",
+        "Without a decrease-key heap, push a fresh entry on each improvement and skip stale ones on pop instead of rebuilding the heap."
+      ],
+      "implementations": [
+        {
+          "title": "Adjacency + min-heap Dijkstra",
+          "summary": "Store `(dist,node)` pairs; push a fresh entry on every improvement and skip stale entries when popped.",
+          "lang": "go",
+          "code": "// MinHeap: a slice-backed min-heap of [2]int{dist, node} ordered by dist, with Push([2]int), Pop() (dist, node int) and Len() int.\nfunc dijkstra(adj [][][2]int, src int) []int {\n  n := len(adj)\n  const INF = 1 << 60\n  dist := make([]int, n)\n  for i := range dist { dist[i] = INF }\n  dist[src] = 0\n  pq := &MinHeap{{0, src}}\n  for pq.Len() > 0 {\n    d, u := pq.Pop()\n    if d != dist[u] { continue }\n    for _, e := range adj[u] {\n      v, w := e[0], e[1]\n      if nd := d + w; nd < dist[v] {\n        dist[v] = nd\n        pq.Push([2]int{nd, v})\n      }\n    }\n  }\n  return dist\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "dijkstra-frontier",
+          "title": "Settled + frontier split",
+          "note": "Each extraction fixes shortest distance permanently.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "src",
+                "label": "source",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "pq",
+                "label": "heap",
+                "accent": "violet",
+                "x": 180,
+                "y": 0
+              },
+              {
+                "id": "settled",
+                "label": "settled",
+                "accent": "mint",
+                "x": 0,
+                "y": 112
+              },
+              {
+                "id": "relax",
+                "label": "relax edges",
+                "accent": "amber",
+                "x": 180,
+                "y": 112
+              }
+            ],
+            "edges": [
+              [
+                "src",
+                "pq"
+              ],
+              [
+                "pq",
+                "relax"
+              ],
+              [
+                "relax",
+                "settled"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "topological-sort",
+      "title": "Topological Sort",
+      "oneLine": "Order vertices so every edge points from earlier to later.",
+      "idea": "Kahn’s algorithm repeatedly outputs indegree-zero nodes and removes outgoing edges.",
+      "whenToUse": "Task ordering, dependency pipelines, deadlock/cycle detection.",
+      "complexity": "O(V + E) time, O(V) space.",
+      "patterns": [
+        "indegree invariant",
+        "removed-edge process"
+      ],
+      "pitfalls": [
+        "Not processing isolated nodes leaves them out.",
+        "If fewer than n nodes are output, the graph has a cycle; returning that partial order as a valid result is a bug.",
+        "For custom nodes, stable ordering matters in explainable pipelines."
+      ],
+      "implementations": [
+        {
+          "title": "Kahn BFS",
+          "summary": "Queue all indegree-0 nodes and peel graph level by level.",
+          "lang": "go",
+          "code": "func topoSort(n int, edges [][2]int) []int {\n  indeg := make([]int, n)\n  g := make([][]int, n)\n  for _, e := range edges {\n    u, v := e[0], e[1]\n    g[u] = append(g[u], v)\n    indeg[v]++\n  }\n  q := make([]int, 0)\n  for i, d := range indeg { if d == 0 { q = append(q, i) } }\n  out := []int{}\n  for len(q) > 0 {\n    u := q[0]; q = q[1:]\n    out = append(out, u)\n    for _, v := range g[u] {\n      indeg[v]--\n      if indeg[v] == 0 { q = append(q, v) }\n    }\n  }\n  if len(out) < n { return nil }\n  return out\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "topo-kahn",
+          "title": "In-degree zero extraction",
+          "note": "Dependencies satisfied first, then dependent nodes enter queue.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "a",
+                "label": "A",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "b",
+                "label": "B",
+                "accent": "violet",
+                "x": 120,
+                "y": 0
+              },
+              {
+                "id": "c",
+                "label": "C",
+                "accent": "mint",
+                "x": 240,
+                "y": 0
+              },
+              {
+                "id": "q",
+                "label": "queue",
+                "accent": "amber",
+                "x": 120,
+                "y": 112
+              }
+            ],
+            "edges": [
+              [
+                "a",
+                "b"
+              ],
+              [
+                "a",
+                "c"
+              ],
+              [
+                "b",
+                "c"
+              ],
+              [
+                "q",
+                "a"
+              ],
+              [
+                "q",
+                "b"
+              ],
+              [
+                "q",
+                "c"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cycle-detection",
+      "title": "Cycle Detection",
+      "oneLine": "Detect cycles by spotting a back edge to a node still on the DFS path, or by fast/slow pointers meeting.",
+      "idea": "A back-edge to active recursion/stack layer proves a directed cycle.",
+      "whenToUse": "Dependency validation, lock graphs, linked-list cycle checks.",
+      "complexity": "O(V + E), O(V) space (or O(1) for Floyd in linked list).",
+      "patterns": [
+        "state/color markers",
+        "fast/slow pointer"
+      ],
+      "pitfalls": [
+        "Using visited-only cannot distinguish cross-edge from cycle in directed DFS.",
+        "For linked list, never dereference fast pointers before null checks.",
+        "Failing to reset path-trace state when traversing disconnected components."
+      ],
+      "implementations": [
+        {
+          "title": "Directed graph color DFS",
+          "summary": "Three-color marking flags cycle when returning to gray node.",
+          "lang": "go",
+          "code": "const (\n  White, Gray, Black = 0, 1, 2\n)\nfunc hasCycle(u int, g [][]int, color []int) bool {\n  if color[u] == Gray { return true }\n  if color[u] == Black { return false }\n  color[u] = Gray\n  for _, v := range g[u] {\n    if hasCycle(v, g, color) { return true }\n  }\n  color[u] = Black\n  return false\n}"
+        }
+      ],
+      "links": [],
+      "designs": [
+        {
+          "id": "cycle-stack",
+          "title": "Gray stack edge",
+          "note": "Edge into active path confirms directed cycle.",
+          "spec": {
+            "nodes": [
+              {
+                "id": "w",
+                "label": "white",
+                "accent": "blue",
+                "x": 0,
+                "y": 0
+              },
+              {
+                "id": "g",
+                "label": "gray",
+                "accent": "amber",
+                "x": 120,
+                "y": 0
+              },
+              {
+                "id": "b",
+                "label": "black",
+                "accent": "mint",
+                "x": 240,
+                "y": 0
+              },
+              {
+                "id": "cycle",
+                "label": "back edge",
+                "accent": "pink",
+                "x": 120,
+                "y": 110
+              }
+            ],
+            "edges": [
+              [
+                "w",
+                "g"
+              ],
+              [
+                "g",
+                "b"
+              ],
+              [
+                "b",
+                "g"
+              ],
+              [
+                "g",
+                "cycle"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "ports": {
+    "bfs": [
+      {
+        "title": "Canonical unweighted shortest path",
+        "summary": "A queue discovers every vertex at its minimum edge distance.",
+        "lang": "python",
+        "code": "from collections import deque\n\n\ndef shortest_path_unweighted(graph: list[list[int]], source: int) -> list[int]:\n    distance = [-1] * len(graph)\n    distance[source] = 0\n    queue = deque([source])\n    while queue:\n        node = queue.popleft()\n        for neighbor in graph[node]:\n            if distance[neighbor] != -1:\n                continue\n            distance[neighbor] = distance[node] + 1\n            queue.append(neighbor)\n    return distance"
+      },
+      {
+        "title": "Canonical unweighted shortest path",
+        "summary": "A queue discovers every vertex at its minimum edge distance.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    int[] shortestPathUnweighted(List<List<Integer>> graph, int source) {\n        int[] distance = new int[graph.size()];\n        Arrays.fill(distance, -1);\n        distance[source] = 0;\n        Deque<Integer> queue = new ArrayDeque<>();\n        queue.add(source);\n        while (!queue.isEmpty()) {\n            int node = queue.remove();\n            for (int neighbor : graph.get(node)) {\n                if (distance[neighbor] != -1) continue;\n                distance[neighbor] = distance[node] + 1;\n                queue.add(neighbor);\n            }\n        }\n        return distance;\n    }\n}"
+      }
+    ],
+    "dfs": [
+      {
+        "title": "Recursive DFS",
+        "summary": "Mark before recursion so every vertex is visited once.",
+        "lang": "python",
+        "code": "def dfs(node: int, graph: list[list[int]], seen: list[bool]) -> None:\n    seen[node] = True\n    for neighbor in graph[node]:\n        if not seen[neighbor]:\n            dfs(neighbor, graph, seen)"
+      },
+      {
+        "title": "Recursive DFS",
+        "summary": "Mark before recursion so every vertex is visited once.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    void dfs(int node, List<List<Integer>> graph, boolean[] seen) {\n        seen[node] = true;\n        for (int neighbor : graph.get(node)) {\n            if (!seen[neighbor]) dfs(neighbor, graph, seen);\n        }\n    }\n}"
+      }
+    ],
+    "2-coloring": [
+      {
+        "title": "BFS bipartite validation",
+        "summary": "Adjacent vertices must always receive opposite colors.",
+        "lang": "python",
+        "code": "from collections import deque\n\n\ndef is_bipartite(graph: list[list[int]]) -> bool:\n    color = [-1] * len(graph)\n    for start in range(len(graph)):\n        if color[start] != -1:\n            continue\n        color[start] = 0\n        queue = deque([start])\n        while queue:\n            node = queue.popleft()\n            for neighbor in graph[node]:\n                if color[neighbor] == -1:\n                    color[neighbor] = color[node] ^ 1\n                    queue.append(neighbor)\n                elif color[neighbor] == color[node]:\n                    return False\n    return True"
+      },
+      {
+        "title": "BFS bipartite validation",
+        "summary": "Adjacent vertices must always receive opposite colors.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    boolean isBipartite(List<List<Integer>> graph) {\n        int[] color = new int[graph.size()];\n        Arrays.fill(color, -1);\n        for (int start = 0; start < graph.size(); start++) {\n            if (color[start] != -1) continue;\n            color[start] = 0;\n            Deque<Integer> queue = new ArrayDeque<>();\n            queue.add(start);\n            while (!queue.isEmpty()) {\n                int node = queue.remove();\n                for (int neighbor : graph.get(node)) {\n                    if (color[neighbor] == -1) {\n                        color[neighbor] = color[node] ^ 1;\n                        queue.add(neighbor);\n                    } else if (color[neighbor] == color[node]) return false;\n                }\n            }\n        }\n        return true;\n    }\n}"
+      }
+    ],
+    "binary-search": [
+      {
+        "title": "Lower bound with invariant",
+        "summary": "The answer remains inside the half-open interval.",
+        "lang": "python",
+        "code": "def lower_bound(nums: list[int], target: int) -> int:\n    left, right = 0, len(nums)\n    while left < right:\n        middle = left + (right - left) // 2\n        if nums[middle] < target:\n            left = middle + 1\n        else:\n            right = middle\n    return left"
+      },
+      {
+        "title": "Lower bound with invariant",
+        "summary": "The answer remains inside the half-open interval.",
+        "lang": "java",
+        "code": "class Solution {\n    int lowerBound(int[] nums, int target) {\n        int left = 0, right = nums.length;\n        while (left < right) {\n            int middle = left + (right - left) / 2;\n            if (nums[middle] < target) left = middle + 1;\n            else right = middle;\n        }\n        return left;\n    }\n}"
+      }
+    ],
+    "two-pointers": [
+      {
+        "title": "Two-sum on a sorted list",
+        "summary": "The sorted order determines which pointer can improve the sum.",
+        "lang": "python",
+        "code": "def two_sum(nums: list[int], target: int) -> list[int]:\n    left, right = 0, len(nums) - 1\n    while left < right:\n        total = nums[left] + nums[right]\n        if total == target:\n            return [left, right]\n        if total < target:\n            left += 1\n        else:\n            right -= 1\n    return []"
+      },
+      {
+        "title": "Two-sum on a sorted list",
+        "summary": "The sorted order determines which pointer can improve the sum.",
+        "lang": "java",
+        "code": "class Solution {\n    int[] twoSum(int[] nums, int target) {\n        int left = 0, right = nums.length - 1;\n        while (left < right) {\n            int sum = nums[left] + nums[right];\n            if (sum == target) return new int[]{left, right};\n            if (sum < target) left++;\n            else right--;\n        }\n        return new int[0];\n    }\n}"
+      }
+    ],
+    "sliding-window": [
+      {
+        "title": "Longest substring without repeats",
+        "summary": "Move the left edge past the latest conflicting character.",
+        "lang": "python",
+        "code": "def length_of_longest_substring(text: str) -> int:\n    last, left, best = {}, 0, 0\n    for right, char in enumerate(text):\n        if char in last and last[char] >= left:\n            left = last[char] + 1\n        last[char] = right\n        best = max(best, right - left + 1)\n    return best"
+      },
+      {
+        "title": "Longest substring without repeats",
+        "summary": "Move the left edge past the latest conflicting character.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    int lengthOfLongestSubstring(String text) {\n        Map<Character, Integer> last = new HashMap<>();\n        int left = 0, best = 0;\n        for (int right = 0; right < text.length(); right++) {\n            char ch = text.charAt(right);\n            Integer previous = last.put(ch, right);\n            if (previous != null && previous >= left) left = previous + 1;\n            best = Math.max(best, right - left + 1);\n        }\n        return best;\n    }\n}"
+      }
+    ],
+    "sorting": [
+      {
+        "title": "Comparator sort, then take the top k",
+        "summary": "Sort largest value first, break ties in one comparator, then take the prefix.",
+        "lang": "python",
+        "code": "def top_k_by_value(items: list[tuple[int, int]], k: int) -> list[tuple[int, int]]:\n    items.sort(key=lambda item: (-item[0], item[1]))\n    return items[:k]"
+      },
+      {
+        "title": "Comparator sort, then take the top k",
+        "summary": "Sort largest value first, break ties in one comparator, then take the prefix.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    int[][] topKByValue(int[][] items, int k) {\n        Arrays.sort(items, Comparator.comparingInt((int[] item) -> item[0]).reversed()\n            .thenComparingInt(item -> item[1]));\n        return Arrays.copyOf(items, Math.min(k, items.length));\n    }\n}"
+      }
+    ],
+    "dp": [
+      {
+        "title": "Fibonacci table",
+        "summary": "Each state reuses the two preceding solved states.",
+        "lang": "python",
+        "code": "def fibonacci(n: int) -> int:\n    if n <= 1:\n        return n\n    previous, current = 0, 1\n    for _ in range(2, n + 1):\n        previous, current = current, previous + current\n    return current"
+      },
+      {
+        "title": "Fibonacci table",
+        "summary": "Each state reuses the two preceding solved states.",
+        "lang": "java",
+        "code": "class Solution {\n    int fibonacci(int n) {\n        if (n <= 1) return n;\n        int previous = 0, current = 1;\n        for (int state = 2; state <= n; state++) {\n            int next = previous + current;\n            previous = current;\n            current = next;\n        }\n        return current;\n    }\n}"
+      }
+    ],
+    "greedy": [
+      {
+        "title": "Activity selection",
+        "summary": "Finishing earliest preserves the largest remaining choice set.",
+        "lang": "python",
+        "code": "def max_activities(intervals: list[tuple[int, int]]) -> int:\n    intervals.sort(key=lambda interval: interval[1])\n    count, last_end = 0, float(\"-inf\")\n    for start, end in intervals:\n        if start >= last_end:\n            count += 1\n            last_end = end\n    return count"
+      },
+      {
+        "title": "Activity selection",
+        "summary": "Finishing earliest preserves the largest remaining choice set.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    int maxActivities(int[][] intervals) {\n        Arrays.sort(intervals, Comparator.comparingInt(interval -> interval[1]));\n        int count = 0, lastEnd = Integer.MIN_VALUE;\n        for (int[] interval : intervals) {\n            if (interval[0] >= lastEnd) {\n                count++;\n                lastEnd = interval[1];\n            }\n        }\n        return count;\n    }\n}"
+      }
+    ],
+    "backtracking": [
+      {
+        "title": "Subsets generation",
+        "summary": "Every position branches into include and exclude decisions.",
+        "lang": "python",
+        "code": "def subsets(nums: list[int]) -> list[list[int]]:\n    result, current = [], []\n\n    def visit(index: int) -> None:\n        if index == len(nums):\n            result.append(current.copy())\n            return\n        current.append(nums[index])\n        visit(index + 1)\n        current.pop()\n        visit(index + 1)\n\n    visit(0)\n    return result"
+      },
+      {
+        "title": "Subsets generation",
+        "summary": "Every position branches into include and exclude decisions.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    List<List<Integer>> subsets(int[] nums) {\n        List<List<Integer>> result = new ArrayList<>();\n        visit(nums, 0, new ArrayList<>(), result);\n        return result;\n    }\n\n    private void visit(int[] nums, int index, List<Integer> current, List<List<Integer>> result) {\n        if (index == nums.length) {\n            result.add(new ArrayList<>(current));\n            return;\n        }\n        current.add(nums[index]);\n        visit(nums, index + 1, current, result);\n        current.remove(current.size() - 1);\n        visit(nums, index + 1, current, result);\n    }\n}"
+      }
+    ],
+    "union-find": [
+      {
+        "title": "DSU core",
+        "summary": "Path compression and union by size keep operations nearly constant.",
+        "lang": "python",
+        "code": "class DSU:\n    def __init__(self, size: int):\n        self.parent = list(range(size))\n        self.sizes = [1] * size\n\n    def find(self, node: int) -> int:\n        while self.parent[node] != node:\n            self.parent[node] = self.parent[self.parent[node]]\n            node = self.parent[node]\n        return node\n\n    def union(self, first: int, second: int) -> bool:\n        first, second = self.find(first), self.find(second)\n        if first == second:\n            return False\n        if self.sizes[first] < self.sizes[second]:\n            first, second = second, first\n        self.parent[second] = first\n        self.sizes[first] += self.sizes[second]\n        return True"
+      },
+      {
+        "title": "DSU core",
+        "summary": "Path compression and union by size keep operations nearly constant.",
+        "lang": "java",
+        "code": "class DSU {\n    private final int[] parent, size;\n\n    DSU(int count) {\n        parent = new int[count];\n        size = new int[count];\n        for (int node = 0; node < count; node++) {\n            parent[node] = node;\n            size[node] = 1;\n        }\n    }\n\n    int find(int node) {\n        while (parent[node] != node) {\n            parent[node] = parent[parent[node]];\n            node = parent[node];\n        }\n        return node;\n    }\n\n    boolean union(int first, int second) {\n        first = find(first);\n        second = find(second);\n        if (first == second) return false;\n        if (size[first] < size[second]) {\n            int value = first;\n            first = second;\n            second = value;\n        }\n        parent[second] = first;\n        size[first] += size[second];\n        return true;\n    }\n}"
+      }
+    ],
+    "mst": [
+      {
+        "title": "Kruskal with DSU",
+        "summary": "Process edges by weight and reject those joining an existing component.",
+        "lang": "python",
+        "code": "def kruskal(node_count: int, edges: list[tuple[int, int, int]]) -> tuple[list[tuple[int, int, int]], int]:\n    parent = list(range(node_count))\n\n    def find(node: int) -> int:\n        while parent[node] != node:\n            parent[node] = parent[parent[node]]\n            node = parent[node]\n        return node\n\n    tree, total = [], 0\n    for first, second, weight in sorted(edges, key=lambda edge: edge[2]):\n        root_first, root_second = find(first), find(second)\n        if root_first == root_second:\n            continue\n        parent[root_second] = root_first\n        tree.append((first, second, weight))\n        total += weight\n        if len(tree) == node_count - 1:\n            break\n    return tree, total"
+      },
+      {
+        "title": "Kruskal with DSU",
+        "summary": "Process edges by weight and reject those joining an existing component.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    List<int[]> kruskal(int count, int[][] edges) {\n        int[] parent = new int[count];\n        for (int node = 0; node < count; node++) parent[node] = node;\n        Arrays.sort(edges, Comparator.comparingInt(edge -> edge[2]));\n        List<int[]> tree = new ArrayList<>();\n        for (int[] edge : edges) {\n            int first = find(parent, edge[0]), second = find(parent, edge[1]);\n            if (first == second) continue;\n            parent[second] = first;\n            tree.add(edge);\n            if (tree.size() == count - 1) break;\n        }\n        return tree;\n    }\n\n    private int find(int[] parent, int node) {\n        while (parent[node] != node) {\n            parent[node] = parent[parent[node]];\n            node = parent[node];\n        }\n        return node;\n    }\n}"
+      }
+    ],
+    "dijkstra": [
+      {
+        "title": "Adjacency and min-heap Dijkstra",
+        "summary": "Ignore stale heap entries and relax every outgoing edge.",
+        "lang": "python",
+        "code": "import heapq\n\n\ndef dijkstra(graph: list[list[tuple[int, int]]], source: int) -> list[int]:\n    distance = [float(\"inf\")] * len(graph)\n    distance[source] = 0\n    heap = [(0, source)]\n    while heap:\n        current, node = heapq.heappop(heap)\n        if current != distance[node]:\n            continue\n        for neighbor, weight in graph[node]:\n            candidate = current + weight\n            if candidate < distance[neighbor]:\n                distance[neighbor] = candidate\n                heapq.heappush(heap, (candidate, neighbor))\n    return distance"
+      },
+      {
+        "title": "Adjacency and min-heap Dijkstra",
+        "summary": "Ignore stale heap entries and relax every outgoing edge.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    int[] dijkstra(List<List<int[]>> graph, int source) {\n        int[] distance = new int[graph.size()];\n        Arrays.fill(distance, Integer.MAX_VALUE);\n        distance[source] = 0;\n        PriorityQueue<int[]> heap = new PriorityQueue<>(Comparator.comparingInt(item -> item[0]));\n        heap.add(new int[]{0, source});\n        while (!heap.isEmpty()) {\n            int[] item = heap.remove();\n            int current = item[0], node = item[1];\n            if (current != distance[node]) continue;\n            for (int[] edge : graph.get(node)) {\n                int candidate = current + edge[1];\n                if (candidate < distance[edge[0]]) {\n                    distance[edge[0]] = candidate;\n                    heap.add(new int[]{candidate, edge[0]});\n                }\n            }\n        }\n        return distance;\n    }\n}"
+      }
+    ],
+    "topological-sort": [
+      {
+        "title": "Kahn BFS",
+        "summary": "Only zero-indegree vertices are ready to enter the ordering.",
+        "lang": "python",
+        "code": "from collections import deque\n\n\ndef topological_sort(count: int, edges: list[tuple[int, int]]) -> list[int]:\n    graph = [[] for _ in range(count)]\n    indegree = [0] * count\n    for source, destination in edges:\n        graph[source].append(destination)\n        indegree[destination] += 1\n    queue = deque(node for node, degree in enumerate(indegree) if degree == 0)\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for neighbor in graph[node]:\n            indegree[neighbor] -= 1\n            if indegree[neighbor] == 0:\n                queue.append(neighbor)\n    return order if len(order) == count else []"
+      },
+      {
+        "title": "Kahn BFS",
+        "summary": "Only zero-indegree vertices are ready to enter the ordering.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    List<Integer> topologicalSort(int count, int[][] edges) {\n        List<List<Integer>> graph = new ArrayList<>();\n        for (int node = 0; node < count; node++) graph.add(new ArrayList<>());\n        int[] indegree = new int[count];\n        for (int[] edge : edges) {\n            graph.get(edge[0]).add(edge[1]);\n            indegree[edge[1]]++;\n        }\n        Deque<Integer> queue = new ArrayDeque<>();\n        for (int node = 0; node < count; node++) if (indegree[node] == 0) queue.add(node);\n        List<Integer> order = new ArrayList<>();\n        while (!queue.isEmpty()) {\n            int node = queue.remove();\n            order.add(node);\n            for (int neighbor : graph.get(node)) {\n                if (--indegree[neighbor] == 0) queue.add(neighbor);\n            }\n        }\n        return order.size() == count ? order : List.of();\n    }\n}"
+      }
+    ],
+    "cycle-detection": [
+      {
+        "title": "Directed graph color DFS",
+        "summary": "An edge into the active recursion path proves a directed cycle.",
+        "lang": "python",
+        "code": "def has_cycle(node: int, graph: list[list[int]], color: list[int]) -> bool:\n    if color[node] == 1:\n        return True\n    if color[node] == 2:\n        return False\n    color[node] = 1\n    if any(has_cycle(neighbor, graph, color) for neighbor in graph[node]):\n        return True\n    color[node] = 2\n    return False"
+      },
+      {
+        "title": "Directed graph color DFS",
+        "summary": "An edge into the active recursion path proves a directed cycle.",
+        "lang": "java",
+        "code": "import java.util.*;\n\nclass Solution {\n    boolean hasCycle(int node, List<List<Integer>> graph, int[] color) {\n        if (color[node] == 1) return true;\n        if (color[node] == 2) return false;\n        color[node] = 1;\n        for (int neighbor : graph.get(node)) {\n            if (hasCycle(neighbor, graph, color)) return true;\n        }\n        color[node] = 2;\n        return false;\n    }\n}"
+      }
+    ]
+  }
+}

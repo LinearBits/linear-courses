@@ -1,0 +1,458 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const coreAlgorithmsPractice = [
+  {
+    topicId: "python-stacks-queues",
+    meta: {
+      id: "ext-python-window-coolest",
+      title: "Coolest in Each Window",
+      difficulty: "Medium",
+      summary: "Keep live candidate indices for every fixed-width minimum.",
+      tags: ["python-micro","monotonic-deque","sliding-window"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input and output",
+    },
+    statement: "Read n and k with 1 ≤ k ≤ n, then n signed temperatures. Print the minimum of every contiguous window of k readings from left to right, separated by spaces. n is at most 100,000. Maintain a deque of candidate indices.",
+    sample: { stdin: "6 3\n5 1 4 2 7 3\n", stdout: "1 1 2 2\n" },
+    trace: [
+      {
+        label: "First window",
+        explanation: "The smaller reading at index 1 removes index 0 from the candidates. Index 2 follows it.",
+        rows: [["window",[5,1,4]],["candidate",[1,4]],["min",[1]]],
+      },
+      {
+        label: "Drop a dominated tail",
+        explanation: "Two replaces four at the back. One is still inside the new window.",
+        rows: [["window",[1,4,2]],["candidate",[1,2]],["min",[1]]],
+      },
+      {
+        label: "Expire the oldest",
+        explanation: "At the next window, index 1 falls outside. Two becomes the front of the deque.",
+        rows: [["window",[4,2,7]],["candidate",[2,7]],["min",[2]]],
+      },
+      {
+        label: "Finish with two",
+        explanation: "Three removes seven at the tail and leaves the current minimum unchanged.",
+        rows: [["window",[2,7,3]],["candidate",[2,3]],["result",[1,1,2,2]]],
+      },
+    ],
+    similar: ["ext-python-load-trays","ext-python-priority-alerts"],
+  },
+  {
+    topicId: "python-stacks-queues",
+    meta: {
+      id: "ext-python-signal-spread",
+      title: "Spread the Signal",
+      difficulty: "Medium",
+      summary: "Run one breadth-first search from every tower at once.",
+      tags: ["python-micro","multi-source-bfs","grid"],
+      timeComplexity: "O(r × c)",
+      spaceComplexity: "O(r × c)",
+    },
+    statement: "Read r and c, then r rows of c characters: T is a tower, . is a house, and # is blocked. Towers start covered, and every minute the signal moves from each covered cell to its open neighbors up, down, left and right. Print the minutes until every house is covered, 0 if there are no houses, or −1 if some house is never reached. r and c are between 1 and 300.",
+    sample: { stdin: "3 4\nT..#\n.#..\n...T\n", stdout: "2\n" },
+    trace: [
+      {
+        label: "Seed every tower",
+        explanation: "Put both towers in the queue at minute 0 before the loop starts, so their waves grow together.",
+        rows: [["row 0",[0,".",".","#"]],["row 1",[".","#",".","."]],["row 2",[".",".",".",0]]],
+      },
+      {
+        label: "Minute one",
+        explanation: "Each tower reaches its open neighbors. A house records the minute it is first reached and enters the queue once.",
+        rows: [["row 0",[0,1,".","#"]],["row 1",[1,"#",".",1]],["row 2",[".",".",1,0]]],
+      },
+      {
+        label: "Minute two",
+        explanation: "The two waves cover the last four houses. The blocked cell is never queued.",
+        rows: [["row 0",[0,1,2,"#"]],["row 1",[1,"#",2,1]],["row 2",[2,2,1,0]]],
+      },
+      {
+        label: "Check for gaps",
+        explanation: "Minute one covered four houses and minute two the other four. No house is left unreached, so print the last minute assigned.",
+        rows: [["per minute",[4,4]],["answer",[2]]],
+      },
+    ],
+    similar: ["ext-python-window-coolest","ext-python-largest-field","ext-python-workshop-order"],
+  },
+  {
+    topicId: "python-sorting-searching",
+    meta: {
+      id: "ext-python-delivery-window",
+      title: "Deliveries in a Window",
+      difficulty: "Easy",
+      summary: "Count duplicate timestamps between inclusive endpoints.",
+      tags: ["python-micro","bisect","bounds"],
+      timeComplexity: "O(n + q log(n + 1))",
+      spaceComplexity: "O(n + q) including I/O",
+    },
+    statement: "Read n, q, then n timestamps sorted in nondecreasing order and q inclusive low high pairs. For every pair, print the number of timestamps in the interval on its own line. Duplicates count individually. n and q are at most 100,000 and each low is at most high.",
+    sample: { stdin: "6 2\n1 3 3 5 8 8\n3 5\n8 8\n", stdout: "3\n2\n" },
+    trace: [
+      {
+        label: "Keep all occurrences",
+        explanation: "The timestamp list has two threes and two eights.",
+        rows: [["times",[1,3,3,5,8,8]]],
+      },
+      {
+        label: "Find the left edge",
+        explanation: "bisect_left returns index 1, the first timestamp at least three.",
+        rows: [["low",[3]],["start",[1]]],
+      },
+      {
+        label: "Find the right edge",
+        explanation: "bisect_right gives index 4, the first timestamp strictly above five.",
+        rows: [["high",[5]],["end",[4]],["count",[3]]],
+      },
+      {
+        label: "Query one instant",
+        explanation: "For the interval from eight to eight, the boundaries are 4 and 6. Both eights count.",
+        rows: [["bounds",[4,6]],["count",[2]]],
+      },
+    ],
+    similar: ["ext-python-window-coolest","ext-python-priority-alerts"],
+  },
+  {
+    topicId: "python-sorting-searching",
+    meta: {
+      id: "ext-python-truck-capacity",
+      title: "Smallest Truck Capacity",
+      difficulty: "Medium",
+      summary: "Binary search the capacity with a greedy count of the days needed.",
+      tags: ["python-micro","binary-search","greedy"],
+      timeComplexity: "O(n log(total weight))",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n and d, then n positive package weights in the order they must ship. Each day the truck loads packages in order until the next one would exceed its capacity. Print the smallest whole-number capacity that ships every package within d days. 1 ≤ d ≤ n ≤ 50,000 and every weight is at most 500.",
+    sample: { stdin: "10 5\n1 2 3 4 5 6 7 8 9 10\n", stdout: "15\n" },
+    trace: [
+      {
+        label: "Bound the answer",
+        explanation: "The truck must carry the heaviest package, 10, and never needs more than the total weight, 55.",
+        rows: [["low high",[10,55]]],
+      },
+      {
+        label: "Try a capacity of 32",
+        explanation: "Loading greedily takes only 2 days, within the limit of 5, so the answer is at most 32.",
+        rows: [["low high",[10,32]],["try",[32]],["days",[2]]],
+      },
+      {
+        label: "Narrow to 15",
+        explanation: "Capacity 21 needs 3 days and capacity 15 needs exactly 5. Both fit, so the upper bound drops to 15.",
+        rows: [["low high",[10,15]],["try",[21,15]],["days",[3,5]]],
+      },
+      {
+        label: "Reject 12 and 14",
+        explanation: "Capacities 12 and 14 both need 6 days, so the lower bound rises past them to 15.",
+        rows: [["low high",[15,15]],["try",[12,14]],["days",[6,6]]],
+      },
+      {
+        label: "Bounds meet at 15",
+        explanation: "The days needed only fall as capacity grows, so the meeting point is the first capacity that works.",
+        rows: [["answer",[15]]],
+      },
+    ],
+    similar: ["ext-python-delivery-window","ext-python-load-trays"],
+  },
+  {
+    topicId: "python-heaps-union-find",
+    meta: {
+      id: "ext-python-priority-alerts",
+      title: "Keep the Priority Alerts",
+      difficulty: "Medium",
+      summary: "Retain the k strongest signals with a bounded min-heap.",
+      tags: ["python-micro","min-heap","top-k"],
+      timeComplexity: "O(n log(k + 1))",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n, k, then n signed alert scores. Print the k largest scores, including duplicates, in descending order separated by spaces. Assume 1 ≤ k ≤ n ≤ 100,000. Maintain only the k current winners in a min-heap.",
+    sample: { stdin: "6 3\n4 9 2 9 7 1\n", stdout: "9 9 7\n" },
+    trace: [
+      {
+        label: "Fill three slots",
+        explanation: "Insert the first three scores. The heap exposes the weakest winner.",
+        rows: [["winners",[2,4,9]],["minimum",[2]]],
+      },
+      {
+        label: "Admit the second nine",
+        explanation: "The next nine beats two, so replace the heap minimum. The two nines are distinct alerts.",
+        rows: [["winners",[4,9,9]],["minimum",[4]]],
+      },
+      {
+        label: "Admit seven",
+        explanation: "Seven beats four. The final one cannot beat the new threshold.",
+        rows: [["winners",[7,9,9]],["minimum",[7]]],
+      },
+      {
+        label: "Rank the winners",
+        explanation: "The heap maintains only the minimum efficiently. Sort its final contents to print descending scores.",
+        rows: [["result",[9,9,7]]],
+      },
+    ],
+    similar: ["ext-python-delivery-window","ext-python-workshop-order"],
+  },
+  {
+    topicId: "python-heaps-union-find",
+    meta: {
+      id: "ext-python-network-groups",
+      title: "Count the Networks",
+      difficulty: "Easy",
+      summary: "Merge cable endpoints with union-find and track the group count.",
+      tags: ["python-micro","union-find","components"],
+      timeComplexity: "O(n + m α(n))",
+      spaceComplexity: "O(n + m)",
+    },
+    statement: "Read n and m, then m cables a b joining computers numbered 0 through n − 1. Process the cables in order and, after each one, record how many separate networks remain; a cable inside one network changes nothing. Print the m counts on one line separated by spaces. 1 ≤ n ≤ 100,000 and 1 ≤ m ≤ 100,000.",
+    sample: { stdin: "5 4\n0 1\n2 3\n1 0\n1 2\n", stdout: "4 3 3 2\n" },
+    trace: [
+      {
+        label: "Start separated",
+        explanation: "Every computer is its own root with size 1, so there are 5 networks.",
+        rows: [["parent",[0,1,2,3,4]],["size",[1,1,1,1,1]],["groups",[5]]],
+      },
+      {
+        label: "Join two pairs",
+        explanation: "Cables 0–1 and 2–3 each connect two different roots. Every successful merge lowers the count by one.",
+        rows: [["parent",[0,0,2,2,4]],["size",[2,1,2,1,1]],["groups",[3]]],
+      },
+      {
+        label: "Skip a repeat cable",
+        explanation: "For cable 1–0, find returns root 0 for both ends. Nothing merges and the count stays 3.",
+        rows: [["parent",[0,0,2,2,4]],["size",[2,1,2,1,1]],["groups",[3]]],
+      },
+      {
+        label: "Merge by size",
+        explanation: "Cable 1–2 joins roots 0 and 2, both of size 2. Root 2 attaches under root 0, which now has size 4.",
+        rows: [["parent",[0,0,0,2,4]],["size",[4,1,2,1,1]],["groups",[2]]],
+      },
+    ],
+    similar: ["ext-python-priority-alerts","ext-python-largest-field","ext-python-workshop-order"],
+  },
+  {
+    topicId: "python-graphs-traversal",
+    meta: {
+      id: "ext-python-workshop-order",
+      title: "Choose the Workshop Order",
+      difficulty: "Medium",
+      summary: "Use prerequisite counts to produce the smallest valid order.",
+      tags: ["python-micro","topological-sort","indegree"],
+      timeComplexity: "O(m + n log(n + 1))",
+      spaceComplexity: "O(n + m)",
+    },
+    statement: "Read n ≥ 1 and m, followed by m directed pairs a b meaning workshop a must come before b. Workshops are numbered 0 through n−1. Print the lexicographically smallest valid order of these integers, separated by spaces, or cycle when no order exists. n and m are at most 100,000.",
+    sample: { stdin: "5 4\n0 3\n1 3\n1 2\n3 4\n", stdout: "0 1 2 3 4\n" },
+    trace: [
+      {
+        label: "Count incoming edges",
+        explanation: "Only workshops 0 and 1 have no prerequisites at the start.",
+        rows: [["indegree",[0,0,1,2,1]],["ready",[0,1]]],
+      },
+      {
+        label: "Choose the smallest",
+        explanation: "Choose 0 first. Decrease the unresolved count for 3, which still needs 1.",
+        rows: [["order",[0]],["ready",[1]],["need at 3",[1]]],
+      },
+      {
+        label: "Release two workshops",
+        explanation: "Workshop 1 frees both 2 and 3. The ready heap chooses 2 first.",
+        rows: [["order",[0,1]],["ready",[2,3]]],
+      },
+      {
+        label: "Complete the order",
+        explanation: "Once 3 finishes, 4 is ready. No unresolved workshops remain.",
+        rows: [["result",[0,1,2,3,4]]],
+      },
+    ],
+    similar: ["ext-python-priority-alerts","ext-python-garden-paths"],
+  },
+  {
+    topicId: "python-graphs-traversal",
+    meta: {
+      id: "ext-python-largest-field",
+      title: "Largest Field",
+      difficulty: "Medium",
+      summary: "Flood-fill each unvisited field cell with an explicit stack.",
+      tags: ["python-micro","flood-fill","dfs"],
+      timeComplexity: "O(r × c)",
+      spaceComplexity: "O(r × c)",
+    },
+    statement: "Read r and c, then r rows of c characters where # is a field cell and . is open ground. Field cells that touch up, down, left or right belong to the same field; diagonal contact does not count. Print the number of cells in the largest field, or 0 if there is none. r and c are between 1 and 300, so use an explicit stack rather than recursion.",
+    sample: { stdin: "3 4\n##.#\n#..#\n..##\n", stdout: "4\n" },
+    trace: [
+      {
+        label: "Scan for a field",
+        explanation: "A row-by-row scan finds the first unvisited field cell in the top-left corner.",
+        rows: [["row 0",["#","#",".","#"]],["row 1",["#",".",".","#"]],["row 2",[".",".","#","#"]]],
+      },
+      {
+        label: "Fill the first field",
+        explanation: "Mark the start before pushing it, then pop cells and push every unmarked field neighbor. Field A has three cells.",
+        rows: [["row 0",["A","A",".","#"]],["row 1",["A",".",".","#"]],["row 2",[".",".","#","#"]]],
+      },
+      {
+        label: "Fill the second field",
+        explanation: "The scan resumes and starts a new fill at the top-right cell. Field B reaches four cells down the right side.",
+        rows: [["row 0",["A","A",".","B"]],["row 1",["A",".",".","B"]],["row 2",[".",".","B","B"]]],
+      },
+      {
+        label: "Keep the largest",
+        explanation: "Every cell was marked once, so the work is linear in the grid size. The fields hold 3 and 4 cells, and the answer is 4.",
+        rows: [["sizes",[3,4]],["answer",[4]]],
+      },
+    ],
+    similar: ["ext-python-workshop-order","ext-python-signal-spread","ext-python-network-groups"],
+  },
+  {
+    topicId: "python-dp-backtracking",
+    meta: {
+      id: "ext-python-garden-paths",
+      title: "Paths Around Garden Beds",
+      difficulty: "Easy",
+      summary: "Count right-and-down paths around blocked cells with one row.",
+      tags: ["python-micro","dynamic-programming","grid"],
+      timeComplexity: "O(rows × cols)",
+      spaceComplexity: "O(cols)",
+    },
+    statement: "Read rows and columns, then a grid of dots and # symbols. You may move only right or down through dots, from the top-left cell to the bottom-right cell. Print the number of paths modulo 1,000,000,007. If either endpoint is blocked the count is zero. Each side is between 1 and 500.",
+    sample: { stdin: "3 3\n...\n.#.\n...\n", stdout: "2\n" },
+    trace: [
+      {
+        label: "Seed the start",
+        explanation: "A single way enters the first cell. No paths enter from above anywhere else.",
+        rows: [["incoming",[1,0,0]]],
+      },
+      {
+        label: "Scan the first row",
+        explanation: "Each additional cell can be reached only from the left.",
+        rows: [["row 0",[1,1,1]]],
+      },
+      {
+        label: "Clear a blocked cell",
+        explanation: "The middle cell in the second row has zero paths. The rightmost cell still receives one from above.",
+        rows: [["row 1",[1,0,1]]],
+      },
+      {
+        label: "Combine at the goal",
+        explanation: "The last cell receives one path from the left and one from above.",
+        rows: [["row 2",[1,1,2]],["answer",[2]]],
+      },
+    ],
+    similar: ["ext-python-independent-grid","ext-python-workshop-order"],
+  },
+  {
+    topicId: "python-dp-backtracking",
+    meta: {
+      id: "ext-python-bracket-strings",
+      title: "Balanced Bracket Strings",
+      difficulty: "Medium",
+      summary: "Backtrack over open and close choices to list every balanced string.",
+      tags: ["python-micro","backtracking","recursion"],
+      timeComplexity: "O(n × Catalan(n))",
+      spaceComplexity: "O(n × Catalan(n)) including output",
+    },
+    statement: "Read n, the number of bracket pairs. Print every string of n opening and n closing parentheses in which no prefix has more closing than opening brackets, one string per line in lexicographic order, where ( comes before ). 1 ≤ n ≤ 8.",
+    sample: { stdin: "3\n", stdout: "((()))\n(()())\n(())()\n()(())\n()()()\n" },
+    trace: [
+      {
+        label: "Open while allowed",
+        explanation: "Trying ( before ) produces lexicographic order. Three opens use every available pair.",
+        rows: [["path",["(","(","("]],["open",[3]],["close",[0]]],
+      },
+      {
+        label: "Close to finish",
+        explanation: "Only ) is allowed now. When the closes reach n, join the path into ((())) and record it.",
+        rows: [["path",["(","(","(",")",")",")"]],["open",[3]],["close",[3]]],
+      },
+      {
+        label: "Undo and branch",
+        explanation: "Each return pops one choice. Back at ((, a ) is also legal, so the path becomes (() with one close.",
+        rows: [["path",["(","(",")"]],["open",[2]],["close",[1]]],
+      },
+      {
+        label: "Record the next string",
+        explanation: "Opening again and then closing twice records (()()). Every append is undone by a pop on the way back.",
+        rows: [["path",["(","(",")","(",")",")"]],["open",[3]],["close",[3]]],
+      },
+      {
+        label: "List all five",
+        explanation: "The same choose, explore and undo cycle then records (())(), ()(()) and ()()(), five strings for n = 3.",
+        rows: [["found",[5]]],
+      },
+    ],
+    similar: ["ext-python-garden-paths","ext-python-nested-box-weights"],
+  },
+  {
+    topicId: "python-bits-math-strings",
+    meta: {
+      id: "ext-python-hex-checksum",
+      title: "Fold the Hex Bytes",
+      difficulty: "Easy",
+      summary: "Parse pairs of hex digits into bytes and XOR them.",
+      tags: ["python-micro","bytes","xor"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read one even-length line of hexadecimal digits with no separators. The line can be empty. Decode each digit pair to a byte, XOR all bytes starting from zero, and print the result as exactly two lowercase hexadecimal digits. The line contains at most 200,000 digits.",
+    sample: { stdin: "A10F0F02\n", stdout: "a3\n" },
+    trace: [
+      {
+        label: "Read hex pairs",
+        explanation: "Each two-character chunk represents one byte. Case does not change the value.",
+        rows: [["pairs",["A1","0F","0F","02"]]],
+      },
+      {
+        label: "XOR the first pair",
+        explanation: "Zero XOR A1 produces A1, and XOR with 0F flips the bits that 0F contains.",
+        rows: [["before",["A1"]],["next",["0F"]],["mask",["AE"]]],
+      },
+      {
+        label: "Cancel the repeat",
+        explanation: "The second 0F flips back exactly the bits flipped by the first.",
+        rows: [["before",["AE"]],["next",["0F"]],["mask",["A1"]]],
+      },
+      {
+        label: "Print two digits",
+        explanation: "The final 02 produces A3. Format this byte as lowercase hexadecimal.",
+        rows: [["mask",["A3"]],["output",["a3"]]],
+      },
+    ],
+    similar: ["ext-python-missing-readings","ext-python-supply-shortages"],
+  },
+  {
+    topicId: "python-bits-math-strings",
+    meta: {
+      id: "ext-python-run-length",
+      title: "Compress the Letter Runs",
+      difficulty: "Easy",
+      summary: "Join each run of a repeated letter as the letter and its length.",
+      tags: ["python-micro","strings","run-length"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read one line of lowercase letters, which may be empty. Replace every maximal run of one repeated letter with the letter followed by the run length, omitting the length when it is 1. Print the compressed line, which is empty for an empty input. The line has at most 100,000 letters.",
+    sample: { stdin: "aaabccddd\n", stdout: "a3bc2d3\n" },
+    trace: [
+      {
+        label: "Find the first run",
+        explanation: "Start a run at index 0 and extend it while the letter repeats. The run of a ends before index 3.",
+        rows: [["text",["a","a","a","b","c","c","d","d","d"]],["parts",["a3"]]],
+      },
+      {
+        label: "Keep single letters",
+        explanation: "b appears once, so its part is just b. Writing b1 would make the output longer than the input.",
+        rows: [["parts",["a3","b"]]],
+      },
+      {
+        label: "Close each run",
+        explanation: "A run ends when the next letter differs or the text ends, which closes c2 and then d3.",
+        rows: [["parts",["a3","b","c2","d3"]]],
+      },
+      {
+        label: "Join the parts",
+        explanation: "Collect the parts in a list and join them once into a3bc2d3, seven characters for nine letters.",
+        rows: [["parts",["a3","b","c2","d3"]],["length",[7]]],
+      },
+    ],
+    similar: ["ext-python-hex-checksum","ext-python-anagram-groups"],
+  },
+] satisfies readonly CoursePractice[];

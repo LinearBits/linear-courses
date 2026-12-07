@@ -1,0 +1,448 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const coreFoundationsPractice = [
+  {
+    topicId: "java-values-types",
+    meta: {
+      id: "ext-java-telemetry-gap",
+      title: "The Telemetry Gap",
+      difficulty: "Easy",
+      summary: "Find the distance between two signed 32-bit readings.",
+      tags: ["java-micro","numeric-width","casting"],
+      timeComplexity: "O(1)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read two signed 32-bit readings in either order. Print the absolute difference as a decimal integer. The difference can exceed the capacity of int. Widen before subtracting.",
+    sample: { stdin: "-12 15\n", stdout: "27\n" },
+    trace: [
+      {
+        label: "Read signed values",
+        explanation: "The readings may sit on opposite sides of zero.",
+        rows: [["readings",[-12,15]]],
+      },
+      {
+        label: "Choose long",
+        explanation: "Promote the operands before the difference is computed.",
+        rows: [["int",[-12,15]],["long",[-12,15]]],
+      },
+      {
+        label: "Subtract",
+        explanation: "With the first reading on the left, the signed difference is negative.",
+        rows: [["delta",[-27]]],
+      },
+      {
+        label: "Take the magnitude",
+        explanation: "The gap is independent of the order of the two readings.",
+        rows: [["answer",[27]]],
+      },
+    ],
+    similar: ["ext-java-shift-flags","ext-java-budget-window"],
+  },
+  {
+    topicId: "java-values-types",
+    meta: {
+      id: "ext-java-rover-heading",
+      title: "Rover Heading",
+      difficulty: "Easy",
+      summary: "Track a compass heading with an enum and wrap turns around four values.",
+      tags: ["java-micro","enum","modular-arithmetic"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "A rover starts facing NORTH. Read n, then n commands separated by spaces: R turns right 90 degrees, L turns left 90 degrees, and U turns around. Print the final heading as NORTH, EAST, SOUTH or WEST. n is at most 20,000. Model the four headings as an enum in clockwise order.",
+    sample: { stdin: "5\nL L U R R\n", stdout: "SOUTH\n" },
+    trace: [
+      {
+        label: "List the headings",
+        explanation: "The enum stores the headings clockwise, so each right turn adds one to the ordinal.",
+        rows: [["clockwise",["N","E","S","W"]],["ordinal",[0,1,2,3]]],
+      },
+      {
+        label: "Turn left twice",
+        explanation: "A left turn is three right turns. From NORTH, 0 + 3 = 3 is WEST, and (3 + 3) % 4 = 2 is SOUTH.",
+        rows: [["heading",["W","S"]],["ordinal",[3,2]]],
+      },
+      {
+        label: "Turn around",
+        explanation: "U adds two quarter turns, and (2 + 2) % 4 wraps back to 0, which is NORTH.",
+        rows: [["heading",["N"]],["ordinal",[0]]],
+      },
+      {
+        label: "Turn right twice",
+        explanation: "Two right turns step through EAST to SOUTH, the final heading.",
+        rows: [["heading",["E","S"]],["ordinal",[1,2]]],
+      },
+    ],
+    similar: ["ext-java-telemetry-gap","ext-java-shift-flags"],
+  },
+  {
+    topicId: "java-arrays-lists",
+    meta: {
+      id: "ext-java-active-tickets",
+      title: "Active Ticket List",
+      difficulty: "Easy",
+      summary: "Remove a ticket by value while preserving list order.",
+      tags: ["java-micro","array-list","overloads"],
+      timeComplexity: "O(n²)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n followed by n nonzero commands, each between −1,000,000 and 1,000,000. A positive command appends that ticket. A negative command removes the first occurrence of its absolute value if present. Print remaining tickets in list order, space-separated, or the word empty when none remain. n is at most 2,000.",
+    sample: { stdin: "7\n15 22 15 -15 30 -99 -22\n", stdout: "15 30\n" },
+    trace: [
+      {
+        label: "Append the tickets",
+        explanation: "Ticket 15 appears twice. Treat the two occurrences as different positions.",
+        rows: [["tickets",[15,22,15]]],
+      },
+      {
+        label: "Remove by value",
+        explanation: "Use the Integer overload. The first 15 disappears and the later one stays.",
+        rows: [["tickets",[22,15]]],
+      },
+      {
+        label: "Skip a missing ticket",
+        explanation: "Append 30. The command to remove 99 cannot find it, so the list keeps its shape.",
+        rows: [["tickets",[22,15,30]],["missing",[99]]],
+      },
+      {
+        label: "Remove 22 and print",
+        explanation: "Deleting by value shifts the remaining tickets left without sorting.",
+        rows: [["result",[15,30]]],
+      },
+    ],
+    similar: ["ext-java-dispatch-desk","ext-java-exhibit-votes"],
+  },
+  {
+    topicId: "java-arrays-lists",
+    meta: {
+      id: "ext-java-trail-elevation",
+      title: "Trail Elevation Change",
+      difficulty: "Easy",
+      summary: "Answer inclusive range totals in constant time from a prefix array.",
+      tags: ["java-micro","prefix-sum","range-query"],
+      timeComplexity: "O(n + q)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n and q, then n signed elevation changes, then q queries. Each query gives zero-based positions left and right with left ≤ right. Print the total change from left through right, inclusive, for every query, separated by spaces. n and q are each at most 20,000, and each change is between −1,000,000,000 and 1,000,000,000, so a total can exceed int.",
+    sample: { stdin: "5 3\n4 -2 7 0 3\n0 2\n1 1\n2 4\n", stdout: "9 -2 10\n" },
+    trace: [
+      {
+        label: "Read the changes",
+        explanation: "Five changes arrive before three range queries.",
+        rows: [["change",[4,-2,7,0,3]]],
+      },
+      {
+        label: "Build the prefix",
+        explanation: "prefix[i] holds the total before position i, so prefix[0] is 0 and the array has one extra slot.",
+        rows: [["change",[4,-2,7,0,3]],["prefix",[0,4,2,9,9,12]]],
+      },
+      {
+        label: "Answer 0 through 2",
+        explanation: "An inclusive right end of 2 is boundary 3, so the total is prefix[3] − prefix[0] = 9.",
+        rows: [["prefix",[0,4,2,9,9,12]],["bounds",[0,3]],["total",[9]]],
+      },
+      {
+        label: "Answer the rest",
+        explanation: "prefix[2] − prefix[1] = −2 and prefix[5] − prefix[2] = 10. Each query costs one subtraction.",
+        rows: [["totals",[9,-2,10]]],
+      },
+    ],
+    similar: ["ext-java-active-tickets","ext-java-budget-window"],
+  },
+  {
+    topicId: "java-maps-sets",
+    meta: {
+      id: "ext-java-exhibit-votes",
+      title: "Exhibit Votes",
+      difficulty: "Easy",
+      summary: "Count repeated votes and break ties lexicographically.",
+      tags: ["java-micro","hash-map","frequency-count"],
+      timeComplexity: "O(n) expected for bounded IDs",
+      spaceComplexity: "O(k) distinct options",
+    },
+    statement: "Read n ≥ 1 followed by n votes. Options are lowercase ASCII identifiers with no spaces. Print the option and its count. Choose the lexicographically smallest option when several tie for the largest count. There are at most 20,000 votes.",
+    sample: { stdin: "5\nbee ant bee owl ant\n", stdout: "ant 2\n" },
+    trace: [
+      {
+        label: "Read the votes",
+        explanation: "The same option may arrive in nonconsecutive positions.",
+        rows: [["votes",["bee","ant","bee","owl","ant"]]],
+      },
+      {
+        label: "Merge counts",
+        explanation: "Start missing keys at one and add one to existing entries.",
+        rows: [["options",["bee","ant","owl"]],["counts",[2,2,1]]],
+      },
+      {
+        label: "Compare the leaders",
+        explanation: "Bee and ant lead with the same count. Compare their labels.",
+        rows: [["tied",["bee","ant"]]],
+      },
+      {
+        label: "Apply the tie rule",
+        explanation: "Ant sorts before bee, independently of the hash map's iteration order.",
+        rows: [["winner",["ant"]],["count",[2]]],
+      },
+    ],
+    similar: ["ext-java-active-tickets","ext-java-rank-stations"],
+  },
+  {
+    topicId: "java-maps-sets",
+    meta: {
+      id: "ext-java-anagram-shelves",
+      title: "Anagram Shelves",
+      difficulty: "Medium",
+      summary: "Group words under a sorted-letter key and report the largest group.",
+      tags: ["java-micro","hash-map","grouping"],
+      timeComplexity: "O(n · L log L) for words of length L",
+      spaceComplexity: "O(n · L)",
+    },
+    statement: "Read n ≥ 1 followed by n lowercase ASCII words. Two words share a shelf when one is a rearrangement of the other's letters. Print the number of shelves and the size of the largest shelf. Repeated words count separately. There are at most 20,000 words of at most 20 letters each.",
+    sample: { stdin: "6\ntea eat ate tan nat bat\n", stdout: "3 3\n" },
+    trace: [
+      {
+        label: "Read the words",
+        explanation: "Rearranged words can arrive in any order.",
+        rows: [["words",["tea","eat","ate","tan","nat","bat"]]],
+      },
+      {
+        label: "Sort each word",
+        explanation: "Sorting a word's letters gives one key that every rearrangement shares.",
+        rows: [["words",["tea","eat","ate","tan","nat","bat"]],["key",["aet","aet","aet","ant","ant","abt"]]],
+      },
+      {
+        label: "Shelve by key",
+        explanation: "computeIfAbsent creates a list the first time a key appears and returns the same list after that.",
+        rows: [["shelf",["aet","ant","abt"]],["size",[3,2,1]]],
+      },
+      {
+        label: "Report the shelves",
+        explanation: "Three keys exist, and the largest shelf holds three words.",
+        rows: [["answer",[3,3]]],
+      },
+    ],
+    similar: ["ext-java-exhibit-votes","ext-java-rank-stations"],
+  },
+  {
+    topicId: "java-control-flow",
+    meta: {
+      id: "ext-java-budget-window",
+      title: "Longest Budget Window",
+      difficulty: "Medium",
+      summary: "Grow and shrink a contiguous window under a spending cap.",
+      tags: ["java-micro","sliding-window","two-pointers"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n and a nonnegative budget, then n nonnegative daily charges. Print the greatest length of a contiguous interval with total charge at most the budget, or 0 when none fits. There are at most 20,000 charges. Each charge and the budget fit in signed 32 bits.",
+    sample: { stdin: "6 4\n2 1 3 2 0 1\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Grow from the left",
+        explanation: "Charges 2 and 1 fit together under the cap of 4.",
+        rows: [["window",[2,1]],["sum",[3]],["best",[2]]],
+      },
+      {
+        label: "Shrink as needed",
+        explanation: "Adding 3 pushes the total to 6. Remove the leftmost 2, which brings the window back to 4.",
+        rows: [["window",[1,3]],["sum",[4]]],
+      },
+      {
+        label: "Keep the zero day",
+        explanation: "At the fourth day, drop 1 and 3 to fit. The following 0 adds length without adding cost.",
+        rows: [["window",[2,0]],["sum",[2]]],
+      },
+      {
+        label: "Finish the longest",
+        explanation: "The last charge extends the window to three days at a total of three.",
+        rows: [["window",[2,0,1]],["answer",[3]]],
+      },
+    ],
+    similar: ["ext-java-telemetry-gap","ext-java-choose-demos"],
+  },
+  {
+    topicId: "java-control-flow",
+    meta: {
+      id: "ext-java-ferry-pairs",
+      title: "Ferry Pairs",
+      difficulty: "Medium",
+      summary: "Pair the lightest and heaviest passengers from both ends of a sorted list.",
+      tags: ["java-micro","two-pointers","greedy"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n and a weight limit, then n passenger weights in nondecreasing order. One ferry trip carries one or two passengers whose total weight is at most the limit. Print the fewest trips that carry everyone. n is at most 20,000, the limit is at most 1,000,000,000, and every weight is between 1 and the limit, so a pair's total can exceed int.",
+    sample: { stdin: "5 6\n1 2 4 5 6\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Try the extremes",
+        explanation: "The heaviest passenger, 6, cannot share even with the lightest, 1. Nobody can ride with 6, so 6 takes a trip alone.",
+        rows: [["weights",[1,2,4,5,6]],["pointers",[0,4]],["trips",[1]]],
+      },
+      {
+        label: "Share a trip",
+        explanation: "1 + 5 = 6 fits the limit, so both pointers move inward.",
+        rows: [["pair",[1,5]],["pointers",[1,2]],["trips",[2]]],
+      },
+      {
+        label: "Share the last pair",
+        explanation: "2 + 4 = 6 also fits, and the pointers cross.",
+        rows: [["pair",[2,4]],["pointers",[2,1]],["trips",[3]]],
+      },
+      {
+        label: "Count the trips",
+        explanation: "Everyone has boarded after three trips. When the heaviest fits with the lightest, pairing them is always safe; otherwise the heaviest rides alone.",
+        rows: [["answer",[3]]],
+      },
+    ],
+    similar: ["ext-java-budget-window","ext-java-mirror-serial"],
+  },
+  {
+    topicId: "java-methods-recursion",
+    meta: {
+      id: "ext-java-mirror-serial",
+      title: "Mirror the Serial",
+      difficulty: "Easy",
+      summary: "Compare outside characters until the center is reached.",
+      tags: ["java-micro","recursion","two-pointers"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) call stack",
+    },
+    statement: "Read one nonempty, case-sensitive ASCII serial of at most 128 characters with no spaces. Print YES when it reads the same in both directions and NO otherwise. Express the check as a recursive method that advances both boundaries.",
+    sample: { stdin: "ABCCBA\n", stdout: "YES\n" },
+    trace: [
+      {
+        label: "Start at the ends",
+        explanation: "Compare the leftmost and rightmost characters, both A.",
+        rows: [["serial",["A","B","C","C","B","A"]],["bounds",[0,5]]],
+      },
+      {
+        label: "Compare inner B",
+        explanation: "The outer pair agrees, so the next call moves both boundaries in.",
+        rows: [["pair",["B","B"]],["bounds",[1,4]]],
+      },
+      {
+        label: "Compare inner C",
+        explanation: "The final pair also agrees. The next call crosses its boundaries.",
+        rows: [["pair",["C","C"]],["bounds",[2,3]]],
+      },
+      {
+        label: "Return success",
+        explanation: "Crossed boundaries mean there are no characters left to compare.",
+        rows: [["bounds",[3,2]],["answer",["YES"]]],
+      },
+    ],
+    similar: ["ext-java-budget-window","ext-java-choose-demos"],
+  },
+  {
+    topicId: "java-methods-recursion",
+    meta: {
+      id: "ext-java-stepping-stones",
+      title: "Stepping Stones",
+      difficulty: "Medium",
+      summary: "Count hop sequences with memoized recursion around cracked stones.",
+      tags: ["java-micro","recursion","memoization"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "A frog starts on stone 0 and must land exactly on stone n. Each hop moves it forward 1, 2 or 3 stones, and it may never land on a cracked stone. Read n and k, then k distinct cracked stone numbers between 1 and n − 1. Print how many different hop sequences reach stone n. 1 ≤ n ≤ 60 and 0 ≤ k < n. Plain recursion revisits the same stones exponentially often, so store each stone's answer.",
+    sample: { stdin: "4 1\n2\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Mark the cracked stone",
+        explanation: "Stone 2 is cracked, so a hop that lands there contributes no sequences.",
+        rows: [["stone",[0,1,2,3,4]],["cracked",[0,0,1,0,0]]],
+      },
+      {
+        label: "Solve near the goal",
+        explanation: "Stone 4 is the goal and counts one sequence. From stone 3, only a 1-hop lands on 4; the longer hops overshoot.",
+        rows: [["stone",[3,4]],["ways",[1,1]]],
+      },
+      {
+        label: "Store stone 1",
+        explanation: "Stone 1 adds stones 2, 3 and 4: 0 + 1 + 1 = 2. The memo now holds the answers for stones 1 and 3.",
+        rows: [["stone",[1,2,3,4]],["ways",[2,0,1,1]]],
+      },
+      {
+        label: "Combine at the start",
+        explanation: "Stone 0 adds stones 1, 2 and 3: 2 + 0 + 1 = 3, reading stone 3 from the memo. The sequences are 0-1-3-4, 0-1-4 and 0-3-4.",
+        rows: [["stone",[0,1,2,3,4]],["ways",[3,2,0,1,1]]],
+      },
+    ],
+    similar: ["ext-java-mirror-serial","ext-java-choose-demos"],
+  },
+  {
+    topicId: "java-classes-references",
+    meta: {
+      id: "ext-java-odometer-snapshot",
+      title: "Odometer Snapshot",
+      difficulty: "Easy",
+      summary: "Keep a frozen reading while its original changes through an alias.",
+      tags: ["java-micro","aliasing","constructors"],
+      timeComplexity: "O(1)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read the initial odometer reading and two nonnegative increments. Store the reading in a mutable Odometer instance. Apply the first increment through a second reference to the same instance, then make an independent snapshot with its value. Apply the second increment to the original. Print latest and snapshot, separated by a space. Each input is at most 1,000,000,000.",
+    sample: { stdin: "120 7 12\n", stdout: "139 127\n" },
+    trace: [
+      {
+        label: "Create one object",
+        explanation: "The original and its alias refer to the same mutable reading.",
+        rows: [["original",[120]],["alias",[120]]],
+      },
+      {
+        label: "Add through alias",
+        explanation: "Updating the field through the alias changes the value visible through the original.",
+        rows: [["original",[127]],["alias",[127]]],
+      },
+      {
+        label: "Copy the reading",
+        explanation: "Construct a second object with its own field initialized to 127.",
+        rows: [["original",[127]],["snapshot",[127]]],
+      },
+      {
+        label: "Update the original",
+        explanation: "The last increment changes the original and the alias together. The snapshot stays fixed.",
+        rows: [["original",[139]],["snapshot",[127]]],
+      },
+    ],
+    similar: ["ext-java-telemetry-gap","ext-java-active-tickets"],
+  },
+  {
+    topicId: "java-classes-references",
+    meta: {
+      id: "ext-java-prefix-counter",
+      title: "Prefix Counter",
+      difficulty: "Medium",
+      summary: "Count words below each trie node so every prefix query is one walk.",
+      tags: ["java-micro","trie","prefix-count"],
+      timeComplexity: "O(total letters)",
+      spaceComplexity: "O(letters in the words)",
+    },
+    statement: "Read n and q, then n lowercase ASCII words, then q lowercase prefixes. For each prefix, count how many of the n words start with it; a repeated word counts each time. Print the q counts separated by spaces. n and q are each at most 20,000, and every word and prefix has 1 to 20 letters.",
+    sample: { stdin: "4 3\ncar cart cat dog\nca car z\n", stdout: "3 2 0\n" },
+    trace: [
+      {
+        label: "Insert the words",
+        explanation: "Each node counts how many inserted words pass through it.",
+        rows: [["words",["car","cart","cat","dog"]]],
+      },
+      {
+        label: "Share the prefixes",
+        explanation: "car, cart and cat share the nodes for c and a. Only car and cart continue through r.",
+        rows: [["path",["c","ca","car","cart","cat"]],["passing",[3,3,2,1,1]]],
+      },
+      {
+        label: "Answer ca and car",
+        explanation: "Walk the prefix's letters, then read the count stored on its last node.",
+        rows: [["prefix",["ca","car"]],["count",[3,2]]],
+      },
+      {
+        label: "Miss on z",
+        explanation: "No edge for z leaves the root, so no word starts with z and its count is 0.",
+        rows: [["answer",[3,2,0]]],
+      },
+    ],
+    similar: ["ext-java-odometer-snapshot","ext-java-exhibit-votes"],
+  },
+] satisfies readonly CoursePractice[];

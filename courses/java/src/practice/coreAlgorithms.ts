@@ -1,0 +1,448 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const coreAlgorithmsPractice = [
+  {
+    topicId: "java-stacks-queues",
+    meta: {
+      id: "ext-java-dispatch-desk",
+      title: "Dispatch Desk",
+      difficulty: "Easy",
+      summary: "Serve waiting dispatch requests in arrival order.",
+      tags: ["java-micro","array-deque","queue"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n followed by n commands. Positive integers append requests to a queue and 0 serves its oldest request if one exists. Print each served request ID in order, separated by spaces, or the word empty if nothing was served. n is at most 20,000.",
+    sample: { stdin: "8\n0 31 20 0 5 0 0 0\n", stdout: "31 20 5\n" },
+    trace: [
+      {
+        label: "Ignore an empty poll",
+        explanation: "The first zero arrives while no request is queued.",
+        rows: [["queue",["—"]],["served",["—"]]],
+      },
+      {
+        label: "Enqueue both requests",
+        explanation: "Add arrivals at the back. The front remains 31.",
+        rows: [["queue",[31,20]]],
+      },
+      {
+        label: "Serve and enqueue",
+        explanation: "Poll 31 from the front, then append 5 behind 20.",
+        rows: [["queue",[20,5]],["served",[31]]],
+      },
+      {
+        label: "Drain in order",
+        explanation: "The remaining polls return 20 then 5. The last empty poll emits nothing.",
+        rows: [["served",[31,20,5]]],
+      },
+    ],
+    similar: ["ext-java-active-tickets","ext-java-rescue-zones"],
+  },
+  {
+    topicId: "java-stacks-queues",
+    meta: {
+      id: "ext-java-coldest-window",
+      title: "Coldest Window",
+      difficulty: "Medium",
+      summary: "Report every sliding-window minimum with an increasing deque of indexes.",
+      tags: ["java-micro","monotonic-deque","sliding-window"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n and k, then n signed hourly temperatures. For every window of k consecutive hours, print its lowest temperature, in window order, separated by spaces. 1 ≤ k ≤ n ≤ 20,000 and every temperature fits in a signed 32-bit int.",
+    sample: { stdin: "6 3\n4 2 12 3 1 5\n", stdout: "2 2 1 1\n" },
+    trace: [
+      {
+        label: "Fill the first window",
+        explanation: "The colder 2 removes 4 from the back. 12 waits behind 2 because it could become the minimum once 2 expires.",
+        rows: [["temps",[4,2,12,3,1,5]],["deque",[1,2]],["lows",[2]]],
+      },
+      {
+        label: "Drop a warmer back",
+        explanation: "3 is colder than 12, so 12 can never be a minimum again and leaves the back.",
+        rows: [["temps",[4,2,12,3,1,5]],["deque",[1,3]],["lows",[2,2]]],
+      },
+      {
+        label: "Expire and dominate",
+        explanation: "Index 1 leaves the front as its window ends. Then the new 1 removes the warmer 3 from the back.",
+        rows: [["temps",[4,2,12,3,1,5]],["deque",[4]],["lows",[2,2,1]]],
+      },
+      {
+        label: "Keep the coldest",
+        explanation: "5 queues behind 1, which stays at the front as the last window's minimum.",
+        rows: [["temps",[4,2,12,3,1,5]],["deque",[4,5]],["lows",[2,2,1,1]]],
+      },
+    ],
+    similar: ["ext-java-dispatch-desk","ext-java-budget-window"],
+  },
+  {
+    topicId: "java-sorting-searching",
+    meta: {
+      id: "ext-java-rank-stations",
+      title: "Rank the Signal Stations",
+      difficulty: "Easy",
+      summary: "Sort by decreasing score and increasing station ID on ties.",
+      tags: ["java-micro","comparator","sorting"],
+      timeComplexity: "O(n log n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n ≥ 1 followed by n pairs of station ID and signed integer score. IDs are unique lowercase ASCII tokens. Print the IDs in decreasing score order, with increasing lexicographic ID order on ties. Separate IDs by one space. There are at most 20,000 stations.",
+    sample: { stdin: "4\nwest 9\narch 5\nbay 9\ndock -2\n", stdout: "bay west arch dock\n" },
+    trace: [
+      {
+        label: "Read each pair",
+        explanation: "Keep the ID attached to its score as a station object.",
+        rows: [["IDs",["west","arch","bay","dock"]],["score",[9,5,9,-2]]],
+      },
+      {
+        label: "Rank scores first",
+        explanation: "Both 9s belong ahead of the 5 and −2.",
+        rows: [["score",[9,9,5,-2]]],
+      },
+      {
+        label: "Order the tied IDs",
+        explanation: "The tie-breaker is ascending. Bay comes before west even when it appeared later.",
+        rows: [["tie",["bay","west"]]],
+      },
+      {
+        label: "Print IDs only",
+        explanation: "The scores guided the comparison, but the required output is just the station order.",
+        rows: [["rank",["bay","west","arch","dock"]]],
+      },
+    ],
+    similar: ["ext-java-exhibit-votes","ext-java-telemetry-gap"],
+  },
+  {
+    topicId: "java-sorting-searching",
+    meta: {
+      id: "ext-java-delivery-windows",
+      title: "Delivery Window Counts",
+      difficulty: "Medium",
+      summary: "Sort once, then count each inclusive range with two binary-search bounds.",
+      tags: ["java-micro","binary-search","sorting"],
+      timeComplexity: "O((n + q) log n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n and q, then n delivery timestamps in any order, then q queries. Each query gives from and to with from ≤ to. For each query, count the timestamps t with from ≤ t ≤ to. Print the counts separated by spaces. n and q are each at most 20,000, and every value fits in a signed 32-bit int, including the extremes.",
+    sample: { stdin: "6 3\n9 1 5 5 12 7\n5 9\n0 0\n10 20\n", stdout: "4 0 1\n" },
+    trace: [
+      {
+        label: "Sort the timestamps",
+        explanation: "Sorting once lets every query use binary search.",
+        rows: [["sorted",[1,5,5,7,9,12]]],
+      },
+      {
+        label: "Find the first inside",
+        explanation: "The lower bound of 5 is index 1, the first value that is not below 5.",
+        rows: [["sorted",[1,5,5,7,9,12]],["from",[1]]],
+      },
+      {
+        label: "Find the first past",
+        explanation: "The upper bound of 9 is index 5, the first value above 9, so 5 − 1 = 4 timestamps fit. Searching for to + 1 instead could overflow at the int maximum.",
+        rows: [["sorted",[1,5,5,7,9,12]],["bounds",[1,5]],["count",[4]]],
+      },
+      {
+        label: "Answer every query",
+        explanation: "The range 0 to 0 has equal bounds and holds nothing. The range 10 to 20 holds only 12.",
+        rows: [["answer",[4,0,1]]],
+      },
+    ],
+    similar: ["ext-java-rank-stations","ext-java-budget-window"],
+  },
+  {
+    topicId: "java-heaps-union-find",
+    meta: {
+      id: "ext-java-cable-islands",
+      title: "Count Cable Islands",
+      difficulty: "Medium",
+      summary: "Decrement the component count only when a cable joins two roots.",
+      tags: ["java-micro","union-find","connected-components"],
+      timeComplexity: "O((n + m) α(n))",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n and m, followed by m undirected cable pairs. The n stations are numbered 0 through n−1. Print how many separate connected groups remain. An isolated station is one group. Repeated cables and self-loops are allowed. n and m are each at most 20,000.",
+    sample: { stdin: "6 5\n0 1\n1 2\n0 2\n3 4\n4 3\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Start separated",
+        explanation: "Each station is its own root until a cable connects groups.",
+        rows: [["roots",[0,1,2,3,4,5]],["groups",[6]]],
+      },
+      {
+        label: "Join 0, 1 and 2",
+        explanation: "The first cable joins 0 and 1, and the second adds 2 to that group.",
+        rows: [["roots",[0,0,0,3,4,5]],["groups",[4]]],
+      },
+      {
+        label: "Skip a redundant link",
+        explanation: "The cable from 0 to 2 already lies inside the same group.",
+        rows: [["roots of",[0,0]],["groups",[4]]],
+      },
+      {
+        label: "Join 3 with 4",
+        explanation: "The next cable joins a pair. Its reverse leaves the group count unchanged.",
+        rows: [["roots",[0,0,0,3,3,5]],["answer",[3]]],
+      },
+    ],
+    similar: ["ext-java-rescue-zones","ext-java-dispatch-desk"],
+  },
+  {
+    topicId: "java-heaps-union-find",
+    meta: {
+      id: "ext-java-rope-splicing",
+      title: "Rope Splicing Cost",
+      difficulty: "Medium",
+      summary: "Always splice the two shortest ropes, taken from a min heap.",
+      tags: ["java-micro","min-heap","greedy"],
+      timeComplexity: "O(n log n)",
+      spaceComplexity: "O(n)",
+    },
+    statement: "Read n ≥ 1 rope lengths. Splicing two ropes costs the sum of their lengths and leaves one rope of that combined length. Print the least total cost to splice all ropes into one. n is at most 20,000 and every length is between 1 and 1,000,000,000, so costs need a long.",
+    sample: { stdin: "4\n4 3 2 6\n", stdout: "29\n" },
+    trace: [
+      {
+        label: "Heap the lengths",
+        explanation: "A min heap always offers the two shortest ropes next.",
+        rows: [["heap",[2,3,4,6]],["cost",[0]]],
+      },
+      {
+        label: "Splice the shortest",
+        explanation: "2 + 3 = 5 is added to the cost, and the new rope returns to the heap.",
+        rows: [["heap",[4,5,6]],["cost",[5]]],
+      },
+      {
+        label: "Splice again",
+        explanation: "4 + 5 = 9 brings the cost to 14. Short ropes go first because a rope's length is paid again in every later splice that includes it.",
+        rows: [["heap",[6,9]],["cost",[14]]],
+      },
+      {
+        label: "Finish with one rope",
+        explanation: "6 + 9 = 15 leaves a single rope at a total cost of 29.",
+        rows: [["heap",[15]],["cost",[29]]],
+      },
+    ],
+    similar: ["ext-java-cable-islands","ext-java-rank-stations"],
+  },
+  {
+    topicId: "java-graphs-traversal",
+    meta: {
+      id: "ext-java-rescue-zones",
+      title: "Count Rescue Zones",
+      difficulty: "Medium",
+      summary: "Flood-fill each unvisited group of orthogonally adjacent sites.",
+      tags: ["java-micro","flood-fill","grid","breadth-first-search"],
+      timeComplexity: "O(rows × cols)",
+      spaceComplexity: "O(rows × cols)",
+    },
+    statement: "Read rows and columns, then that many strings of 0s and 1s. A 1 is a rescue site. Sites belong to the same zone if a path of horizontal or vertical moves connects them. Print the number of zones. Each side of the grid is between 1 and 100.",
+    sample: { stdin: "3 4\n1100\n0101\n1001\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Read the site grid",
+        explanation: "Only the cells marked one can be visited. Crossing a diagonal does not connect two sites.",
+        rows: [["row 0",[1,1,0,0]],["row 1",[0,1,0,1]],["row 2",[1,0,0,1]]],
+      },
+      {
+        label: "Fill the first zone",
+        explanation: "From the top-left site, reach its neighbor to the right and that neighbor's site below.",
+        rows: [["row 0",["A","A",0,0]],["row 1",[0,"A",0,1]],["row 2",[1,0,0,1]]],
+      },
+      {
+        label: "Fill the right column",
+        explanation: "The two rightmost cells in rows 1 and 2 are vertically connected.",
+        rows: [["row 0",["A","A",0,0]],["row 1",[0,"A",0,"B"]],["row 2",[1,0,0,"B"]]],
+      },
+      {
+        label: "Find the last site",
+        explanation: "The bottom-left one cannot join across a diagonal. Starting there adds the third zone.",
+        rows: [["row 0",["A","A",0,0]],["row 1",[0,"A",0,"B"]],["row 2",["C",0,0,"B"]]],
+      },
+    ],
+    similar: ["ext-java-cable-islands","ext-java-dispatch-desk"],
+  },
+  {
+    topicId: "java-graphs-traversal",
+    meta: {
+      id: "ext-java-station-distances",
+      title: "Nearest Fire Station",
+      difficulty: "Medium",
+      summary: "Seed one BFS queue with every station to find each nearest distance.",
+      tags: ["java-micro","multi-source-bfs","adjacency-list"],
+      timeComplexity: "O(n + m)",
+      spaceComplexity: "O(n + m)",
+    },
+    statement: "Read n, m and k. Then read m undirected roads as pairs of intersections numbered 0 through n − 1, followed by k distinct fire-station intersections. Print each intersection's distance in roads to its nearest station, or -1 if no station can reach it, separated by spaces. A road may repeat or join an intersection to itself. n and m are at most 20,000 and 1 ≤ k ≤ n.",
+    sample: { stdin: "6 4 2\n0 1\n1 2\n2 3\n4 5\n0 3\n", stdout: "0 1 1 0 -1 -1\n" },
+    trace: [
+      {
+        label: "Seed every station",
+        explanation: "Stations 0 and 3 start at distance 0 in one shared queue. Every other intersection starts unseen at -1.",
+        rows: [["node",[0,1,2,3,4,5]],["distance",[0,-1,-1,0,-1,-1]],["queue",[0,3]]],
+      },
+      {
+        label: "Expand station 0",
+        explanation: "Intersection 1 is first reached from 0, at distance 1.",
+        rows: [["node",[0,1,2,3,4,5]],["distance",[0,1,-1,0,-1,-1]],["queue",[3,1]]],
+      },
+      {
+        label: "Expand station 3",
+        explanation: "Intersection 2 is first reached from 3, so its distance is 1 rather than 2 through 0 and 1.",
+        rows: [["node",[0,1,2,3,4,5]],["distance",[0,1,1,0,-1,-1]],["queue",[1,2]]],
+      },
+      {
+        label: "Leave the unreachable",
+        explanation: "Polling 1 and 2 finds no unseen neighbors. Intersections 4 and 5 connect only to each other, so they keep -1.",
+        rows: [["node",[0,1,2,3,4,5]],["distance",[0,1,1,0,-1,-1]]],
+      },
+    ],
+    similar: ["ext-java-rescue-zones","ext-java-dispatch-desk"],
+  },
+  {
+    topicId: "java-dp-backtracking",
+    meta: {
+      id: "ext-java-choose-demos",
+      title: "Choose Workshop Demos",
+      difficulty: "Medium",
+      summary: "Count groups of distinct demos with an exact duration.",
+      tags: ["java-micro","backtracking","subset-count"],
+      timeComplexity: "O(2ⁿ)",
+      spaceComplexity: "O(n) call stack",
+    },
+    statement: "Read n and a target duration, followed by n positive demo durations. Choose any subset of demo positions. Print how many subsets sum to the target. Equal durations at two positions still name two distinct demos. The empty choice counts for target zero. n ≤ 18 and the target and durations are at most 1,000,000.",
+    sample: { stdin: "4 5\n1 2 3 4\n", stdout: "2\n" },
+    trace: [
+      {
+        label: "Budget five minutes",
+        explanation: "At each position, decide whether to include that demo in the remaining duration.",
+        rows: [["durations",[1,2,3,4]],["remaining",[5]]],
+      },
+      {
+        label: "Include the first demo",
+        explanation: "Choose 1 and skip 2 and 3. Choosing 4 leaves zero and yields one valid schedule.",
+        rows: [["chosen",[1,4]],["remaining",[0]]],
+      },
+      {
+        label: "Skip the first demo",
+        explanation: "Choose 2 and 3. This separate branch reaches zero without using the final 4.",
+        rows: [["chosen",[2,3]],["remaining",[0]]],
+      },
+      {
+        label: "Sum the branch counts",
+        explanation: "A negative remainder cannot be fixed by adding positive durations. Exactly two branches reach zero.",
+        rows: [["valid",[1,1]],["answer",[2]]],
+      },
+    ],
+    similar: ["ext-java-mirror-serial","ext-java-budget-window"],
+  },
+  {
+    topicId: "java-dp-backtracking",
+    meta: {
+      id: "ext-java-robot-routes",
+      title: "Warehouse Robot Routes",
+      difficulty: "Medium",
+      summary: "Memoize right-and-down route counts for every open grid cell.",
+      tags: ["java-micro","grid-dp","memoization"],
+      timeComplexity: "O(rows × cols)",
+      spaceComplexity: "O(rows × cols)",
+    },
+    statement: "Read rows and cols, then rows strings made of \".\" for open floor and \"#\" for a shelf. A robot starts in the top-left cell and moves only right or down through open cells to the bottom-right cell. Print the number of different routes, or 0 when the start or the goal is a shelf. Each side is between 1 and 30, so the count fits in a long but not always in an int.",
+    sample: { stdin: "3 3\n...\n.#.\n...\n", stdout: "2\n" },
+    trace: [
+      {
+        label: "Read the floor",
+        explanation: "The shelf in the middle blocks every route through the center cell.",
+        rows: [["row 0",[".",".","."]],["row 1",[".","#","."]],["row 2",[".",".","."]]],
+      },
+      {
+        label: "Seed the edges",
+        explanation: "The goal counts one route. Cells on the bottom row or the right column have one open direction, so each has one route.",
+        rows: [["row 0",["?","?",1]],["row 1",["?","#",1]],["row 2",[1,1,1]]],
+      },
+      {
+        label: "Block the shelf",
+        explanation: "The shelf contributes 0, so the cell above it can only go right and the cell left of it can only go down.",
+        rows: [["row 0",["?",1,1]],["row 1",[1,"#",1]],["row 2",[1,1,1]]],
+      },
+      {
+        label: "Add down and right",
+        explanation: "The start adds the route counts below it and to its right: 1 + 1 = 2.",
+        rows: [["row 0",[2,1,1]],["row 1",[1,"#",1]],["row 2",[1,1,1]]],
+      },
+    ],
+    similar: ["ext-java-choose-demos","ext-java-rescue-zones"],
+  },
+  {
+    topicId: "java-bits-math-strings",
+    meta: {
+      id: "ext-java-shift-flags",
+      title: "Toggle the Shift Flags",
+      difficulty: "Easy",
+      summary: "Toggle attendance flags with XOR and count active bits.",
+      tags: ["java-micro","bit-mask","xor"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read n followed by n employee IDs in the range 0 through 30. Everyone starts off shift. Each appearance toggles that employee's flag. Print the number of employees on shift once every ID has been applied. There are at most 20,000 IDs.",
+    sample: { stdin: "5\n0 3 0 2 3\n", stdout: "1\n" },
+    trace: [
+      {
+        label: "Start with no flags",
+        explanation: "Only IDs 0, 2 and 3 occur in the example. Every bit starts clear.",
+        rows: [["IDs",[0,2,3]],["active",[0,0,0]]],
+      },
+      {
+        label: "Toggle 0 and 3",
+        explanation: "Shift one into the desired position and XOR. Both flags now read one.",
+        rows: [["IDs",[0,2,3]],["active",[1,0,1]]],
+      },
+      {
+        label: "Undo 0 and add 2",
+        explanation: "The repeated 0 toggles off. Employee 2 toggles on.",
+        rows: [["IDs",[0,2,3]],["active",[0,1,1]]],
+      },
+      {
+        label: "Toggle 3 off",
+        explanation: "The final command clears the flag for 3. One set bit remains.",
+        rows: [["IDs",[0,2,3]],["active",[0,1,0]],["answer",[1]]],
+      },
+    ],
+    similar: ["ext-java-telemetry-gap","ext-java-exhibit-votes"],
+  },
+  {
+    topicId: "java-bits-math-strings",
+    meta: {
+      id: "ext-java-meter-tokens",
+      title: "Meter Log Cleanup",
+      difficulty: "Easy",
+      summary: "Sum the tokens that parse as int and count the ones that throw.",
+      tags: ["java-micro","parsing","exceptions"],
+      timeComplexity: "O(total characters)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read n, then n ASCII tokens without spaces from a meter log. A token is a valid reading when it is an optional + or - sign followed by one or more decimal digits and its value fits in a signed 32-bit int. Print the sum of the valid readings and the number of invalid tokens, separated by a space. n is at most 20,000, so the sum can exceed int.",
+    sample: { stdin: "5\n12 x7 -3 +4 9999999999\n", stdout: "13 2\n" },
+    trace: [
+      {
+        label: "Read the tokens",
+        explanation: "Scanner splits the log on whitespace, so each token arrives as one String.",
+        rows: [["tokens",["12","x7","-3","+4",9999999999]]],
+      },
+      {
+        label: "Parse what fits",
+        explanation: "Integer.parseInt accepts 12, -3 and +4: an optional sign, then digits within int range.",
+        rows: [["valid",[12,-3,4]]],
+      },
+      {
+        label: "Catch the rejects",
+        explanation: "x7 contains a letter, and 9999999999 is above 2147483647. Each throws NumberFormatException, and the catch block counts it.",
+        rows: [["invalid",["x7",9999999999]],["count",[2]]],
+      },
+      {
+        label: "Sum in a long",
+        explanation: "Up to 20,000 readings near the int limit need a long total. The answer is the sum and the invalid count.",
+        rows: [["sum",[13]],["invalid",[2]]],
+      },
+    ],
+    similar: ["ext-java-shift-flags","ext-java-telemetry-gap"],
+  },
+] satisfies readonly CoursePractice[];

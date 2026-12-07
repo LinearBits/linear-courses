@@ -1,0 +1,308 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const integralsSeriesPractice = [
+  {
+    topicId: "ext-math-integrals",
+    lessonId: "ext-math-integrals-riemann",
+    meta: {
+      id: "ext-math-right-edge-rectangles",
+      title: "Right-Edge Rectangles",
+      difficulty: "Easy",
+      summary: "Evaluate a right Riemann sum without rounding intermediate heights.",
+      tags: ["calculus","riemann-sum","exact-arithmetic"],
+      timeComplexity: "O(1) arithmetic plus fraction reduction",
+      spaceComplexity: "O(1) arithmetic values",
+    },
+    statement: "Read integer b and n with 0 ≤ b ≤ 100,000 and 1 ≤ n ≤ 100,000. Approximate the integral of x² on [0, b] using n equal-width right-endpoint rectangles. Print the exact reduced fraction p/q for that sum, including /1 when it is an integer.",
+    sample: { stdin: "3 3\n", stdout: "14/1\n" },
+    trace: [
+      {
+        label: "Split the interval",
+        explanation: "The interval from zero to three is divided into three rectangles of width one.",
+        rows: [["edges",[0,1,2,3]],["width",[1]]],
+      },
+      {
+        label: "Choose right endpoints",
+        explanation: "The first rectangle uses x = 1 rather than x = 0. The last uses x = 3.",
+        rows: [["right x",[1,2,3]]],
+      },
+      {
+        label: "Square each endpoint",
+        explanation: "The corresponding heights are one, four and nine. Multiply by the common width.",
+        rows: [["height",[1,4,9]],["width",[1]]],
+      },
+      {
+        label: "Sum the areas",
+        explanation: "The rectangles give fourteen square units. This value is the requested right-endpoint sum.",
+        rows: [["areas",[1,4,9]],["sum",["14/1"]]],
+      },
+    ],
+    similar: ["ext-math-signed-tank-change","ext-math-fill-the-hole"],
+  },
+  {
+    topicId: "ext-math-integrals",
+    lessonId: "ext-math-integrals-fundamental-theorem",
+    meta: {
+      id: "ext-math-signed-tank-change",
+      title: "Signed Change in a Tank",
+      difficulty: "Easy",
+      summary: "Subtract two antiderivative values to find net volume change.",
+      tags: ["calculus","fundamental-theorem","antiderivative"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read integers a, b, c, l and r with l ≤ r. The inflow rate is 3a·t² + 2b·t + c, which can be negative. Print the signed cumulative change from time l to r. Inputs have absolute value at most 10,000. Use an antiderivative instead of summing sampled rates.",
+    sample: { stdin: "2 -1 1 1 3\n", stdout: "46\n" },
+    trace: [
+      {
+        label: "Match rate terms",
+        explanation: "An antiderivative is a·t³ + b·t² + c·t. Its derivative returns the three given rate terms.",
+        rows: [["a b c",[2,-1,1]],["powers",[3,2,1]]],
+      },
+      {
+        label: "Evaluate at time one",
+        explanation: "The terms are two, negative one and one. Their sum is two.",
+        rows: [["terms",[2,-1,1]],["F(1)",[2]]],
+      },
+      {
+        label: "Evaluate at time three",
+        explanation: "The terms are fifty-four, negative nine and three. Their sum is forty-eight.",
+        rows: [["terms",[54,-9,3]],["F(3)",[48]]],
+      },
+      {
+        label: "Subtract the endpoints",
+        explanation: "The fundamental theorem gives the signed change from F(3) minus F(1).",
+        rows: [["endpoints",[2,48]],["change",[46]]],
+      },
+    ],
+    similar: ["ext-math-right-edge-rectangles","ext-math-product-rule-reading"],
+  },
+  {
+    topicId: "ext-math-integrals",
+    lessonId: "ext-math-integrals-improper",
+    meta: {
+      id: "ext-math-endless-tail",
+      title: "Area of the Endless Tail",
+      difficulty: "Easy",
+      summary: "Decide whether a power tail has finite area and compute it exactly.",
+      tags: ["calculus","improper-integral","p-test"],
+      timeComplexity: "O(1) arithmetic plus fraction reduction",
+      spaceComplexity: "O(1) arithmetic values",
+    },
+    statement: "Read integers c, p and a with 1 ≤ c ≤ 1,000,000, −10 ≤ p ≤ 20 and 1 ≤ a ≤ 1,000. Consider the improper integral of c/xᵖ from x = a to infinity. If it diverges, print diverges. Otherwise print its exact value as a reduced fraction n/d, writing /1 when it is an integer.",
+    sample: { stdin: "6 3 2\n", stdout: "3/4\n" },
+    trace: [
+      {
+        label: "Check the power",
+        explanation: "The power is three, greater than one, so the tail shrinks fast enough for the area to be finite.",
+        rows: [["p",[3]],["p > 1",["yes"]]],
+      },
+      {
+        label: "Integrate the power",
+        explanation: "An antiderivative of 6x⁻³ is −3x⁻². It tends to zero as x grows, so the far end contributes nothing.",
+        rows: [["c",[6]],["power",[-3]],["F(∞)",[0]]],
+      },
+      {
+        label: "Evaluate at the start",
+        explanation: "At x = 2 the antiderivative is −3/4. The area is the limit at infinity minus this value.",
+        rows: [["F(2)",["-3/4"]],["F(∞)",[0]]],
+      },
+      {
+        label: "Report the area",
+        explanation: "Zero minus negative three quarters is 3/4, already in lowest terms.",
+        rows: [["area",["3/4"]]],
+      },
+    ],
+    similar: ["ext-math-signed-tank-change","ext-math-geometric-sum"],
+  },
+  {
+    topicId: "ext-math-integrals",
+    lessonId: "ext-math-integrals-substitution",
+    meta: {
+      id: "ext-math-u-sub-power",
+      title: "Substitute the Inner Quadratic",
+      difficulty: "Easy",
+      summary: "Transform limits and integrate a composite power exactly via u-substitution.",
+      tags: ["calculus","u-substitution","definite-integral"],
+      timeComplexity: "O(1) exact integer and fraction arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read five integers a, c, p, l and r with a ≠ 0, |a| ≤ 20, |c| ≤ 20, 0 ≤ p ≤ 6 and −10 ≤ l ≤ r ≤ 10. Evaluate the definite integral of 2a·x·(a·x² + c)ᵖ from x = l to x = r by substituting u = a·x² + c and mapping the limits to u(l) and u(r). Print the exact signed value as a reduced fraction n/d with d > 0, writing /1 when it is an integer.",
+    sample: { stdin: "1 1 2 0 1\n", stdout: "7/3\n" },
+    trace: [
+      {
+        label: "Match u and du",
+        explanation: "With u = x² + 1, the differential du = 2x dx absorbs the outer 2x factor cleanly.",
+        rows: [["a c",[1,1]],["power",[2]]],
+      },
+      {
+        label: "Transform bounds",
+        explanation: "Map x = 0 and x = 1 through u(x) = x² + 1 to obtain u-limits 1 and 2.",
+        rows: [["x",[0,1]],["u",[1,2]]],
+      },
+      {
+        label: "Integrate u²",
+        explanation: "An antiderivative of u² is u³/3. Raise both u-endpoints to power p + 1 = 3.",
+        rows: [["u³",[1,8]],["denom",[3]]],
+      },
+      {
+        label: "Subtract in u-space",
+        explanation: "Subtract F(1) from F(2) directly in u-coordinates: (8 − 1)/3 = 7/3.",
+        rows: [["diff",[7]],["area",["7/3"]]],
+      },
+    ],
+    similar: ["ext-math-signed-tank-change","ext-math-right-edge-rectangles"],
+  },
+  {
+    topicId: "ext-math-series",
+    lessonId: "ext-math-series-convergence",
+    meta: {
+      id: "ext-math-geometric-sum",
+      title: "Sum a Geometric Series",
+      difficulty: "Easy",
+      summary: "Check the ratio, then sum an infinite geometric series exactly.",
+      tags: ["calculus","series","geometric-series"],
+      timeComplexity: "O(1) arithmetic plus fraction reduction",
+      spaceComplexity: "O(1) arithmetic values",
+    },
+    statement: "Read integers a, p and q with a ≠ 0, |a| ≤ 1,000,000, |p| ≤ 1,000,000 and 1 ≤ q ≤ 1,000,000. The series a + a·r + a·r² + … has ratio r = p/q. If it converges, print its exact sum as a reduced fraction n/d with d > 0, writing /1 when it is an integer. Otherwise print diverges.",
+    sample: { stdin: "1 2 5\n", stdout: "5/3\n" },
+    trace: [
+      {
+        label: "Check the ratio",
+        explanation: "The ratio 2/5 has absolute value below one, so the terms shrink geometrically and the series converges.",
+        rows: [["r",["2/5"]],["|r| < 1",["yes"]]],
+      },
+      {
+        label: "Watch the partial sums",
+        explanation: "Adding 1, 0.4, 0.16 and 0.064 gives partial sums that climb ever more slowly toward a ceiling.",
+        rows: [["n",[1,2,3,4]],["sum",[1,1.4,1.56,1.624]]],
+      },
+      {
+        label: "Apply a / (1 − r)",
+        explanation: "One minus 2/5 is 3/5. Dividing the first term 1 by 3/5 gives 5/3.",
+        rows: [["1 − r",["3/5"]],["sum",["5/3"]]],
+      },
+      {
+        label: "Compare with the sums",
+        explanation: "5/3 is about 1.6667, just above the fourth partial sum 1.624. The gap keeps shrinking by the factor 2/5.",
+        rows: [["S4",[1.624]],["limit",[1.6667]]],
+      },
+    ],
+    similar: ["ext-math-endless-tail","ext-math-ratio-at-infinity"],
+  },
+  {
+    topicId: "ext-math-series",
+    lessonId: "ext-math-series-taylor",
+    meta: {
+      id: "ext-math-exp-term-by-term",
+      title: "Build eˣ Term by Term",
+      difficulty: "Easy",
+      summary: "Evaluate a Maclaurin polynomial of eˣ exactly with fractions.",
+      tags: ["calculus","taylor-polynomial","exact-arithmetic"],
+      timeComplexity: "O(n) terms plus fraction arithmetic",
+      spaceComplexity: "O(1) arithmetic values",
+    },
+    statement: "Read integers x and n with |x| ≤ 20 and 0 ≤ n ≤ 30. Print the exact value of the degree-n Maclaurin polynomial of eˣ at x, the sum of xᵏ/k! for k = 0 to n, as a reduced fraction p/q with q > 0, writing /1 when it is an integer.",
+    sample: { stdin: "1 3\n", stdout: "8/3\n" },
+    trace: [
+      {
+        label: "List the terms",
+        explanation: "For x = 1 every power xᵏ is one, so the terms are 1/0!, 1/1!, 1/2! and 1/3!.",
+        rows: [["k",[0,1,2,3]],["xᵏ",[1,1,1,1]],["k!",[1,1,2,6]]],
+      },
+      {
+        label: "Use one denominator",
+        explanation: "Over a common denominator of six, the four terms are six, six, three and one sixths.",
+        rows: [["sixths",[6,6,3,1]]],
+      },
+      {
+        label: "Add and reduce",
+        explanation: "The numerators add to sixteen sixths, which reduces to 8/3.",
+        rows: [["sum",["16/6"]],["reduced",["8/3"]]],
+      },
+      {
+        label: "Compare with e",
+        explanation: "8/3 is about 2.6667, already within 0.052 of e. Raising n adds terms that shrink like 1/k!.",
+        rows: [["T3(1)",[2.6667]],["e",[2.7183]]],
+      },
+    ],
+    similar: ["ext-math-newton-square-root","ext-math-geometric-sum"],
+  },
+  {
+    topicId: "ext-math-series",
+    lessonId: "ext-math-series-approximation",
+    meta: {
+      id: "ext-math-newton-square-root",
+      title: "Newton's Square-Root Steps",
+      difficulty: "Easy",
+      summary: "Run exact Newton steps toward a square root and watch the error square.",
+      tags: ["calculus","newtons-method","exact-arithmetic"],
+      timeComplexity: "O(k) steps; fraction digits double each step",
+      spaceComplexity: "O(1) arithmetic values",
+    },
+    statement: "Read integers S, x₀ and k with 1 ≤ S ≤ 1,000,000, 1 ≤ x₀ ≤ 1,000,000 and 1 ≤ k ≤ 5. Apply k steps of Newton's method to f(x) = x² − S starting at x₀, using exact rational arithmetic for the update x ← (x + S/x)/2. Print each new estimate on its own line as a reduced fraction p/q.",
+    sample: { stdin: "2 1 3\n", stdout: "3/2\n17/12\n577/408\n" },
+    trace: [
+      {
+        label: "First tangent step",
+        explanation: "At x = 1 the curve x² − 2 has height −1 and slope 2. Its tangent crosses zero at 1 + 1/2 = 3/2.",
+        rows: [["S",[2]],["x0",[1]],["x1",["3/2"]]],
+      },
+      {
+        label: "Average x and S/x",
+        explanation: "2 divided by 3/2 is 4/3. The average of 3/2 and 4/3 is 17/12, about 1.4167.",
+        rows: [["x",[1.5]],["S/x",[1.3333]],["next",[1.4167]]],
+      },
+      {
+        label: "Repeat once more",
+        explanation: "2 divided by 17/12 is 24/17. Averaging 17/12 and 24/17 gives 577/408, about 1.4142157.",
+        rows: [["x",[1.4167]],["S/x",[1.4118]],["next",[1.4142]]],
+      },
+      {
+        label: "Watch the error",
+        explanation: "The distance to √2 falls from about 0.09 to 0.002 to 0.000002: each error is about 0.35 times the square of the last.",
+        rows: [["step",[1,2,3]],["error",["9e-2","2e-3","2e-6"]]],
+      },
+    ],
+    similar: ["ext-math-exp-term-by-term","ext-math-tangent-offset"],
+  },
+  {
+    topicId: "ext-math-series",
+    lessonId: "ext-math-series-alternating",
+    meta: {
+      id: "ext-math-alternating-bound",
+      title: "Leibniz Stopping Term",
+      difficulty: "Easy",
+      summary: "Pick the first alternating p-series partial sum guaranteed within a tolerance.",
+      tags: ["calculus","alternating-series","error-bound"],
+      timeComplexity: "O(n) exact fraction terms",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read integers p and M with 1 ≤ p ≤ 5 and 2 ≤ M ≤ 50. For the alternating p-series S = Σ (−1)^(k−1) / kᵖ (k = 1, 2, …), use the Leibniz remainder bound bₙ₊₁ = 1/(n + 1)ᵖ to find the smallest integer n ≥ 1 with bₙ₊₁ < 1/M (strictly less). Print n and the exact partial sum Sₙ separated by a space, writing Sₙ as a reduced fraction num/den (including /1 when it is an integer).",
+    sample: { stdin: "2 10\n", stdout: "3 31/36\n" },
+    trace: [
+      {
+        label: "Test next-term bounds",
+        explanation: "We need 1/(n + 1)² < 1/10, or (n + 1)² > 10. Squares 4 and 9 are too small; 16 > 10 works at n = 3.",
+        rows: [["n",[1,2,3]],["(n+1)²",[4,9,16]]],
+      },
+      {
+        label: "List signed terms",
+        explanation: "Keep the first three terms of 1 − 1/2² + 1/3²: +1, −1/4 and +1/9.",
+        rows: [["k",[1,2,3]],["term",["1","-1/4","1/9"]]],
+      },
+      {
+        label: "Common denominator",
+        explanation: "Over 36, the three numerators are +36, −9 and +4.",
+        rows: [["num",[36,-9,4]],["den",[36]]],
+      },
+      {
+        label: "Report n and S₃",
+        explanation: "The numerators sum to 31, so n = 3 and S₃ = 31/36, guaranteed within 1/16 < 1/10 of π²/12.",
+        rows: [["n",[3]],["S3",[31,"/",36]]],
+      },
+    ],
+    similar: ["ext-math-exp-term-by-term","ext-math-geometric-sum"],
+  },
+] satisfies readonly CoursePractice[];

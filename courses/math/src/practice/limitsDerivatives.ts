@@ -1,0 +1,308 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const limitsDerivativesPractice = [
+  {
+    topicId: "ext-math-limits",
+    lessonId: "ext-math-limits-intuition",
+    meta: {
+      id: "ext-math-fill-the-hole",
+      title: "Fill the Missing Point",
+      difficulty: "Easy",
+      summary: "Recover a removable limit by factoring a difference of squares.",
+      tags: ["calculus","limits","factorization"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read integers a and x for the expression (x² − a²)/(x − a). If x differs from a, print its exact integer value. If x equals a, the expression is undefined there. Print hole followed by the limiting value, with one space between them. Both inputs have absolute value at most 1,000,000.",
+    sample: { stdin: "3 3\n", stdout: "hole 6\n" },
+    trace: [
+      {
+        label: "Locate the excluded x",
+        explanation: "At x = 3, both the numerator and denominator vanish. The original fraction has no value there.",
+        rows: [["x",[3]],["top",[0]],["bottom",[0]]],
+      },
+      {
+        label: "Cancel away from 3",
+        explanation: "For x ≠ 3, cancel the common factor. At x = 2.9 the remaining x + 3 is 5.9.",
+        rows: [["x",["2.9"]],["x + 3",["5.9"]]],
+      },
+      {
+        label: "Check the other side",
+        explanation: "Just above 3 the simplified value is just above six. Both sides approach the same number.",
+        rows: [["x",["3.01"]],["x + 3",["6.01"]]],
+      },
+      {
+        label: "Report the hole",
+        explanation: "The limiting value is six. Keep the missing function value explicit in the output.",
+        rows: [["result",["hole",6]]],
+      },
+    ],
+    similar: ["ext-math-join-the-ramp","ext-math-tangent-offset"],
+  },
+  {
+    topicId: "ext-math-limits",
+    lessonId: "ext-math-limits-continuity",
+    meta: {
+      id: "ext-math-join-the-ramp",
+      title: "Join the Ramp",
+      difficulty: "Easy",
+      summary: "Compare both approach values with the declared point.",
+      tags: ["calculus","continuity","one-sided-limits"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read integers a, m, b, c and h. For x < a the function is m·x + b, at a its value is h, and for x > a it is x² + c. Print continuous if all values agree. If the two one-sided limits agree at L but differ from h, print hole L. If they disagree, print jump L R in left-then-right order. All inputs have absolute value at most 1,000,000.",
+    sample: { stdin: "2 3 1 3 9\n", stdout: "hole 7\n" },
+    trace: [
+      {
+        label: "Read the join point",
+        explanation: "The rules change at a = 2. The defined value at that point is nine.",
+        rows: [["join",[2]],["point",[9]]],
+      },
+      {
+        label: "Approach from the left",
+        explanation: "The linear rule approaches 3 × 2 + 1, which is seven.",
+        rows: [["mx",[6]],["b",[1]],["left",[7]]],
+      },
+      {
+        label: "Check the right side",
+        explanation: "The quadratic rule approaches 2 squared plus three, also seven.",
+        rows: [["x²",[4]],["c",[3]],["right",[7]]],
+      },
+      {
+        label: "Compare with the point",
+        explanation: "The two limits match. Because the filled point is nine, changing just that value would make the join continuous.",
+        rows: [["limit",[7]],["point",[9]],["result",["hole",7]]],
+      },
+    ],
+    similar: ["ext-math-fill-the-hole","ext-math-tangent-offset"],
+  },
+  {
+    topicId: "ext-math-limits",
+    lessonId: "ext-math-limits-growth-rates",
+    meta: {
+      id: "ext-math-ratio-at-infinity",
+      title: "Ratio at Infinity",
+      difficulty: "Easy",
+      summary: "Read the limit of a rational function at infinity from its leading terms.",
+      tags: ["calculus","limits-at-infinity","growth-rates"],
+      timeComplexity: "O(k) for k coefficients",
+      spaceComplexity: "O(k)",
+    },
+    statement: "Read two lines of integers: the coefficients of P(n) from the highest power down, then those of Q(n). Each line holds 1 to 10 integers of absolute value at most 1,000,000, and its first integer is nonzero. Print the limit of P(n)/Q(n) as n → ∞: the reduced fraction p/q with q > 0 when the degrees are equal (write /1 for integers), 0 when P has the lower degree, and inf or -inf when P has the higher degree.",
+    sample: { stdin: "6 -1 4\n4 0 7\n", stdout: "3/2\n" },
+    trace: [
+      {
+        label: "Read the degrees",
+        explanation: "Each line holds three coefficients, so P(n) = 6n² − n + 4 and Q(n) = 4n² + 7 both have degree two.",
+        rows: [["P",[6,-1,4]],["Q",[4,0,7]],["degree",[2,2]]],
+      },
+      {
+        label: "Divide by n²",
+        explanation: "Dividing every term by n² leaves the leading coefficients plus terms over n or n². Those shrink to zero as n grows.",
+        rows: [["P / n²",[6,"-1/n","4/n²"]],["Q / n²",[4,0,"7/n²"]]],
+      },
+      {
+        label: "Keep the leaders",
+        explanation: "Only the leading coefficients survive the limit, so the ratio heads to six over four.",
+        rows: [["leading",[6,4]],["ratio",["6/4"]]],
+      },
+      {
+        label: "Reduce the fraction",
+        explanation: "Divide out the common factor two. Equal degrees give the finite limit 3/2, so P and Q have the same growth class.",
+        rows: [["gcd",[2]],["limit",["3/2"]]],
+      },
+    ],
+    similar: ["ext-math-fill-the-hole","ext-math-geometric-sum"],
+  },
+  {
+    topicId: "ext-math-limits",
+    lessonId: "ext-math-limits-squeeze",
+    meta: {
+      id: "ext-math-squeeze-corridor",
+      title: "Pinch the Corridor",
+      difficulty: "Easy",
+      summary: "Test whether lower and upper quadratic bounds pinch to one limit.",
+      tags: ["calculus","limits","squeeze-theorem"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read three lines: integers a₁ b₁ c₁ for the lower bound L(x) = a₁·x² + b₁·x + c₁, integers a₂ b₂ c₂ for the upper bound U(x) = a₂·x² + b₂·x + c₂, and integer x₀. Suppose L(x) ≤ f(x) ≤ U(x) holds for all x near x₀ with x ≠ x₀, and L(x₀) ≤ U(x₀). If the Squeeze Theorem proves lim(x → x₀) f(x) exists, print squeezed followed by that integer limit. Otherwise print gap followed by L(x₀) and U(x₀), separated by spaces. Inputs have absolute value at most 10,000.",
+    sample: { stdin: "-1 4 -1\n1 -4 7\n2\n", stdout: "squeezed 3\n" },
+    trace: [
+      {
+        label: "Read target point",
+        explanation: "Both quadratic bounds are polynomials, so their limits as x approaches two equal their values at x₀ = 2.",
+        rows: [["x0",[2]],["x0²",[4]]],
+      },
+      {
+        label: "Evaluate lower floor",
+        explanation: "At x = 2, the lower parabola −x² + 4x − 1 evaluates to −4 + 8 − 1 = 3.",
+        rows: [["terms",[-4,8,-1]],["L(2)",[3]]],
+      },
+      {
+        label: "Evaluate upper roof",
+        explanation: "At x = 2, the upper parabola x² − 4x + 7 evaluates to 4 − 8 + 7 = 3.",
+        rows: [["terms",[4,-8,7]],["U(2)",[3]]],
+      },
+      {
+        label: "Check if bounds meet",
+        explanation: "Both bounds converge to three, pinching the corridor shut and forcing lim f(x) = 3.",
+        rows: [["bounds",[3,3]],["result",["meet",3]]],
+      },
+    ],
+    similar: ["ext-math-fill-the-hole","ext-math-join-the-ramp"],
+  },
+  {
+    topicId: "ext-math-derivatives",
+    lessonId: "ext-math-derivatives-tangents",
+    meta: {
+      id: "ext-math-tangent-offset",
+      title: "Find the Tangent Offset",
+      difficulty: "Easy",
+      summary: "Use the derivative and curve point to identify the tangent line.",
+      tags: ["calculus","derivative","tangent-line"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read integers a, b, c and x₀ for f(x) = a·x² + b·x + c. Write the tangent at x₀ as y = m·x + d. Print m and d, separated by a space. The inputs have absolute value at most 10,000.",
+    sample: { stdin: "2 -3 1 2\n", stdout: "5 -7\n" },
+    trace: [
+      {
+        label: "Find the curve point",
+        explanation: "Evaluate the given quadratic at x = 2. The height is three.",
+        rows: [["point",[2,3]]],
+      },
+      {
+        label: "Read the derivative",
+        explanation: "The slope comes from 2a·x + b, which is eight minus three at this point.",
+        rows: [["2ax",[8]],["b",[-3]],["slope",[5]]],
+      },
+      {
+        label: "Find the intercept",
+        explanation: "At the tangent point y must be three. Subtract the line's slope contribution of ten.",
+        rows: [["height",[3]],["mx",[10]],["intercept",[-7]]],
+      },
+      {
+        label: "Check the line",
+        explanation: "At x = 2 the line y = 5x − 7 returns the original height, so the line touches the correct point.",
+        rows: [["x",[2]],["line y",[3]],["output",[5,-7]]],
+      },
+    ],
+    similar: ["ext-math-product-rule-reading","ext-math-join-the-ramp"],
+  },
+  {
+    topicId: "ext-math-derivatives",
+    lessonId: "ext-math-derivatives-rules",
+    meta: {
+      id: "ext-math-product-rule-reading",
+      title: "Product Rule Reading",
+      difficulty: "Easy",
+      summary: "Evaluate both contributions to a product's derivative.",
+      tags: ["calculus","product-rule","derivative"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read integers a, b, c, d and x. Let u(x) = a·x + b and v(x) = c·x + d. Print the derivative of u(x)·v(x), evaluated at x. Inputs have absolute value at most 10,000. Use the two terms of the product rule.",
+    sample: { stdin: "2 1 -1 4 3\n", stdout: "-5\n" },
+    trace: [
+      {
+        label: "Evaluate both factors",
+        explanation: "At x = 3 the first factor is seven and the second factor is one.",
+        rows: [["u",[7]],["v",[1]]],
+      },
+      {
+        label: "Vary the first factor",
+        explanation: "The first slope is two. Multiply it by the current value of the other factor.",
+        rows: [["u'",[2]],["v",[1]],["term",[2]]],
+      },
+      {
+        label: "Vary the second factor",
+        explanation: "The second slope is negative one. Multiply it by the current first factor.",
+        rows: [["u",[7]],["v'",[-1]],["term",[-7]]],
+      },
+      {
+        label: "Add the effects",
+        explanation: "The two changes happen together. Add two and negative seven to get the derivative.",
+        rows: [["terms",[2,-7]],["answer",[-5]]],
+      },
+    ],
+    similar: ["ext-math-tangent-offset","ext-math-garden-fence"],
+  },
+  {
+    topicId: "ext-math-derivatives",
+    lessonId: "ext-math-derivatives-optimization",
+    meta: {
+      id: "ext-math-garden-fence",
+      title: "Split the Garden Fence",
+      difficulty: "Easy",
+      summary: "Turn a continuous maximum into the best integer side lengths.",
+      tags: ["calculus","optimization","integer-rounding"],
+      timeComplexity: "O(1) arithmetic",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read an integer fence length P with 4 ≤ P ≤ 1,000,000,000. Build a rectangle with positive integer side lengths w ≤ l and perimeter at most P. Print w, l and the greatest attainable area, separated by spaces. Any leftover fencing is allowed.",
+    sample: { stdin: "22\n", stdout: "5 6 30\n" },
+    trace: [
+      {
+        label: "Budget half the fence",
+        explanation: "Each side length occurs twice. With 22 units, the sum of the two dimensions is at most eleven.",
+        rows: [["perimeter",[22]],["sum",[11]]],
+      },
+      {
+        label: "Find the peak",
+        explanation: "With the sum fixed, the area w·(11−w) peaks at w = 5.5.",
+        rows: [["peak",["5.5"]]],
+      },
+      {
+        label: "Use adjacent integers",
+        explanation: "An integer width cannot equal 5.5. Allocate the eleven between the closest two integer side lengths.",
+        rows: [["sides",[5,6]]],
+      },
+      {
+        label: "Verify area",
+        explanation: "The two sides use the budget exactly and have a product of thirty.",
+        rows: [["sides",[5,6]],["area",[30]]],
+      },
+    ],
+    similar: ["ext-math-product-rule-reading","ext-math-tangent-offset"],
+  },
+  {
+    topicId: "ext-math-derivatives",
+    lessonId: "ext-math-derivatives-implicit",
+    meta: {
+      id: "ext-math-sliding-ladder",
+      title: "Sliding Ladder Rate",
+      difficulty: "Easy",
+      summary: "Relate horizontal and vertical speeds on a sliding ladder exactly.",
+      tags: ["calculus","implicit-differentiation","related-rates"],
+      timeComplexity: "O(1) arithmetic plus fraction reduction",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read positive integers x, y and vx (each at most 100,000) for a rigid ladder satisfying x² + y² = L². At this instant the base sits x units from the wall, the top rests at height y, and the base moves outward at dx/dt = vx. Using implicit differentiation on x² + y² = L², print the exact vertical rate dy/dt as a reduced fraction p/q with q > 0, writing /1 when it is an integer.",
+    sample: { stdin: "6 8 2\n", stdout: "-3/2\n" },
+    trace: [
+      {
+        label: "Differentiate L²",
+        explanation: "Differentiate x² + y² = L² with respect to t: 2x·(dx/dt) + 2y·(dy/dt) = 0.",
+        rows: [["x y",[6,8]],["vx",[2]]],
+      },
+      {
+        label: "Horizontal push",
+        explanation: "Multiply x = 6 by vx = 2: the horizontal term x·(dx/dt) equals twelve.",
+        rows: [["x·vx",[12]],["y",[8]]],
+      },
+      {
+        label: "Solve for dy/dt",
+        explanation: "Isolate dy/dt = −(x·vx)/y = −12/8. The negative sign shows the top slides down.",
+        rows: [["num",[-12]],["den",[8]]],
+      },
+      {
+        label: "Reduce the rate",
+        explanation: "Divide top and bottom by four to get the exact vertical velocity −3/2.",
+        rows: [["gcd",[4]],["dy/dt",["-3/2"]]],
+      },
+    ],
+    similar: ["ext-math-tangent-offset","ext-math-product-rule-reading"],
+  },
+] satisfies readonly CoursePractice[];

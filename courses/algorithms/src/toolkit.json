@@ -1,0 +1,1660 @@
+{
+  "schema": 1,
+  "courseId": "algorithms",
+  "title": "Algorithm Pattern & Complexity Workbench",
+  "subtitle": "Interactive constraint router, asymptotic TLE budget simulator, invariant state tracer, and refactoring clinic across the 24 LinearBits algorithm patterns.",
+  "decisionTree": {
+    "id": "algo-pattern-decision-tree",
+    "title": "Algorithm Pattern Decision Wizard",
+    "summary": "Route input structure, monotonicity, and N-scale constraints to the exact invariant, Big-O bound, Go template, and course lessons.",
+    "rootId": "root",
+    "nodes": {
+      "root": {
+        "prompt": "What is the primary shape of the input and question?",
+        "context": "Start from the structural constraint of the data rather than guessing by problem story.",
+        "options": [
+          {
+            "label": "Sequential array or string (searching, pairs, contiguous windows, or range sums)",
+            "nextId": "seq-family"
+          },
+          {
+            "label": "Intervals, schedules, or streaming / top-K elements",
+            "nextId": "intervals-or-topk"
+          },
+          {
+            "label": "Nodes, edges, grids, or prerequisite dependencies (graphs)",
+            "nextId": "graph-family"
+          },
+          {
+            "label": "Multi-step decisions: count/optimize over subproblems or enumerate subsets/permutations",
+            "nextId": "choice-family"
+          }
+        ]
+      },
+      "seq-family": {
+        "prompt": "Which property holds on the array or string?",
+        "context": "Order, contiguity, and update frequency separate O(log N), O(N), and O(1)-query techniques.",
+        "options": [
+          {
+            "label": "Input is sorted (or answer space has a monotonic false -> true boundary)",
+            "nextId": "sorted-array"
+          },
+          {
+            "label": "Need the best contiguous subarray or substring",
+            "nextId": "contiguous-window"
+          },
+          {
+            "label": "Many static [L, R] range-sum queries or nearest greater/smaller element boundaries",
+            "nextId": "range-or-monotonic"
+          },
+          {
+            "label": "Unsorted array where pair/triplet order does not matter (indices can be reordered or paired)",
+            "nextId": "unsorted-scan"
+          }
+        ]
+      },
+      "sorted-array": {
+        "prompt": "What are you looking for inside the sorted domain?",
+        "context": "Sorted structure lets you discard half the search space or one extreme boundary per step.",
+        "options": [
+          {
+            "label": "First index where predicate ok(i) turns true (exact hit, lowerBound, or rotated split)",
+            "result": {
+              "title": "Half-Open Binary Search [lo, hi)",
+              "complexity": "O(log N) time · O(1) space",
+              "recommendation": "Frame the target as a monotonic predicate ok(mid) that transitions from false to true once. Maintain lo (unchecked) and hi (known true or N) so the loop terminates cleanly when lo == hi.",
+              "snippet": "lo, hi := 0, len(nums)\nfor lo < hi {\n\tmid := lo + (hi-lo)/2\n\tif nums[mid] >= target {\n\t\thi = mid\n\t} else {\n\t\tlo = mid + 1\n\t}\n}\nreturn lo",
+              "itemIds": [
+                "binary-search-monotonic-predicate",
+                "binary-search-boundaries-without-off-by-one",
+                "pattern-binary-search"
+              ]
+            }
+          },
+          {
+            "label": "Minimum capacity, speed, or threshold X such that canFinish(X) is feasible",
+            "result": {
+              "title": "Binary Search on the Answer",
+              "complexity": "O(N log R) time · O(1) space",
+              "recommendation": "Binary search over candidate answers [minAns, maxAns) instead of array indices, calling a linear O(N) greedy feasibility check canFinish(mid) at each probe.",
+              "snippet": "lo, hi := minCap, maxCap\nfor lo < hi {\n\tmid := lo + (hi-lo)/2\n\tif canShipWithinDays(weights, days, mid) {\n\t\thi = mid\n\t} else {\n\t\tlo = mid + 1\n\t}\n}\nreturn lo",
+              "itemIds": [
+                "binary-search-on-the-answer",
+                "binary-search-monotonic-predicate"
+              ]
+            }
+          },
+          {
+            "label": "Pair/triplet sum or container bound combining two positions",
+            "result": {
+              "title": "Converging Two Pointers",
+              "complexity": "O(N) time · O(1) space",
+              "recommendation": "Place l = 0 and r = len(a)-1. Each comparison provably eliminates either row l (sum too small) or column r (sum too large) from the implicit N×N pair matrix.",
+              "snippet": "l, r := 0, len(nums)-1\nfor l < r {\n\tsum := nums[l] + nums[r]\n\tif sum == target {\n\t\treturn []int{l, r}\n\t} else if sum < target {\n\t\tl++\n\t} else {\n\t\tr--\n\t}\n}",
+              "itemIds": [
+                "pattern-two-pointers",
+                "pointer-memory-level-two"
+              ]
+            }
+          }
+        ]
+      },
+      "contiguous-window": {
+        "prompt": "Does expanding the window monotonically push validity in one direction?",
+        "context": "Sliding window requires non-negative costs or a monotonic constraint; negative numbers break shrink decisions.",
+        "options": [
+          {
+            "label": "Yes — non-negative numbers, character counts, or at-most-K distinct items",
+            "result": {
+              "title": "Expand-and-Contract Sliding Window",
+              "complexity": "O(N) time · O(K) space",
+              "recommendation": "Advance right one step per iteration to incorporate incoming state, then advance left in an inner loop only while the window invariant is violated (for longest) or satisfied (for shortest). Each index enters and leaves at most once.",
+              "snippet": "left, sum, best := 0, 0, 0\nfor right, x := range nums {\n\tsum += x\n\tfor sum > limit {\n\t\tsum -= nums[left]\n\t\tleft++\n\t}\n\tbest = max(best, right-left+1)\n}",
+              "itemIds": [
+                "sliding-window-expand-contract",
+                "pattern-sliding-window"
+              ]
+            }
+          },
+          {
+            "label": "No — array contains negative numbers and asks for exact subarray sum == K",
+            "result": {
+              "title": "Prefix Sum + Running Hash History",
+              "complexity": "O(N) time · O(N) space",
+              "recommendation": "Since sum(l..r) = pref[r+1] - pref[l], negative values cannot use two pointers. Seed seen[0] = 1 and count how often (runningSum - K) appeared earlier.",
+              "snippet": "seen := map[int]int{0: 1}\npref, count := 0, 0\nfor _, x := range nums {\n\tpref += x\n\tcount += seen[pref-k]\n\tseen[pref]++\n}",
+              "itemIds": [
+                "prefix-sum-running-history",
+                "pattern-prefix-sum"
+              ]
+            }
+          }
+        ]
+      },
+      "range-or-monotonic": {
+        "prompt": "Are you answering static range-sum queries or finding each element's nearest greater/smaller neighbor?",
+        "context": "Both eliminate O(N^2) rescans by precomputing or maintaining dominated history.",
+        "options": [
+          {
+            "label": "Repeated immutable sum(arr[L..R]) queries",
+            "result": {
+              "title": "1-Indexed Prefix Sum Array",
+              "complexity": "O(N) build · O(1) per query · O(N) space",
+              "recommendation": "Build pref of length N+1 with pref[0] = 0 and pref[i+1] = pref[i] + arr[i]. Every inclusive range [L, R] reduces to pref[R+1] - pref[L] with zero branch special cases.",
+              "snippet": "pref := make([]int, len(nums)+1)\nfor i, x := range nums {\n\tpref[i+1] = pref[i] + x\n}\nrangeSum := func(l, r int) int { return pref[r+1] - pref[l] }",
+              "itemIds": [
+                "pattern-prefix-sum",
+                "prefix-sum-running-history"
+              ]
+            }
+          },
+          {
+            "label": "Next greater/smaller element, daily temperatures, or largest histogram rectangle",
+            "result": {
+              "title": "Monotonic Stack",
+              "complexity": "O(N) time · O(N) space",
+              "recommendation": "Keep stack indices in monotonic order. When incoming nums[i] breaks monotonicity, pop resolved indices and record i as their right boundary; each index is pushed and popped at most once.",
+              "snippet": "ans := make([]int, len(nums))\nstack := []int{}\nfor i, x := range nums {\n\tfor len(stack) > 0 && nums[stack[len(stack)-1]] < x {\n\t\ttop := stack[len(stack)-1]\n\t\tstack = stack[:len(stack)-1]\n\t\tans[top] = i - top\n\t}\n\tstack = append(stack, i)\n}",
+              "itemIds": [
+                "pattern-monotonic-stack"
+              ]
+            }
+          }
+        ]
+      },
+      "unsorted-scan": {
+        "prompt": "Must original indices be preserved in O(N), or does sorting unlock adjacent duplicate/triplet structure?",
+        "context": "Hash maps trade O(N) memory for index preservation; sorting trades O(N log N) time for O(1) extra space and easy deduplication.",
+        "options": [
+          {
+            "label": "Preserve original indices in one pass (complement lookup / grouping)",
+            "result": {
+              "title": "Single-Pass Hash Map Lookup",
+              "complexity": "O(N) time · O(N) space",
+              "recommendation": "Query target - x in the map before inserting x so an element never pairs with itself, resolving complements in O(1) expected time.",
+              "snippet": "pos := make(map[int]int, len(nums))\nfor i, x := range nums {\n\tif j, ok := pos[target-x]; ok {\n\t\treturn []int{j, i}\n\t}\n\tpos[x] = i\n}",
+              "itemIds": [
+                "pattern-hash-map"
+              ]
+            }
+          },
+          {
+            "label": "Deduplicate values, 3Sum triplets, or sweep adjacent differences",
+            "result": {
+              "title": "Sort, Scan & Deduplicate",
+              "complexity": "O(N log N) time · O(1) extra space",
+              "recommendation": "Sort first so equal elements sit side by side (`nums[i] == nums[i-1]`), then run a linear scan or inward two-pointer sweep.",
+              "snippet": "slices.Sort(nums)\nfor i := range nums {\n\tif i > 0 && nums[i] == nums[i-1] {\n\t\tcontinue\n\t}\n\t// run inward two-pointer sweep on nums[i+1:]\n}",
+              "itemIds": [
+                "sorting-sort-scan-deduplicate",
+                "arrays-sorting-invariants",
+                "pattern-sorting"
+              ]
+            }
+          }
+        ]
+      },
+      "intervals-or-topk": {
+        "prompt": "Which interval or streaming selection problem are you solving?",
+        "context": "Interval sort keys differ between coalescing overlaps (sort by start) and maximizing disjoint picks (sort by finish).",
+        "options": [
+          {
+            "label": "Coalesce overlapping intervals or find gaps on a timeline",
+            "result": {
+              "title": "Sort by Start + Merge Intervals",
+              "complexity": "O(N log N) time · O(N) space",
+              "recommendation": "Sort intervals by start ascending. Compare cur.start <= last.end to extend last.end = max(last.end, cur.end), or append a new disjoint block.",
+              "snippet": "slices.SortFunc(iv, func(a, b [2]int) int { return a[0] - b[0] })\nmerged := [][2]int{iv[0]}\nfor _, cur := range iv[1:] {\n\tlast := &merged[len(merged)-1]\n\tif cur[0] <= last[1] {\n\t\tlast[1] = max(last[1], cur[1])\n\t} else {\n\t\tmerged = append(merged, cur)\n\t}\n}",
+              "itemIds": [
+                "intervals-sort-merge",
+                "pattern-intervals"
+              ]
+            }
+          },
+          {
+            "label": "Select the maximum number of mutually non-overlapping intervals",
+            "result": {
+              "title": "Greedy Scheduling by Earliest Finish Time",
+              "complexity": "O(N log N) time · O(1) extra space",
+              "recommendation": "Sort by end time ascending and greedily commit each interval whose start >= lastEnd. An exchange argument proves earliest finish never leaves less room than any alternative first choice.",
+              "snippet": "slices.SortFunc(iv, func(a, b [2]int) int { return a[1] - b[1] })\nkept, lastEnd := 0, math.MinInt\nfor _, cur := range iv {\n\tif cur[0] >= lastEnd {\n\t\tkept++\n\t\tlastEnd = cur[1]\n\t}\n}",
+              "itemIds": [
+                "greedy-interval-scheduling",
+                "greedy-exchange-argument",
+                "greedy-scheduling-wrong-heuristics"
+              ]
+            }
+          },
+          {
+            "label": "Maintain top-K largest / most frequent items in a large array or stream",
+            "result": {
+              "title": "Bounded Min-Heap of Size K",
+              "complexity": "O(N log K) time · O(K) space",
+              "recommendation": "Keep a min-heap capped at K elements so heap[0] is the K-th largest gatekeeper. Evict only when an incoming item beats heap[0], avoiding an O(N log N) full sort.",
+              "snippet": "for _, x := range stream {\n\tif h.Len() < k {\n\t\theap.Push(h, x)\n\t} else if x > (*h)[0] {\n\t\t(*h)[0] = x\n\t\theap.Fix(h, 0)\n\t}\n}",
+              "itemIds": [
+                "pattern-heap-top-k",
+                "streams-io-lazy-iteration"
+              ]
+            }
+          }
+        ]
+      },
+      "graph-family": {
+        "prompt": "What graph question do you need to answer?",
+        "context": "Edge weights and edge direction dictate whether FIFO queues, priority queues, indegrees, or disjoint sets preserve the invariant.",
+        "options": [
+          {
+            "label": "Shortest path from one or more sources",
+            "nextId": "graph-shortest-path"
+          },
+          {
+            "label": "Dependency ordering, cycle detection, or connected components",
+            "nextId": "graph-order-connect"
+          },
+          {
+            "label": "Explore every reachable cell/component or two-color a conflict graph",
+            "nextId": "graph-explore-color"
+          }
+        ]
+      },
+      "graph-shortest-path": {
+        "prompt": "What are the edge weights?",
+        "context": "Using BFS on weighted edges or Dijkstra on negative edges silently returns non-optimal paths.",
+        "options": [
+          {
+            "label": "Unweighted (every edge / grid step costs 1)",
+            "result": {
+              "title": "FIFO Breadth-First Search (Single or Multi-Source)",
+              "complexity": "O(V + E) time · O(V) space",
+              "recommendation": "Expand frontier waves in strict FIFO order and mark dist[v] = dist[u] + 1 at enqueue time. The first discovery of any node is guaranteed to have minimum hops.",
+              "snippet": "dist := make([]int, n)\nfor i := range dist { dist[i] = -1 }\ndist[src] = 0\nq := []int{src}\nfor len(q) > 0 {\n\tu := q[0]; q = q[1:]\n\tfor _, v := range adj[u] {\n\t\tif dist[v] == -1 {\n\t\t\tdist[v] = dist[u] + 1\n\t\t\tq = append(q, v)\n\t\t}\n\t}\n}",
+              "itemIds": [
+                "graphs-bfs-vs-dfs",
+                "pattern-bfs",
+                "graphs-modeling"
+              ]
+            }
+          },
+          {
+            "label": "Non-negative edge weights (w >= 0)",
+            "result": {
+              "title": "Dijkstra's Algorithm with Min-Heap",
+              "complexity": "O((V + E) log V) time · O(V) space",
+              "recommendation": "Pop the unsettled vertex u with minimum tentative dist[u], skip stale heap entries where d > dist[u], and relax outgoing edges dist[u] + w < dist[v].",
+              "snippet": "for pq.Len() > 0 {\n\tcur := heap.Pop(pq).(item)\n\tif cur.d > dist[cur.u] { continue }\n\tfor _, e := range adj[cur.u] {\n\t\tif nd := cur.d + e.w; nd < dist[e.to] {\n\t\t\tdist[e.to] = nd\n\t\t\theap.Push(pq, item{e.to, nd})\n\t\t}\n\t}\n}",
+              "itemIds": [
+                "graphs-weighted-paths-and-trees",
+                "pattern-dijkstra"
+              ]
+            }
+          }
+        ]
+      },
+      "graph-order-connect": {
+        "prompt": "Is the graph a directed prerequisite DAG or undirected incremental connectivity?",
+        "context": "Directed prerequisites require topological indegree peeling; undirected connectivity shines with Union-Find.",
+        "options": [
+          {
+            "label": "Directed prerequisites: valid build/course order and cycle detection",
+            "result": {
+              "title": "Kahn's Indegree Topological Sort",
+              "complexity": "O(V + E) time · O(V) space",
+              "recommendation": "Enqueue all vertices with indegree == 0, peel them off while decrementing neighbor indegrees, and verify len(order) == V to confirm no directed cycle remains.",
+              "snippet": "q := []int{}\nfor u, deg := range indeg {\n\tif deg == 0 { q = append(q, u) }\n}\norder := make([]int, 0, len(indeg))\nfor len(q) > 0 {\n\tu := q[0]; q = q[1:]\n\torder = append(order, u)\n\tfor _, v := range adj[u] {\n\t\tif indeg[v]--; indeg[v] == 0 { q = append(q, v) }\n\t}\n}",
+              "itemIds": [
+                "graphs-cycles-topo",
+                "pattern-topological-sort"
+              ]
+            }
+          },
+          {
+            "label": "Undirected dynamic components, redundant edge, or Kruskal MST",
+            "result": {
+              "title": "Disjoint-Set Union-Find (Path Compression + Rank)",
+              "complexity": "O(E · α(V)) time · O(V) space",
+              "recommendation": "Track component representatives with path-compressed find(x) and union by size/rank. Adding an edge (u, v) where find(u) == find(v) immediately witnesses a cycle.",
+              "snippet": "func find(parent []int, x int) int {\n\tif parent[x] != x {\n\t\tparent[x] = find(parent, parent[x])\n\t}\n\treturn parent[x]\n}",
+              "itemIds": [
+                "pattern-union-find",
+                "pattern-mst"
+              ]
+            }
+          }
+        ]
+      },
+      "graph-explore-color": {
+        "prompt": "Do you need full component reachability or bipartite 2-group partitioning?",
+        "context": "DFS naturally explores connected regions; 2-coloring checks odd-cycle conflicts.",
+        "options": [
+          {
+            "label": "Flood-fill islands, count components, or explore root-to-leaf paths",
+            "result": {
+              "title": "Depth-First Search (DFS)",
+              "complexity": "O(V + E) time · O(V) space",
+              "recommendation": "Mark visited before recursing (or pushing) on neighbors so cycles never revisit active nodes.",
+              "snippet": "var dfs func(u int)\ndfs = func(u int) {\n\tseen[u] = true\n\tfor _, v := range adj[u] {\n\t\tif !seen[v] { dfs(v) }\n\t}\n}",
+              "itemIds": [
+                "pattern-dfs",
+                "graphs-bfs-vs-dfs"
+              ]
+            }
+          },
+          {
+            "label": "Split nodes into two conflict-free teams (bipartite check)",
+            "result": {
+              "title": "Graph 2-Coloring",
+              "complexity": "O(V + E) time · O(V) space",
+              "recommendation": "Assign opposite colors (1 and -1) across every edge; encountering a neighbor with the same color proves an odd-length cycle exists.",
+              "snippet": "if color[v] == 0 {\n\tcolor[v] = -color[u]\n\tq = append(q, v)\n} else if color[v] == color[u] {\n\treturn false\n}",
+              "itemIds": [
+                "pattern-2-coloring",
+                "graphs-modeling"
+              ]
+            }
+          }
+        ]
+      },
+      "choice-family": {
+        "prompt": "Must you list every valid configuration, or compute an aggregate optimum/count?",
+        "context": "Listing all subsets/permutations has exponential output size; counting or optimizing over shared states collapses into DP.",
+        "options": [
+          {
+            "label": "Enumerate all valid subsets, permutations, or board placements (small N <= 20)",
+            "result": {
+              "title": "Backtracking with Early Pruning",
+              "complexity": "O(b^d) time · O(d) recursion stack",
+              "recommendation": "Apply the symmetric three-beat loop — choose, explore, un-choose — and prune branches before recursing as soon as partial state violates constraints. Always clone path slices before saving.",
+              "snippet": "var dfs func(idx int)\ndfs = func(idx int) {\n\tif idx == len(nums) {\n\t\tres = append(res, slices.Clone(path))\n\t\treturn\n\t}\n\tpath = append(path, nums[idx])\n\tdfs(idx + 1)\n\tpath = path[:len(path)-1]\n\tdfs(idx + 1)\n}",
+              "itemIds": [
+                "backtracking-choose-explore-unchoose",
+                "backtracking-recursion-tree",
+                "backtracking-pruning"
+              ]
+            }
+          },
+          {
+            "label": "Optimize (min/max) or count ways where distinct paths hit identical sub-states",
+            "nextId": "dp-dimension"
+          }
+        ]
+      },
+      "dp-dimension": {
+        "prompt": "What state uniquely summarizes the remaining subproblem?",
+        "context": "Pick the minimal state variables so transitions form a DAG and fill in topological order.",
+        "options": [
+          {
+            "label": "Single index or capacity budget (house robber, coin change, 0/1 knapsack)",
+            "result": {
+              "title": "1-D Bottom-Up / Rolling-Array Dynamic Programming",
+              "complexity": "O(N · W) time · O(W) space",
+              "recommendation": "Define dp[w] clearly, seed base cases (dp[0]), and iterate capacity backwards for 0/1 single-use items or forwards for unbounded reuse.",
+              "snippet": "dp := make([]int, capLimit+1)\nfor _, item := range items {\n\tfor w := capLimit; w >= item.weight; w-- {\n\t\tdp[w] = max(dp[w], dp[w-item.weight]+item.val)\n\t}\n}",
+              "itemIds": [
+                "dp-overlapping-subproblems",
+                "dp-1d-tables",
+                "pattern-dp"
+              ]
+            }
+          },
+          {
+            "label": "Two sequence prefixes (i, j) or grid cell with path reconstruction (LCS, edit distance)",
+            "result": {
+              "title": "2-D Table DP & Backpointer Reconstruction",
+              "complexity": "O(N · M) time · O(N · M) space",
+              "recommendation": "Allocate an (N+1)×(M+1) table with row 0 and col 0 as empty-prefix base cases; walk backwards from (N, M) along winning transitions when the actual witness sequence is required.",
+              "snippet": "dp := make([][]int, n+1)\nfor i := range dp { dp[i] = make([]int, m+1) }\nfor i := 1; i <= n; i++ {\n\tfor j := 1; j <= m; j++ {\n\t\tif a[i-1] == b[j-1] {\n\t\t\tdp[i][j] = dp[i-1][j-1] + 1\n\t\t} else {\n\t\t\tdp[i][j] = max(dp[i-1][j], dp[i][j-1])\n\t\t}\n\t}\n}",
+              "itemIds": [
+                "dp-2d-reconstruction",
+                "dp-overlapping-subproblems",
+                "pattern-dp"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "calculators": [
+    {
+      "id": "algo-complexity-budget",
+      "title": "Asymptotic Runtime & TLE Budget Simulator",
+      "summary": "Dial input scale N = 10^k against real CPU/judge operation budgets to see which complexity classes finish comfortably under 1 second and which hit Time Limit Exceeded.",
+      "preset": "complexity-budget",
+      "inputs": [
+        {
+          "id": "logN",
+          "label": "Input scale exponent k (N = 10^k)",
+          "kind": "range",
+          "min": 1,
+          "max": 7,
+          "step": 1,
+          "defaultValue": 5
+        },
+        {
+          "id": "opsPerSec",
+          "label": "Operation budget per second",
+          "kind": "select",
+          "defaultValue": "100000000",
+          "options": [
+            {
+              "value": "10000000",
+              "label": "10^7 ops/s — Interpreted / heavy hash-map workload"
+            },
+            {
+              "value": "100000000",
+              "label": "10^8 ops/s — Standard Go / Java 1-second judge budget"
+            },
+            {
+              "value": "500000000",
+              "label": "5×10^8 ops/s — Cache-local contiguous slice loop"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "N <= 20 allows O(2^N) backtracking or bitmask DP (~1.05M states at N = 20); N <= 11 allows O(N!) permutations.",
+        "N <= 3,000 fits O(N^2) 2-D dynamic programming or all-pairs scans in Go (~9M inner-loop iterations).",
+        "N = 10^5 is the classic cutoff separating O(N^2) TLE (10^10 ops) from O(N log N) sorting/heaps (~1.7M ops) and O(N) two-pointer / monotonic-stack passes.",
+        "N >= 10^7 (or 10^9 numeric ranges) rules out O(N log N) sorting and requires O(N) streaming or O(log N) binary search on the answer / binary exponentiation."
+      ]
+    }
+  ],
+  "comparisonMatrices": [
+    {
+      "id": "algo-pattern-tradeoff-matrix",
+      "title": "Algorithm Pattern & Complexity Tradeoff Matrix",
+      "summary": "Filter 16 core algorithms side by side across asymptotic bounds, mandatory preconditions, and production engineering takeaways.",
+      "columns": [
+        "Time",
+        "Space",
+        "Key Precondition"
+      ],
+      "rows": [
+        {
+          "name": "BFS (FIFO Queue)",
+          "category": "Graph Traversal",
+          "values": [
+            "O(V + E)",
+            "O(V)",
+            "Unweighted or uniform-cost edges"
+          ],
+          "takeaway": "Mark visited when enqueuing (never on pop) so frontier rings guarantee minimum-hop paths without duplicate queue blowup.",
+          "itemId": "pattern-bfs"
+        },
+        {
+          "name": "DFS (Recursion / Stack)",
+          "category": "Graph Traversal",
+          "values": [
+            "O(V + E)",
+            "O(V)",
+            "Visited tracking on cyclic graphs; bounded depth for call stack"
+          ],
+          "takeaway": "Ideal for connected components, cycle back-edges, and postorder trees, but never guarantees shortest paths.",
+          "itemId": "pattern-dfs"
+        },
+        {
+          "name": "Dijkstra (Min-Heap)",
+          "category": "Shortest Path",
+          "values": [
+            "O((V + E) log V)",
+            "O(V)",
+            "All edge weights non-negative (w >= 0)"
+          ],
+          "takeaway": "Use lazy heap pushes with a `if d > dist[u] { continue }` guard; one negative edge invalidates settled finality.",
+          "itemId": "pattern-dijkstra"
+        },
+        {
+          "name": "Bellman-Ford",
+          "category": "Shortest Path",
+          "values": [
+            "O(V · E)",
+            "O(V)",
+            "Supports negative weights; detects reachable negative cycles"
+          ],
+          "takeaway": "Relax all E edges V-1 times; any relaxation on round V witnesses a negative-weight cycle.",
+          "itemId": "graphs-weighted-paths-and-trees"
+        },
+        {
+          "name": "Kahn Topological Sort",
+          "category": "DAG Ordering",
+          "values": [
+            "O(V + E)",
+            "O(V)",
+            "Directed Acyclic Graph (DAG)"
+          ],
+          "takeaway": "Peel zero-indegree nodes via queue; `len(order) < V` cleanly detects cyclic dependency deadlocks.",
+          "itemId": "pattern-topological-sort"
+        },
+        {
+          "name": "Binary Search (Half-Open)",
+          "category": "Search",
+          "values": [
+            "O(log N)",
+            "O(1)",
+            "Monotonic false -> true predicate over [lo, hi)"
+          ],
+          "takeaway": "Use `[lo, hi)` with `mid := lo + (hi-lo)/2`, `hi = mid`, and `lo = mid + 1` to eliminate 2-element infinite loops.",
+          "itemId": "binary-search-boundaries-without-off-by-one"
+        },
+        {
+          "name": "Two Pointers",
+          "category": "Scanning",
+          "values": [
+            "O(N)",
+            "O(1)",
+            "Sorted order or provable single-side elimination rule"
+          ],
+          "takeaway": "Each pointer step discards an entire row or column of candidate pairs in O(1) without auxiliary memory.",
+          "itemId": "pattern-two-pointers"
+        },
+        {
+          "name": "Sliding Window",
+          "category": "Scanning",
+          "values": [
+            "O(N)",
+            "O(K)",
+            "Contiguous subarray/substring with monotonic window validity"
+          ],
+          "takeaway": "Amortized O(1) per step because `left` and `right` each advance at most N times; fails on negative-cost sums.",
+          "itemId": "sliding-window-expand-contract"
+        },
+        {
+          "name": "Merge Sort",
+          "category": "Sorting / D&C",
+          "values": [
+            "O(N log N) worst",
+            "O(N)",
+            "Total weak ordering comparator"
+          ],
+          "takeaway": "Stable, deterministic O(N log N) worst-case bound; the merge step also counts inversions and range pairs.",
+          "itemId": "pattern-divide-and-conquer"
+        },
+        {
+          "name": "QuickSelect",
+          "category": "Selection",
+          "values": [
+            "O(N) avg / O(N^2) worst",
+            "O(1)",
+            "Mutable slice + randomized or median-of-3 pivot"
+          ],
+          "takeaway": "Recurses into only the side containing index k (`N + N/2 + N/4 ... = 2N`), finding medians/k-th order stats in linear expected time.",
+          "itemId": "arrays-sorting-invariants"
+        },
+        {
+          "name": "Monotonic Stack",
+          "category": "Scanning",
+          "values": [
+            "O(N) amortized",
+            "O(N)",
+            "Nearest greater/smaller element or bounded span query"
+          ],
+          "takeaway": "Store indices (not just values) so popped elements know both their value and exact width `i - prevIdx - 1`.",
+          "itemId": "pattern-monotonic-stack"
+        },
+        {
+          "name": "Prefix Sum",
+          "category": "Range Queries",
+          "values": [
+            "O(N) build / O(1) query",
+            "O(N)",
+            "Static array (or combine with hash map for prefix diffs)"
+          ],
+          "takeaway": "1-indexed `pref[0] = 0` turns any `[l, r]` sum into `pref[r+1] - pref[l]` and unlocks negative-number subarray counts.",
+          "itemId": "prefix-sum-running-history"
+        },
+        {
+          "name": "Backtracking",
+          "category": "Search Tree",
+          "values": [
+            "O(b^d)",
+            "O(d)",
+            "Small depth d <= 20 + fast incremental constraint checks"
+          ],
+          "takeaway": "Prune dead branches before recursing, undo state mutations symmetrically, and clone slices when recording leaves.",
+          "itemId": "backtracking-choose-explore-unchoose"
+        },
+        {
+          "name": "1D / 2D Dynamic Programming",
+          "category": "DP Tables",
+          "values": [
+            "O(states × transitions)",
+            "O(N) rolling / O(N·M) full",
+            "Overlapping subproblems + optimal substructure + acyclic state order"
+          ],
+          "takeaway": "Compress 2-D tables to 1-D rolling rows when only the previous row is read, keeping full 2-D only when reconstructing paths.",
+          "itemId": "dp-1d-tables"
+        },
+        {
+          "name": "Disjoint-Set Union-Find",
+          "category": "Connectivity",
+          "values": [
+            "O(α(V)) per op",
+            "O(V)",
+            "Undirected incremental edge additions"
+          ],
+          "takeaway": "Near-constant dynamic connectivity and Kruskal MST cycle filtering without building full adjacency lists.",
+          "itemId": "pattern-union-find"
+        },
+        {
+          "name": "Bounded Heap (Top-K)",
+          "category": "Selection & Streams",
+          "values": [
+            "O(N log K)",
+            "O(K)",
+            "Online stream or K << N"
+          ],
+          "takeaway": "Use a min-heap for top-K largest (and max-heap for K smallest) so the worst retained element sits at `heap[0]` ready to evict.",
+          "itemId": "pattern-heap-top-k"
+        }
+      ]
+    }
+  ],
+  "idiomTranslators": [
+    {
+      "id": "algo-brute-to-optimal-idioms",
+      "title": "Brute-Force to Invariant-Driven Go Idioms",
+      "summary": "Compare naive nested scans and fragile recursions against optimal Go patterns that preserve explicit loop invariants.",
+      "beforeLabel": "Naive / Brute-Force",
+      "afterLabel": "Invariant-Driven Optimal",
+      "pairs": [
+        {
+          "id": "idiom-sliding-window",
+          "title": "Longest Valid Subarray: Nested Rescan vs Expand-Contract Window",
+          "category": "Sliding Window",
+          "metric": "O(N^2) -> O(N)",
+          "beforeCode": "best := 0\nfor l := 0; l < len(nums); l++ {\n\tsum := 0\n\tfor r := l; r < len(nums); r++ {\n\t\tsum += nums[r]\n\t\tif sum <= budget {\n\t\t\tbest = max(best, r-l+1)\n\t\t}\n\t}\n}",
+          "afterCode": "left, sum, best := 0, 0, 0\nfor right, x := range nums {\n\tsum += x\n\tfor sum > budget {\n\t\tsum -= nums[left]\n\t\tleft++\n\t}\n\tbest = max(best, right-left+1)\n}",
+          "whyItMatters": "Recomputing subarray sums from scratch discards all overlap between adjacent windows. Advancing `left` monotonically turns N rescans into 2N pointer increments.",
+          "itemId": "sliding-window-expand-contract"
+        },
+        {
+          "id": "idiom-half-open-bsearch",
+          "title": "Boundary Search: Inclusive Off-by-One Trap vs Half-Open [lo, hi)",
+          "category": "Binary Search",
+          "metric": "Infinite-loop proof O(log N)",
+          "beforeCode": "lo, hi := 0, len(nums)-1\nfor lo <= hi {\n\tmid := (lo + hi) / 2 // overflows large ints\n\tif nums[mid] >= target {\n\t\thi = mid // stalls when lo == hi!\n\t} else {\n\t\tlo = mid + 1\n\t}\n}",
+          "afterCode": "lo, hi := 0, len(nums) // [lo, hi) half-open\nfor lo < hi {\n\tmid := lo + (hi-lo)/2\n\tif nums[mid] >= target {\n\t\thi = mid // strictly shrinks because mid < hi\n\t} else {\n\t\tlo = mid + 1 // strictly shrinks because lo <= mid\n\t}\n}\n// lo == hi == first index >= target (or len(nums))",
+          "whyItMatters": "In `[lo, hi)` with `lo < hi`, `mid` is strictly less than `hi`, so both `hi = mid` and `lo = mid + 1` shrink `hi - lo` on every single iteration.",
+          "itemId": "binary-search-boundaries-without-off-by-one"
+        },
+        {
+          "id": "idiom-bfs-vs-stack",
+          "title": "Unweighted Shortest Path: LIFO Stack Trap vs FIFO Ring Queue",
+          "category": "Graphs",
+          "metric": "Wrong depth -> Exact min-hop O(V + E)",
+          "beforeCode": "stack := []int{src}\ndist[src] = 0\nfor len(stack) > 0 {\n\tu := stack[len(stack)-1]\n\tstack = stack[:len(stack)-1]\n\tfor _, v := range adj[u] {\n\t\tif dist[v] == -1 {\n\t\t\tdist[v] = dist[u] + 1 // records deep detour!\n\t\t\tstack = append(stack, v)\n\t\t}\n\t}\n}",
+          "afterCode": "q := []int{src}\ndist[src] = 0\nfor len(q) > 0 {\n\tu := q[0]\n\tq = q[1:]\n\tfor _, v := range adj[u] {\n\t\tif dist[v] == -1 {\n\t\t\tdist[v] = dist[u] + 1 // ring d settles before d+1\n\t\t\tq = append(q, v)\n\t\t}\n\t}\n}",
+          "whyItMatters": "Popping from the back turns traversal into DFS, locking `dist[v]` to the first deep path found instead of expanding concentric distance rings `0, 1, 2, ...`.",
+          "itemId": "graphs-bfs-vs-dfs"
+        },
+        {
+          "id": "idiom-rolling-dp",
+          "title": "Overlapping Subproblems: Exponential Recursion vs Rolling 1-D DP",
+          "category": "Dynamic Programming",
+          "metric": "O(2^N) -> O(N) time, O(1) space",
+          "beforeCode": "func rob(nums []int, i int) int {\n\tif i >= len(nums) {\n\t\treturn 0\n\t}\n\treturn max(rob(nums, i+1), nums[i]+rob(nums, i+2))\n}",
+          "afterCode": "prev2, prev1 := 0, 0\nfor _, val := range nums {\n\tcur := max(prev1, prev2+val)\n\tprev2, prev1 = prev1, cur\n}\nreturn prev1",
+          "whyItMatters": "Unmemoized recursion solves identical suffix states `rob(i+2)` exponentially many times; bottom-up rolling state keeps only the two predecessors actually read.",
+          "itemId": "dp-1d-tables"
+        },
+        {
+          "id": "idiom-prefix-sum",
+          "title": "Range Sum Queries: Repeated Slice Loops vs 1-Indexed Prefix Difference",
+          "category": "Prefix Sum",
+          "metric": "O(Q · N) -> O(N + Q)",
+          "beforeCode": "func sumRange(nums []int, l, r int) int {\n\ttotal := 0\n\tfor i := l; i <= r; i++ {\n\t\ttotal += nums[i]\n\t}\n\treturn total\n}",
+          "afterCode": "pref := make([]int, len(nums)+1)\nfor i, x := range nums {\n\tpref[i+1] = pref[i] + x\n}\nsumRange := func(l, r int) int {\n\treturn pref[r+1] - pref[l]\n}",
+          "whyItMatters": "With 10^5 queries over 10^5 items, rescanning takes 10^10 additions (TLE); subtracting two prefix checkpoints answers every query in two array reads.",
+          "itemId": "prefix-sum-running-history"
+        },
+        {
+          "id": "idiom-sorted-two-pointers",
+          "title": "Pair Target Search: All-Pairs O(N^2) Loop vs Sorted Inward Pointers",
+          "category": "Two Pointers",
+          "metric": "O(N^2) -> O(N log N) / O(N)",
+          "beforeCode": "for i := 0; i < len(nums); i++ {\n\tfor j := i + 1; j < len(nums); j++ {\n\t\tif nums[i]+nums[j] == target {\n\t\t\treturn true\n\t\t}\n\t}\n}",
+          "afterCode": "slices.Sort(nums)\nl, r := 0, len(nums)-1\nfor l < r {\n\ts := nums[l] + nums[r]\n\tif s == target { return true }\n\tif s < target { l++ } else { r-- }\n}",
+          "whyItMatters": "Once sorted, `nums[l] + nums[r] < target` proves `nums[l]` cannot pair with any `k <= r`, discarding an entire row of candidates in O(1).",
+          "itemId": "pattern-two-pointers"
+        },
+        {
+          "id": "idiom-backtrack-undo",
+          "title": "Backtracking State: Polluted Shared Slice vs Choose / Explore / Un-choose",
+          "category": "Backtracking",
+          "metric": "O(d) clean stack reuse",
+          "beforeCode": "func subsets(nums []int, i int, path []int) {\n\tif i == len(nums) {\n\t\tres = append(res, path) // aliases backing array!\n\t\treturn\n\t}\n\tpath = append(path, nums[i]) // never undone for skip branch!\n\tsubsets(nums, i+1, path)\n\tsubsets(nums, i+1, path)\n}",
+          "afterCode": "func subsets(nums []int, i int) {\n\tif i == len(nums) {\n\t\tres = append(res, slices.Clone(path))\n\t\treturn\n\t}\n\tpath = append(path, nums[i]) // choose\n\tsubsets(nums, i+1)           // explore include\n\tpath = path[:len(path)-1]    // un-choose\n\tsubsets(nums, i+1)           // explore exclude\n}",
+          "whyItMatters": "Restoring `path` to its exact pre-call length keeps sibling branches isolated on one reusable buffer while `slices.Clone` snapshots completed leaves safely.",
+          "itemId": "backtracking-choose-explore-unchoose"
+        },
+        {
+          "id": "idiom-topk-heap",
+          "title": "Top-K Largest Elements: Full Sort vs Bounded Min-Heap Gatekeeper",
+          "category": "Heaps & Streams",
+          "metric": "O(N log N) -> O(N log K), O(K) RAM",
+          "beforeCode": "slices.Sort(nums)\nreturn nums[len(nums)-k:]",
+          "afterCode": "h := &IntMinHeap{}\nfor _, x := range nums {\n\tif h.Len() < k {\n\t\theap.Push(h, x)\n\t} else if x > (*h)[0] {\n\t\t(*h)[0] = x\n\t\theap.Fix(h, 0)\n\t}\n}\nreturn *h",
+          "whyItMatters": "Sorting 100M log events just to keep the top 20 wastes memory and O(N log N) comparisons; a size-K min-heap inspects and evicts in O(log K) with bounded O(K) RAM.",
+          "itemId": "pattern-heap-top-k"
+        },
+        {
+          "id": "idiom-monotonic-stack",
+          "title": "Next Greater Element: Rightward Rescan vs Monotonic Decreasing Stack",
+          "category": "Monotonic Stack",
+          "metric": "O(N^2) -> O(N)",
+          "beforeCode": "ans := make([]int, len(nums))\nfor i := range nums {\n\tans[i] = -1\n\tfor j := i + 1; j < len(nums); j++ {\n\t\tif nums[j] > nums[i] {\n\t\t\tans[i] = nums[j]\n\t\t\tbreak\n\t\t}\n\t}\n}",
+          "afterCode": "ans := make([]int, len(nums))\nfor i := range ans { ans[i] = -1 }\nstack := []int{}\nfor i, x := range nums {\n\tfor len(stack) > 0 && nums[stack[len(stack)-1]] < x {\n\t\ttop := stack[len(stack)-1]\n\t\tstack = stack[:len(stack)-1]\n\t\tans[top] = x\n\t}\n\tstack = append(stack, i)\n}",
+          "whyItMatters": "Descending inputs force nested loops into N(N-1)/2 comparisons; a monotonic stack holds unresolved indices in decreasing order and resolves them in one sweep.",
+          "itemId": "pattern-monotonic-stack"
+        }
+      ]
+    }
+  ],
+  "memoryInspectors": [
+    {
+      "id": "algo-invariant-memory-tracer",
+      "title": "Algorithm State & Invariant Memory Tracer",
+      "summary": "Step through pointer registers, heap queues, DP rolling arrays, and window frequency maps to watch each algorithm's core invariant hold at runtime.",
+      "scenarios": [
+        {
+          "id": "trace-sliding-window-freq",
+          "title": "1. Sliding Window Frequency Map Invariant (Longest Substring Without Repeats)",
+          "code": "s := \"abca\"\nleft, best := 0, 0\nfreq := map[byte]int{}\nfor right := 0; right < len(s); right++ {\n\tc := s[right]\n\tfreq[c]++\n\tfor freq[c] > 1 {\n\t\tfreq[s[left]]--\n\t\tleft++\n\t}\n\tbest = max(best, right-left+1)\n}",
+          "steps": [
+            {
+              "label": "Expand right = 0..2 (\"abc\")",
+              "explanation": "Pointers expand across 'a', 'b', 'c'. Every character in s[0:3] has freq == 1, so the no-duplicate window invariant holds and best reaches 3.",
+              "stack": [
+                { "name": "left", "value": "0" },
+                { "name": "right", "value": "2" },
+                { "name": "best", "value": "3" },
+                { "name": "freq", "value": "ptr", "targetId": "map-freq" }
+              ],
+              "heap": [
+                {
+                  "id": "slice-s",
+                  "kind": "string \"abca\"",
+                  "header": "window [0..2] = \"abc\"",
+                  "fields": [
+                    { "label": "[0]", "value": "'a' (left)" },
+                    { "label": "[1]", "value": "'b'" },
+                    { "label": "[2]", "value": "'c' (right)", "highlight": true },
+                    { "label": "[3]", "value": "'a'" }
+                  ]
+                },
+                {
+                  "id": "map-freq",
+                  "kind": "map[byte]int",
+                  "header": "invariant: all counts <= 1",
+                  "fields": [
+                    { "label": "'a'", "value": "1" },
+                    { "label": "'b'", "value": "1" },
+                    { "label": "'c'", "value": "1", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Expand right = 3 ('a' enters -> invariant broken)",
+              "explanation": "Advancing right to index 3 increments freq['a'] to 2. The window s[0:4] = \"abca\" temporarily violates uniqueness, triggering the inner shrink loop.",
+              "stack": [
+                { "name": "left", "value": "0" },
+                { "name": "right", "value": "3" },
+                { "name": "c", "value": "'a'" },
+                { "name": "freq", "value": "ptr", "targetId": "map-freq" }
+              ],
+              "heap": [
+                {
+                  "id": "slice-s",
+                  "kind": "string \"abca\"",
+                  "header": "window [0..3] = \"abca\" (duplicate 'a')",
+                  "fields": [
+                    { "label": "[0]", "value": "'a' (left)", "highlight": true },
+                    { "label": "[1]", "value": "'b'" },
+                    { "label": "[2]", "value": "'c'" },
+                    { "label": "[3]", "value": "'a' (right)", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "map-freq",
+                  "kind": "map[byte]int",
+                  "header": "violation: freq['a'] == 2",
+                  "fields": [
+                    { "label": "'a'", "value": "2 (violation!)", "highlight": true },
+                    { "label": "'b'", "value": "1" },
+                    { "label": "'c'", "value": "1" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Contract left = 0 -> 1 (invariant restored)",
+              "explanation": "The inner loop decrements freq[s[0]] ('a' drops from 2 -> 1) and increments left to 1. Now s[1:4] = \"bca\" satisfies freq[x] <= 1 again.",
+              "stack": [
+                { "name": "left", "value": "1" },
+                { "name": "right", "value": "3" },
+                { "name": "best", "value": "3" },
+                { "name": "freq", "value": "ptr", "targetId": "map-freq" }
+              ],
+              "heap": [
+                {
+                  "id": "slice-s",
+                  "kind": "string \"abca\"",
+                  "header": "window [1..3] = \"bca\" (valid, len 3)",
+                  "fields": [
+                    { "label": "[0]", "value": "'a' (evicted)" },
+                    { "label": "[1]", "value": "'b' (left)", "highlight": true },
+                    { "label": "[2]", "value": "'c'" },
+                    { "label": "[3]", "value": "'a' (right)", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "map-freq",
+                  "kind": "map[byte]int",
+                  "header": "restored: all counts <= 1",
+                  "fields": [
+                    { "label": "'a'", "value": "1", "highlight": true },
+                    { "label": "'b'", "value": "1" },
+                    { "label": "'c'", "value": "1" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "trace-dijkstra-relaxation",
+          "title": "2. Dijkstra Min-Heap Relaxation & Stale Entry Guard",
+          "code": "// Edges: 0->1 (4), 0->2 (1), 2->1 (2), 1->3 (1)\ndist := []int{0, INF, INF, INF}\npq := &MinHeap{{u: 0, d: 0}}\nfor pq.Len() > 0 {\n\tcur := heap.Pop(pq).(Node)\n\tif cur.d > dist[cur.u] { continue }\n\tfor _, e := range adj[cur.u] {\n\t\tif cur.d+e.w < dist[e.to] {\n\t\t\tdist[e.to] = cur.d + e.w\n\t\t\theap.Push(pq, Node{e.to, dist[e.to]})\n\t\t}\n\t}\n}",
+          "steps": [
+            {
+              "label": "Pop (u=0, d=0) and relax neighbors 1 and 2",
+              "explanation": "Source 0 settles at distance 0. Direct edges set dist[1] = 4 and dist[2] = 1; min-heap places (u=2, d=1) at heap[0].",
+              "stack": [
+                { "name": "cur", "value": "{u: 0, d: 0}" },
+                { "name": "dist", "value": "ptr", "targetId": "arr-dist" },
+                { "name": "pq", "value": "ptr", "targetId": "heap-pq" }
+              ],
+              "heap": [
+                {
+                  "id": "arr-dist",
+                  "kind": "[]int",
+                  "header": "best tentative distances",
+                  "fields": [
+                    { "label": "dist[0]", "value": "0 (settled)" },
+                    { "label": "dist[1]", "value": "4", "highlight": true },
+                    { "label": "dist[2]", "value": "1", "highlight": true },
+                    { "label": "dist[3]", "value": "INF" }
+                  ]
+                },
+                {
+                  "id": "heap-pq",
+                  "kind": "MinHeap",
+                  "header": "ordered by d ascending",
+                  "fields": [
+                    { "label": "[0] min", "value": "{u: 2, d: 1}", "highlight": true },
+                    { "label": "[1]", "value": "{u: 1, d: 4}" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Pop (u=2, d=1) -> shortcut 0->2->1 improves dist[1] to 3",
+              "explanation": "Vertex 2 settles at d=1. Edge 2->1 (weight 2) lowers dist[1] from 4 to 3 and pushes {u: 1, d: 3} while leaving stale {u: 1, d: 4} in the heap.",
+              "stack": [
+                { "name": "cur", "value": "{u: 2, d: 1}" },
+                { "name": "nd", "value": "1 + 2 = 3" },
+                { "name": "pq", "value": "ptr", "targetId": "heap-pq" }
+              ],
+              "heap": [
+                {
+                  "id": "arr-dist",
+                  "kind": "[]int",
+                  "header": "dist[1] tightened 4 -> 3",
+                  "fields": [
+                    { "label": "dist[0]", "value": "0 (settled)" },
+                    { "label": "dist[1]", "value": "3", "highlight": true },
+                    { "label": "dist[2]", "value": "1 (settled)" },
+                    { "label": "dist[3]", "value": "INF" }
+                  ]
+                },
+                {
+                  "id": "heap-pq",
+                  "kind": "MinHeap",
+                  "header": "contains fresh + stale entries for u=1",
+                  "fields": [
+                    { "label": "[0] min", "value": "{u: 1, d: 3}", "highlight": true },
+                    { "label": "[1] stale", "value": "{u: 1, d: 4}" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Pop (u=1, d=3), relax 1->3, then skip stale (u=1, d=4)",
+              "explanation": "Vertex 1 settles at d=3 and relaxes dist[3] = 4. When {u: 1, d: 4} later pops, `4 > dist[1] (3)` discards it in O(1) without redundant edge scans.",
+              "stack": [
+                { "name": "cur", "value": "{u: 1, d: 4} (skipped)" },
+                { "name": "guard", "value": "cur.d (4) > dist[1] (3) == true" },
+                { "name": "dist", "value": "ptr", "targetId": "arr-dist" }
+              ],
+              "heap": [
+                {
+                  "id": "arr-dist",
+                  "kind": "[]int",
+                  "header": "all shortest paths optimal",
+                  "fields": [
+                    { "label": "dist[0]", "value": "0 (settled)" },
+                    { "label": "dist[1]", "value": "3 (settled)" },
+                    { "label": "dist[2]", "value": "1 (settled)" },
+                    { "label": "dist[3]", "value": "4 (settled)", "highlight": true }
+                  ]
+                },
+                {
+                  "id": "heap-pq",
+                  "kind": "MinHeap",
+                  "header": "drained",
+                  "fields": [
+                    { "label": "len", "value": "0", "highlight": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "trace-rolling-knapsack-dp",
+          "title": "3. 1-D Rolling 0/1 Knapsack DP (Why Capacity Iterates Backwards)",
+          "code": "// Items: (wt=2, val=3), (wt=3, val=4), Capacity W = 5\ndp := make([]int, 6) // [0, 0, 0, 0, 0, 0]\nfor _, it := range items {\n\tfor w := 5; w >= it.wt; w-- {\n\t\tdp[w] = max(dp[w], dp[w-it.wt]+it.val)\n\t}\n}",
+          "steps": [
+            {
+              "label": "Process Item 0 (wt=2, val=3) for w = 5 down to 2",
+              "explanation": "Walking w from 5 down to 2 reads untouched previous-row entries dp[3..0] == 0, setting dp[2..5] = 3 without using Item 0 twice at w=4.",
+              "stack": [
+                { "name": "it", "value": "{wt: 2, val: 3}" },
+                { "name": "w", "value": "5 -> 2 (descending)" },
+                { "name": "dp", "value": "ptr", "targetId": "arr-dp" }
+              ],
+              "heap": [
+                {
+                  "id": "arr-dp",
+                  "kind": "[]int (len 6)",
+                  "header": "after item 0 (single use preserved)",
+                  "fields": [
+                    { "label": "dp[0..1]", "value": "0, 0" },
+                    { "label": "dp[2]", "value": "3", "highlight": true },
+                    { "label": "dp[3]", "value": "3", "highlight": true },
+                    { "label": "dp[4]", "value": "3 (NOT 6!)", "highlight": true },
+                    { "label": "dp[5]", "value": "3", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Process Item 1 (wt=3, val=4) at w = 5",
+              "explanation": "At w = 5, `dp[5-3] + 4` reads `dp[2] = 3` from Item 0's row, combining both items cleanly into `dp[5] = 7`.",
+              "stack": [
+                { "name": "it", "value": "{wt: 3, val: 4}" },
+                { "name": "w", "value": "5" },
+                { "name": "candidate", "value": "dp[2] (3) + 4 = 7" }
+              ],
+              "heap": [
+                {
+                  "id": "arr-dp",
+                  "kind": "[]int (len 6)",
+                  "header": "updating w = 5 before touching dp[3]",
+                  "fields": [
+                    { "label": "dp[0..1]", "value": "0, 0" },
+                    { "label": "dp[2]", "value": "3 (read as prior row)" },
+                    { "label": "dp[3..4]", "value": "3, 3" },
+                    { "label": "dp[5]", "value": "7", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Finish Item 1 down to w = 3",
+              "explanation": "Continuing down to w = 3 updates dp[4] = 4 and dp[3] = 4. The optimal 0/1 knapsack value sits in dp[5] = 7 using only O(W) memory.",
+              "stack": [
+                { "name": "it", "value": "{wt: 3, val: 4}" },
+                { "name": "w", "value": "3 (loop done)" },
+                { "name": "return", "value": "dp[5] == 7" }
+              ],
+              "heap": [
+                {
+                  "id": "arr-dp",
+                  "kind": "[]int (len 6)",
+                  "header": "final 1-D DP table",
+                  "fields": [
+                    { "label": "dp[0..1]", "value": "0, 0" },
+                    { "label": "dp[2]", "value": "3" },
+                    { "label": "dp[3]", "value": "4", "highlight": true },
+                    { "label": "dp[4]", "value": "4", "highlight": true },
+                    { "label": "dp[5]", "value": "7 (optimal)", "highlight": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "trace-two-pointer-bounds",
+          "title": "4. Converging Two Pointers (Row/Column Elimination on Sorted Array)",
+          "code": "nums := []int{1, 3, 4, 7, 10} // target = 10\nl, r := 0, len(nums)-1\nfor l < r {\n\ts := nums[l] + nums[r]\n\tif s == 10 { return []int{l, r} }\n\tif s < 10 { l++ } else { r-- }\n}",
+          "steps": [
+            {
+              "label": "l = 0 (1), r = 4 (10) -> sum = 11 > 10 -> eliminate r = 4",
+              "explanation": "At (l=0, r=4), sum = 1 + 10 = 11 > 10. Because nums[0]=1 is the smallest remaining element, nums[4]=10 is too large for every index >= 0, safely eliminating r = 4.",
+              "stack": [
+                { "name": "target", "value": "10" },
+                { "name": "l", "value": "0 (nums[0]=1)" },
+                { "name": "r", "value": "4 (nums[4]=10)" },
+                { "name": "sum", "value": "11 > 10 -> r--" }
+              ],
+              "heap": [
+                {
+                  "id": "slice-nums",
+                  "kind": "[]int (sorted)",
+                  "header": "search range [0..4]",
+                  "fields": [
+                    { "label": "[0]", "value": "1 (l)", "highlight": true },
+                    { "label": "[1]", "value": "3" },
+                    { "label": "[2]", "value": "4" },
+                    { "label": "[3]", "value": "7" },
+                    { "label": "[4]", "value": "10 (r -> eliminated)", "highlight": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "l = 0 (1), r = 3 (7) -> sum = 8 < 10 -> eliminate l = 0",
+              "explanation": "At (l=0, r=3), sum = 1 + 7 = 8 < 10. Since nums[3]=7 is the largest remaining element, nums[0]=1 is too small to reach 10 with ANY index <= 3, so l advances to 1.",
+              "stack": [
+                { "name": "target", "value": "10" },
+                { "name": "l", "value": "0 -> 1" },
+                { "name": "r", "value": "3 (nums[3]=7)" },
+                { "name": "sum", "value": "8 < 10 -> l++" }
+              ],
+              "heap": [
+                {
+                  "id": "slice-nums",
+                  "kind": "[]int (sorted)",
+                  "header": "search range narrows to [1..3]",
+                  "fields": [
+                    { "label": "[0]", "value": "1 (eliminated)" },
+                    { "label": "[1]", "value": "3 (next l)", "highlight": true },
+                    { "label": "[2]", "value": "4" },
+                    { "label": "[3]", "value": "7 (r)", "highlight": true },
+                    { "label": "[4]", "value": "10 (eliminated)" }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "l = 1 (3), r = 3 (7) -> exact hit 3 + 7 == 10",
+              "explanation": "At (l=1, r=3), nums[1] + nums[3] == 10. Three O(1) comparisons found the answer without ever materializing the 10-pair quadratic matrix.",
+              "stack": [
+                { "name": "target", "value": "10" },
+                { "name": "l", "value": "1 (nums[1]=3)" },
+                { "name": "r", "value": "3 (nums[3]=7)" },
+                { "name": "return", "value": "[]int{1, 3}" }
+              ],
+              "heap": [
+                {
+                  "id": "slice-nums",
+                  "kind": "[]int (sorted)",
+                  "header": "matched pair at [1] and [3]",
+                  "fields": [
+                    { "label": "[0]", "value": "1" },
+                    { "label": "[1]", "value": "3 (l ★)", "highlight": true },
+                    { "label": "[2]", "value": "4" },
+                    { "label": "[3]", "value": "7 (r ★)", "highlight": true },
+                    { "label": "[4]", "value": "10" }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refactorClinics": [
+    {
+      "id": "algo-invariant-bug-clinic",
+      "title": "Algorithm Invariant Bug & TLE Clinic",
+      "summary": "Diagnose 8 notorious production and interview algorithm bugs — subtle off-by-ones, state aliasing, and queue blowups — and verify the exact fix.",
+      "drills": [
+        {
+          "id": "drill-bfs-visited-on-pop",
+          "title": "Grid BFS Enqueues the Same Cell More Than Once",
+          "category": "BFS / Graphs",
+          "symptom": "On an open 300×300 grid, the queue receives 179,401 entries for 90,000 cells. Many entries repeat a cell already waiting to be visited.",
+          "buggyCode": "q := [][2]int{{0, 0}}\nfor len(q) > 0 {\n\tcur := q[0]; q = q[1:]\n\tif seen[cur[0]][cur[1]] { continue }\n\tseen[cur[0]][cur[1]] = true\n\tfor _, d := range dirs {\n\t\tnr, nc := cur[0]+d[0], cur[1]+d[1]\n\t\tif inBounds(nr, nc) && !seen[nr][nc] {\n\t\t\tq = append(q, [2]int{nr, nc})\n\t\t}\n\t}\n}",
+          "prompt": "How can you enqueue each cell only once while keeping shortest-path BFS order?",
+          "choices": [
+            {
+              "label": "Mark `seen[nr][nc] = true` immediately when enqueuing each neighbor (plus `seen[0][0] = true` at seed time).",
+              "correct": true,
+              "fixedCode": "seen[0][0] = true\nq := [][2]int{{0, 0}}\nfor len(q) > 0 {\n\tcur := q[0]; q = q[1:]\n\tfor _, d := range dirs {\n\t\tnr, nc := cur[0]+d[0], cur[1]+d[1]\n\t\tif inBounds(nr, nc) && !seen[nr][nc] {\n\t\t\tseen[nr][nc] = true\n\t\t\tq = append(q, [2]int{nr, nc})\n\t\t}\n\t}\n}",
+              "feedback": "Two neighbors can enqueue the same cell before it is popped. The dequeue guard still expands each cell at most once, so the traversal remains O(V + E). Marking on enqueue removes redundant queue entries."
+            },
+            {
+              "label": "Pop from the back of the slice (`q[len(q)-1]`) to reduce queue overhead.",
+              "feedback": "Reslicing the front or back is constant time. Popping from the back changes FIFO to LIFO and loses shortest-path BFS order."
+            },
+            {
+              "label": "Sort the queue by Manhattan distance after every `append`.",
+              "feedback": "Sorting on every push adds work and still allows duplicate entries."
+            }
+          ]
+        },
+        {
+          "id": "drill-knapsack-forward-loop",
+          "title": "0/1 Knapsack Silently Reusing the Same Item Multiple Times",
+          "category": "Dynamic Programming",
+          "symptom": "With single item `(wt=2, val=5)` and capacity `W=6`, the function returns `15` instead of `5`.",
+          "buggyCode": "dp := make([]int, W+1)\nfor _, it := range items {\n\tfor w := it.wt; w <= W; w++ {\n\t\tdp[w] = max(dp[w], dp[w-it.wt]+it.val)\n\t}\n}",
+          "prompt": "Why did `dp[6]` become `15`, and how do you restore single-use 0/1 transitions?",
+          "choices": [
+            {
+              "label": "Initialize `dp[1..W] = -1` before running the same ascending loop.",
+              "feedback": "`-1` restricts exact-capacity sums, not item reuse; `dp[2]`, `dp[4]`, `dp[6]` would still chain the same item on `w = 2, 4, 6`."
+            },
+            {
+              "label": "Iterate `w` backwards from `W` down to `it.wt` so `dp[w - it.wt]` always reflects the state before `it` was considered.",
+              "correct": true,
+              "fixedCode": "dp := make([]int, W+1)\nfor _, it := range items {\n\tfor w := W; w >= it.wt; w-- {\n\t\tdp[w] = max(dp[w], dp[w-it.wt]+it.val)\n\t}\n}",
+              "feedback": "Ascending `w` solves Unbounded Knapsack because `dp[4]` reads `dp[2]` already updated in the current iteration; descending `w` reads only untouched prior-item values."
+            },
+            {
+              "label": "Swap the outer `items` loop and inner `w` loop while keeping `w` ascending.",
+              "feedback": "Putting `w` outside and `items` inside still lets an item picked at `dp[2]` be picked again when computing `dp[4]`."
+            }
+          ]
+        },
+        {
+          "id": "drill-bsearch-last-true-stall",
+          "title": "Infinite Loop in Upper-Boundary Binary Search",
+          "category": "Binary Search",
+          "symptom": "Stalls when `lo = 4, hi = 5` and only `ok(4)` is true. On `[0, MaxInt]`, adding the bounds can also overflow after `lo` moves upward.",
+          "buggyCode": "// Find largest x in [lo, hi] where ok(x) is true\nfor lo < hi {\n\tmid := (lo + hi) / 2\n\tif ok(mid) {\n\t\tlo = mid\n\t} else {\n\t\thi = mid - 1\n\t}\n}",
+          "prompt": "Which change prevents both integer overflow and the 2-element stall?",
+          "choices": [
+            {
+              "label": "Change loop condition to `for lo <= hi` and keep `lo = mid`.",
+              "feedback": "`lo <= hi` makes it worse: even `lo == hi` will compute `mid = lo` and set `lo = mid` forever."
+            },
+            {
+              "label": "Take the unsigned span `span := uint(hi) - uint(lo)` and round the midpoint up with `mid := hi - int(span/2)`.",
+              "correct": true,
+              "fixedCode": "for lo < hi {\n\tspan := uint(hi) - uint(lo)\n\tmid := hi - int(span/2)\n\tif ok(mid) {\n\t\tlo = mid\n\t} else {\n\t\thi = mid - 1\n\t}\n}",
+              "feedback": "Rounding up gives `mid > lo` whenever `lo < hi`, so `lo = mid` makes progress. The unsigned span represents the distance between any two ordered `int` values. On `[0, MaxInt]`, the first midpoint is safely `MaxInt/2 + 1`."
+            },
+            {
+              "label": "Replace `lo = mid` with `lo = mid + 1` while still returning `lo`.",
+              "feedback": "Setting `lo = mid + 1` when `ok(mid)` is true steps past the sole valid answer on `[4, 5]` and returns `5` where `ok(5)` is false."
+            }
+          ]
+        },
+        {
+          "id": "drill-backtrack-slice-aliasing",
+          "title": "All Permutations Result Filled With Identical Copies",
+          "category": "Backtracking",
+          "symptom": "Returns the right count `N!` of permutations, but every inner slice in `res` contains the same elements.",
+          "buggyCode": "var res [][]int\npath := make([]int, 0, len(nums))\nvar dfs func()\ndfs = func() {\n\tif len(path) == len(nums) {\n\t\tres = append(res, path)\n\t\treturn\n\t}\n\tfor i, x := range nums {\n\t\tif used[i] { continue }\n\t\tused[i] = true\n\t\tpath = append(path, x)\n\t\tdfs()\n\t\tpath = path[:len(path)-1]\n\t\tused[i] = false\n\t}\n}",
+          "prompt": "Why are previously saved permutations overwritten during later branches?",
+          "choices": [
+            {
+              "label": "Snapshot each leaf with `slices.Clone(path)` (or `append([]int(nil), path...)`) before appending to `res`.",
+              "correct": true,
+              "fixedCode": "if len(path) == len(nums) {\n\tres = append(res, slices.Clone(path))\n\treturn\n}",
+              "feedback": "A Go slice value is just a `(ptr, len, cap)` header sharing one backing array; shrinking `path[:len-1]` and appending the next branch mutates the exact memory referenced by earlier headers in `res`."
+            },
+            {
+              "label": "Pass `used` by value instead of mutating `used[i]`.",
+              "feedback": "`used` only tracks active choices; the overwritten output values live inside `path`'s shared backing array."
+            },
+            {
+              "label": "Preallocate `res := make([][]int, 0, 1024)`.",
+              "feedback": "Sizing the outer `[][]int` slice does not clone the inner `[]int` backing array."
+            }
+          ]
+        },
+        {
+          "id": "drill-dijkstra-missing-stale-guard",
+          "title": "Dijkstra Quadratic Slowdown on Dense Weighted Graphs",
+          "category": "Shortest Path",
+          "symptom": "Returns right distances, yet times out when a hub vertex's tentative distance is tightened hundreds of times before being popped.",
+          "buggyCode": "for pq.Len() > 0 {\n\tcur := heap.Pop(pq).(Node)\n\tfor _, e := range adj[cur.u] {\n\t\tif nd := cur.d + e.w; nd < dist[e.to] {\n\t\t\tdist[e.to] = nd\n\t\t\theap.Push(pq, Node{u: e.to, d: nd})\n\t\t}\n\t}\n}",
+          "prompt": "What one-line check restores the O((V + E) log V) edge-scan guarantee?",
+          "choices": [
+            {
+              "label": "Skip outdated heap pops immediately with `if cur.d > dist[cur.u] { continue }` before scanning `adj[cur.u]`.",
+              "correct": true,
+              "fixedCode": "for pq.Len() > 0 {\n\tcur := heap.Pop(pq).(Node)\n\tif cur.d > dist[cur.u] {\n\t\tcontinue\n\t}\n\tfor _, e := range adj[cur.u] {\n\t\tif nd := cur.d + e.w; nd < dist[e.to] {\n\t\t\tdist[e.to] = nd\n\t\t\theap.Push(pq, Node{u: e.to, d: nd})\n\t\t}\n\t}\n}",
+              "feedback": "Lazy deletion pushes a new heap entry each time `dist[v]` improves; skipping entries with `cur.d > dist[cur.u]` ensures each vertex's adjacency list is relaxed at most once."
+            },
+            {
+              "label": "Mark `visited[e.to] = true` the first time `e.to` is pushed onto the heap.",
+              "feedback": "Marking final on first push breaks weighted shortest paths whenever a multi-hop shortcut beats a direct heavy edge."
+            },
+            {
+              "label": "Switch from a min-heap to a FIFO slice queue.",
+              "feedback": "A FIFO queue without priority ordering degenerates into SPFA, which has O(V · E) worst-case runtime."
+            }
+          ]
+        },
+        {
+          "id": "drill-sliding-window-negatives",
+          "title": "Exact-Sum Sliding Window Misses Subarrays With Negatives",
+          "category": "Sliding Window vs Prefix Sum",
+          "symptom": "On `nums = [4, -1]` with `k = 3`, the code reports `0` matches even though the full subarray sums to `3`.",
+          "buggyCode": "// Count subarrays with exact sum == k (nums may contain negatives)\nleft, sum, count := 0, 0, 0\nfor right, x := range nums {\n\tsum += x\n\tfor left <= right && sum > k {\n\t\tsum -= nums[left]\n\t\tleft++\n\t}\n\tif sum == k { count++ }\n}",
+          "prompt": "Why is the two-pointer window invalid here, and which pattern fixes it in O(N)?",
+          "choices": [
+            {
+              "label": "Change `sum > k` to `sum >= k` in the shrink loop.",
+              "feedback": "Both conditions shrink the window at `sum = 4`, before adding `-1` can bring the sum down to `3`."
+            },
+            {
+              "label": "Replace the sliding window with a running prefix sum + hash map counting prior occurrences of `pref - k`.",
+              "correct": true,
+              "fixedCode": "seen := map[int]int{0: 1}\npref, count := 0, 0\nfor _, x := range nums {\n\tpref += x\n\tcount += seen[pref-k]\n\tseen[pref]++\n}",
+              "feedback": "Negative elements destroy monotonic window sums: adding elements can decrease `sum`, and removing elements can increase `sum`. Recording prefix sums in a frequency map handles arbitrary signs in O(N)."
+            },
+            {
+              "label": "Sort `nums` first so negatives sit at the front.",
+              "feedback": "Sorting permutes element positions and destroys contiguous subarray boundaries."
+            }
+          ]
+        },
+        {
+          "id": "drill-kahn-cycle-blindspot",
+          "title": "Topological Sort Accepting Cyclic Dependency Graphs",
+          "category": "Graphs / DAGs",
+          "symptom": "For `numCourses = 3` and cycle `1 -> 2 -> 1` (with isolated course `0`), `canFinish` returns `true` instead of `false`.",
+          "buggyCode": "q := []int{}\nfor u := 0; u < numCourses; u++ {\n\tif indeg[u] == 0 { q = append(q, u) }\n}\nfor len(q) > 0 {\n\tu := q[0]; q = q[1:]\n\tfor _, v := range adj[u] {\n\t\tindeg[v]--\n\t\tif indeg[v] == 0 { q = append(q, v) }\n\t}\n}\nreturn len(q) == 0",
+          "prompt": "Why does `return len(q) == 0` always evaluate to `true`?",
+          "choices": [
+            {
+              "label": "The loop only exits when `len(q) == 0`! Count popped vertices `visited++` and return `visited == numCourses`.",
+              "correct": true,
+              "fixedCode": "visited := 0\nfor len(q) > 0 {\n\tu := q[0]; q = q[1:]\n\tvisited++\n\tfor _, v := range adj[u] {\n\t\tindeg[v]--\n\t\tif indeg[v] == 0 { q = append(q, v) }\n\t}\n}\nreturn visited == numCourses",
+              "feedback": "Vertices trapped in a cycle (`1 <-> 2`) never reach `indeg == 0` and never enter `q`, so `q` empties early while `visited < numCourses` exposes the cycle."
+            },
+            {
+              "label": "Start `q` with vertices whose `indeg[u] == 1` as well.",
+              "feedback": "Vertices with `indeg == 1` still have an unsatisfied prerequisite and may sit directly inside a cycle."
+            },
+            {
+              "label": "Check `indeg[0] == 0` at the end.",
+              "feedback": "Node `0` can be completely disconnected from a cycle among nodes `1` and `2`."
+            }
+          ]
+        },
+        {
+          "id": "drill-monotonic-stack-duplicates",
+          "title": "Double-Counting Equal Elements in Sum of Subarray Minimums",
+          "category": "Monotonic Stack",
+          "symptom": "On `arr = [2, 2]`, computes sum of minimums as `2*(1*2) + 2*(2*1) = 8` instead of `2 + 2 + 2 = 6` (`[2], [2], [2,2]`).",
+          "buggyCode": "// left[i]: distance to previous strictly smaller (<)\n// right[i]: distance to next strictly smaller (<)\n// Both stacks pop on `>=`, so [2, 2] gets full span from BOTH indices!",
+          "prompt": "How must tie-breaking be configured across left and right monotonic boundaries?",
+          "choices": [
+            {
+              "label": "Deduplicate adjacent equal values before running the stack.",
+              "feedback": "Removing adjacent duplicates changes subarray counts and lengths (`[2, 2]` has three subarrays, while `[2]` has one)."
+            },
+            {
+              "label": "Use asymmetric comparisons: strictly smaller (`<`) on one side and smaller-or-equal (`<=`) on the other so every tie subarray has a unique leftmost minimum owner.",
+              "correct": true,
+              "fixedCode": "// Left boundary stops at `<= arr[i]` (pop only `>`)\n// Right boundary stops at `< arr[i]` (pop `>=`)\n// For [2, 2]: idx 0 owns [2] and [2,2]; idx 1 owns only [2] -> 2*2 + 2*1 = 6",
+              "feedback": "Asymmetric tie-breaking (`>` when finding previous smaller-or-equal, `>=` when finding next strictly smaller) partitions subarrays with duplicate minimums cleanly without overlap or gaps."
+            },
+            {
+              "label": "Divide the final answer by the count of duplicate values.",
+              "feedback": "Only subarrays spanning multiple equal minimums were double-counted, not single-element subarrays."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "referenceDecks": [
+    {
+      "id": "algo-canonical-pattern-deck",
+      "title": "Canonical Algorithm Pattern Quick-Reference Deck",
+      "summary": "14 high-signal pattern cards with Go signatures, complexity bounds, core invariants, and edge-case gotchas.",
+      "cards": [
+        {
+          "id": "ref-half-open-binary-search",
+          "category": "Search & Ordering",
+          "title": "Half-Open Binary Search [lo, hi)",
+          "signature": "func lowerBound(n int, ok func(int) bool) int",
+          "complexity": "O(log N) time · O(1) space",
+          "snippet": "lo, hi := 0, n\nfor lo < hi {\n\tmid := lo + (hi-lo)/2\n\tif ok(mid) { hi = mid } else { lo = mid + 1 }\n}\nreturn lo",
+          "rules": [
+            "Maintain invariant: `ok(i)` is false for all `i < lo` and true for all `i >= hi`.",
+            "Compute `mid := lo + (hi-lo)/2` so `lo <= mid < hi` always holds.",
+            "Verify `lo < n` at return time when `ok` might be false everywhere."
+          ],
+          "gotcha": "Applying binary search to a predicate that flips true -> false -> true silently misses true regions.",
+          "itemId": "binary-search-boundaries-without-off-by-one"
+        },
+        {
+          "id": "ref-bsearch-on-answer",
+          "category": "Search & Ordering",
+          "title": "Binary Search on the Answer",
+          "signature": "func minFeasibleCap(lo, hi int, feasible func(int) bool) int",
+          "complexity": "O(N log(maxAns - minAns)) time · O(1) space",
+          "rules": [
+            "Cue: 'minimize the maximum' or 'minimum capacity/speed to finish within K steps'.",
+            "Set `lo` to the tightest lower bound (e.g. `max(weights)`) and `hi` to a guaranteed-feasible upper bound (`sum(weights)`).",
+            "Write `feasible(cap)` as a clean greedy O(N) scan."
+          ],
+          "gotcha": "Setting `lo = 0` when items cannot be split causes division-by-zero or impossible single-item overflow inside `feasible`.",
+          "itemId": "binary-search-on-the-answer"
+        },
+        {
+          "id": "ref-two-pointers",
+          "category": "Scanning & Windows",
+          "title": "Converging & Fast-Slow Two Pointers",
+          "signature": "func twoSumSorted(nums []int, target int) (int, int)",
+          "complexity": "O(N) time · O(1) space",
+          "rules": [
+            "Converging (`l=0, r=n-1`): use on sorted arrays or container walls where comparing extremes eliminates one index.",
+            "Read/Write (`w=0, r=0..n-1`): compact or deduplicate in place while preserving relative order.",
+            "Fast/Slow (`slow=next, fast=next.next`): detect linked-list/functional-graph cycles in O(1) memory."
+          ],
+          "gotcha": "In 3Sum deduplication, skip duplicate `l` values *after* recording a valid triplet, not before checking the first instance.",
+          "itemId": "pattern-two-pointers"
+        },
+        {
+          "id": "ref-sliding-window",
+          "category": "Scanning & Windows",
+          "title": "Expand-and-Contract Sliding Window",
+          "signature": "func longestValidWindow(nums []int, limit int) int",
+          "complexity": "O(N) time · O(K) space",
+          "rules": [
+            "For **longest** valid window: expand `right`, shrink `left` *while invalid*, then record `right - left + 1`.",
+            "For **shortest** valid window: expand `right`, record `right - left + 1` and shrink `left` *while valid*.",
+            "Track a scalar `satisfied` or `violations` counter instead of rescanning the frequency map each step."
+          ],
+          "gotcha": "Never use variable-size sliding window for subarray sums when the input can contain negative numbers.",
+          "itemId": "sliding-window-expand-contract"
+        },
+        {
+          "id": "ref-prefix-sum",
+          "category": "Scanning & Windows",
+          "title": "Prefix Sum & Running History Map",
+          "signature": "pref[r+1] - pref[l] // sum of nums[l..r]",
+          "complexity": "O(N) time · O(N) space",
+          "rules": [
+            "Allocate `len(nums)+1` with `pref[0] = 0` so prefix `[0..r]` needs no `l == 0` branch.",
+            "Pair running `pref` with `seen := map[int]int{0: 1}` to count subarrays summing to `K` even with negatives.",
+            "Store earliest index `firstIdx[pref % k]` (seeded `0: -1`) when maximizing subarray length."
+          ],
+          "gotcha": "In Go, negative modulo `-3 % 5 == -3`; normalize remainders as `((pref % k) + k) % k`.",
+          "itemId": "prefix-sum-running-history"
+        },
+        {
+          "id": "ref-monotonic-stack",
+          "category": "Scanning & Windows",
+          "title": "Monotonic Stack",
+          "signature": "stack := []int{} // indices with monotonic nums[idx]",
+          "complexity": "O(N) time · O(N) space",
+          "rules": [
+            "Decreasing stack pops when `nums[top] < cur` -> finds **Next Greater Element**.",
+            "Increasing stack pops when `nums[top] > cur` -> finds **Next Smaller** & left/right rectangle bounds.",
+            "Append a sentinel (e.g. height `0` in Largest Rectangle in Histogram) to flush remaining stack entries cleanly."
+          ],
+          "gotcha": "Pushing raw values instead of indices loses span widths `i - stack[len(stack)-1] - 1`.",
+          "itemId": "pattern-monotonic-stack"
+        },
+        {
+          "id": "ref-merge-intervals",
+          "category": "Intervals & Greedy",
+          "title": "Interval Sorting & Timeline Sweep",
+          "signature": "slices.SortFunc(iv, func(a, b [2]int) int { return a[0] - b[0] })",
+          "complexity": "O(N log N) time · O(N) space",
+          "rules": [
+            "Sort by **start** ascending to merge overlaps (`cur.start <= last.end`).",
+            "Sort by **end** ascending to pick maximum mutually disjoint intervals (earliest finish time).",
+            "Use a min-heap of active end times (or `+1/-1` boundary events) to find peak concurrent rooms."
+          ],
+          "gotcha": "Clarify closed vs half-open endpoints: `[1, 2]` and `[2, 3]` merge on closed intervals (`<=`) but not half-open `[start, end)` (`<`).",
+          "itemId": "intervals-sort-merge"
+        },
+        {
+          "id": "ref-heap-top-k",
+          "category": "Selection & Streams",
+          "title": "Bounded Heap / K-Way Merge",
+          "signature": "container/heap // Push, Pop, Fix in O(log K)",
+          "complexity": "O(N log K) time · O(K) space",
+          "rules": [
+            "Keep a **min-heap** of size K to retain the K largest items; `(*h)[0]` is the smallest survivor.",
+            "For K sorted lists/runs, push `{val, listIdx, elemIdx}` from each non-empty head and advance on pop.",
+            "Maintain paired max-heap (lower half) + min-heap (upper half) for O(log N) streaming medians."
+          ],
+          "gotcha": "Calling `(*h).Pop()` directly instead of `heap.Pop(h)` skips sifting and corrupts the heap invariant!",
+          "itemId": "pattern-heap-top-k"
+        },
+        {
+          "id": "ref-bfs-wave",
+          "category": "Graph Traversal",
+          "title": "Breadth-First Search (Single & Multi-Source)",
+          "signature": "func bfsShortestHops(adj [][]int, starts []int) []int",
+          "complexity": "O(V + E) time · O(V) space",
+          "rules": [
+            "Seed all sources at `dist = 0` before starting the loop for multi-source nearest-zero / rotting-grid waves.",
+            "Mark `dist[v] = dist[u] + 1` at **enqueue** time, never on dequeue.",
+            "Snapshot `levelSize := len(q)` when processing one whole distance ring per outer iteration."
+          ],
+          "gotcha": "Using BFS on edges of weights `{0, 1}` requires 0-1 BFS (deque: push 0-edges to front, 1-edges to back), not plain FIFO.",
+          "itemId": "pattern-bfs"
+        },
+        {
+          "id": "ref-topological-sort",
+          "category": "Connectivity & Order",
+          "title": "Topological Sort & Cycle Detection",
+          "signature": "func topoOrder(n int, edges [][2]int) ([]int, bool)",
+          "complexity": "O(V + E) time · O(V) space",
+          "rules": [
+            "Kahn's BFS peels `indegree == 0` nodes and checks `len(order) == n` to certify acyclicity.",
+            "3-state DFS (`0=unvisited, 1=visiting, 2=done`) flags a directed cycle iff an edge hits state `1`.",
+            "Once ordered topologically, longest/shortest paths on any DAG run in linear O(V + E) DP."
+          ],
+          "gotcha": "Watch edge direction in prerequisite pairs `[course, prereq]`: the dependency edge runs `prereq -> course`, incrementing `indeg[course]`.",
+          "itemId": "pattern-topological-sort"
+        },
+        {
+          "id": "ref-union-find",
+          "category": "Connectivity & Order",
+          "title": "Disjoint-Set Union-Find",
+          "signature": "type DSU struct { parent, size []int; comps int }",
+          "complexity": "O(α(V)) per find/union · O(V) space",
+          "rules": [
+            "Initialize `parent[i] = i`, `size[i] = 1`, `comps = n`.",
+            "Apply path compression in `find` and attach smaller root under larger root in `union`, decrementing `comps` on merge.",
+            "Sort edges by weight ascending + `union(u, v)` gives Kruskal's Minimum Spanning Tree."
+          ],
+          "gotcha": "Compare roots `find(u) == find(v)` rather than raw `parent[u] == parent[v]`, since `parent` lazily updates on `find`.",
+          "itemId": "pattern-union-find"
+        },
+        {
+          "id": "ref-dijkstra",
+          "category": "Connectivity & Order",
+          "title": "Dijkstra's Shortest Path",
+          "signature": "func dijkstra(n int, adj [][]edge, src int) []int64",
+          "complexity": "O((V + E) log V) time · O(V) space",
+          "rules": [
+            "Initialize `dist` to `math.MaxInt64 / 4` (safe from `+ w` overflow) and `dist[src] = 0`.",
+            "Guard popped entries with `if cur.d > dist[cur.u] { continue }`.",
+            "Record `parent[v] = u` on strict improvement `nd < dist[v]` to reconstruct the optimal route."
+          ],
+          "gotcha": "Never stop early on first *enqueue* of `dst`; stop only when `dst` is **popped** as minimum from the heap.",
+          "itemId": "pattern-dijkstra"
+        },
+        {
+          "id": "ref-backtracking",
+          "category": "Choices & Tables",
+          "title": "Backtracking & Branch Pruning",
+          "signature": "choose(x) -> dfs(next) -> unchoose(x)",
+          "complexity": "O(b^d) time · O(d) stack",
+          "rules": [
+            "Sort input first when deduplicating sibling choices (`if i > start && nums[i] == nums[i-1] { continue }`) or pruning `rem < nums[i]`.",
+            "Encode board constraints as O(1) bitmasks or boolean arrays (`cols`, `diag1[r-c+n]`, `diag2[r+c]`).",
+            "Clone mutable `path` slices at base cases before appending to result."
+          ],
+          "gotcha": "Skipping `nums[i] == nums[i-1]` with `i > 0` instead of `i > start` wrongly forbids using duplicate elements at deeper recursion levels.",
+          "itemId": "backtracking-pruning"
+        },
+        {
+          "id": "ref-dynamic-programming",
+          "category": "Choices & Tables",
+          "title": "Bottom-Up Dynamic Programming",
+          "signature": "State -> Base Case -> Transition -> Evaluation Order",
+          "complexity": "O(states × transitions) time · O(state width) space",
+          "rules": [
+            "Write the plain-English sentence defining `dp[i]` (or `dp[i][j]`) before writing code.",
+            "Ensure every transition reads only already-computed states (left-to-right for prefixes, shortest-length-first for interval DP).",
+            "Roll 2-D tables down to two 1-D slices when `dp[i][*]` depends only on `dp[i-1][*]` and path reconstruction isn't needed."
+          ],
+          "gotcha": "Using `0` as 'unreachable' in min-cost DP lets impossible states win `min(0, validCost)`; seed unreachable states with `INF`.",
+          "itemId": "dp-2d-reconstruction"
+        }
+      ]
+    }
+  ],
+  "realWorldScenarios": [
+    {
+      "id": "scenario-git-myers-diff",
+      "title": "Minimal Line Diff & Merge Patch Generation",
+      "system": "Git (`git diff` / Myers Diff)",
+      "domain": "Developer Tooling & VCS",
+      "problem": "Comparing two source files of 20,000 lines with naive O(N · M) 2-D edit-distance DP allocates 400M cells (~1.6 GB) per file pair.",
+      "courseConcept": "Shortest Path on Implicit Edit Graph & 2-D DP",
+      "architectureMove": "Myers models file comparison as shortest unweighted edit distance D (insertions + deletions) on an N×M grid where matching lines are free diagonal slides (snakes), searching frontier diagonals k in [-D, D] so small diffs run in O((N + M) · D) time and linear space.",
+      "metrics": [
+        "O((N + M) · D) runtime",
+        "O(N + M) working memory",
+        "< 2 ms typical source diff"
+      ],
+      "itemIds": [
+        "dp-2d-reconstruction",
+        "graphs-modeling"
+      ]
+    },
+    {
+      "id": "scenario-ospf-shortest-path",
+      "title": "Link-State Packet Forwarding Table Computation",
+      "system": "OSPF / IS-IS Backbone Routers",
+      "domain": "Core Networking",
+      "problem": "Every autonomous-system router must compute loop-free minimum-latency next hops across thousands of weighted fiber links within milliseconds of a link-flap LSA broadcast.",
+      "courseConcept": "Dijkstra's Algorithm with Min-Heap",
+      "architectureMove": "Link-state advertisements synchronize an identical non-negative weighted topology graph on every router, which runs binary-heap Dijkstra from itself as root and records first-hop parent pointers into the FIB hardware forwarding table.",
+      "metrics": [
+        "O((V + E) log V) SPF convergence",
+        "Sub-50 ms failover reroute",
+        "Guaranteed loop-free non-negative paths"
+      ],
+      "itemIds": [
+        "pattern-dijkstra",
+        "graphs-weighted-paths-and-trees"
+      ]
+    },
+    {
+      "id": "scenario-rocksdb-lsm-compaction",
+      "title": "SSTable Point Lookups & K-Way Compaction Merge",
+      "system": "RocksDB / Pebble LSM Storage Engine",
+      "domain": "Storage & Databases",
+      "problem": "Disk-backed key-value stores ingest millions of writes/sec into sorted SSTable runs that must support sub-millisecond point/range reads and bounded-memory background compaction.",
+      "courseConcept": "Half-Open Binary Search & K-Way Min-Heap Merge",
+      "architectureMove": "Reads binary-search an in-memory sparse block index (`lowerBound`) to fetch a single 4 KB data block, while background compaction streams K sorted SSTables through a size-K min-heap in O(N log K) time without loading tables into RAM.",
+      "metrics": [
+        "O(log B) index probe -> 1 disk read",
+        "O(N log K) streaming compaction",
+        "O(K) heap memory footprint"
+      ],
+      "itemIds": [
+        "binary-search-boundaries-without-off-by-one",
+        "pattern-heap-top-k",
+        "streams-io-lazy-iteration"
+      ]
+    },
+    {
+      "id": "scenario-cdn-consistent-hashing",
+      "title": "Zero-Reshuffle Shard & Edge Cache Routing",
+      "system": "Envoy RingHash / CDN Edge Routers",
+      "domain": "Distributed Infrastructure",
+      "problem": "Routing requests with `hash(key) % N` remaps ~99% of keys whenever one cache node drains or autoscales, triggering a thundering-herd origin outage.",
+      "courseConcept": "Sorted Ring + Lower-Bound Binary Search",
+      "architectureMove": "Virtual nodes map onto a sorted `uint32` hash ring; each request hashes its key and runs `lowerBound` binary search (`hi = 0` wraparound) to locate the first clockwise healthy node in ~11 comparisons, moving only `1/N` keys on topology changes.",
+      "metrics": [
+        "O(log V) ~11 comparisons/req",
+        "Only 1/N keys remapped on node churn",
+        "Zero mutable state per lookup"
+      ],
+      "itemIds": [
+        "pattern-binary-search",
+        "binary-search-monotonic-predicate"
+      ]
+    },
+    {
+      "id": "scenario-compiler-build-dag",
+      "title": "Parallel Build Scheduling & Register Interference Coloring",
+      "system": "Bazel / Turborepo & LLVM Backend",
+      "domain": "Compilers & Build Systems",
+      "problem": "Monorepo builds with 50,000 targets must maximize parallel worker utilization while immediately rejecting circular imports, and compilers must pack live variables into scarce CPU registers.",
+      "courseConcept": "Kahn Topological Sort & Graph Coloring",
+      "architectureMove": "Build schedulers maintain a Kahn indegree queue — dispatching every `indegree == 0` target to worker pools and reporting cycles when `completed < total` — while register allocators build variable liveness interference graphs and apply k-coloring.",
+      "metrics": [
+        "O(V + E) scheduling & cycle proof",
+        "Maximal frontier parallelism",
+        "Conflict-free register packing"
+      ],
+      "itemIds": [
+        "graphs-cycles-topo",
+        "pattern-topological-sort",
+        "pattern-2-coloring"
+      ]
+    },
+    {
+      "id": "scenario-gateway-rate-limiter",
+      "title": "Burst-Proof API Gateway Rate Limiting",
+      "system": "Cloudflare / Envoy API Gateways",
+      "domain": "Edge Security & Reliability",
+      "problem": "Fixed minute counters allow 2× boundary bursts (1,000 requests at 00:59.9 and 1,000 at 01:00.1), overwhelming downstream services.",
+      "courseConcept": "Sliding Window State & Monotonic Eviction",
+      "architectureMove": "Per-tenant sliding-window counters evict expired timestamps/sub-buckets from the left boundary as `now` advances on the right, enforcing the exact invariant `requestsIn(now - W, now] <= limit` in O(1) amortized work per request.",
+      "metrics": [
+        "O(1) amortized decision latency",
+        "Eliminates 2× fixed-boundary spikes",
+        "Bounded per-key state"
+      ],
+      "itemIds": [
+        "sliding-window-expand-contract",
+        "pattern-sliding-window"
+      ]
+    },
+    {
+      "id": "scenario-postgres-dp-join-optimizer",
+      "title": "Selinger Subset-DP Relational Join Ordering",
+      "system": "PostgreSQL / System R Query Planner",
+      "domain": "Database Query Optimization",
+      "problem": "Joining N = 12 tables has (2N - 2)! / (N - 1)! > 28 billion bushily ordered trees, yet choosing a bad join order inflates intermediate rows by 10,000×.",
+      "courseConcept": "Bottom-Up Dynamic Programming Over Overlapping Subsets",
+      "architectureMove": "Instead of enumerating every join permutation, the planner caches the cheapest physical plan (and interesting sort orders) for each table bitmask subset S of size 1..N, reusing optimal subplans across all larger joins.",
+      "metrics": [
+        "O(3^N) bitmask DP vs O(N!) trees",
+        "Sub-millisecond 8–12 table planning",
+        "Provably optimal cardinality cost"
+      ],
+      "itemIds": [
+        "dp-overlapping-subproblems",
+        "pattern-dp",
+        "pattern-bit-manipulation"
+      ]
+    }
+  ]
+}

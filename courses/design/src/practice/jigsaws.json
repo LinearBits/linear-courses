@@ -1,0 +1,1782 @@
+{
+  "prep-design-design-parking-system": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "counters",
+        "shape": "knob",
+        "clue": "The constructor is just three numbers: big, medium, small",
+        "answer": "The entire state is 3 counters",
+        "why": "Capacity arrives as three ints — so keep three ints. No spot ever needs to be an object."
+      },
+      {
+        "id": "no-identity",
+        "shape": "key",
+        "clue": "addCar answers only true or false",
+        "answer": "Nobody ever asks which spot",
+        "why": "No answer ever names a spot, so storing spot identity is paid-for state with no query."
+      },
+      {
+        "id": "type-index",
+        "shape": "arrow",
+        "clue": "carType is 1, 2 or 3 — a car only fits its own size",
+        "answer": "The car type is the index",
+        "why": "free[carType] — the input itself addresses the right counter. Zero lookup work."
+      },
+      {
+        "id": "monotonic",
+        "shape": "gem",
+        "clue": "Cars never leave — there is no removeCar",
+        "answer": "Counters only tick down",
+        "why": "No frees, no reuse: every success is one decrement, and state can never grow."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-map",
+        "shape": "knob",
+        "label": "HashMap of spotId → parked car",
+        "whyNot": "It would work — but nobody ever asks which car sits where. That map answers a question no one poses."
+      },
+      {
+        "id": "trap-heap",
+        "shape": "gem",
+        "label": "Min-heap of closest free spots",
+        "whyNot": "There is no “closest” — every spot of a size is interchangeable, so the ordering is imaginary."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not managing a parking lot — you are counting down three integers.",
+      "code": [
+        "free = [0, big, medium, small]",
+        "addCar(t):",
+        "  if free[t] == 0: return false",
+        "  free[t] -= 1;    return true"
+      ],
+      "complexity": "addCar · O(1) time · O(1) space"
+    }
+  },
+  "prep-design-amount-of-new-area-painted-each-day": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "jump-index",
+        "shape": "arrow",
+        "clue": "Each day paints a half-open integer interval [l, r) on one shared line",
+        "answer": "Index a flat array by the cell coordinate",
+        "why": "Positions are dense bounded integers, so jump[i] addresses a cell directly — no map, no tree, no sorting."
+      },
+      {
+        "id": "next-pointer",
+        "shape": "key",
+        "clue": "Only cells never painted before count as new area",
+        "answer": "Give each painted cell a pointer past its paint",
+        "why": "Every cell in [i, jump[i]) is painted, so an already-covered run costs one hop instead of a rescan."
+      },
+      {
+        "id": "compress",
+        "shape": "gem",
+        "clue": "Paint intervals overlap arbitrarily across days",
+        "answer": "On a filled cell, hop to its old pointer and set jump[i] to r",
+        "why": "Once the day ends all of [i, r) is painted, so the next visit skips the block in one hop; today still follows the old pointer so no bare cell before r is skipped."
+      },
+      {
+        "id": "counter",
+        "shape": "knob",
+        "clue": "The answer per day is one number, never which cells",
+        "answer": "Increment a single counter once per fresh cell",
+        "why": "Each cell is charged to the first day that paints it, so a lone counter is the entire per-day state."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-segtree",
+        "shape": "knob",
+        "label": "Lazy segment tree over the whole line",
+        "whyNot": "It works in O(C + n log C), but it spends about 4C nodes and lazy tags to track painted ranges; a flat jump array records the same skips with one int per cell and plain hops."
+      },
+      {
+        "id": "trap-boolscan",
+        "shape": "arrow",
+        "label": "Boolean painted array rescanned each day",
+        "whyNot": "It works, but re-reading [l, r) every day is O(days times width) — you keep revisiting cells you already know are filled, which is exactly what jump exists to skip."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not repainting a line each day — every filled cell keeps a pointer past its paint, so later days hop over it.",
+      "code": [
+        "paintDay(l, r):",
+        "  cnt = 0; i = l",
+        "  while i < r:",
+        "    if jump[i] == 0: jump[i] = i+1; cnt++; i++",
+        "    else: nxt = jump[i]; jump[i] = r; i = nxt"
+      ],
+      "complexity": "all days · O((n + C) log C) time · O(C) space, C = largest end — each hop either at least doubles its cell's pointer or halves the distance left to the day's end, and a day shortens at most one pointer"
+    }
+  },
+  "prep-design-design-in-memory-file-system": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the API that forces it.",
+    "pairs": [
+      {
+        "id": "path-trie",
+        "shape": "knob",
+        "clue": "Every method takes one slash-path string like /a/b/c",
+        "answer": "Split the path and descend one map level per segment",
+        "why": "Slash-separated segments are exactly a trie descent — children[part] walks from root to target with no parsing beyond a split."
+      },
+      {
+        "id": "ensure-dir",
+        "shape": "key",
+        "clue": "mkdir must create every missing directory on its path, and addContentToFile creates the file",
+        "answer": "The write walk mints an empty node wherever a child is missing",
+        "why": "A mutating walk conjures children[part] on absence, so every intermediate directory appears implicitly as you descend."
+      },
+      {
+        "id": "read-only-find",
+        "shape": "arrow",
+        "clue": "ls and readContentFromFile on a missing segment must not create anything",
+        "answer": "The read walk is pure find — return null at the first absent child",
+        "why": "find never mints a child, so the first missing segment aborts the walk and reads never leave phantom directories behind."
+      },
+      {
+        "id": "one-node-flag",
+        "shape": "gem",
+        "clue": "A path may resolve to a directory to list or a file with content",
+        "answer": "One FsNode type carries an isFile flag plus content — no File or Dir subclasses",
+        "why": "Dir versus file is a single boolean on the same node, so the descent is identical until the last segment decides which response to give."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-flat-map",
+        "shape": "knob",
+        "label": "One hash map keyed by the full path string",
+        "whyNot": "Exact reads are O(1), but ls must enumerate a directory's children and a flat map has no hierarchy — it has to scan every key to find a prefix."
+      },
+      {
+        "id": "trap-versioning",
+        "shape": "arrow",
+        "label": "Copy-on-write snapshot of the tree on every write",
+        "whyNot": "Nothing ever reads an old version — the API has no time-travel, so each snapshot is memory paid for a question no caller ever asks."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not parsing file paths — you are walking a trie one segment at a time.",
+      "code": [
+        "walk(path, create):",
+        "  node = root",
+        "  for seg in split(path, /):",
+        "    if seg == \"\": continue     # \"/\" is the root itself",
+        "    if seg not in node.children and not create: return null",
+        "    node = node.children.setdefault(seg, FsNode())",
+        "  return node"
+      ],
+      "complexity": "walk · O(p) time, ls adds O(k log k) · O(segments + content) space"
+    }
+  },
+  "prep-design-design-tic-tac-toe": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "signed-delta",
+        "shape": "knob",
+        "clue": "There are exactly two players — player 1 and player 2",
+        "answer": "One player is +1, the other is -1",
+        "why": "Two symmetric players collapse to a single signed counter, so one sum per line names the owner and the count at once."
+      },
+      {
+        "id": "line-counters",
+        "shape": "key",
+        "clue": "A win is one full line — a row, a column, or a diagonal of length n",
+        "answer": "Keep one running sum per row, per column, plus main and anti diagonal",
+        "why": "The only winning shapes are 2n+2 lines, so 2n+2 counters cover every possible win directly."
+      },
+      {
+        "id": "abs-n",
+        "shape": "arrow",
+        "clue": "move(row, col, player) must report the winner the instant a line completes",
+        "answer": "Declare a win when the absolute value of a touched sum equals n",
+        "why": "|sum|==n means one player owns all n cells of that line — the check is a compare against n, no scan."
+      },
+      {
+        "id": "local-touch",
+        "shape": "gem",
+        "clue": "A stone at (row, col) lies on its own row, its own column, and a diagonal only if row==col or row+col==n-1",
+        "answer": "On each move update only rows[row], cols[col], and the diagonals it sits on",
+        "why": "A cell affects at most four lines, so one move touches four counters and checks four sums — O(1)."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-board",
+        "shape": "key",
+        "label": "Full n by n matrix of placed stones",
+        "whyNot": "It would work, but nobody ever re-reads a cell — the board is O(n squared) storage answering a question that only lives on 2n+2 lines."
+      },
+      {
+        "id": "trap-scan",
+        "shape": "gem",
+        "label": "After each move, scan the whole row, column and diagonals for a match",
+        "whyNot": "Re-scanning n cells per line makes every move O(n); the signed sum already carries that answer in a single counter."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not tracking a board — you are keeping 2n+2 signed line sums.",
+      "code": [
+        "move(r, c, player):",
+        "  d = player == 1 ? +1 : -1",
+        "  rows[r] += d;  cols[c] += d",
+        "  if r == c: diag += d",
+        "  if r+c == n-1: antiDiag += d",
+        "  return |rows[r]|==n or |cols[c]|==n or |diag|==n or |antiDiag|==n ? player : 0"
+      ],
+      "complexity": "move · O(1) time · O(n) space"
+    }
+  },
+  "prep-design-detect-squares": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the DetectSquares API that forces it.",
+    "pairs": [
+      {
+        "id": "freq-map",
+        "shape": "knob",
+        "clue": "add can be called on the same coordinate many times",
+        "answer": "Store a frequency map, not a point set",
+        "why": "Repeated points each complete real squares, so counts must multiply as frequencies — a set would collapse them to one."
+      },
+      {
+        "id": "no-materialize",
+        "shape": "key",
+        "clue": "count returns only a number, never the squares themselves",
+        "answer": "Never build a square — just tally corner products",
+        "why": "No answer ever names a square, so storing edges or square objects is paid-for state answering a question nobody asks."
+      },
+      {
+        "id": "pinned-corners",
+        "shape": "arrow",
+        "clue": "Squares are axis-aligned, so query q and a diagonal partner p fix the other corners at (px,qy) and (qx,py)",
+        "answer": "Compute the two completing corners and hash them",
+        "why": "The geometry determines both remaining corners exactly, so the map turns each into an O(1) frequency lookup."
+      },
+      {
+        "id": "scan-list",
+        "shape": "gem",
+        "clue": "A diagonal partner needs |px-qx| equal to |py-qy| and px not equal to qx",
+        "answer": "Scan the map’s distinct points for diagonals",
+        "why": "count must test every stored point against the diagonal condition, so it walks the map’s keys in O(n) per call and weights each by its frequency."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-grid",
+        "shape": "knob",
+        "label": "Dense 2D grid indexed by x and y",
+        "whyNot": "It reserves O(range squared) cells — a million at range 1000 — for at most a few thousand points, and count still needs another way to find the points worth pairing."
+      },
+      {
+        "id": "trap-precompute",
+        "shape": "gem",
+        "label": "Precompute and cache every square on each add",
+        "whyNot": "Adds outnumber counts and each new point pairs with all others — you pay O(n) per add to store squares no one enumerates."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not searching for squares — you are multiplying corner frequencies.",
+      "code": [
+        "add(x,y): cnt[(x,y)] += 1",
+        "count(qx,qy):",
+        "  res = 0",
+        "  for (px,py), f in cnt:",
+        "    if px != qx and |px-qx| == |py-qy|:",
+        "      res += f * cnt[(px,qy)] * cnt[(qx,py)]"
+      ],
+      "complexity": "add · O(1) · count · O(n) over distinct points · O(n) space"
+    }
+  },
+  "prep-design-dictionary-and-spell": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "prefix-share",
+        "shape": "knob",
+        "clue": "suggest(prefix, limit) returns the smallest stored words that begin with prefix",
+        "answer": "Store words in a trie keyed by character edges",
+        "why": "All words sharing a prefix meet on one path, so a prefix query lands on a single subtree instead of scanning the dictionary."
+      },
+      {
+        "id": "terminal-flag",
+        "shape": "key",
+        "clue": "search('ca') is false for a dictionary of cat, car, card",
+        "answer": "Mark each node with a word-ends-here flag",
+        "why": "The path to ca exists, so only a per-node terminal flag separates a complete word from a mere prefix on the way to it."
+      },
+      {
+        "id": "dfs-subtree",
+        "shape": "arrow",
+        "clue": "suggest first walks to the prefix node, then must list the words below it in order",
+        "answer": "DFS the subtree, visiting children in letter order",
+        "why": "A pre-order DFS that takes children in letter order meets the words beneath the prefix node in lexicographic order, each word before its extensions."
+      },
+      {
+        "id": "limit-stop",
+        "shape": "gem",
+        "clue": "suggest carries a limit argument capping how many words come back",
+        "answer": "Abort the DFS as soon as limit words are collected",
+        "why": "The cap lets the collection stop early instead of walking the whole subtree, so cost tracks the output size, not the branch."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-hashset",
+        "shape": "knob",
+        "label": "HashSet of whole words for O(1) lookup",
+        "whyNot": "It answers exact search but is blind to prefixes — every suggest call would degrade to scanning all keys."
+      },
+      {
+        "id": "trap-suffix",
+        "shape": "arrow",
+        "label": "Suffix tree indexing every substring",
+        "whyNot": "Queries only ever start at the beginning of a word, so indexing interior suffixes is structure paid for and never used."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not storing a word list — you are branching one shared path per character.",
+      "code": [
+        "search(w):",
+        "  node = walk(root, w); return node and node.word",
+        "suggest(prefix, limit):",
+        "  node = walk(root, prefix); if not node: return []",
+        "  dfs(node, prefix): push if node.word; children in letter order; stop at limit"
+      ],
+      "complexity": "search · O(L) · suggest · O(P + K·L²) time · O(total chars) space"
+    }
+  },
+  "prep-design-dot-product-of-two-sparse-vectors": {
+    "title": "Insight jigsaw",
+    "prompt": "Match each design move to the fact about sparse vectors that forces it.",
+    "pairs": [
+      {
+        "id": "keep-nonzeros",
+        "shape": "knob",
+        "clue": "The vectors are sparse — almost every entry is zero",
+        "answer": "Store only the non-zero index-value pairs",
+        "why": "A zero multiplied by anything is zero, so keeping zeros is storage that can never contribute to the sum."
+      },
+      {
+        "id": "scan-order",
+        "shape": "key",
+        "clue": "Pairs are built by scanning the dense array from index 0 upward",
+        "answer": "The pair list arrives sorted by index for free",
+        "why": "Appending during a left-to-right scan yields monotonically rising indices, so no separate sort step is ever needed."
+      },
+      {
+        "id": "shared-only",
+        "shape": "arrow",
+        "clue": "A dot product adds a term only where both vectors are non-zero at the same index",
+        "answer": "Multiply only when the two indices are equal",
+        "why": "A missing entry on either side zeroes the term, so only indices present in both lists ever add to acc."
+      },
+      {
+        "id": "merge-walk",
+        "shape": "gem",
+        "clue": "Both pair lists are sorted by index",
+        "answer": "Two-pointer merge walk, advancing the smaller index",
+        "why": "Sorted keys let one linear pass find every shared index by stepping the pointer that sits on the smaller index."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-dense",
+        "shape": "knob",
+        "label": "Dense length-n arrays scanned at every index",
+        "whyNot": "Zeros dominate a sparse vector, so touching all n indices burns work on entries that always contribute zero."
+      },
+      {
+        "id": "trap-nested",
+        "shape": "gem",
+        "label": "Nested loop multiplying every A pair by every B pair",
+        "whyNot": "Comparing all pairs is O(L times R); because both lists are already sorted, a single merge pass finds matches in O(L+R)."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not multiplying two vectors — you are intersecting two sorted index sets.",
+      "code": [
+        "pairs = [(i, v) for i, v in enumerate(nums) if v != 0]",
+        "i = j = acc = 0",
+        "while i < len(A) and j < len(B):",
+        "  if A[i].idx == B[j].idx: acc += A[i].val * B[j].val; i++; j++",
+        "  elif A[i].idx < B[j].idx: i++",
+        "  else: j++"
+      ],
+      "complexity": "dotProduct · O(L+R) time · O(L+R) space"
+    }
+  },
+  "prep-design-exclusive-time-of-functions": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the logs that forces it.",
+    "pairs": [
+      {
+        "id": "lifo-stack",
+        "shape": "knob",
+        "clue": "Logs are start and end events, and a function only ends after every call it made has ended",
+        "answer": "Track active functions on a call stack",
+        "why": "Perfectly nested start/end is LIFO — the stack top is always the one function currently running."
+      },
+      {
+        "id": "pause-parent",
+        "shape": "arrow",
+        "clue": "A start log arrives while an outer function is still running",
+        "answer": "Credit ts minus prev to the stack top before pushing",
+        "why": "The incoming call pauses whoever runs now, so settle the parent elapsed time first, then push and reset prev to ts."
+      },
+      {
+        "id": "id-index",
+        "shape": "key",
+        "clue": "Function ids are 0 to n-1 and the answer is one exclusive time per function",
+        "answer": "The id indexes straight into res[n]",
+        "why": "res[id] += delta lands each credit in O(1) — the id is the array offset, no lookup needed."
+      },
+      {
+        "id": "prev-plus-one",
+        "shape": "gem",
+        "clue": "An end at ts means that tick belongs to the function, so end credits ts minus prev plus 1",
+        "answer": "Set prev to ts + 1 after popping",
+        "why": "The end tick is inclusive, so the next interval must start at ts+1 or the boundary tick gets counted twice."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-intervals",
+        "shape": "knob",
+        "label": "Sort log entries into intervals and merge overlaps",
+        "whyNot": "Logs already arrive in timestamp order and nest perfectly — sorting and merging solves an overlap problem this input never has."
+      },
+      {
+        "id": "trap-starttime-map",
+        "shape": "gem",
+        "label": "HashMap of id to its start timestamp, subtract on end",
+        "whyNot": "That gives total span, not exclusive time — it ignores the ticks a child stole from the parent, which the stack plus prev already handle."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not measuring intervals — you are running a call stack over an event log.",
+      "code": [
+        "on start: if stack: res[top] += ts - prev",
+        "  then push id; prev = ts",
+        "on end: res[top] += ts - prev + 1",
+        "  then pop; prev = ts + 1"
+      ],
+      "complexity": "process log · O(L) time · O(n + L) space"
+    }
+  },
+  "prep-design-design-an-expression-tree-with-evaluate-function": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the postfix expression-tree spec that forces it.",
+    "pairs": [
+      {
+        "id": "postfix-stack",
+        "shape": "knob",
+        "clue": "Tokens arrive in postfix order — operands come before their operator",
+        "answer": "One stack, zero precedence parsing",
+        "why": "Postfix already encodes evaluation order, so a single stack replays it — no grammar, no precedence table."
+      },
+      {
+        "id": "binary-pop-two",
+        "shape": "key",
+        "clue": "Every operator is + - * or / — each combines exactly two values",
+        "answer": "On an operator, pop right then left",
+        "why": "Fixed arity two means r = pop() then l = pop() wires both children in one constant step."
+      },
+      {
+        "id": "leaf-vs-op-node",
+        "shape": "arrow",
+        "clue": "A number has no children; an operator node holds two subtrees",
+        "answer": "Node is val plus left plus right, leaf when left is null",
+        "why": "One uniform node type where a null left flags a leaf lets build and evaluate branch on a single check."
+      },
+      {
+        "id": "postorder-eval",
+        "shape": "gem",
+        "clue": "evaluate must return one number, and an operator value depends on its children",
+        "answer": "Recurse post-order, apply the operator to child results",
+        "why": "A leaf returns its parsed int and an operator returns l applied-with r, so values bubble up the tree once."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-precedence-parser",
+        "shape": "knob",
+        "label": "Operator-precedence or shunting-yard parser",
+        "whyNot": "Precedence only matters for infix — postfix already resolved it, so a precedence engine is dead weight here."
+      },
+      {
+        "id": "trap-parent-pointers",
+        "shape": "gem",
+        "label": "Parent pointer stored on every node",
+        "whyNot": "Evaluation walks strictly top-down from the root, so upward links are state nobody ever reads."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not parsing an expression — you are replaying a stack machine into a tree.",
+      "code": [
+        "for tok in postfix:",
+        "  if tok is number: push leaf(tok)",
+        "  else: r=pop(); l=pop(); push node(tok, l, r)",
+        "eval(n): n.left is null ? int(n.val)",
+        "         : apply(n.val, eval(n.left), eval(n.right))"
+      ],
+      "complexity": "build + evaluate · O(n) time · O(n) space"
+    }
+  },
+  "prep-design-find-median-from-data-stream": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue that forces it.",
+    "pairs": [
+      {
+        "id": "endless-query",
+        "shape": "gem",
+        "clue": "The stream never ends — findMedian can be asked after every single addNum",
+        "answer": "Split the data at the median so the answer sits at the top",
+        "why": "You cannot resort on every query, so keep the seam pre-cut: the median is always the material touching the boundary."
+      },
+      {
+        "id": "middle-only",
+        "shape": "knob",
+        "clue": "The median depends only on the one or two middle values, never the rest",
+        "answer": "Store two heaps, not one sorted list",
+        "why": "You never read any element but the center, so a max-heap of the low half plus a min-heap of the high half expose exactly the values that matter."
+      },
+      {
+        "id": "two-extremes",
+        "shape": "arrow",
+        "clue": "You need the largest of the small half and the smallest of the large half",
+        "answer": "low is a max-heap, high is a min-heap",
+        "why": "Orient each heap so its needed extreme sits at the top — low.top and high.top are the two median candidates in O(1)."
+      },
+      {
+        "id": "parity-balance",
+        "shape": "key",
+        "clue": "Even count averages two middles, odd count takes one — so which heap holds the extra must be pinned",
+        "answer": "Rebalance so sizes differ by at most one, low keeps any extra",
+        "why": "The size invariant maps parity straight to the answer: equal sizes average the two tops, low bigger returns low.top alone."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-bst",
+        "shape": "gem",
+        "label": "Order-statistics BST keyed by value with subtree sizes",
+        "whyNot": "It works and finds the kth element in O(log n) — but you only ever ask for the middle, so every rank counter it maintains answers a question no one poses."
+      },
+      {
+        "id": "trap-sorted-array",
+        "shape": "arrow",
+        "label": "Sorted array with binary-search insertion",
+        "whyNot": "The log-n search finds the slot instantly, but each insert shifts up to n elements, and no position but the center is ever read."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not sorting a stream — you are balancing two heaps on the median seam.",
+      "code": [
+        "addNum(x):",
+        "  low.pushMax(x)",
+        "  high.pushMin(low.popMax())        // largest of low crosses over",
+        "  if high.size > low.size: low.pushMax(high.popMin())",
+        "findMedian():",
+        "  return low.size > high.size ? low.top : (low.top + high.top) / 2"
+      ],
+      "complexity": "addNum · O(log n) time · findMedian O(1) · O(n) space"
+    }
+  },
+  "prep-design-find-servers-that-handled-most-number-of-requests": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "sorted-free",
+        "shape": "knob",
+        "clue": "Request i prefers server i mod k, then the next free id going up, wrapping to the smallest",
+        "answer": "Keep the free servers in a sorted set searched by id",
+        "why": "Only an ordered set lets you find the first free id at or above i mod k and wrap to the minimum — a plain bag cannot answer that."
+      },
+      {
+        "id": "busy-heap",
+        "shape": "key",
+        "clue": "A server stays busy until arrival plus load, and several can come free before the next request",
+        "answer": "A min-heap of busy servers keyed by freeTime",
+        "why": "The earliest-ending server sits on top, so you pop every server whose freeTime is at or below the arrival in one lazy sweep."
+      },
+      {
+        "id": "count-array",
+        "shape": "arrow",
+        "clue": "The output is the server ids that handled the most requests",
+        "answer": "One integer count per server, cnt of length k",
+        "why": "Nobody asks which requests a server took, so a per-server tally is the only state the answer ever reads."
+      },
+      {
+        "id": "one-pass",
+        "shape": "gem",
+        "clue": "Arrival times are given in strictly increasing order",
+        "answer": "Process requests in a single forward pass, releasing servers lazily",
+        "why": "Time only moves forward, so you never revisit a request and free busy servers just-in-time at each arrival."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-interval",
+        "shape": "key",
+        "label": "Interval tree of server booking windows",
+        "whyNot": "You never query overlaps — a request just takes the next free id, and the min-heap of end times already releases everyone whose window closed."
+      },
+      {
+        "id": "trap-request-log",
+        "shape": "arrow",
+        "label": "HashMap from server id to its list of handled request indices",
+        "whyNot": "The result ranks servers by count alone, so recording which requests each server took is state no query ever reads."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not scheduling intervals — you are matching each request to the next free id and tallying counts.",
+      "code": [
+        "for i, t in enumerate(arrival):",
+        "  while busy and busy.top.free <= t: free.add(busy.pop().id)",
+        "  if free is empty: continue",
+        "  s = free.ceiling(i mod k) or free.min   # wrap",
+        "  free.remove(s); cnt[s] += 1",
+        "  busy.push(t + load[i], s)"
+      ],
+      "complexity": "assign · O(m log k) time · O(k) space"
+    }
+  },
+  "prep-design-guess-the-word": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the problem that forces it.",
+    "pairs": [
+      {
+        "id": "match-filter",
+        "shape": "knob",
+        "clue": "The Master answers each guess with a single number — the count of matching positions",
+        "answer": "That number is a consistency filter",
+        "why": "The secret shares that same overlap with your guess, so keep only words whose match with the guess equals it."
+      },
+      {
+        "id": "positional",
+        "shape": "key",
+        "clue": "matchCount compares a[i] to b[i] position by position",
+        "answer": "Overlap is measured index-aligned, never as a letter set",
+        "why": "Matches count the same letter in the same slot, so two anagrams can score zero — the compare must stay positional."
+      },
+      {
+        "id": "budget-prune",
+        "shape": "arrow",
+        "clue": "The loop allows at most 10 guesses over a whole word list",
+        "answer": "Guess the candidate whose worst reply leaves the fewest survivors",
+        "why": "The budget is far smaller than the pool, so each guess must split the survivors well: score every candidate against the others and pick the one whose largest same-score group is smallest."
+      },
+      {
+        "id": "shrinking-list",
+        "shape": "gem",
+        "clue": "After a guess the filter drops the guessed word and keeps only w where w differs from guess",
+        "answer": "The candidate list is the whole state and only shrinks",
+        "why": "Nothing but the surviving list persists between rounds, and each round it monotonically shrinks toward the secret."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-trie",
+        "shape": "knob",
+        "label": "A trie of every word for prefix lookup",
+        "whyNot": "Feedback is a whole-word positional match count, not a shared prefix — a trie indexes prefixes this problem never queries."
+      },
+      {
+        "id": "trap-matrix",
+        "shape": "arrow",
+        "label": "Guess the first surviving word every round",
+        "whyNot": "It ignores how well a guess splits the survivors; on random 100-word lists it runs past 10 guesses for a few percent of secrets."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not searching a dictionary — you are filtering candidates until only the secret survives.",
+      "code": [
+        "cands = words",
+        "repeat up to 10 rounds:",
+        "  g = cand whose largest match-count group is smallest",
+        "  m = master.guess(g)",
+        "  if m == len(g): return   # g is the secret",
+        "  cands = [w in cands where w != g and match(w, g) == m]"
+      ],
+      "complexity": "per round · O(n²·L) time · O(n) space"
+    }
+  },
+  "prep-design-insert-delete-getrandom-o1": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the API that forces it.",
+    "pairs": [
+      {
+        "id": "dense-array",
+        "shape": "knob",
+        "clue": "getRandom must return a uniformly random element in O(1)",
+        "answer": "Store the values in a dense array",
+        "why": "A gap-free array lets one random integer index — vals[rand(0, len-1)] — pick uniformly in constant time."
+      },
+      {
+        "id": "val-to-index",
+        "shape": "key",
+        "clue": "insert and remove take a value, never a position",
+        "answer": "Keep a hash map from value to array index",
+        "why": "The call names a value, so idx[val] is the only way to find its slot — and detect duplicates — in O(1)."
+      },
+      {
+        "id": "swap-pop",
+        "shape": "arrow",
+        "clue": "getRandom is uniform, so element order carries no meaning",
+        "answer": "Delete by swapping the victim with the last element then popping",
+        "why": "Order is free to disturb, so overwrite the victim with the tail and pop — an O(1) delete with no shifting."
+      },
+      {
+        "id": "patch-index",
+        "shape": "gem",
+        "clue": "the swap moves the last element into the freed slot",
+        "answer": "Patch idx[last] to the freed index before popping",
+        "why": "The relocated tail value now lives at a new position, so its map entry must be rewritten to keep array and map in sync."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-hashset",
+        "shape": "key",
+        "label": "A single HashSet of the values",
+        "whyNot": "It nails O(1) insert and remove, but a hash set is not index-addressable, so getRandom cannot pick uniformly in O(1) — you would have to iterate."
+      },
+      {
+        "id": "trap-bst",
+        "shape": "knob",
+        "label": "A balanced BST or ordered tree of the values",
+        "whyNot": "It maintains an order nobody asked for and drops every operation to O(log n) — wasted structure for a problem that never needs sorting."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not building a set — you are pairing a dense array with a value-to-index map.",
+      "code": [
+        "insert(v):  if v in idx: return false",
+        "            idx[v]=len(a); a.append(v); return true",
+        "remove(v):  if v not in idx: return false",
+        "            i=idx[v]; last=a[-1]; a[i]=last; idx[last]=i; a.pop(); del idx[v]; return true",
+        "getRandom(): return a[rand(0, len(a)-1)]"
+      ],
+      "complexity": "insert · remove · getRandom · O(1) expected time · O(n) space"
+    }
+  },
+  "prep-design-load-balancer": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the round-robin load balancer that forces it.",
+    "pairs": [
+      {
+        "id": "cursor",
+        "shape": "knob",
+        "clue": "nextServer takes no load, latency, or capacity argument — it just hands back the next server",
+        "answer": "One integer cursor is the whole scheduler",
+        "why": "Fairness here is positional, not load-based, so a single index rotating through the pool captures the entire policy."
+      },
+      {
+        "id": "modulo",
+        "shape": "arrow",
+        "clue": "After a pick, index becomes (index + 1) % servers.length",
+        "answer": "Treat the array as a ring via modulo wrap",
+        "why": "The mod folds the last slot straight back to 0, so nextServer never needs a bounds branch."
+      },
+      {
+        "id": "list",
+        "shape": "key",
+        "clue": "addServer appends to the end and nextServer reads servers[index] by position",
+        "answer": "Keep the pool as a plain indexable array",
+        "why": "Append is a push and servers[index] is O(1), so a bare array serves both the mutation and the pick."
+      },
+      {
+        "id": "clamp",
+        "shape": "gem",
+        "clue": "removeServer can delete any server, including one that sits before the cursor",
+        "answer": "Step the cursor back for an earlier removal, then wrap it to 0 if it overflows",
+        "why": "A splice slides every later server down one slot, so index − 1 still names the server that was due; resetting to 0 when index ≥ length keeps it legal."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-heap",
+        "shape": "gem",
+        "label": "Min-heap of servers by current load",
+        "whyNot": "No load or finish-time is ever tracked — every server is chosen purely by rotation, so ordering by load is imaginary work."
+      },
+      {
+        "id": "trap-queue",
+        "shape": "arrow",
+        "label": "Queue you dequeue and re-enqueue to rotate",
+        "whyNot": "It just re-implements (index+1) mod n with pointer churn, and named removal still forces an O(n) scan anyway."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not balancing load — you are spinning a cursor around a ring.",
+      "code": [
+        "next():",
+        "  if n == 0: return (\"\", false)",
+        "  s = servers[index]",
+        "  index = (index + 1) % n",
+        "  return (s, true)"
+      ],
+      "complexity": "nextServer · O(1) time · O(n) space"
+    }
+  },
+  "prep-design-log-analyzer": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the problem that forces it.",
+    "pairs": [
+      {
+        "id": "first-token",
+        "shape": "arrow",
+        "clue": "parseLevel reads only the first whitespace token, uppercases it, and strips a trailing colon",
+        "answer": "The first token IS the bucket key",
+        "why": "The level is decided by token zero alone, so byLevel[firstToken] addresses the counter with no full-line parse."
+      },
+      {
+        "id": "counts-only",
+        "shape": "key",
+        "clue": "report() returns only TOTAL plus per-level counts — never the line text",
+        "answer": "Discard each line after counting",
+        "why": "No answer ever returns a line, so keeping the raw text is paid-for state that nothing ever reads."
+      },
+      {
+        "id": "open-levels",
+        "shape": "knob",
+        "clue": "Any first token becomes a level — INFO, WARN, ERROR, or anything else seen",
+        "answer": "A hash map grown lazily by level string",
+        "why": "The level set is unbounded and unknown up front, so a dynamic string-keyed map is the only structure that fits."
+      },
+      {
+        "id": "one-pass",
+        "shape": "gem",
+        "clue": "Lines are ingested one at a time and total always increments",
+        "answer": "Single-pass streaming tally",
+        "why": "Each line touches exactly one bucket plus total, so it is one increment per line in a single forward pass."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-lines",
+        "shape": "key",
+        "label": "Array holding every raw log line",
+        "whyNot": "It would work — but report never returns text, only counts, so the stored lines are written and never read."
+      },
+      {
+        "id": "trap-sorted",
+        "shape": "gem",
+        "label": "Sorted array or heap of levels by count",
+        "whyNot": "No operation ever asks for levels in ranked order, so the ordering is imaginary work that turns an O(1) bump into O(log n)."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not storing logs — you are tallying first tokens into a hash.",
+      "code": [
+        "total = 0;  byLevel = {}",
+        "ingest(line):",
+        "  total += 1",
+        "  lvl = upper(trimSuffix(firstToken(line), \":\"))",
+        "  if lvl: byLevel[lvl] += 1",
+        "report(): return total, byLevel"
+      ],
+      "complexity": "ingest · O(1) time · O(k) space for k distinct levels"
+    }
+  },
+  "prep-design-logger-rate-limiter": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "boolean-answer",
+        "shape": "knob",
+        "clue": "shouldPrintMessage answers only true or false",
+        "answer": "Keep just the last timestamp per message",
+        "why": "The boolean never asks for history, so one number per message settles every future query."
+      },
+      {
+        "id": "fixed-window",
+        "shape": "key",
+        "clue": "Block only if the same msg printed inside a fixed 10-second window",
+        "answer": "A single compare against the stored timestamp",
+        "why": "A fixed window means the test is ts < last+10 — one comparison, never a sliding queue of events."
+      },
+      {
+        "id": "per-message",
+        "shape": "arrow",
+        "clue": "Rate limiting is per message, not one global clock",
+        "answer": "The message string is the map key",
+        "why": "Keying logs[msg] gives each message its own clock, so distinct messages never throttle each other."
+      },
+      {
+        "id": "lazy-first",
+        "shape": "gem",
+        "clue": "The first print of any new message is always allowed",
+        "answer": "Absence from the map means allowed",
+        "why": "An undefined lookup skips the window check, so entries are created lazily on first print, never pre-seeded."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-window-queue",
+        "shape": "knob",
+        "label": "A queue of every timestamp per message inside the window",
+        "whyNot": "A sliding-window queue answers how-many-in-window, but this only needs the single most recent print — the rest is wasted memory."
+      },
+      {
+        "id": "trap-expiry-heap",
+        "shape": "arrow",
+        "label": "A min-heap of messages ordered by expiry time",
+        "whyNot": "Nothing ever asks which message expires next; each call names its own msg and reads it directly, so the ordering is imaginary."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not logging a stream — you are remembering one timestamp per message.",
+      "code": [
+        "logs = {}                    // msg -> last printed ts",
+        "shouldPrint(ts, msg):",
+        "  if msg in logs and ts < logs[msg] + 10:",
+        "    return false",
+        "  logs[msg] = ts;  return true"
+      ],
+      "complexity": "shouldPrint · O(1) time · O(distinct msgs) space"
+    }
+  },
+  "prep-design-lru-cache": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the LRU Cache spec that forces it.",
+    "pairs": [
+      {
+        "id": "map-lookup",
+        "shape": "knob",
+        "clue": "get(key) must return the value with no scanning of stored entries",
+        "answer": "A hash map from key to its node",
+        "why": "Only a map turns a key into its entry in O(1) — a list walk would make every get linear."
+      },
+      {
+        "id": "dll-recency",
+        "shape": "key",
+        "clue": "Every get and put makes that key most-recently-used, reordering recency",
+        "answer": "A doubly linked list with MRU at the front",
+        "why": "A DLL splices a node out and re-inserts it at the front in O(1) once you hold the node."
+      },
+      {
+        "id": "node-handle",
+        "shape": "arrow",
+        "clue": "cache.get(key) hands back the whole node, which is then moved to the head",
+        "answer": "Map values are node handles, not raw values",
+        "why": "Storing the node pointer gives you the exact list position to splice, so reorder needs no search."
+      },
+      {
+        "id": "tail-victim",
+        "shape": "gem",
+        "clue": "At capacity, put evicts the least-recently-used entry before inserting",
+        "answer": "The node just inside the tail is the fixed eviction target",
+        "why": "The LRU always sits at tail.prev, so eviction is one O(1) unlink plus deleting that key from the map."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-heap",
+        "shape": "gem",
+        "label": "Min-heap of entries keyed by last-access timestamp",
+        "whyNot": "A heap makes every touch O(log n) and cannot lift an arbitrary key to the top in O(1) — recency is already encoded by list position."
+      },
+      {
+        "id": "trap-stamps",
+        "shape": "knob",
+        "label": "One hash map alone, each entry stamped with an access counter",
+        "whyNot": "Finding the LRU then means scanning every entry for the smallest stamp — O(n) per eviction, the exact linear cost the list removes."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not storing values in a map — you are storing list nodes, so a splice is O(1) and the tail is always the victim.",
+      "code": [
+        "get(k):",
+        "  if k not in map: return -1",
+        "  moveToFront(map[k]); return map[k].val",
+        "put(k, v):",
+        "  if k in map: map[k].val = v; moveToFront(map[k]); return",
+        "  if size == cap: lru = tail.prev; unlink(lru); del map[lru.key]",
+        "  map[k] = insertAtFront(k, v)"
+      ],
+      "complexity": "get / put · O(1) time · O(capacity) space"
+    }
+  },
+  "prep-design-meeting-rooms-iii": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "count-array",
+        "shape": "knob",
+        "clue": "The answer is which room held the most meetings, ties going to the lowest room number",
+        "answer": "One count array indexed by room id",
+        "why": "The query names a specific room, so keep a per-room tally cnt[room] and scan left to right for the max to honor the lowest-id tie-break."
+      },
+      {
+        "id": "lowest-free",
+        "shape": "key",
+        "clue": "A meeting must take the lowest-numbered room that is free",
+        "answer": "Free rooms live in a min-heap of room numbers",
+        "why": "You repeatedly need the smallest free id on demand, which is exactly one min-heap pop in log n rather than a full scan."
+      },
+      {
+        "id": "soonest-busy",
+        "shape": "arrow",
+        "clue": "When every room is busy the meeting waits for the one that frees up soonest",
+        "answer": "Busy rooms in a min-heap ordered by end time then room",
+        "why": "Popping the earliest-ending room is a min-heap on endTime, and the room tie-break keeps the lowest id when two end together."
+      },
+      {
+        "id": "carry-end",
+        "shape": "gem",
+        "clue": "A delayed meeting still runs its full length and ends at that room end plus its own duration",
+        "answer": "Each busy entry stores its end time, not just the room",
+        "why": "The new end is oldEnd plus e minus s, so the endTime must travel inside the heap element to be extended."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-segtree",
+        "shape": "arrow",
+        "label": "Segment tree over the timeline to count overlaps",
+        "whyNot": "Nothing is ever rejected here — every meeting gets a room, delayed if needed, so there is no overlap to detect."
+      },
+      {
+        "id": "trap-scan",
+        "shape": "key",
+        "label": "Map from room id to free-since time, scanned each meeting",
+        "whyNot": "Scanning all n rooms per meeting is O(m times n); the two heaps hand you the lowest free and soonest busy in log n without a scan."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not detecting overlaps — you are dispatching each meeting to one of two rooms that matter: the lowest free or the soonest to free.",
+      "code": [
+        "sort meetings by start",
+        "for [s,e] in meetings:",
+        "  while busy and busy.top.end <= s: free.push(busy.pop().room)",
+        "  if free: r = free.popMin(); end = e",
+        "  else: oldEnd,r = busy.popMin(); end = oldEnd + (e - s)",
+        "  cnt[r] += 1; busy.push((end, r))"
+      ],
+      "complexity": "book meeting · O(m log m + m log n) time · O(n) space"
+    }
+  },
+  "prep-design-my-calendar-i": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "boolean-only",
+        "shape": "knob",
+        "clue": "book(start, end) answers only true or false — nothing ever asks which event sits where",
+        "answer": "State is just the [start,end) endpoints — no event identity",
+        "why": "No query ever names a booking, so only the endpoints that decide overlap are worth storing."
+      },
+      {
+        "id": "half-open",
+        "shape": "key",
+        "clue": "Intervals are half-open [start,end): book(10,20) then book(20,30) both succeed",
+        "answer": "Clash is start < e.end AND end > e.start — strict, never equality",
+        "why": "Shared endpoints coincide without overlapping, so a touch (20 == 20) must not count as a clash."
+      },
+      {
+        "id": "append-only",
+        "shape": "arrow",
+        "clue": "There is no unbook — an accepted booking is never removed",
+        "answer": "The interval set only grows; every success is one insert",
+        "why": "With no deletion path, the structure only ever appends, so no removal or rebalancing case exists."
+      },
+      {
+        "id": "disjoint-invariant",
+        "shape": "gem",
+        "clue": "A booking is accepted only when it overlaps nothing, so stored intervals stay mutually disjoint",
+        "answer": "One clashing booking is enough to refuse — test each stored one",
+        "why": "Every stored booking is disjoint from the rest, so the new interval is legal exactly when the strict test fails against all of them; at most 1000 calls make an O(n) scan per booking enough."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-minute-array",
+        "shape": "key",
+        "label": "Boolean array marking every busy minute",
+        "whyNot": "start and end span an enormous sparse range, so you would store vast empty stretches to answer what two endpoint comparisons already settle."
+      },
+      {
+        "id": "trap-end-heap",
+        "shape": "knob",
+        "label": "Min-heap of intervals keyed by end time",
+        "whyNot": "A clash can come from any stored interval; a heap only surfaces the earliest end, not the booking that actually overlaps."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not blocking out a timeline — you are keeping a list of disjoint intervals and testing the new one against each.",
+      "code": [
+        "book(start, end):",
+        "  for (s, e) in events:",
+        "    if start < e and s < end:  return false   // shared middle",
+        "  events.append((start, end))",
+        "  return true"
+      ],
+      "complexity": "book · O(n) time · O(n) space"
+    }
+  },
+  "prep-design-phone-directory": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the API that forces it.",
+    "pairs": [
+      {
+        "id": "exact-lookup",
+        "shape": "knob",
+        "clue": "lookup(number) returns the name for one complete number — nothing prefix about it",
+        "answer": "Keep a plain hash map number to name",
+        "why": "An exact-key retrieval wants O(1) direct access, so a hash map answers lookup and never touches the trie."
+      },
+      {
+        "id": "digit-trie",
+        "shape": "key",
+        "clue": "suggest(prefix) matches contacts by the leading digits of their number",
+        "answer": "Branch a trie on each digit character",
+        "why": "Prefix matching is a walk down digit-keyed children, so a digit trie lands you straight on the prefix node."
+      },
+      {
+        "id": "eager-names",
+        "shape": "arrow",
+        "clue": "add pushes the name into every node it passes along the digit path",
+        "answer": "Give each trie node a names bucket, filled on the way down",
+        "why": "Paying at write time to append the name at each node pre-buckets exactly who lives under every prefix."
+      },
+      {
+        "id": "walk-read",
+        "shape": "gem",
+        "clue": "suggest hands back node.names with no subtree traversal",
+        "answer": "Walk to the prefix node and return its list — no DFS",
+        "why": "Because add pre-collected the names, the whole answer already sits at the single node, so suggest is one prefix walk plus copying that list."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-name-trie",
+        "shape": "gem",
+        "label": "Trie keyed by name letters, DFS the subtree to collect matches",
+        "whyNot": "That is textbook autocomplete, but suggest matches phone digits not name letters, and it re-DFSes the subtree every query instead of reading one pre-filled node."
+      },
+      {
+        "id": "trap-bst",
+        "shape": "key",
+        "label": "Balanced BST of numbers for prefix range scans",
+        "whyNot": "A sorted tree can range-scan a prefix, but the scan yields names in number order, not the order they were added, and each step costs O(log n) — the digit trie reaches the prefix in O(prefix) and its list is already in insertion order."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not searching a name tree — you keep exact numbers in a hash map and pre-bucket names in a digit trie so suggest is a walk, not a search.",
+      "code": [
+        "add(num, name): map[num] = name; root.names.push(name); for d in num: node = descend(d); node.names.push(name)",
+        "lookup(num): return map[num]",
+        "suggest(pfx): node = walk(root, pfx); return node ? node.names : []"
+      ],
+      "complexity": "add O(number length) · lookup O(1) · suggest O(prefix + matches) · O(total digits) space"
+    }
+  },
+  "prep-design-random-pick-index": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "immutable-scan",
+        "shape": "knob",
+        "clue": "The constructor takes nums once and there is no update method",
+        "answer": "Store the array and re-scan it live on every pick",
+        "why": "The array never changes, so a fresh linear pass per pick is always valid and nothing needs precomputing."
+      },
+      {
+        "id": "reservoir",
+        "shape": "gem",
+        "clue": "pick must return an index chosen uniformly among all occurrences of target",
+        "answer": "Reservoir sampling — replace res with probability 1 over cnt",
+        "why": "A size-1 reservoir gives an exactly uniform pick over a match set of unknown length in a single pass."
+      },
+      {
+        "id": "single-index",
+        "shape": "key",
+        "clue": "The answer is one index, never the whole list of matches",
+        "answer": "Hold just two integers — a match count cnt and the current pick res",
+        "why": "You only ever return one position, so one running count plus one candidate is the entire reservoir."
+      },
+      {
+        "id": "skip-nonmatch",
+        "shape": "arrow",
+        "clue": "The scan skips every index where nums[i] does not equal target",
+        "answer": "Increment cnt only on a hit and let the loop index i be the candidate",
+        "why": "cnt advances solely on matches and res captures the loop position i, so the index falls out of the scan for free."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-index-map",
+        "shape": "knob",
+        "label": "HashMap of value to a list of all its indices",
+        "whyNot": "It works and gives O(1) pick, but it pays O(n) memory to store every index up front — wasted when picks are rare or the array is huge."
+      },
+      {
+        "id": "trap-prefix-buckets",
+        "shape": "gem",
+        "label": "Prefix-sum buckets with binary search on a random draw",
+        "whyNot": "Every matching index is equally likely, so there are no weights to accumulate — buckets and binary search solve a weighted problem this one does not have."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not building an index of matches — you are sampling one on the fly with two integers.",
+      "code": [
+        "cnt = 0; res = -1",
+        "for i, v in enumerate(nums):",
+        "  if v != target: continue",
+        "  cnt += 1",
+        "  if rand(0, cnt-1) == 0: res = i",
+        "return res"
+      ],
+      "complexity": "pick · O(n) time · O(1) space"
+    }
+  },
+  "prep-design-random-pick-with-weight": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "mass-as-length",
+        "shape": "gem",
+        "clue": "pickIndex must return index i with probability proportional to w[i]",
+        "answer": "Lay the weights end to end as intervals on a number line",
+        "why": "Proportional probability equals proportional length, so a uniform dart lands in a wider interval more often — exactly the weighting asked for."
+      },
+      {
+        "id": "static-weights",
+        "shape": "knob",
+        "clue": "Weights arrive once in the constructor and there is no update method",
+        "answer": "Precompute the cumulative prefix sums a single time at build",
+        "why": "Nothing ever changes the weights, so pay O(n) once to build prefix and make every later pick cheap."
+      },
+      {
+        "id": "monotone-prefix",
+        "shape": "arrow",
+        "clue": "Weights are positive, so prefix is strictly increasing",
+        "answer": "Binary search the prefix array instead of scanning it",
+        "why": "A monotone cumulative array lets lower-bound find the first prefix greater or equal to target in O(log n)."
+      },
+      {
+        "id": "closed-interval",
+        "shape": "key",
+        "clue": "The random target is drawn in the closed interval 1 to total",
+        "answer": "Return the smallest index whose prefix covers target",
+        "why": "Every unit of mass from 1 to total falls in exactly one bucket, so first prefix greater or equal to target names the owning index."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-flatten",
+        "shape": "knob",
+        "label": "Expand into an array repeating each index w[i] times, then pick uniformly",
+        "whyNot": "It works but costs O(sum of weights) space — a weight of a million materializes a million slots the prefix array never needs."
+      },
+      {
+        "id": "trap-fenwick",
+        "shape": "arrow",
+        "label": "Fenwick or segment tree over the weights for prefix queries",
+        "whyNot": "That machinery exists to survive updates, but weights are frozen after construction — a plain prefix array plus binary search already gives O(log n)."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not sampling weights — you are throwing a dart at a number line and asking which interval it hit.",
+      "code": [
+        "prefix = cumulative_sum(w)        # build once, O(n)",
+        "pickIndex():",
+        "  target = rand(1, prefix[last])",
+        "  return lower_bound(prefix, target)  # first i with prefix[i] >= target"
+      ],
+      "complexity": "pickIndex · O(log n) time · O(n) space · build O(n)"
+    }
+  },
+  "prep-design-range-module": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the Range Module API that forces it.",
+    "pairs": [
+      {
+        "id": "merged-intervals",
+        "shape": "knob",
+        "clue": "AddRange folds overlapping and touching spans into one",
+        "answer": "State is one sorted list of merged disjoint intervals",
+        "why": "Adds keep colliding, so the natural state is the union kept as non-overlapping ranges — never the raw integers."
+      },
+      {
+        "id": "binary-query",
+        "shape": "key",
+        "clue": "QueryRange asks only whether a single span fully covers left to right",
+        "answer": "Keep intervals sorted so query is a binary search",
+        "why": "Sorted and disjoint means at most one interval can hold left, so binary-search the first end past left and test coverage in O(log n)."
+      },
+      {
+        "id": "split-remnants",
+        "shape": "arrow",
+        "clue": "RemoveRange must punch a hole inside an existing interval",
+        "answer": "Split a straddling interval into a left and a right remnant",
+        "why": "An interval crossing the removed span becomes start-to-left plus right-to-end, while every other interval passes through untouched."
+      },
+      {
+        "id": "disjoint-invariant",
+        "shape": "gem",
+        "clue": "Intervals must never overlap or touch after any operation",
+        "answer": "Merge on every add to preserve the disjoint invariant",
+        "why": "Enforcing disjointness on insert is exactly what keeps every future query a clean single-interval binary search."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-bitset",
+        "shape": "knob",
+        "label": "Boolean array with one cell per integer",
+        "whyNot": "Endpoints reach into the billions, so materializing every point costs O(range) memory to store what a handful of intervals already encode."
+      },
+      {
+        "id": "trap-unmerged",
+        "shape": "key",
+        "label": "Unsorted list of every raw added range, scanned per query",
+        "whyNot": "Skipping the merge lets one query span straddle several overlapping ranges, so no single-interval containment check works and every operation degrades to a full scan."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not tracking numbers — you are merging a sorted list of disjoint intervals.",
+      "code": [
+        "state = sorted list of disjoint intervals",
+        "add(l, r): keep intervals ending before l, merge those starting <= r into [min, max), keep the rest",
+        "remove(l, r): keep the outside, split a straddler into [start, l) and [r, end)",
+        "query(l, r): binary-search interval whose end > l; true if start <= l and end >= r"
+      ],
+      "complexity": "query O(log n) time · add/remove O(n) time · O(n) intervals space"
+    }
+  },
+  "prep-design-read-n-characters-given-read4-ii-call-multiple-times": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "multi-call",
+        "shape": "knob",
+        "clue": "The method read may be called multiple times — this is the II variant",
+        "answer": "Leftover chars must survive as instance state",
+        "why": "One read can stop mid-chunk, so unused chars from read4 must persist to the next call as fields, not locals."
+      },
+      {
+        "id": "chunk-size",
+        "shape": "key",
+        "clue": "read4 hands back up to 4 chars at once, but read(n) may want fewer",
+        "answer": "A fixed 4-slot buffer holds the overflow",
+        "why": "At most 3 chars are ever left dangling after a call, so a tiny 4-char buf4 captures every possible remainder."
+      },
+      {
+        "id": "lazy-refill",
+        "shape": "arrow",
+        "clue": "Calling read4 again would discard chars already sitting in the buffer",
+        "answer": "Two indices i4 and n4; refill only when i4 equals n4",
+        "why": "i4 marks the next unread slot and n4 the valid count, so read4 fires only once the buffer is truly drained."
+      },
+      {
+        "id": "eof",
+        "shape": "gem",
+        "clue": "read4 returns 0 once the source file is exhausted",
+        "answer": "Break early and return fewer than n",
+        "why": "A zero-length refill means nothing is left, so the copy loop stops and reports the count actually copied."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-slurp",
+        "shape": "knob",
+        "label": "Read every chunk into one big string up front",
+        "whyNot": "read4 is a streaming tap over a possibly huge file — buffering the whole source spends O(file) space to avoid keeping just 3 spare chars."
+      },
+      {
+        "id": "trap-queue",
+        "shape": "gem",
+        "label": "A growable Queue of pending characters",
+        "whyNot": "No more than 3 chars are ever pending, so a dynamic deque is heavyweight allocation where a fixed buf4 plus two ints already suffices."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not reading a file — you are carrying at most 3 leftover chars between calls.",
+      "code": [
+        "read(buf, n):",
+        "  copied = 0",
+        "  while copied < n:",
+        "    if i4 == n4:                 # buffer drained",
+        "      n4 = read4(buf4); i4 = 0   # refill; 0 means EOF",
+        "    if n4 == 0: break            # end of file",
+        "    buf[copied++] = buf4[i4++]",
+        "  return copied"
+      ],
+      "complexity": "read · O(n) time per call · O(1) space — fixed buf4 plus two indices"
+    }
+  },
+  "prep-design-rle-iterator": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the RLE Iterator statement that forces it.",
+    "pairs": [
+      {
+        "id": "positional-pair",
+        "shape": "knob",
+        "clue": "The encoding is a flat array where enc[idx] is a count and enc[idx+1] is its value",
+        "answer": "Read the value as the neighbor at idx+1",
+        "why": "Pairing is positional, so enc[idx+1] fetches the value with pure index arithmetic — no key or lookup structure."
+      },
+      {
+        "id": "no-expand",
+        "shape": "key",
+        "clue": "It is run-LENGTH encoding — one pair like count 1000000000, value 8 stands for a billion repeats",
+        "answer": "Never materialize the run — decrement the count in place",
+        "why": "Expanding a billion copies is impossible, so consuming is just enc[idx] -= taken on the stored count."
+      },
+      {
+        "id": "partial-consume",
+        "shape": "arrow",
+        "clue": "A single next(n) can stop midway through a run, taking only part of its count",
+        "answer": "On a partial fit, leave idx put and subtract from enc[idx]",
+        "why": "The run still holds values, so the cursor stays and only the count shrinks — lazy, in-place consumption."
+      },
+      {
+        "id": "forward-only",
+        "shape": "gem",
+        "clue": "You only ever ask for the NEXT n values — nothing rewinds or reissues consumed values",
+        "answer": "A cursor that only advances by 2, never resets",
+        "why": "Exhausted pairs are dead forever, so idx marches forward by two and all calls together cost O(pairs + calls)."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-materialize",
+        "shape": "knob",
+        "label": "A flat list of every individual value, like 8,8,8,8,...",
+        "whyNot": "Run-length encoding exists precisely to avoid this — a single count near a billion blows up memory instantly."
+      },
+      {
+        "id": "trap-prefix",
+        "shape": "gem",
+        "label": "A prefix-sum array with binary search to locate the nth value",
+        "whyNot": "It works if you track the total consumed and binary-search that, but calls only move forward, so the in-place cursor already costs O(pairs + calls) overall with no extra array."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not replaying a sequence — you are decrementing one count in place.",
+      "code": [
+        "next(n):",
+        "  while i < len(enc):",
+        "    if enc[i] >= n: enc[i] -= n; return enc[i+1]",
+        "    n -= enc[i];  i += 2",
+        "  return -1"
+      ],
+      "complexity": "all next calls · O(pairs + calls) time in total · O(1) extra space"
+    }
+  },
+  "prep-design-sequentially-ordinal-rank-tracker": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the statement that forces it.",
+    "pairs": [
+      {
+        "id": "ith-best",
+        "shape": "knob",
+        "clue": "The i-th get returns the i-th best of everything added so far, and adds keep arriving between gets",
+        "answer": "Split the ranking at the current rank instead of keeping it all sorted",
+        "why": "Only the border between rank i and rank i + 1 matters to the next get, so two heaps that meet at that border are enough."
+      },
+      {
+        "id": "worst-first",
+        "shape": "key",
+        "clue": "The next get answers with the worst of the best queries + 1 locations",
+        "answer": "Keep the best queries + 1 locations in a worst-first heap",
+        "why": "A worst-first heap exposes exactly that boundary location at its root."
+      },
+      {
+        "id": "best-first",
+        "shape": "arrow",
+        "clue": "After each get the border moves down by one rank",
+        "answer": "Keep everything else in a best-first heap and promote its top on each get",
+        "why": "The best location below the border is the one that must cross it, and the best-first root names it in O(log n)."
+      },
+      {
+        "id": "displace",
+        "shape": "gem",
+        "clue": "A new location can outrank locations that were already returned",
+        "answer": "On add, swap a better newcomer with the worst-first root",
+        "why": "The displaced root drops below the border into the best-first heap, so the worst-first heap still holds the best queries + 1."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-sorted-list",
+        "shape": "knob",
+        "label": "One best-first sorted list with an index that advances on each get",
+        "whyNot": "It answers correctly, but every add shifts up to n entries — O(n) per add where the two heaps pay O(log n)."
+      },
+      {
+        "id": "trap-single-heap",
+        "shape": "arrow",
+        "label": "One max-heap that pops the best location on every get",
+        "whyNot": "A later add can outrank locations already popped, and popped entries are gone, so the i-th best can no longer be found."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not sorting everything — you are guarding one border between two heaps.",
+      "code": [
+        "selected = worst-first heap     # the best queries + 1",
+        "candidates = best-first heap    # every other location",
+        "add(loc): if len(selected) < queries + 1: push loc to selected",
+        "  elif loc beats selected.root: move root to candidates; push loc to selected",
+        "  else: push loc to candidates",
+        "get(): r = selected.root; queries += 1; move candidates.top to selected if any; return r"
+      ],
+      "complexity": "add · O(log n) time · get · O(log n) time · O(n) space"
+    }
+  },
+  "prep-design-snapshot-array": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the API that forces it.",
+    "pairs": [
+      {
+        "id": "per-index-history",
+        "shape": "knob",
+        "clue": "Between two snaps only a few indices are set — most cells never change",
+        "answer": "Keep a change-log per index, not a copy per snapshot",
+        "why": "A full array copy per snap pays O(length) for untouched cells; a per-cell history only grows the indices actually written."
+      },
+      {
+        "id": "sid-counter",
+        "shape": "key",
+        "clue": "snap() returns an integer id, never a copy of the array",
+        "answer": "The snapshot is one monotonic counter",
+        "why": "The id is just a timestamp — increment sid and stamp it onto later writes in O(1), moving no data."
+      },
+      {
+        "id": "bsearch-get",
+        "shape": "arrow",
+        "clue": "get(index, snapId) asks for a past value and each cell's pairs are appended in snapId order",
+        "answer": "Binary search the index history for the largest id at or below snapId",
+        "why": "The history is already sorted by snapId, so an upper-bound search finds the live value at that snap in O(log entries)."
+      },
+      {
+        "id": "coalesce-set",
+        "shape": "gem",
+        "clue": "set can run many times on one index before the next snap()",
+        "answer": "Overwrite the tail entry when its snapId matches, else append",
+        "why": "Two writes in the same snapshot are indistinguishable to any get, so keep one pair per (index, sid) — update in place instead of duplicating."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-full-copy",
+        "shape": "knob",
+        "label": "Deep-copy the whole array into a list on every snap()",
+        "whyNot": "snap() only hands back an id, and most indices are unchanged — copying length elements per snap burns O(length x snaps) to store cells nobody touched."
+      },
+      {
+        "id": "trap-bst",
+        "shape": "arrow",
+        "label": "A balanced BST keyed by snapId for each index",
+        "whyNot": "Writes already arrive in increasing snapId order, so a plain appended array is sorted for free — a tree pays log-time inserts and pointer overhead for an ordering the input hands you."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not snapshotting an array — you are timestamping each cell and time-traveling with binary search.",
+      "code": [
+        "set(i, v): if hist[i].tail.id == sid: hist[i].tail.v = v; else append (sid, v)",
+        "snap():    return sid++",
+        "get(i, s): j = upperBound(hist[i] by id, s); return hist[i][j-1].v"
+      ],
+      "complexity": "get O(log writes) time · set/snap O(1) · O(total writes) space"
+    }
+  },
+  "prep-design-stock-price-fluctuation": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the API that forces it.",
+    "pairs": [
+      {
+        "id": "map-truth",
+        "shape": "knob",
+        "clue": "update(ts, price) can be called again on a timestamp already seen — a correction",
+        "answer": "One map ts to price is the sole source of truth",
+        "why": "A later update overwrites the same ts, so records[ts] must hold the current price and settle every disagreement."
+      },
+      {
+        "id": "latest-var",
+        "shape": "key",
+        "clue": "current() returns the price of the newest timestamp, not the highest price",
+        "answer": "Track latestTime as a single running-max int",
+        "why": "current is just records[latestTime], so one integer that ticks up to the greatest ts answers it in O(1)."
+      },
+      {
+        "id": "lazy-delete",
+        "shape": "arrow",
+        "clue": "A correction makes an old (price, ts) entry wrong, but a heap cannot find or delete it inside",
+        "answer": "Lazy deletion — push freely, discard stale tops at query time",
+        "why": "You cannot reach the buried entry, so validate the heap top against records and pop while it disagrees."
+      },
+      {
+        "id": "two-heaps",
+        "shape": "gem",
+        "clue": "The API asks for both maximum() and minimum()",
+        "answer": "Two separate heaps — one max-heap, one min-heap of (price, ts)",
+        "why": "Each extreme needs its own ordering, so keep a max-heap and a min-heap, both carrying the ts to revalidate."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-median",
+        "shape": "arrow",
+        "label": "Balanced dual heaps splitting prices into low and high halves",
+        "whyNot": "That is the running-median pattern — it partitions by rank to find the middle. Here you want the single global max and min, so the balancing is imaginary work."
+      },
+      {
+        "id": "trap-bst",
+        "shape": "gem",
+        "label": "A price-keyed BST or multiset with eager delete on every update",
+        "whyNot": "It works, but each correction forces you to locate and remove the old price first. Lazy heaps skip that lookup entirely and clean up only when asked."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not sorting a price stream — you are lazily reconciling two heaps against one map.",
+      "code": [
+        "records = {}   # ts -> price, source of truth",
+        "update(ts,p): records[ts]=p; maxH.push(p,ts); minH.push(p,ts); latest=max(latest,ts)",
+        "current():    return records[latest]",
+        "maximum():    while records[maxH.top.ts] != maxH.top.price: maxH.pop()",
+        "              return maxH.top.price  # minimum is symmetric"
+      ],
+      "complexity": "update O(log n) · current O(1) · max/min amortized O(log n) · O(n) space"
+    }
+  },
+  "prep-design-tiny-url": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the Tiny URL statement that forces it.",
+    "pairs": [
+      {
+        "id": "reverse-map",
+        "shape": "knob",
+        "clue": "decode takes a short link and must return the exact original long URL",
+        "answer": "Keep a short-to-long map",
+        "why": "Decode is a pure reverse lookup, so toLong[short] resolves the long URL in one O(1) hit."
+      },
+      {
+        "id": "dedup-map",
+        "shape": "key",
+        "clue": "Re-encoding the same long URL returns its existing short link without a new id",
+        "answer": "Keep a long-to-short map too",
+        "why": "Only a forward toShort map lets encode detect a repeat and reuse the cached short instead of minting a duplicate."
+      },
+      {
+        "id": "counter-code",
+        "shape": "arrow",
+        "clue": "encode assigns a fresh nextID that only ever increments",
+        "answer": "Base62-encode the counter as the id",
+        "why": "A monotonic integer is already unique, so encoding it to base62 gives a collision-free code with no randomness or retry."
+      },
+      {
+        "id": "base62",
+        "shape": "gem",
+        "clue": "The alphabet is 62 chars and encodeID takes n mod 62 until n hits zero",
+        "answer": "Positional base62 conversion of the id",
+        "why": "Repeated mod-62 with digit pushes is just base conversion, so the code length grows like log62 of the id."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-hash",
+        "shape": "arrow",
+        "label": "Hash the long URL into a 6-char code",
+        "whyNot": "Hashing invites collisions you must detect and retry, while the increment counter is unique for free and never collides."
+      },
+      {
+        "id": "trap-trie",
+        "shape": "gem",
+        "label": "Prefix trie over all short codes",
+        "whyNot": "The code is an opaque token and nobody ever queries by prefix or order, so a trie is wasted structure over a flat O(1) map lookup."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not hashing URLs — you are base62-numbering them and keeping a two-way phone book.",
+      "code": [
+        "encode(long):",
+        "  if long in toShort: return toShort[long]",
+        "  nextID += 1;  code = base62(nextID);  short = host + \"/\" + code",
+        "  toShort[long] = short;  toLong[short] = long;  return short",
+        "decode(short): return toLong[short]"
+      ],
+      "complexity": "encode/decode · O(L) time · O(n·L) space"
+    }
+  },
+  "prep-design-version-control-snapshot": {
+    "title": "Insight jigsaw",
+    "prompt": "Fit each design move to the clue in the API that forces it.",
+    "pairs": [
+      {
+        "id": "version-is-index",
+        "shape": "arrow",
+        "clue": "get takes an explicit integer version — get(key, version)",
+        "answer": "The version number is the array index",
+        "why": "An integer arrives as the address, so store snapshots in an array and history[version] is O(1) — no lookup."
+      },
+      {
+        "id": "cow-append",
+        "shape": "knob",
+        "clue": "set copies the previous map then appends a new version, never mutating in place",
+        "answer": "Each version is an immutable snapshot layer, append-only",
+        "why": "Copy-on-write means older maps stay untouched, so history only ever grows and never rewrites a past entry."
+      },
+      {
+        "id": "keep-all",
+        "shape": "gem",
+        "clue": "get can read any past version, not only the newest one",
+        "answer": "Every snapshot stays alive — nothing is discarded",
+        "why": "Reads reach arbitrary versions, so no old snapshot can ever be freed or overwritten."
+      },
+      {
+        "id": "self-contained-absence",
+        "shape": "key",
+        "clue": "get returns MISS when the key is absent even though the version index is valid",
+        "answer": "Each snapshot is self-contained — no fall-forward to later versions",
+        "why": "Read exactly history[version][key]; a key missing in that layer stays missing, never borrowed from a newer map."
+      }
+    ],
+    "traps": [
+      {
+        "id": "trap-diff-chain",
+        "shape": "arrow",
+        "label": "Linked chain of per-set diffs replayed from v0",
+        "whyNot": "get(key, version) would replay every diff from v0 up to version — turning direct O(1) indexing into an O(version) walk the integer already avoids."
+      },
+      {
+        "id": "trap-mutable-undo",
+        "shape": "knob",
+        "label": "One mutable hash map with an undo stack",
+        "whyNot": "get must answer any past version at any moment, not just undo the latest change — a single mutable map has already destroyed the older snapshots."
+      }
+    ],
+    "reveal": {
+      "headline": "You are not editing one map — you are stacking immutable snapshots the version number indexes into.",
+      "code": [
+        "history = [ {} ]        # v0 is the empty map",
+        "set(k, v):",
+        "  history.push({ ...history[last], k: v })   # new version = index",
+        "get(k, ver):",
+        "  if ver < 0 or ver > last: return MISS",
+        "  m = history[ver]; return m[k] if k in m else MISS"
+      ],
+      "complexity": "set · O(keys) time · get · O(1) time · O(V×keys) space"
+    }
+  }
+}

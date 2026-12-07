@@ -1,0 +1,1904 @@
+{
+  "design-constant-time-state": {
+    "definition": {
+      "keyword": "MAP PLUS LIST",
+      "examples": [
+        "e, ok := byKey[key]",
+        "order.MoveToFront(e)",
+        "delete(byKey, old.key)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of get and evict",
+      "lines": [
+        {
+          "code": "e, ok := byKey[key]",
+          "note": "direct lookup, no scan",
+          "tone": "pink"
+        },
+        {
+          "code": "if !ok { return -1 }",
+          "note": "a miss changes nothing",
+          "tone": "blue"
+        },
+        {
+          "code": "order.MoveToFront(e)",
+          "note": "access makes it most recent",
+          "tone": "orange"
+        },
+        {
+          "code": "return e.Value.(*entry).val",
+          "note": "the value lives in the node",
+          "tone": "green"
+        },
+        {
+          "code": "if order.Len() > capacity {",
+          "note": "only a new key can overflow",
+          "tone": "purple"
+        },
+        {
+          "code": "  old := order.Remove(order.Back())",
+          "note": "least recent waits at the back",
+          "tone": "pink"
+        },
+        {
+          "code": "  delete(byKey, old.(*entry).key)",
+          "note": "leave both structures together",
+          "tone": "blue"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "The map finds the node, the list orders it, and every change touches both."
+    },
+    "comic": {
+      "title": "The ghost key",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "order.Remove(order.Back()) // evict",
+          "output": "get(2) = 2",
+          "bubble": "Eviction just unlinks the back node. Who needs to touch the map?"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "delete(byKey, old.(*entry).key)",
+          "output": "get(2) = -1",
+          "bubble": "Key 2 was evicted but kept its map entry, so get read a detached node. Delete from both!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Capacity 2: put(1,1), put(2,2), get(1), put(3,3). Which key is evicted?",
+          "choices": [
+            "Key 1, because it was inserted first",
+            "Key 2, the least recently used",
+            "Key 3, the newest key",
+            "None, since capacity was not exceeded"
+          ],
+          "answerIndex": 1,
+          "explanation": "get(1) made key 1 most recent, so key 2 sat at the back when key 3 arrived."
+        },
+        {
+          "prompt": "Why must the recency list be doubly linked?",
+          "choices": [
+            "To list the keys in sorted order",
+            "To use half the memory of a singly linked list",
+            "To unlink any node in O(1) given only a pointer to it",
+            "Because singly linked nodes cannot hold values"
+          ],
+          "answerIndex": 2,
+          "explanation": "Unlinking needs the node's predecessor; the prev pointer supplies it without walking from the head."
+        },
+        {
+          "prompt": "The cache is full and already holds key 2. What does put(2, 20) do?",
+          "choices": [
+            "Evicts the least recent key, then inserts key 2 at the front",
+            "Inserts a second node for key 2 and keeps both until eviction",
+            "Ignores the call, because an existing key cannot change",
+            "Overwrites the value and moves key 2 to the front; nothing is evicted"
+          ],
+          "answerIndex": 3,
+          "explanation": "An update does not change the size, so nothing is evicted, but it does refresh recency."
+        }
+      ]
+    }
+  },
+  "design-running-counters": {
+    "definition": {
+      "keyword": "UPDATE ON WRITE",
+      "examples": [
+        "rows[r] += d",
+        "if abs(rows[r]) == n",
+        "slots[t]--"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a Tic-Tac-Toe move",
+      "lines": [
+        {
+          "code": "d := 1; if p == 2 { d = -1 }",
+          "note": "one signed counter, two players",
+          "tone": "pink"
+        },
+        {
+          "code": "rows[r] += d; cols[c] += d",
+          "note": "every move touches its lines",
+          "tone": "blue"
+        },
+        {
+          "code": "if r == c { diag += d }",
+          "note": "main diagonal",
+          "tone": "orange"
+        },
+        {
+          "code": "if r+c == n-1 { anti += d }",
+          "note": "anti-diagonal: n-1, not n",
+          "tone": "green"
+        },
+        {
+          "code": "for _, v := range []int{rows[r], cols[c], diag, anti} {",
+          "note": "four counters, no board scan",
+          "tone": "purple"
+        },
+        {
+          "code": "  if abs(v) == n { return p }",
+          "note": "only one owner reaches ±n",
+          "tone": "pink"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return 0",
+          "note": "no completed line yet",
+          "tone": "blue"
+        }
+      ],
+      "caption": "Four counters summarize the board, so a move never rescans the grid."
+    },
+    "comic": {
+      "title": "The negative space",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "if slots[t] >= 0 { slots[t]--; return true }",
+          "output": "addCar(3) = true, slots[3] = -1",
+          "bubble": "Zero is still non-negative, so the small car fits. The math checks out!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if slots[t] == 0 { return false }",
+          "output": "addCar(3) = false, slots[3] = 0",
+          "bubble": "No small spaces were left! Refuse at zero, or the counter goes negative and lies."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "On a 3×3 board, which cells update the anti-diagonal counter?",
+          "choices": [
+            "Cells where row == col",
+            "Cells where row + col == 3",
+            "Cells where row + col == 2",
+            "Every cell in the last column"
+          ],
+          "answerIndex": 2,
+          "explanation": "The anti-diagonal is (0,2), (1,1), (2,0): row + col equals n - 1 = 2."
+        },
+        {
+          "prompt": "Detect Squares holds (0,0) twice, plus (0,1) and (1,0). What is count((1,1))?",
+          "choices": [
+            "1",
+            "2",
+            "3",
+            "0"
+          ],
+          "answerIndex": 1,
+          "explanation": "Diagonal corner (0,0) has count 2, and each copy closes its own square: 2 × 1 × 1 = 2."
+        },
+        {
+          "prompt": "Why can a line holding both players' marks never report a win?",
+          "choices": [
+            "Its signed total stays strictly between -n and n",
+            "The counter resets when players mix",
+            "The row check skips mixed lines",
+            "Player 2 can never complete a line"
+          ],
+          "answerIndex": 0,
+          "explanation": "With a ≥ 1 marks of one player and b ≥ 1 of the other, |a - b| ≤ n - 2, so ±n is out of reach."
+        }
+      ]
+    }
+  },
+  "design-array-index-map": {
+    "definition": {
+      "keyword": "SWAP WITH LAST",
+      "examples": [
+        "i := pos[v]",
+        "vals[i] = last; pos[last] = i",
+        "vals = vals[:len(vals)-1]"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of an O(1) remove",
+      "lines": [
+        {
+          "code": "i, ok := pos[v]",
+          "note": "find the hole in O(1)",
+          "tone": "pink"
+        },
+        {
+          "code": "if !ok { return false }",
+          "note": "absent: nothing changes",
+          "tone": "blue"
+        },
+        {
+          "code": "last := vals[len(vals)-1]",
+          "note": "the value that fills the hole",
+          "tone": "orange"
+        },
+        {
+          "code": "vals[i] = last",
+          "note": "one write, no shifting",
+          "tone": "green"
+        },
+        {
+          "code": "pos[last] = i",
+          "note": "record the moved slot",
+          "tone": "purple"
+        },
+        {
+          "code": "vals = vals[:len(vals)-1]",
+          "note": "shrink from the end",
+          "tone": "pink"
+        },
+        {
+          "code": "delete(pos, v); return true",
+          "note": "last value: a safe self-copy",
+          "tone": "blue"
+        }
+      ],
+      "caption": "The array never has holes, so rand.Intn(len(vals)) picks every member fairly."
+    },
+    "comic": {
+      "title": "The stale slot",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "vals[i] = last // pos[last] can wait",
+          "output": "vals=[1 3] pos[3]=2",
+          "bubble": "The value moved and the array is dense. The map will catch up on its own!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "vals[i] = last; pos[last] = i",
+          "output": "remove(3): vals=[1] pos=map[1:0]",
+          "bubble": "pos[3] pointed past the end, so remove(3) would panic. Record the moved slot first!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "vals = [5, 8, 2] and you remove 5. What is vals afterwards?",
+          "choices": [
+            "[8, 2]",
+            "[2, 8]",
+            "[8, 2, 5]",
+            "[5, 8]"
+          ],
+          "answerIndex": 1,
+          "explanation": "The last value 2 moves into slot 0 and the tail is popped, leaving [2, 8] with pos[2] = 0."
+        },
+        {
+          "prompt": "Why can't a plain hash set return a uniform random member in O(1)?",
+          "choices": [
+            "Its hash function is too slow to call on every draw",
+            "A set rejects duplicates, so members cannot be weighted equally",
+            "It keeps members sorted, so random reads favor small values",
+            "Its slots are sparse and unevenly filled, so a random slot is not a random member"
+          ],
+          "answerIndex": 3,
+          "explanation": "Uniform sampling needs a dense range of positions; the array provides it, the map only lookup."
+        },
+        {
+          "prompt": "Reservoir sampling meets the 3rd match. With what probability does it take that index?",
+          "choices": [
+            "1/3",
+            "1/2",
+            "2/3",
+            "1, always"
+          ],
+          "answerIndex": 0,
+          "explanation": "The k-th match is taken with probability 1/k, which leaves each of the k matches held with probability 1/k."
+        }
+      ]
+    }
+  },
+  "design-rate-limiters": {
+    "definition": {
+      "keyword": "COOLDOWN STAMP",
+      "examples": [
+        "t0, ok := last[msg]",
+        "if ok && t < t0+10",
+        "last[msg] = t"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a cooldown check",
+      "lines": [
+        {
+          "code": "last := map[string]int{}",
+          "note": "message -> last accepted time",
+          "tone": "pink"
+        },
+        {
+          "code": "t0, ok := last[msg]",
+          "note": "one O(1) lookup",
+          "tone": "blue"
+        },
+        {
+          "code": "if ok && t < t0+10 {",
+          "note": "still cooling down",
+          "tone": "orange"
+        },
+        {
+          "code": "  return false",
+          "note": "a refusal leaves state alone",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "last[msg] = t",
+          "note": "stamp accepted calls only",
+          "tone": "green"
+        },
+        {
+          "code": "return true",
+          "note": "t >= t0+10 prints again",
+          "tone": "pink"
+        }
+      ],
+      "caption": "Only accepted calls write the map, so a refusal can never extend the cooldown."
+    },
+    "comic": {
+      "title": "The sticky stamp",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "last[msg] = t // stamp every call",
+          "output": "foo @1 true, @10 false, @11 false",
+          "bubble": "Stamping every call keeps the map fresh. More data, better limits!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if ok && t < t0+10 { return false }",
+          "output": "foo @1 true, @10 false, @11 true",
+          "bubble": "The refused call at 10 restamped foo, so 11 was blocked too. Stamp accepted calls only!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "foo prints at 1. What is the first later timestamp at which foo prints again?",
+          "choices": [
+            "10",
+            "12",
+            "11",
+            "Never, without a reset"
+          ],
+          "answerIndex": 2,
+          "explanation": "A call prints when t ≥ last + 10, so 11 is the inclusive boundary."
+        },
+        {
+          "prompt": "A fixed window allows N calls per aligned window of length W. What is the worst burst?",
+          "choices": [
+            "N calls in any span of length W, since the count resets on time",
+            "2N calls within a span shorter than W, straddling a boundary",
+            "N/2 calls per half window, since the count is split evenly",
+            "Unlimited calls, because the counter resets at every boundary"
+          ],
+          "answerIndex": 1,
+          "explanation": "N calls at the end of one window and N at the start of the next all land within less than W."
+        },
+        {
+          "prompt": "Which limiter guarantees at most N accepted calls in every window of length W?",
+          "choices": [
+            "A fixed-window counter",
+            "A token bucket of size N",
+            "A counter reset every W/2",
+            "A sliding log of accepted timestamps"
+          ],
+          "answerIndex": 3,
+          "explanation": "The log drops times older than W on each call, so its size is exactly the accepted calls in the window."
+        }
+      ]
+    }
+  },
+  "design-versioned-state": {
+    "definition": {
+      "keyword": "LAST AT OR BEFORE",
+      "examples": [
+        "h := hist[i]",
+        "return h[k].snap > s",
+        "return h[j-1].val"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a snapshot get",
+      "lines": [
+        {
+          "code": "h := hist[i]",
+          "note": "one sorted history per index",
+          "tone": "pink"
+        },
+        {
+          "code": "j := sort.Search(len(h), func(k int) bool {",
+          "note": "binary search, O(log k)",
+          "tone": "blue"
+        },
+        {
+          "code": "  return h[k].snap > s",
+          "note": "first pair after the snapshot",
+          "tone": "orange"
+        },
+        {
+          "code": "})"
+        },
+        {
+          "code": "if j == 0 { return 0 }",
+          "note": "nothing set by snapshot s",
+          "tone": "purple"
+        },
+        {
+          "code": "return h[j-1].val",
+          "note": "last pair at or before s",
+          "tone": "green"
+        }
+      ],
+      "caption": "An unchanged snapshot has no pair of its own, so read the newest pair at or before it."
+    },
+    "comic": {
+      "title": "The exact-match miss",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "if p.snap == s { return p.val } // exact",
+          "output": "get(0, 1) = 0",
+          "bubble": "set(0,5), snap, snap. Snapshot 1 has no pair, so the value must be 0!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "return h[j-1].val // last snap <= s",
+          "output": "get(0, 1) = 5",
+          "bubble": "Nothing changed after snapshot 0, so 5 still holds. Take the last pair at or before s!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "set(0,4), set(0,7), snap(), then get(0,0). What is returned?",
+          "choices": [
+            "4",
+            "0",
+            "[4, 7]",
+            "7"
+          ],
+          "answerIndex": 3,
+          "explanation": "Both sets happened in snapshot 0, and the second overwrote the first pair, so snapshot 0 holds 7."
+        },
+        {
+          "prompt": "Why does a full map copy per version cost more than per-key histories?",
+          "choices": [
+            "Each version copies every key, changed or not: O(keys) per version",
+            "Copies make every read O(log n), because versions must be searched",
+            "Copies cannot be indexed by version without a second map",
+            "Histories need no search on reads, so they are faster everywhere"
+          ],
+          "answerIndex": 0,
+          "explanation": "Histories store only changes; full copies pay for unchanged keys on every version, in time and memory."
+        },
+        {
+          "prompt": "A key's history is [(0,0), (2,9), (5,4)]. What is its value at snapshot 4?",
+          "choices": [
+            "0",
+            "4",
+            "9",
+            "Not found"
+          ],
+          "answerIndex": 2,
+          "explanation": "The last pair stamped at or before 4 is (2, 9); the pair stamped 5 came later."
+        }
+      ]
+    }
+  },
+  "design-resumable-iterators": {
+    "definition": {
+      "keyword": "CURSOR IN FIELDS",
+      "examples": [
+        "it.idx += 2",
+        "it.enc[it.idx] -= n",
+        "r.n4 = read4(r.buf4)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of RLE next(n)",
+      "lines": [
+        {
+          "code": "for it.idx < len(it.enc) && n > it.enc[it.idx] {",
+          "note": "this run cannot cover n",
+          "tone": "pink"
+        },
+        {
+          "code": "  n -= it.enc[it.idx]",
+          "note": "spend the whole run",
+          "tone": "blue"
+        },
+        {
+          "code": "  it.idx += 2",
+          "note": "move to the next pair",
+          "tone": "orange"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "if it.idx >= len(it.enc) { return -1 }",
+          "note": "exhausted, and stays so",
+          "tone": "purple"
+        },
+        {
+          "code": "it.enc[it.idx] -= n",
+          "note": "leave the remainder",
+          "tone": "green"
+        },
+        {
+          "code": "return it.enc[it.idx+1]",
+          "note": "value of the last one consumed",
+          "tone": "pink"
+        }
+      ],
+      "caption": "The index and remaining count are fields, so the next call resumes mid-run."
+    },
+    "comic": {
+      "title": "The forgotten leftovers",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "n4 := read4(buf4) // fresh buffer per call",
+          "output": "read(1)=1 \"a\", read(3)=0 \"\"",
+          "bubble": "Every read gets its own fresh buffer. Clean, stateless, elegant!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if r.i4 == r.n4 { r.n4 = read4(r.buf4); r.i4 = 0 }",
+          "output": "read(1)=1 \"a\", read(3)=2 \"bc\"",
+          "bubble": "read4 already took b and c, and the local buffer dropped them. Keep the buffer in fields!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "enc = [3,8,0,9,2,5]. What do next(2), next(1), next(1) return?",
+          "choices": [
+            "8, 8, 5",
+            "8, 9, 5",
+            "8, 8, 9",
+            "8, -1, 5"
+          ],
+          "answerIndex": 0,
+          "explanation": "next(2) spends two 8s and next(1) spends the last one; the zero-count 9 run is skipped, so 5 answers the third call."
+        },
+        {
+          "prompt": "File \"abcd\": read(3) returned \"abc\". What does read(2) return?",
+          "choices": [
+            "0",
+            "2, with \"cd\"",
+            "1, with \"d\"",
+            "1, with \"c\""
+          ],
+          "answerIndex": 2,
+          "explanation": "read4 delivered all four characters; d waited in the buffer, then read4 returned 0 at end of file."
+        },
+        {
+          "prompt": "In a sparse dot product, why advance only the cursor on the smaller index?",
+          "choices": [
+            "It keeps the two cursors the same distance into both lists",
+            "The smaller index has no partner left in the other sorted list",
+            "Larger indices always hold zeros in a sparse vector",
+            "It halves the multiplications compared with advancing both"
+          ],
+          "answerIndex": 1,
+          "explanation": "Both lists are sorted, so every index left in the other list is larger; the smaller pair can never match."
+        }
+      ]
+    }
+  },
+  "design-interval-sets": {
+    "definition": {
+      "keyword": "HALF-OPEN OVERLAP",
+      "examples": [
+        "s1 < e2 && s2 < e1",
+        "[10, 20) then [20, 30)",
+        "if b.start <= r { merge }"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a calendar booking",
+      "lines": [
+        {
+          "code": "for _, b := range booked {",
+          "note": "accepted bookings are disjoint",
+          "tone": "pink"
+        },
+        {
+          "code": "  if start < b.end && b.start < end {",
+          "note": "strict on both sides",
+          "tone": "blue"
+        },
+        {
+          "code": "    return false",
+          "note": "any overlap rejects",
+          "tone": "orange"
+        },
+        {
+          "code": "  }"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "booked = append(booked, iv{start, end})",
+          "note": "no clash: keep it",
+          "tone": "green"
+        },
+        {
+          "code": "return true",
+          "note": "touching ends are fine",
+          "tone": "purple"
+        }
+      ],
+      "caption": "Half-open [start, end) makes touching bookings disjoint, so both are accepted."
+    },
+    "comic": {
+      "title": "The touching clash",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "if start <= b.end && b.start <= end",
+          "output": "book(10,20)=true book(20,30)=false",
+          "bubble": "Inclusive checks are safer. Ten-to-twenty and twenty-to-thirty both claim 20!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if start < b.end && b.start < end",
+          "output": "book(10,20)=true book(20,30)=true",
+          "bubble": "A half-open interval never contains its end. Strict < on both sides lets them touch."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Range Module holds [10,14) and [16,25). Is query(12,18) true?",
+          "choices": [
+            "Yes, both ends are tracked",
+            "Yes, the two intervals overlap the range",
+            "No, the hole [14,16) is not tracked",
+            "Only if 18 is less than 25"
+          ],
+          "answerIndex": 2,
+          "explanation": "A query is true only when one interval contains all of [l, r); the gap [14,16) breaks it."
+        },
+        {
+          "prompt": "The module holds [10,25). What remains after removeRange(14,16)?",
+          "choices": [
+            "[10,14) and [16,25)",
+            "[10,25)",
+            "[10,14)",
+            "[16,25)"
+          ],
+          "answerIndex": 0,
+          "explanation": "A remove inside an interval splits it into the pieces left and right of the cut."
+        },
+        {
+          "prompt": "Why merge touching intervals such as [10,20) and [20,30) on add?",
+          "choices": [
+            "Because touching half-open intervals share their boundary point",
+            "So one interval answers a query across the touch point, like [15,25)",
+            "Only to save memory, since queries work either way",
+            "So the binary search can compare ends with <= instead of <"
+          ],
+          "answerIndex": 1,
+          "explanation": "Non-touching storage guarantees full coverage lives in a single interval, which the query relies on."
+        }
+      ]
+    }
+  },
+  "design-tries-and-stacks": {
+    "definition": {
+      "keyword": "ONE WALK PER PATH",
+      "examples": [
+        "for _, part := range parts",
+        "node = node.kids[part]",
+        "stack = stack[:len(stack)-1]"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a path walk",
+      "lines": [
+        {
+          "code": "node := root",
+          "note": "every path starts here",
+          "tone": "pink"
+        },
+        {
+          "code": "for _, p := range strings.Split(path, \"/\") {",
+          "note": "one segment per level",
+          "tone": "blue"
+        },
+        {
+          "code": "  if p == \"\" { continue }",
+          "note": "\"/\" is the root itself",
+          "tone": "orange"
+        },
+        {
+          "code": "  if node.kids[p] == nil {",
+          "note": "a missing segment",
+          "tone": "purple"
+        },
+        {
+          "code": "    node.kids[p] = newNode(p)",
+          "note": "create mode only",
+          "tone": "green"
+        },
+        {
+          "code": "  }"
+        },
+        {
+          "code": "  node = node.kids[p]",
+          "note": "step one level down",
+          "tone": "pink"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "Each operation costs one walk over its own segments, however large the tree grows."
+    },
+    "comic": {
+      "title": "The swapped operands",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "left := pop(); right := pop()",
+          "output": "10 2 / 3 + => 3",
+          "bubble": "Pop the left operand first. Left comes first in the expression, after all!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "right := pop(); left := pop()",
+          "output": "10 2 / 3 + => 8",
+          "bubble": "A stack is last-in, first-out: 2 came off first. Right first, or 10 / 2 turns into 2 / 10!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "addContentToFile(\"/a/b\", \"hi\"), then ls(\"/a/b\"). What is returned?",
+          "choices": [
+            "[]",
+            "[\"hi\"]",
+            "[\"a\", \"b\"]",
+            "[\"b\"]"
+          ],
+          "answerIndex": 3,
+          "explanation": "Listing a file returns a list holding only the file's own name."
+        },
+        {
+          "prompt": "Logs 0:start:0, 1:start:2, 1:end:5, 0:end:6. What is function 1's exclusive time?",
+          "choices": [
+            "3",
+            "4",
+            "5",
+            "6"
+          ],
+          "answerIndex": 1,
+          "explanation": "An end includes its tick, so function 1 runs ticks 2 through 5: 5 - 2 + 1 = 4."
+        },
+        {
+          "prompt": "Phone Directory returns every name under a prefix in insertion order. Where are names kept?",
+          "choices": [
+            "On every node along each number, the root included",
+            "Only on the node for each number's last digit",
+            "Only in the number-to-name map, scanned by prefix",
+            "In a sorted list that is rebuilt on each query"
+          ],
+          "answerIndex": 0,
+          "explanation": "Then suggest(prefix) is the list already stored at the prefix node, with no subtree walk."
+        }
+      ]
+    }
+  },
+  "design-load-balancing": {
+    "definition": {
+      "keyword": "RELEASE THEN ASSIGN",
+      "examples": [
+        "busy[0].end <= t",
+        "idx = (idx + 1) % len(s)",
+        "heap.Push(busy, job{end, id})"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of round robin with removal",
+      "lines": [
+        {
+          "code": "if len(s) == 0 { return \"\" }",
+          "note": "never compute % 0",
+          "tone": "pink"
+        },
+        {
+          "code": "srv := s[idx]",
+          "note": "read first",
+          "tone": "blue"
+        },
+        {
+          "code": "idx = (idx + 1) % len(s)",
+          "note": "then advance, wrapping",
+          "tone": "orange"
+        },
+        {
+          "code": "return srv",
+          "note": "a fair rotation",
+          "tone": "green"
+        },
+        {
+          "code": "s = slices.Delete(s, i, i+1)",
+          "note": "remove position i",
+          "tone": "purple"
+        },
+        {
+          "code": "if i < idx { idx-- }",
+          "note": "shift with the list",
+          "tone": "pink"
+        },
+        {
+          "code": "if idx >= len(s) { idx = 0 }",
+          "note": "wrap a cursor past the end",
+          "tone": "blue"
+        }
+      ],
+      "caption": "The cursor always names the next server, even after the list shifts under it."
+    },
+    "comic": {
+      "title": "The early advance",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "idx = (idx + 1) % len(s); return s[idx]",
+          "output": "next: B A B",
+          "bubble": "Advance, then serve. Same rotation, one line shorter!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "srv := s[idx]; idx = (idx + 1) % len(s)",
+          "output": "next: A B A",
+          "bubble": "A never got the first request! Read the cursor's server first, then advance."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "[A, B, C] has answered A and B, so idx = 2. You remove A. Who answers next?",
+          "choices": [
+            "A",
+            "B",
+            "Nobody until a reset",
+            "C"
+          ],
+          "answerIndex": 3,
+          "explanation": "A sat before the cursor, so idx shifts to 1, which now holds C."
+        },
+        {
+          "prompt": "A server is busy until time 5 and a request arrives at time 5. Is the server free?",
+          "choices": [
+            "No, it frees at time 6",
+            "Yes: release every server with end ≤ arrival",
+            "Only if no other server is free",
+            "It depends on the request's load"
+          ],
+          "answerIndex": 1,
+          "explanation": "A busy period ends exactly when a request at that time may start, so release uses ≤."
+        },
+        {
+          "prompt": "Keys route by hash(key) % n. Roughly how many keys move when a server is added?",
+          "choices": [
+            "Most of them",
+            "About 1/n of them",
+            "None",
+            "Exactly one"
+          ],
+          "answerIndex": 0,
+          "explanation": "Changing n changes almost every remainder; consistent hashing limits the move to about 1/n."
+        }
+      ]
+    }
+  },
+  "design-invariants-and-tests": {
+    "definition": {
+      "keyword": "CHECKABLE INVARIANT",
+      "examples": [
+        "toLong[toShort[u]] == u",
+        "check() // after every call",
+        "put(1,1); put(2,2); get(1)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of an invariant check",
+      "lines": [
+        {
+          "code": "func (c *Codec) check() {",
+          "note": "tests run it after every call",
+          "tone": "pink"
+        },
+        {
+          "code": "  for long, short := range c.toShort {",
+          "note": "every issued link",
+          "tone": "blue"
+        },
+        {
+          "code": "    if c.toLong[short] != long { panic(\"drift\") }",
+          "note": "the maps stay exact inverses",
+          "tone": "orange"
+        },
+        {
+          "code": "  }"
+        },
+        {
+          "code": "  if len(c.toLong) != len(c.toShort) { panic(\"orphan\") }",
+          "note": "no one-sided entries",
+          "tone": "green"
+        },
+        {
+          "code": "  if c.nextID != len(c.toShort) { panic(\"burned id\") }",
+          "note": "repeats never burn an id",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "Asserting the invariant after every call turns silent drift into a loud, local failure."
+    },
+    "comic": {
+      "title": "The single-call test",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "put(1,1); get(1)",
+          "output": "get(1) = 1",
+          "bubble": "Every method passed its own test. The cache is clearly correct!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "put(1,1); put(2,2); get(1); put(3,3); get(2)",
+          "output": "get(2) = 2 (want -1)",
+          "bubble": "Only a sequence reaches eviction, and the stale map entry survived it. Test call sequences!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "What makes an invariant most useful while testing a design?",
+          "choices": [
+            "It is short enough to memorize and recite in an interview",
+            "It states the time complexity of every method",
+            "It can be asserted after every call and links every structure",
+            "It describes the happy path that most calls follow"
+          ],
+          "answerIndex": 2,
+          "explanation": "A checkable invariant catches drift between structures on the very call that causes it."
+        },
+        {
+          "prompt": "Which test most likely exposes a stale map entry in an LRU cache?",
+          "choices": [
+            "Fill past capacity, then get the evicted key",
+            "Call get on an empty cache",
+            "Make one put followed by one get",
+            "Put the same key twice in a row"
+          ],
+          "answerIndex": 0,
+          "explanation": "Only eviction creates a key that must be gone; reading it checks that map and list still agree."
+        },
+        {
+          "prompt": "Guess the Word: a guess scores 2. Which candidates survive the filter?",
+          "choices": [
+            "Words sharing at least 2 letters with the guess",
+            "Words matching the guess in exactly 2 positions",
+            "Words matching the guess in at most 2 positions",
+            "Every word except the guess"
+          ],
+          "answerIndex": 1,
+          "explanation": "The secret matches the guess in exactly 2 positions, so only words with that same score can be it."
+        }
+      ]
+    }
+  },
+  "design-thread-safety": {
+    "definition": {
+      "keyword": "ONE LOCK PER INVARIANT",
+      "examples": [
+        "mu.Lock(); defer mu.Unlock()",
+        "if slots[t] == 0 { return false }",
+        "atomic.AddInt64(&hits, 1)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a thread-safe addCar",
+      "lines": [
+        {
+          "code": "func (p *Parking) AddCar(t int) bool {",
+          "note": "many goroutines call this",
+          "tone": "pink"
+        },
+        {
+          "code": "  p.mu.Lock()",
+          "note": "enter the critical section",
+          "tone": "blue"
+        },
+        {
+          "code": "  defer p.mu.Unlock()",
+          "note": "released on every return",
+          "tone": "orange"
+        },
+        {
+          "code": "  if p.slots[t] == 0 { return false }",
+          "note": "check while holding the lock",
+          "tone": "green"
+        },
+        {
+          "code": "  p.slots[t]--",
+          "note": "write under the same lock",
+          "tone": "purple"
+        },
+        {
+          "code": "  return true",
+          "note": "check and write were one step",
+          "tone": "blue"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "The lock spans the check and the write, so no other call can slip in between them."
+    },
+    "comic": {
+      "title": "The last space, twice",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "if p.slots[t] > 0 { p.take(t) } // take() locks",
+          "output": "2 callers: true, true; slots[t] = -1",
+          "bubble": "The write is locked inside take(), so the counter is safe. Ship it!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "p.mu.Lock(); defer p.mu.Unlock()",
+          "output": "2 callers: true, false; slots[t] = 0",
+          "bubble": "Both callers passed the check before either took the lock. Lock the whole method!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Two threads call addCar(3) when slots[3] == 1, and only the decrement is locked. What can happen?",
+          "choices": [
+            "Both return true and slots[3] ends at -1",
+            "The second call blocks until a space frees up",
+            "Exactly one returns true, because the decrement is locked",
+            "Both return false, because the lock detects the race"
+          ],
+          "answerIndex": 0,
+          "explanation": "Both checks can read 1 before either decrement runs; the lock only orders the two decrements."
+        },
+        {
+          "prompt": "Why does an LRU cache's get need the same exclusive lock as put?",
+          "choices": [
+            "Get allocates a new node on every hit",
+            "Get moves the node to the front of the recency list, which is a write",
+            "Get must evict a key whenever the cache is full",
+            "Go maps need an exclusive lock even when nobody writes"
+          ],
+          "answerIndex": 1,
+          "explanation": "A hit relinks list nodes; two unguarded gets, or a get racing an eviction, can corrupt the links."
+        },
+        {
+          "prompt": "Logger Rate Limiter serves millions of distinct messages on many threads. Which locking is correct and keeps waiting low?",
+          "choices": [
+            "One global lock held while the message prints",
+            "No lock, because each message is independent",
+            "A lock taken only on refused calls",
+            "Per-shard maps chosen by hash(message), each locked for the check and the stamp"
+          ],
+          "answerIndex": 3,
+          "explanation": "Calls on one message land in one shard and see each other's stamps; other shards run in parallel because each lock guards only its own map."
+        }
+      ]
+    }
+  },
+  "design-capacity-estimates": {
+    "definition": {
+      "keyword": "ESTIMATE THE PEAK",
+      "examples": [
+        "qps := dau * perUser / 86400",
+        "peak := 3 * qps",
+        "bytes := perDay * recSize * days"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a Tiny URL estimate",
+      "lines": [
+        {
+          "code": "const day = 86_400 // seconds, about 1e5",
+          "note": "the one constant to remember",
+          "tone": "pink"
+        },
+        {
+          "code": "writes := 1e6 / day",
+          "note": "about 12 new links a second",
+          "tone": "blue"
+        },
+        {
+          "code": "reads := 100 * writes",
+          "note": "a read:write ratio of 100:1",
+          "tone": "orange"
+        },
+        {
+          "code": "peak := 3 * reads",
+          "note": "about 3,500/s: size for this",
+          "tone": "green"
+        },
+        {
+          "code": "storage := 1e6 * 500 * 365 * 5",
+          "note": "about 0.9 TB in five years",
+          "tone": "purple"
+        },
+        {
+          "code": "cache := 0.2 * 1e8 * 500",
+          "note": "about 10 GB of hot links",
+          "tone": "pink"
+        },
+        {
+          "code": "keys := math.Pow(62, 6)",
+          "note": "5.7e10 codes > 1.8e9 links",
+          "tone": "blue"
+        }
+      ],
+      "caption": "Each line is a rate, a size, or a duration, so every result carries a unit."
+    },
+    "comic": {
+      "title": "The quiet average",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "servers := math.Ceil(1e8 / 86400 / 1000)",
+          "output": "1,157 reads/s -> 2 servers",
+          "bubble": "About a thousand reads a second. Two servers at 1,000 each, with room to spare!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "servers := math.Ceil(3 * 1e8 / 86400 / 1000)",
+          "output": "3,472 reads/s -> 4 servers",
+          "bubble": "Evenings run at three times the average. Size for the peak, or the site falls over at 8 pm!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "1 million new links a day is roughly how many writes per second?",
+          "choices": [
+            "About 1",
+            "About 12",
+            "About 1,000",
+            "About 86,400"
+          ],
+          "answerIndex": 1,
+          "explanation": "1,000,000 ÷ 86,400 ≈ 11.6, about 12 a second, or about 10 with the 10^5 shortcut."
+        },
+        {
+          "prompt": "Five years of links at 1 million a day is about 1.8 × 10^9 codes. What is the shortest base-62 code that fits them all?",
+          "choices": [
+            "8 characters, since 62^8 ≈ 2.2 × 10^14",
+            "5 characters, since 62^5 ≈ 9.2 × 10^8",
+            "6 characters, since 62^6 ≈ 5.7 × 10^10",
+            "10 characters, one per digit of 1.8 × 10^9"
+          ],
+          "answerIndex": 2,
+          "explanation": "62^5 covers only about half the codes needed; 62^6 covers them about 31 times over, so 6 characters is the shortest that fits."
+        },
+        {
+          "prompt": "Average reads are 1,200 a second. Which load should you size the read servers for?",
+          "choices": [
+            "About 3,500 a second, a peak of about 3 times the average",
+            "1,200 a second, the daily average",
+            "12 a second, the write rate",
+            "120 a second, since most reads hit the cache"
+          ],
+          "answerIndex": 0,
+          "explanation": "Traffic is not flat; servers sized for the average saturate at every evening peak."
+        }
+      ]
+    }
+  },
+  "design-cache-invalidation": {
+    "definition": {
+      "keyword": "DELETE AFTER COMMIT",
+      "examples": [
+        "v, ok := cache.Get(key)",
+        "db.Write(key, v); cache.Delete(key)",
+        "cache.Set(key, v, ttl)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a cache-aside read",
+      "lines": [
+        {
+          "code": "if v, ok := cache.Get(key); ok {",
+          "note": "hit: no database trip",
+          "tone": "pink"
+        },
+        {
+          "code": "  return v, nil",
+          "note": "served from memory",
+          "tone": "blue"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "v, err := db.Read(key)",
+          "note": "miss: load from the source",
+          "tone": "orange"
+        },
+        {
+          "code": "if err != nil { return \"\", err }",
+          "note": "a failed load is never cached",
+          "tone": "green"
+        },
+        {
+          "code": "cache.Set(key, v, 5*time.Minute)",
+          "note": "the TTL bounds any staleness",
+          "tone": "purple"
+        },
+        {
+          "code": "return v, nil",
+          "note": "the next read is a hit",
+          "tone": "pink"
+        }
+      ],
+      "caption": "Reads fill the cache and writes only delete from it, so every cached value came from a committed read."
+    },
+    "comic": {
+      "title": "The early delete",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "cache.Delete(k); db.Write(k, v2)",
+          "output": "after update: cache k = v1 until TTL",
+          "bubble": "Clear the cache first, then write. Nobody can read the old value now!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "db.Write(k, v2); cache.Delete(k)",
+          "output": "after update: next get(k) = v2",
+          "bubble": "A reader refilled v1 between your delete and your write. Commit first, then delete!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "With cache-aside, what should update(key, v) do?",
+          "choices": [
+            "Set the cache to v, then write the database",
+            "Write the database, then delete the cached key",
+            "Delete the cached key, then write the database",
+            "Write the database and leave the old entry until its TTL"
+          ],
+          "answerIndex": 1,
+          "explanation": "Deleting after the commit makes the next read load the new value; deleting first lets a reader refill the old one."
+        },
+        {
+          "prompt": "A hot key expires and 1,000 requests miss at the same moment. What keeps the database from serving 1,000 identical reads?",
+          "choices": [
+            "A longer TTL on every key",
+            "A larger LRU capacity",
+            "Letting the first miss load the key while the others wait for its result",
+            "Deleting the key again after every read"
+          ],
+          "answerIndex": 2,
+          "explanation": "Single-flight turns 1,000 identical misses into one database read whose result every waiter shares."
+        },
+        {
+          "prompt": "Why can Tiny URL cache decode results with no invalidation at all?",
+          "choices": [
+            "An issued link's long URL never changes",
+            "Base-62 codes never collide",
+            "The cache holds more entries than the database",
+            "decode is called less often than encode"
+          ],
+          "answerIndex": 0,
+          "explanation": "Invalidation exists to remove values that changed; a value that never changes can stay cached until it is evicted."
+        }
+      ]
+    }
+  },
+  "design-consistent-hashing": {
+    "definition": {
+      "keyword": "NEXT POINT CLOCKWISE",
+      "examples": [
+        "i, _ := slices.BinarySearch(points, h)",
+        "if i == len(points) { i = 0 }",
+        "return owner[points[i]]"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a ring lookup",
+      "lines": [
+        {
+          "code": "h := hash32(key)",
+          "note": "same hash as the server points",
+          "tone": "pink"
+        },
+        {
+          "code": "i, _ := slices.BinarySearch(r.points, h)",
+          "note": "first point >= h, O(log p)",
+          "tone": "blue"
+        },
+        {
+          "code": "if i == len(r.points) {",
+          "note": "h is past the last point",
+          "tone": "orange"
+        },
+        {
+          "code": "  i = 0",
+          "note": "wrap: the circle closes",
+          "tone": "green"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return r.owner[r.points[i]]",
+          "note": "point -> server name",
+          "tone": "purple"
+        }
+      ],
+      "caption": "Points stay sorted, so finding a key's server is one binary search and one wrap check."
+    },
+    "comic": {
+      "title": "The open circle",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "i, _ := slices.BinarySearch(p, h); return own[p[i]]",
+          "output": "h=250: index out of range [3] with length 3",
+          "bubble": "Every hash lands somewhere among the sorted points, so the search always finds an owner!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if i == len(p) { i = 0 }",
+          "output": "h=250 -> p[0] = 40, server A",
+          "bubble": "No point is at or after 250, so wrap to the first one. Close the circle!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Keys route by hash(key) % 4. A fifth server joins. About what fraction of keys change servers?",
+          "choices": [
+            "About 1/5",
+            "About 4/5",
+            "None",
+            "Exactly 1/4"
+          ],
+          "answerIndex": 1,
+          "explanation": "A key stays only when h % 4 == h % 5, which holds for 4 of every 20 hash values, so about 4/5 move."
+        },
+        {
+          "prompt": "Ring points are [40, 120, 240]. Which point owns a key whose hash is 250?",
+          "choices": [
+            "240, the closest point",
+            "None: the key is rejected",
+            "40, after wrapping past the top",
+            "120, the middle point"
+          ],
+          "answerIndex": 2,
+          "explanation": "No point is at or after 250, so the search returns len(ring) and wraps to index 0."
+        },
+        {
+          "prompt": "Why give each server many virtual nodes on the ring?",
+          "choices": [
+            "Each server owns many small arcs, so load evens out and a departure spreads over many neighbors",
+            "Lookups no longer need a binary search",
+            "Keys never move when servers join",
+            "Hash collisions become impossible"
+          ],
+          "answerIndex": 0,
+          "explanation": "One point per server leaves arcs of very different lengths; many points per server average those lengths out."
+        }
+      ]
+    }
+  },
+  "design-replication-quorums": {
+    "definition": {
+      "keyword": "OVERLAPPING QUORUMS",
+      "examples": [
+        "ok := w+r > n",
+        "if rep.Version > best.Version { best = rep }",
+        "go repair(stale, best)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a quorum read",
+      "lines": [
+        {
+          "code": "replies := askAll(key)",
+          "note": "all N replicas, answering async",
+          "tone": "pink"
+        },
+        {
+          "code": "best := Reply{Version: -1}",
+          "note": "nothing seen yet",
+          "tone": "blue"
+        },
+        {
+          "code": "for i := 0; i < r; i++ {",
+          "note": "wait for exactly R answers",
+          "tone": "orange"
+        },
+        {
+          "code": "  rep := <-replies",
+          "note": "whichever reply arrives next",
+          "tone": "green"
+        },
+        {
+          "code": "  if rep.Version > best.Version { best = rep }",
+          "note": "keep the newest",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return best.Value",
+          "note": "W + R > N: the latest write",
+          "tone": "pink"
+        }
+      ],
+      "caption": "Arrival order means nothing; only the version decides which reply is current."
+    },
+    "comic": {
+      "title": "The fastest replica",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "rep := <-replies; return rep.Value",
+          "output": "get(x) = 4 (version 7)",
+          "bubble": "Why wait for two replies? The first one in is the quickest answer!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if rep.Version > best.Version { best = rep }",
+          "output": "get(x) = 9 (version 8)",
+          "bubble": "The first replica to answer had missed the write. Wait for R replies and keep the highest version!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "N = 3 replicas. Which W and R guarantee that a read sees the latest completed write?",
+          "choices": [
+            "W = 1, R = 1",
+            "W = 2, R = 1",
+            "W = 2, R = 2",
+            "W = 1, R = 2"
+          ],
+          "answerIndex": 2,
+          "explanation": "Only 2 + 2 > 3 forces every read quorum to share a replica with the last write quorum."
+        },
+        {
+          "prompt": "A quorum read gets (version 7, value 4) and (version 8, value 9). What should it return?",
+          "choices": [
+            "9, the value with the higher version",
+            "4, because it arrived first",
+            "13, the sum of both values",
+            "Either one, since both replicas are live"
+          ],
+          "answerIndex": 0,
+          "explanation": "Versions only grow, so version 8 is the newer write; the replica at version 7 missed it and should be repaired."
+        },
+        {
+          "prompt": "With N = 3, W = 3, R = 1, one replica goes down. What happens?",
+          "choices": [
+            "Reads fail, but writes still succeed",
+            "Writes cannot collect W = 3 acks, while reads still succeed",
+            "Nothing changes",
+            "Reads may now return stale data"
+          ],
+          "answerIndex": 1,
+          "explanation": "A write needs all 3 acks; a read needs any 1 live replica, and with W = N every live replica holds the latest write."
+        }
+      ]
+    }
+  },
+  "design-idempotent-retries": {
+    "definition": {
+      "keyword": "SAME KEY, SAME RESULT",
+      "examples": [
+        "claimed := db.Claim(key) // unique insert",
+        "r := processor.Charge(cents, key)",
+        "db.Complete(key, r); msg.Ack()"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of an idempotent handler",
+      "lines": [
+        {
+          "code": "if !db.Claim(msg.Key) {",
+          "note": "unique insert: one delivery wins",
+          "tone": "pink"
+        },
+        {
+          "code": "  if r, ok := db.Done(msg.Key); ok {",
+          "note": "this key already finished",
+          "tone": "blue"
+        },
+        {
+          "code": "    msg.Ack(); return r",
+          "note": "replay, never charge again",
+          "tone": "orange"
+        },
+        {
+          "code": "  }",
+          "note": "IN_FLIGHT: resume with the same key",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "r := processor.Charge(msg.Cents, msg.Key)",
+          "note": "the processor charges a key once",
+          "tone": "green"
+        },
+        {
+          "code": "db.Complete(msg.Key, r); msg.Ack()",
+          "note": "record the result, then ack",
+          "tone": "pink"
+        },
+        {
+          "code": "return r",
+          "note": "the same answer for every repeat",
+          "tone": "blue"
+        }
+      ],
+      "caption": "The key is claimed before the charge and sent with it, so a crash at any point replays or resumes instead of charging twice."
+    },
+    "comic": {
+      "title": "The double charge",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "tx.Begin(); charge(card, 50); tx.Save(key); tx.Commit()",
+          "output": "crash before Commit: charged 50, then 50 again",
+          "bubble": "The key and the charge commit in one transaction. What could go wrong?"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "db.Claim(key); charge(card, 50, key)",
+          "output": "crash, redelivery: processor returns charge #1",
+          "bubble": "A rollback can't undo the processor's charge. Claim the key first and send it with the charge!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "A consumer charges a card through a payment processor, then crashes before it records the result or acks. What stops the redelivery from charging again?",
+          "choices": [
+            "The broker spots the duplicate and drops it",
+            "The same idempotency key sent to the processor, which returns the first charge",
+            "Rolling back the consumer's open transaction",
+            "Nothing, because the message is lost for good"
+          ],
+          "answerIndex": 1,
+          "explanation": "The charge happened at the processor, outside any local transaction, so no rollback can undo it; the key the processor already saw makes the repeat return the first charge."
+        },
+        {
+          "prompt": "A consumer credits loyalty points with an UPDATE in its own database. Where should it claim the message's idempotency key?",
+          "choices": [
+            "With an insert in the same transaction as the UPDATE",
+            "In a cache, before running the UPDATE",
+            "In a separate transaction after the ack",
+            "Nowhere, because retries are rare"
+          ],
+          "answerIndex": 0,
+          "explanation": "A duplicate insert aborts the whole transaction, so the credit and the key commit together or not at all, even when two deliveries arrive at once."
+        },
+        {
+          "prompt": "Thousands of clients fail at the same moment. Which retry policy avoids a synchronized second wave?",
+          "choices": [
+            "Retry immediately",
+            "Retry after a fixed 1-second delay",
+            "Capped exponential backoff with random jitter",
+            "Retry forever with no delay limit"
+          ],
+          "answerIndex": 2,
+          "explanation": "Jitter spreads the retries over the backoff window instead of sending them all at once."
+        }
+      ]
+    }
+  },
+  "design-token-buckets": {
+    "definition": {
+      "keyword": "REFILL ON READ",
+      "examples": [
+        "b.tokens = min(cap, b.tokens+dt*rate)",
+        "if b.tokens < 1 { return false }",
+        "b.tokens--"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a token-bucket check",
+      "lines": [
+        {
+          "code": "dt := now.Sub(b.last).Seconds()",
+          "note": "time since the last update",
+          "tone": "pink"
+        },
+        {
+          "code": "b.tokens = min(b.cap, b.tokens+dt*b.rate)",
+          "note": "lazy refill, capped at the burst",
+          "tone": "blue"
+        },
+        {
+          "code": "b.last = now",
+          "note": "the refill is now accounted for",
+          "tone": "orange"
+        },
+        {
+          "code": "if b.tokens < 1 {",
+          "note": "not even one whole token",
+          "tone": "green"
+        },
+        {
+          "code": "  return false",
+          "note": "refuse: 429, retry later",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "b.tokens--",
+          "note": "an allowed call spends one",
+          "tone": "pink"
+        },
+        {
+          "code": "return true",
+          "note": "within the rate and the burst",
+          "tone": "blue"
+        }
+      ],
+      "caption": "No timer refills the bucket; each call settles the elapsed time first, then decides."
+    },
+    "comic": {
+      "title": "The hoarded tokens",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "b.tokens += dt * b.rate",
+          "output": "idle 1 h: tokens = 7,200, burst = 7,200",
+          "bubble": "Quiet users earned their tokens. Let them spend their savings!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "b.tokens = min(b.cap, b.tokens+dt*b.rate)",
+          "output": "idle 1 h: tokens = 20, burst = 20",
+          "bubble": "An hour of silence just bought 7,200 requests at once. Cap the bucket at its burst size!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "A bucket has capacity 20 and refills 2 tokens a second. It is empty, then idle for 30 seconds. How many requests can burst through at once?",
+          "choices": [
+            "60",
+            "20",
+            "2",
+            "0"
+          ],
+          "answerIndex": 1,
+          "explanation": "30 seconds × 2 tokens is 60 tokens of refill, capped at the capacity of 20."
+        },
+        {
+          "prompt": "W = 60 s. Thirty seconds into the current window it has 40 requests; the previous window had 100. What does a sliding-window counter estimate?",
+          "choices": [
+            "140",
+            "40",
+            "70",
+            "90"
+          ],
+          "answerIndex": 3,
+          "explanation": "100 × (1 - 30/60) + 40 = 90."
+        },
+        {
+          "prompt": "Ten servers each keep their own bucket of 100 requests a minute for the same user. What limit does the user actually get?",
+          "choices": [
+            "Up to about 1,000 a minute, spread across the servers",
+            "Exactly 100 a minute",
+            "10 a minute",
+            "No limit at all"
+          ],
+          "answerIndex": 0,
+          "explanation": "Each server enforces 100 on its own; only a shared, atomically updated bucket enforces 100 in total."
+        }
+      ]
+    }
+  },
+  "design-slos-and-percentiles": {
+    "definition": {
+      "keyword": "WATCH THE TAIL",
+      "examples": [
+        "sli := float64(good) / float64(total)",
+        "budget := (1 - 0.999) * float64(total)",
+        "p99 := percentile(hist, 0.99)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a latency histogram",
+      "lines": [
+        {
+          "code": "bounds := []int{10, 50, 100, 300, 1000}",
+          "note": "bucket upper bounds in ms",
+          "tone": "pink"
+        },
+        {
+          "code": "counts := make([]int, len(bounds)+1)",
+          "note": "one extra slot for > 1000 ms",
+          "tone": "blue"
+        },
+        {
+          "code": "i, _ := slices.BinarySearch(bounds, ms)",
+          "note": "first bound >= this latency",
+          "tone": "orange"
+        },
+        {
+          "code": "counts[i]++",
+          "note": "one counter per bucket",
+          "tone": "green"
+        },
+        {
+          "code": "total++",
+          "note": "the denominator of every ratio",
+          "tone": "purple"
+        },
+        {
+          "code": "if ok && ms <= 300 { good++ }",
+          "note": "the SLI's numerator",
+          "tone": "pink"
+        }
+      ],
+      "caption": "Each request bumps a few counters; ratios and percentiles are read later from the counts."
+    },
+    "comic": {
+      "title": "The comfortable mean",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "avg := sum / float64(len(lat))",
+          "output": "mean = 59.5 ms",
+          "bubble": "Under 60 ms on average. Users must love us!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "p99 := percentile(hist, 0.99)",
+          "output": "p99 = 1,000 ms",
+          "bubble": "Five requests in a hundred took a full second. Watch the tail, not the mean!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "An SLO is 99.9% of requests good over 30 days, and the service gets 10 million requests in that window. How many bad requests does the error budget allow?",
+          "choices": [
+            "1,000",
+            "10,000",
+            "100,000",
+            "99,900"
+          ],
+          "answerIndex": 1,
+          "explanation": "(1 - 0.999) × 10,000,000 = 10,000."
+        },
+        {
+          "prompt": "95 requests take 10 ms and 5 take 1,000 ms. What is the p99 latency?",
+          "choices": [
+            "10 ms",
+            "59.5 ms",
+            "1,000 ms",
+            "505 ms"
+          ],
+          "answerIndex": 2,
+          "explanation": "Sorted, the 99th of the 100 latencies is 1,000 ms; 59.5 ms is the mean."
+        },
+        {
+          "prompt": "A request passes through three services in series, each 99.9% available. About how available is the whole path?",
+          "choices": [
+            "About 99.7%",
+            "99.9%",
+            "About 99.97%",
+            "About 99.99%"
+          ],
+          "answerIndex": 0,
+          "explanation": "All three must succeed, so the availabilities multiply: 0.999³ ≈ 0.997."
+        }
+      ]
+    }
+  }
+}

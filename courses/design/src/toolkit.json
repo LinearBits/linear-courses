@@ -1,0 +1,2051 @@
+{
+  "schema": 1,
+  "courseId": "design",
+  "title": "System & Object-Oriented Design Workbench",
+  "subtitle": "Interactive architecture decision trees, QPS/storage & composite SLA simulators, storage/messaging tradeoff matrices, resilience blueprints, state-machine tracers, and SPOF triage drills.",
+  "decisionTree": {
+    "id": "design-architecture-wizard",
+    "title": "Architecture & Data-Structure Contract Wizard",
+    "summary": "Start from your operation contract, consistency requirement, and traffic skew to select the right storage engine, cache topology, messaging backbone, rate limiter, or sharding invariant.",
+    "rootId": "root",
+    "nodes": {
+      "root": {
+        "prompt": "Which system or API contract bottleneck are you designing for first?",
+        "context": "Every reliable design begins by naming the dominant invariant: durable state correctness, read tail-latency, async decoupling, edge protection, or partition behavior.",
+        "options": [
+          {
+            "label": "Durable storage engine: ACID ledger vs high-write time-series/wide-column vs versioned snapshots",
+            "nextId": "storage-engine"
+          },
+          {
+            "label": "Read-heavy scaling: CDN edge caching, O(1) cache-aside, or low-latency in-memory indexes",
+            "nextId": "read-scaling"
+          },
+          {
+            "label": "Asynchronous messaging: multi-consumer event fan-out vs point-to-point background job queue",
+            "nextId": "async-messaging"
+          },
+          {
+            "label": "Traffic control & routing: rate-limiting algorithm or sharding key strategy",
+            "nextId": "traffic-and-sharding"
+          },
+          {
+            "label": "Distributed failure semantics: consistency vs latency under network partition (CAP / PACELC)",
+            "nextId": "partition-tradeoff"
+          }
+        ]
+      },
+      "storage-engine": {
+        "prompt": "What write rate and correctness invariant govern the primary data store?",
+        "context": "Separate strict financial/booking invariants from append-heavy telemetry streams and point-in-time historical queries.",
+        "options": [
+          {
+            "label": "Strict ACID invariants (balances, seat/calendar bookings, inventory where double-allocation is forbidden)",
+            "nextId": "acid-scope"
+          },
+          {
+            "label": "Sustained high-write append stream (>20K writes/s of chat messages, metrics, or IoT events)",
+            "nextId": "write-heavy-shape"
+          },
+          {
+            "label": "Versioned state & time-travel reads (query exact value at snapshot <= v without full-map cloning)",
+            "result": {
+              "title": "Per-Key Versioned Append Log + Binary Search (MVCC / Snapshot Array)",
+              "recommendation": "Append (version, value) pairs only to keys that mutate, then answer historical get(key, snapId) via upper_bound binary search for the last version <= snapId.",
+              "complexity": "O(1) amortized write · O(log V) historical read · O(writes) memory",
+              "snippet": "// Per-key history invariant: versions strictly ascending\nhistory.get(key).push({ ver: currentSnap, val });\n// Read: rightmost entry with entry.ver <= targetSnap",
+              "itemIds": [
+                "design-versioned-state",
+                "prep-design-snapshot-array",
+                "prep-design-version-control-snapshot"
+              ]
+            }
+          }
+        ]
+      },
+      "acid-scope": {
+        "prompt": "Do transactions stay inside one database partition or span independent microservices?",
+        "context": "Single-node ACID locks are microseconds; cross-service distributed locks hold resources across network RTTs and amplify outages.",
+        "options": [
+          {
+            "label": "Single logical authority (one relational primary or co-located tenant partition)",
+            "result": {
+              "title": "Relational ACID Primary + Disjoint Half-Open Interval / Row-Lock Ledger",
+              "recommendation": "Use PostgreSQL/MySQL with serializable/row-level locking, double-entry append-only ledger rows, and half-open [start, end) exclusion constraints for bookings.",
+              "complexity": "O(log N) indexed check + commit · Linearizable on primary",
+              "snippet": "BEGIN;\nSELECT balance FROM accounts WHERE id = $1 FOR UPDATE;\nINSERT INTO ledger_entries (tx_id, account_id, delta) VALUES ($2, $1, $3);\nCOMMIT;",
+              "itemIds": [
+                "design-interval-sets",
+                "prep-design-my-calendar-i",
+                "prep-design-range-module"
+              ]
+            }
+          },
+          {
+            "label": "Multi-service workflow (checkout -> payment -> inventory -> shipping across separate DBs)",
+            "result": {
+              "title": "Transactional Outbox + Idempotent Saga Orchestrator",
+              "recommendation": "Avoid blocking Two-Phase Commit (2PC) across services. Commit local state + an outbox event atomically, then drive forward steps and compensating rollbacks with Idempotency-Keys.",
+              "complexity": "O(1) local commit · Eventual workflow convergence without cross-service locks",
+              "snippet": "BEGIN;\nINSERT INTO orders (id, status) VALUES ($1, 'PENDING');\nINSERT INTO outbox (event_id, topic, payload) VALUES ($2, 'order.created', $3);\nCOMMIT;",
+              "itemIds": [
+                "design-idempotent-retries",
+                "design-invariants-and-tests",
+                "design-running-counters"
+              ]
+            }
+          }
+        ]
+      },
+      "write-heavy-shape": {
+        "prompt": "How is the high-write dataset read back by consumers?",
+        "context": "LSM-tree wide-column stores optimize partitioned time-range scans, whereas chunked stream consumers need bounded-memory cursors.",
+        "options": [
+          {
+            "label": "Bounded partition + time-bucket range queries (e.g., recent 50 messages in a channel)",
+            "result": {
+              "title": "LSM Wide-Column Store (ScyllaDB / Cassandra) with Time-Bucketed Partition Keys",
+              "recommendation": "Partition by (channel_id, time_bucket) to bound partition growth and cluster by Snowflake/UUIDv7 message_id DESC so sequential SSTable reads fetch latest slices in one seek.",
+              "complexity": "O(1) memtable append · O(log K) partition slice read",
+              "snippet": "PRIMARY KEY ((channel_id, bucket_day), message_id)\nWITH CLUSTERING ORDER BY (message_id DESC);",
+              "itemIds": [
+                "design-running-counters",
+                "prep-design-log-analyzer"
+              ]
+            }
+          },
+          {
+            "label": "Sequential or compressed stream consumption across arbitrarily many caller invocations",
+            "result": {
+              "title": "Stateful Resumable Iterator with Buffered Leftovers",
+              "recommendation": "Persist explicit cursor and unconsumed chunk fields on the iterator instance; always drain buffered leftovers before pulling the next upstream page or run-length pair.",
+              "complexity": "O(1) auxiliary buffer · Zero re-scanning of already-consumed chunks",
+              "snippet": "while (copied < n) {\n  if (bufPtr === bufLen) { bufLen = readChunk(buf); bufPtr = 0; if (!bufLen) break; }\n  out[copied++] = buf[bufPtr++];\n}",
+              "itemIds": [
+                "design-resumable-iterators",
+                "prep-design-rle-iterator",
+                "prep-design-read-n-characters-given-read4-ii-call-multiple-times"
+              ]
+            }
+          }
+        ]
+      },
+      "read-scaling": {
+        "prompt": "What kind of read workload is saturating your origin?",
+        "context": "Match caching and indexing layers to mutability, key skewness, and query structure.",
+        "options": [
+          {
+            "label": "Mutable entity/API lookups at 20:1–100:1 read:write ratio (profiles, URL redirects, product metadata)",
+            "nextId": "cache-stampede-check"
+          },
+          {
+            "label": "Immutable or versioned blobs, assets, and public pages served globally",
+            "result": {
+              "title": "Edge CDN + Content-Addressed URLs + Origin Shield",
+              "recommendation": "Encode content hashes or immutable short-codes into URLs, set Cache-Control: public, max-age=31536000, immutable, and collapse PoP misses through a regional Origin Shield.",
+              "complexity": "Sub-20ms edge RTT · >95% origin offload",
+              "snippet": "Cache-Control: public, max-age=31536000, immutable\n// Dynamic HTML/JSON: stale-while-revalidate=60",
+              "itemIds": [
+                "design-invariants-and-tests",
+                "prep-design-tiny-url"
+              ]
+            }
+          },
+          {
+            "label": "Prefix autocomplete, hierarchical path lookup, or live streaming order statistics",
+            "result": {
+              "title": "Path/Prefix Trie or Dual-Heap Streaming Index",
+              "recommendation": "Walk path segments or prefix characters in O(L) with a Trie, or maintain balanced lower/upper heaps (with lazy deletion for updates) for O(1) median/extrema.",
+              "complexity": "O(L) prefix walk · O(log N) stream update · O(1) peek",
+              "snippet": "// Prefix walk touches only path length L, independent of corpus size N\nlet node = root;\nfor (const ch of prefix) { node = node.children.get(ch); if (!node) return []; }",
+              "itemIds": [
+                "design-tries-and-stacks",
+                "prep-design-design-in-memory-file-system",
+                "prep-design-phone-directory",
+                "prep-design-find-median-from-data-stream"
+              ]
+            }
+          }
+        ]
+      },
+      "cache-stampede-check": {
+        "prompt": "Can thousands of concurrent requests miss on the same hot key simultaneously?",
+        "context": "Uncoordinated cache expiry on a celebrity or homepage key triggers a thundering-herd DB meltdown.",
+        "options": [
+          {
+            "label": "Yes — viral keys experience bursty concurrent reads when TTL expires",
+            "result": {
+              "title": "Cache-Aside O(1) LRU + Singleflight Request Coalescing + Jittered TTL",
+              "recommendation": "Pair a hash map + doubly linked list for O(1) LRU eviction, deduplicate in-flight misses per key via Singleflight/Promise map, and add +/-15% random TTL jitter so batch-loaded keys never expire together.",
+              "complexity": "O(1) hit/evict · Exactly 1 origin query per miss window",
+              "snippet": "const ttl = baseTtlMs + Math.floor((Math.random() - 0.5) * 0.3 * baseTtlMs);\nreturn singleflight.do(key, async () => db.fetchAndPopulateCache(key, ttl));",
+              "itemIds": [
+                "design-cache-invalidation",
+                "design-constant-time-state",
+                "lru-cache-core"
+              ]
+            }
+          },
+          {
+            "label": "No — keys are evenly accessed, but stale cache after DB update must be minimized",
+            "result": {
+              "title": "Cache-Aside with Delete-After-Commit + Binlog CDC Invalidation",
+              "recommendation": "Commit the DB write first, then invalidate (DELETE, do not overwrite with potentially out-of-order value) the cache key via an asynchronous CDC binlog consumer.",
+              "complexity": "O(1) cache lookup · Eliminates dual-write ordering races",
+              "snippet": "// On write: commit DB -> emit binlog -> CDC consumer runs DEL cacheKey\n// Next reader populates fresh row cleanly",
+              "itemIds": [
+                "design-cache-invalidation",
+                "design-constant-time-state",
+                "lru-cache-core",
+                "prep-design-stock-price-fluctuation"
+              ]
+            }
+          }
+        ]
+      },
+      "async-messaging": {
+        "prompt": "What delivery topology does the asynchronous boundary require?",
+        "context": "Distinguish replayable multi-subscriber event streams from competing-worker task queues.",
+        "options": [
+          {
+            "label": "Broadcast domain events to multiple independent downstream consumers with replay & ordering",
+            "nextId": "fanout-skew-check"
+          },
+          {
+            "label": "Distribute independent background jobs (emails, video transcoding, webhooks) across competing workers",
+            "result": {
+              "title": "Point-to-Point Work Queue (SQS / RabbitMQ) + Visibility Timeout + DLQ",
+              "recommendation": "Acknowledge messages only after idempotent completion, bound retry attempts with exponential backoff, and route poison payloads to a Dead-Letter Queue after maxReceiveCount.",
+              "complexity": "O(1) enqueue/ack · Horizontal worker elasticity",
+              "snippet": "// Worker contract: idempotent handler + visibility heartbeat + maxReceives=5 -> DLQ",
+              "itemIds": [
+                "design-idempotent-retries",
+                "design-load-balancing",
+                "prep-design-find-servers-that-handled-most-number-of-requests",
+                "prep-design-meeting-rooms-iii"
+              ]
+            }
+          }
+        ]
+      },
+      "fanout-skew-check": {
+        "prompt": "Are you materializing per-user feeds where celebrity producers have millions of followers?",
+        "context": "Pure push fan-out-on-write explodes write amplification for 10M-follower accounts.",
+        "options": [
+          {
+            "label": "General microservice event backbone (payments, audit, search indexing, analytics)",
+            "result": {
+              "title": "Partitioned Append-Only Distributed Log (Apache Kafka)",
+              "recommendation": "Key events by aggregate ID (e.g., order_id) so every state transition for one entity lands in the same partition in strict offset order while consumer groups read independently.",
+              "complexity": "Sequential disk O(1) append · Per-partition total order · Consumer offset replay",
+              "snippet": "producer.send({ topic: 'orders.v1', key: order.id, value: payload });",
+              "itemIds": [
+                "design-running-counters",
+                "prep-design-log-analyzer"
+              ]
+            }
+          },
+          {
+            "label": "Social/notification graph with extreme power-law follower skew",
+            "result": {
+              "title": "Hybrid Timeline Fan-Out (Push for Normal Graphs + Pull Merge on Read for Celebrities)",
+              "recommendation": "Precompute inbox caches asynchronously for normal accounts (<50K followers), keep celebrity posts in a per-author ring buffer, and K-way merge celebrity posts at read time.",
+              "complexity": "Bounds write amplification while keeping p99 feed read < 50ms",
+              "snippet": "if (author.followers < HIGH_DEGREE_THRESHOLD) enqueuePushFanout(post);\n// On read: merge(precomputedInbox[user], recentPosts(followedCelebrities))",
+              "itemIds": [
+                "design-constant-time-state",
+                "design-resumable-iterators",
+                "prep-design-dot-product-of-two-sparse-vectors"
+              ]
+            }
+          }
+        ]
+      },
+      "traffic-and-sharding": {
+        "prompt": "Are you protecting an API boundary from overload or partitioning state/requests across nodes?",
+        "context": "Rate limiters enforce per-tenant fairness; sharding and load balancers distribute state and compute.",
+        "options": [
+          {
+            "label": "Rate limiting & abuse protection at the API gateway or service edge",
+            "nextId": "rate-limit-contract"
+          },
+          {
+            "label": "Sharding key selection & load balancing across dynamic node pools",
+            "nextId": "sharding-skew"
+          }
+        ]
+      },
+      "rate-limit-contract": {
+        "prompt": "Does the API contract permit short bursts above the steady-state rate, or require strict rolling cooldowns?",
+        "context": "Crucial invariant: refused requests must NEVER deduct tokens or extend a cooldown; a token bucket still stores its refill (tokens and lastMs) on every call.",
+        "options": [
+          {
+            "label": "Allow controlled bursts (e.g., 100-token burst, 20 req/s steady refill) with O(1) state per tenant",
+            "result": {
+              "title": "Atomic Token-Bucket Rate Limiter (Redis Lua / In-Memory State)",
+              "recommendation": "Store (tokens, lastRefillMs) per key; on every arrival refill min(capacity, tokens + elapsed * rate) and set lastRefillMs = now, then deduct 1 token only when tokens >= 1.",
+              "complexity": "O(1) time · O(1) memory (2 numbers per active key)",
+              "snippet": "tokens = Math.min(cap, tokens + (now - lastMs) * refillPerMs);\nlastMs = now;\nif (tokens < 1) return { allowed: false, retryAfterMs: (1 - tokens) / refillPerMs };\ntokens -= 1; return { allowed: true };",
+              "itemIds": [
+                "design-token-buckets",
+                "design-rate-limiters",
+                "prep-design-logger-rate-limiter"
+              ]
+            }
+          },
+          {
+            "label": "Enforce exact per-message cooldown or smooth rolling window without boundary double-bursts",
+            "result": {
+              "title": "Sliding-Window Counter / Per-Key Cooldown Timestamp",
+              "recommendation": "For deduplication cooldowns, record nextAllowedAt[key] only on accepted calls. For rolling quotas without O(K) timestamp logs, blend previous and current fixed-window counters by overlap fraction.",
+              "complexity": "O(1) time · O(1) space per key · Prevents fixed-window 2x boundary spike",
+              "snippet": "const est = prevCount * (1 - windowProgress) + currCount;\nif (est >= limit) return false; // Leave state untouched on rejection!",
+              "itemIds": [
+                "design-token-buckets",
+                "design-rate-limiters",
+                "prep-design-logger-rate-limiter"
+              ]
+            }
+          }
+        ]
+      },
+      "sharding-skew": {
+        "prompt": "What threatens even distribution across your storage or compute shards?",
+        "context": "Modulo hashing reshuffles ~(N-1)/N keys when N changes; single-tenant keys overload one shard when one tenant goes viral.",
+        "options": [
+          {
+            "label": "Nodes scale up/down elastically and cache/state movement must stay minimal (~1/N)",
+            "result": {
+              "title": "Consistent Hashing Ring with Virtual Nodes + Busy-Time Min-Heap Routing",
+              "recommendation": "Place 100–200 virtual tokens per physical server on a 32-bit hash ring (binary search clockwise) so adding/removing a node moves only K/N keys; pair with a min-heap to release busy workers by completion timestamp.",
+              "complexity": "O(log(N * V)) ring lookup · Moves only ~1/N keys on resize",
+              "snippet": "// Ring lookup: first vnode hash >= murmur3(key), wrapping to ring[0]",
+              "itemIds": [
+                "design-consistent-hashing",
+                "design-load-balancing",
+                "prep-design-load-balancer",
+                "prep-design-find-servers-that-handled-most-number-of-requests"
+              ]
+            }
+          },
+          {
+            "label": "A handful of hot keys (viral posts, flash-sale SKU, major enterprise tenant) saturate a single shard",
+            "result": {
+              "title": "Salted Composite Shard Keys (key#0..S-1) + Scatter-Gather Read Aggregator",
+              "recommendation": "Append a bounded random/hashed suffix 0..S-1 on writes for detected hot keys to spread writes across S partitions, and sum/merge the S sub-shards on read.",
+              "complexity": "Splits write hotspot by factor S · Bounded O(S) fan-in read",
+              "snippet": "const shardKey = isHot(id) ? `${id}#${ randInt(0, 16) }` : id;",
+              "itemIds": [
+                "design-array-index-map",
+                "prep-design-insert-delete-getrandom-o1",
+                "prep-design-random-pick-with-weight"
+              ]
+            }
+          }
+        ]
+      },
+      "partition-tradeoff": {
+        "prompt": "Under PACELC, is your primary risk split-brain inconsistency during a partition (P) or tail-latency multiplication in normal operation (E)?",
+        "context": "PACELC refines CAP: If Partitioned choose Availability vs Consistency; Else choose Latency vs Consistency.",
+        "options": [
+          {
+            "label": "Network partition between availability zones / regions — must decide whether minority side accepts writes",
+            "nextId": "cap-choice"
+          },
+          {
+            "label": "Normal-case synchronous fan-out across 5+ serial microservices causing p99 latency & SLA collapse",
+            "result": {
+              "title": "Coarse-Grained BFF + Async Materialized Views + Hedged/Circuit-Broken Calls",
+              "recommendation": "Collapse serial synchronous hops by projecting read-ready views via async events, enforce per-hop deadlines shorter than caller timeouts, and shed non-critical enrichments via circuit breakers.",
+              "complexity": "Reduces composite failure probability from 1 - p^k to local view read",
+              "snippet": "// Composite SLA rule: 6 serial 99.9% hops drop availability to 99.40% (52.5h/yr downtime)",
+              "itemIds": [
+                "design-slos-and-percentiles",
+                "design-invariants-and-tests",
+                "prep-design-exclusive-time-of-functions"
+              ]
+            }
+          }
+        ]
+      },
+      "cap-choice": {
+        "prompt": "When two zones cannot communicate, which error is acceptable?",
+        "context": "No distributed system can simultaneously accept writes on both sides of a partition and return linearizable reads.",
+        "options": [
+          {
+            "label": "Reject writes on the minority side rather than ever allowing conflicting state (locks, ledgers, leader election)",
+            "result": {
+              "title": "CP Consensus Quorum (Raft / Paxos Majority + Monotonic Fencing Tokens)",
+              "recommendation": "Require floor(N/2) + 1 acknowledgments from a Raft/Paxos group (etcd, Spanner, CockroachDB) and attach monotonic lease fencing tokens to every downstream storage write.",
+              "complexity": "1 majority RTT per write · Linearizable reads & split-brain immunity",
+              "snippet": "// 3-node or 5-node quorum across 3 AZs tolerates 1 or 2 node failures with zero split-brain",
+              "itemIds": [
+                "design-replication-quorums",
+                "design-invariants-and-tests",
+                "prep-design-my-calendar-i"
+              ]
+            }
+          },
+          {
+            "label": "Keep accepting writes in all reachable zones and reconcile concurrent versions later (carts, presence, likes)",
+            "result": {
+              "title": "AP Tunable Quorum + CRDTs / Vector-Clock Conflict Resolution",
+              "recommendation": "Accept writes via local/sloppy quorum with hinted handoff and resolve concurrent mutations deterministically via state-based CRDTs (OR-Set, PN-Counter) or domain merge rules rather than naive wall-clock LWW.",
+              "complexity": "Sub-5ms local-zone write · Eventual strong convergence",
+              "snippet": "// Tunable normal mode: W=2, R=2, N=3; Partition fallback: sloppy quorum + CRDT merge",
+              "itemIds": [
+                "design-replication-quorums",
+                "design-versioned-state",
+                "prep-design-stock-price-fluctuation"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "calculators": [
+    {
+      "id": "design-capacity-estimator",
+      "title": "Back-of-the-Envelope System Capacity & Cache Simulator",
+      "summary": "Estimate average and peak query rates, annual raw storage growth, and an illustrative cache footprint.",
+      "preset": "system-capacity",
+      "inputs": [
+        {
+          "id": "dauMillions",
+          "label": "Daily Active Users (Millions)",
+          "kind": "range",
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "defaultValue": 10,
+          "unit": "M"
+        },
+        {
+          "id": "readsPerDay",
+          "label": "Reads per User / Day",
+          "kind": "range",
+          "min": 5,
+          "max": 100,
+          "step": 1,
+          "defaultValue": 25,
+          "unit": " reads"
+        },
+        {
+          "id": "writesPerDay",
+          "label": "Writes per User / Day",
+          "kind": "range",
+          "min": 1,
+          "max": 30,
+          "step": 1,
+          "defaultValue": 4,
+          "unit": " writes"
+        },
+        {
+          "id": "payloadKb",
+          "label": "Average Record Payload",
+          "kind": "range",
+          "min": 1,
+          "max": 64,
+          "step": 1,
+          "defaultValue": 4,
+          "unit": " KB"
+        }
+      ],
+      "notes": [
+        "Rule of thumb: 86,400 seconds/day ≈ 10^5 seconds/day; Peak QPS is typically modeled at 3x–5x average QPS.",
+        "Treat the write-QPS thresholds as illustrative. Measure sustained throughput with your schema, indexes, storage, and durability settings before sizing a primary or introducing shards.",
+        "The cache output budgets 20% of one day’s raw writes. Measure the active read working set and its access skew to estimate hit rate."
+      ]
+    },
+    {
+      "id": "design-sla-availability-calculator",
+      "title": "Composite Microservice SLA & Error-Budget Simulator",
+      "summary": "Model availability across serial critical-path dependencies and compare single-path with active-active redundancy.",
+      "preset": "sla-availability",
+      "inputs": [
+        {
+          "id": "syncHops",
+          "label": "Serial Synchronous Critical Hops",
+          "kind": "range",
+          "min": 1,
+          "max": 10,
+          "step": 1,
+          "defaultValue": 4,
+          "unit": " hops"
+        },
+        {
+          "id": "serviceNines",
+          "label": "Per-Service Availability Target",
+          "kind": "select",
+          "defaultValue": "99.9",
+          "options": [
+            {
+              "value": "99",
+              "label": "99% (Two Nines — 87.6 hr/yr)"
+            },
+            {
+              "value": "99.9",
+              "label": "99.9% (Three Nines — 8.76 hr/yr)"
+            },
+            {
+              "value": "99.95",
+              "label": "99.95% (4.38 hr/yr)"
+            },
+            {
+              "value": "99.99",
+              "label": "99.99% (Four Nines — 52.6 min/yr)"
+            }
+          ]
+        },
+        {
+          "id": "redundancy",
+          "label": "Hop Redundancy Topology",
+          "kind": "select",
+          "defaultValue": "none",
+          "options": [
+            {
+              "value": "none",
+              "label": "Serial single-path dependencies (none)"
+            },
+            {
+              "value": "active-active",
+              "label": "Independent Active-Active failover per hop (active-active)"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "For independent hops with the same availability p, serial chain availability is p^k. Four hops at 99.9% yield 99.60% composite availability (about 35 hours per year of downtime).",
+        "Eliminate synchronous hops on the critical path by caching local read projections or decoupling side effects via an async outbox.",
+        "Active-active redundancy only achieves 1 - (1 - p)^2 when failure domains (power, AZ, control plane, config) are genuinely independent."
+      ]
+    }
+  ],
+  "comparisonMatrices": [
+    {
+      "id": "design-architecture-tradeoff-matrix",
+      "title": "Storage, Messaging, Caching, Rate-Limiting & Coordination Matrix",
+      "summary": "Compare 14 foundational system-design building blocks across Latency, Consistency, Throughput, Failure Mode, and Engineering Takeaway.",
+      "columns": [
+        "Latency",
+        "Consistency",
+        "Throughput",
+        "Failure Mode"
+      ],
+      "rows": [
+        {
+          "name": "Relational Primary + Read Replicas",
+          "category": "Storage",
+          "badges": [
+            "ACID",
+            "SQL"
+          ],
+          "values": [
+            "1–5 ms local",
+            "Linearizable on primary; async replica lag",
+            "5K–15K writes/s; 100K+ replica reads/s",
+            "Primary failover promotion window (5–30s); stale read-your-writes on replicas"
+          ],
+          "takeaway": "Default choice for ledgers, bookings, and relational invariants until write QPS forces sharding.",
+          "itemId": "design-replication-quorums"
+        },
+        {
+          "name": "Multi-Leader / Leaderless Quorum KV",
+          "category": "Storage",
+          "badges": [
+            "Dynamo",
+            "ScyllaDB"
+          ],
+          "values": [
+            "1–4 ms p99",
+            "Tunable quorum (W + R > N) or eventual AP",
+            "100K–1M+ writes/s linear horizontal scale",
+            "Sibling write conflicts (LWW clock skew / tombstones) & hot partition skew"
+          ],
+          "takeaway": "Ideal for trillion-row time-bucketed messages and multi-region AP writes with bounded partition sizes.",
+          "itemId": "design-replication-quorums"
+        },
+        {
+          "name": "Append-Only Distributed Log (Kafka)",
+          "category": "Messaging",
+          "badges": [
+            "Event Stream",
+            "Replay"
+          ],
+          "values": [
+            "2–15 ms end-to-end",
+            "Strict total order per partition; consumer offset tracking",
+            "500K–2M+ msgs/s sequential page-cache I/O",
+            "Slow consumer lag & partition rebalance pauses if max.poll.interval exceeded"
+          ],
+          "takeaway": "Use when multiple independent consumer groups need ordered, replayable domain event history.",
+          "itemId": "prep-design-log-analyzer"
+        },
+        {
+          "name": "Task Queue (SQS / RabbitMQ)",
+          "category": "Messaging",
+          "badges": [
+            "Work Queue",
+            "DLQ"
+          ],
+          "values": [
+            "5–25 ms dispatch",
+            "At-least-once competing delivery (best-effort FIFO)",
+            "10K–100K+ tasks/s across elastic workers",
+            "Duplicate redelivery on visibility-timeout expiry; poison message loops without DLQ"
+          ],
+          "takeaway": "Use for point-to-point background jobs with per-task ack, visibility heartbeats, and idempotent handlers.",
+          "itemId": "design-idempotent-retries"
+        },
+        {
+          "name": "Cache-Aside (Lazy Population + LRU)",
+          "category": "Caching",
+          "badges": [
+            "Read-Heavy",
+            "O(1)"
+          ],
+          "values": [
+            "0.2–1 ms hit",
+            "Eventual (bounded by TTL + delete-on-write)",
+            "100K–500K ops/s per Redis shard",
+            "Thundering-herd stampede on hot-key expiry; stale populate race on concurrent write"
+          ],
+          "takeaway": "Resilient to cache node loss (degrades to DB if circuit-broken); pair with Singleflight + jittered TTL.",
+          "itemId": "design-cache-invalidation"
+        },
+        {
+          "name": "Write-Through Cache",
+          "category": "Caching",
+          "badges": [
+            "Read-Your-Writes"
+          ],
+          "values": [
+            "0.5 ms read; slower 3–10 ms synchronous write",
+            "Stronger cache-DB alignment on write path",
+            "Bounded by synchronous DB write throughput",
+            "Write fails or stalls if cache tier is unavailable; pollutes RAM with cold write-once keys"
+          ],
+          "takeaway": "Use only when immediate read-your-writes cache hits justify synchronous dual-hop write latency; pair with LRU eviction.",
+          "itemId": "design-cache-invalidation"
+        },
+        {
+          "name": "Token Bucket Rate Limiter",
+          "category": "Traffic Control",
+          "badges": [
+            "O(1) State",
+            "Burst-Friendly"
+          ],
+          "values": [
+            "<0.5 ms Redis Lua",
+            "Exact per-shard or atomic Lua script state",
+            "200K+ checks/s per Redis node",
+            "Clock jump or non-atomic read-modify-write under concurrent bursts if not scripted"
+          ],
+          "takeaway": "Industry standard API gateway limiter: 2 numbers per key (tokens, lastRefillMs) with explicit burst cap.",
+          "itemId": "design-token-buckets"
+        },
+        {
+          "name": "Sliding-Window Log Rate Limiter",
+          "category": "Traffic Control",
+          "badges": [
+            "Exact Quota"
+          ],
+          "values": [
+            "0.5–3 ms ZSET trim",
+            "Exact rolling-window count (zero boundary spike)",
+            "Moderate (degrades at high limit K per key)",
+            "O(K) memory explosion per abusive/high-tier tenant storing every timestamp"
+          ],
+          "takeaway": "Precise for low-volume high-value actions (login/OTP), otherwise replace with Sliding-Window Counter.",
+          "itemId": "prep-design-logger-rate-limiter"
+        },
+        {
+          "name": "Consistent Hashing with Virtual Nodes",
+          "category": "Routing & Sharding",
+          "badges": [
+            "Ring",
+            "K/N Rebalance"
+          ],
+          "values": [
+            "O(log(N*V)) local lookup (<1 us)",
+            "Deterministic ring routing (gossip convergence)",
+            "Millions of lookups/s in-process",
+            "Cascading overload onto clockwise neighbor if unhealthy node is removed without load bounds"
+          ],
+          "takeaway": "Use 100–200 virtual nodes per host (plus bounded-load caps) to balance stateful caches and shard routers.",
+          "itemId": "design-consistent-hashing"
+        },
+        {
+          "name": "Fan-Out-on-Write (Push Timeline)",
+          "category": "Feed Architecture",
+          "badges": [
+            "Precomputed Read"
+          ],
+          "values": [
+            "2–10 ms timeline read",
+            "Eventual async inbox propagation",
+            "Fast O(1) reads; O(followers) write amplification",
+            "Celebrity post with 20M followers stalls fan-out queues (head-of-line lag)"
+          ],
+          "takeaway": "Great for normal social graphs (<50K followers) where reads vastly outnumber writes.",
+          "itemId": "design-constant-time-state"
+        },
+        {
+          "name": "Fan-Out-on-Read (Pull / Hybrid Merge)",
+          "category": "Feed Architecture",
+          "badges": [
+            "Zero Write Amp"
+          ],
+          "values": [
+            "15–60 ms K-way merge read",
+            "Always reflects latest author posts immediately",
+            "O(1) post write; O(followed * log K) read merge",
+            "High p99 tail latency when user follows hundreds of active accounts"
+          ],
+          "takeaway": "Combine with Push in a Hybrid model: push normal authors, pull-merge high-follower celebrities at read time.",
+          "itemId": "design-resumable-iterators"
+        },
+        {
+          "name": "Saga (Orchestrated / Compensating Steps)",
+          "category": "Distributed TX",
+          "badges": [
+            "No Global Lock"
+          ],
+          "values": [
+            "Local ms per step (async total)",
+            "Eventual consistency (ACD — lacks cross-step isolation)",
+            "High — each service commits local TX independently",
+            "Intermediate dirty visibility & non-idempotent compensation failures"
+          ],
+          "takeaway": "Model explicit pending/reserved states (semantic locks) and make every forward & compensating step idempotent.",
+          "itemId": "design-invariants-and-tests"
+        },
+        {
+          "name": "Two-Phase Commit (2PC / XA)",
+          "category": "Distributed TX",
+          "badges": [
+            "Blocking Coordinator"
+          ],
+          "values": [
+            "10–100+ ms multi-RTT lock hold",
+            "Strict atomic all-or-nothing commit",
+            "Low — throughput collapses under lock contention",
+            "Coordinator crash after PREPARE leaves participants holding locks in-doubt"
+          ],
+          "takeaway": "Reserve for internal homogeneous storage engines (e.g., Spanner Paxos groups + 2PC); avoid across public microservices.",
+          "itemId": "design-invariants-and-tests"
+        },
+        {
+          "name": "Per-Key Versioned MVCC History",
+          "category": "State Versioning",
+          "badges": [
+            "Snapshot Isolation"
+          ],
+          "values": [
+            "O(1) append; O(log V) snapshot read",
+            "Immutable point-in-time snapshot consistency",
+            "High — readers never block writers",
+            "Unbounded version chain bloat if old snapshots are never compacted/GC'd"
+          ],
+          "takeaway": "Record deltas per mutated key and binary-search <= snapId instead of copying whole state maps.",
+          "itemId": "prep-design-snapshot-array"
+        }
+      ]
+    }
+  ],
+  "idiomTranslators": [
+    {
+      "id": "design-resilience-blueprints",
+      "title": "Fragile Anti-Patterns vs. Resilient Production Blueprints",
+      "summary": "Eight side-by-side architectural transformations eliminating dual-write races, cache stampedes, duplicate charges, retry storms, hot partitions, slow scans, chatty chains, and resharding avalanches.",
+      "beforeLabel": "Fragile / Unbounded Design",
+      "afterLabel": "Resilient Production Design",
+      "pairs": [
+        {
+          "id": "idiom-transactional-outbox",
+          "title": "1. Dual-Write DB + Broker Race → Transactional Outbox + CDC Relay",
+          "category": "Event Reliability",
+          "metric": "0 lost/phantom events",
+          "beforeCode": "await db.query('INSERT INTO orders (id, total) VALUES ($1, $2)', [id, total]);\n// Crash or timeout here leaves DB committed but Kafka event lost forever!\nawait kafkaProducer.send({ topic: 'orders', messages: [{ key: id, value }] });",
+          "afterCode": "await db.transaction(async (tx) => {\n  await tx.query('INSERT INTO orders (id, total) VALUES ($1, $2)', [id, total]);\n  await tx.query(\n    'INSERT INTO outbox (event_id, aggregate_id, payload) VALUES ($1, $2, $3)',\n    [uuidv7(), id, JSON.stringify(value)]\n  );\n});\n// Separate CDC / Relay tails outbox & publishes at-least-once with event_id",
+          "whyItMatters": "Two independent network systems cannot commit atomically via sequential calls. Writing domain state and the outbox row in one local ACID transaction guarantees every committed order eventually publishes, while event_id lets consumers deduplicate.",
+          "itemId": "design-invariants-and-tests"
+        },
+        {
+          "id": "idiom-singleflight-cache",
+          "title": "2. Hot-Key Cache Stampede → Singleflight Coalescing + Jittered TTL",
+          "category": "Caching",
+          "metric": "10,000x DB spike → 1 query",
+          "beforeCode": "let val = await redis.get(key);\nif (!val) {\n  // 5,000 concurrent misses all hammer PostgreSQL simultaneously!\n  val = await db.loadExpensiveProfile(key);\n  await redis.setEx(key, 300, JSON.stringify(val)); // Fixed 300s synchronized expiry\n}\nreturn val;",
+          "afterCode": "const cached = await redis.get(key);\nif (cached) return JSON.parse(cached);\nreturn inflight.coalesce(key, async () => {\n  const fresh = await db.loadExpensiveProfile(key);\n  const jitterSec = Math.floor((Math.random() - 0.5) * 60); // 300s +/- 30s\n  await redis.setEx(key, 300 + jitterSec, JSON.stringify(fresh));\n  return fresh;\n});",
+          "whyItMatters": "Coalescing concurrent misses ensures only one leader request queries the database per node while peers await the same Promise, and TTL jitter spreads batch expirations smoothly over time.",
+          "itemId": "design-cache-invalidation"
+        },
+        {
+          "id": "idiom-idempotent-payment",
+          "title": "3. Non-Idempotent Payment Retry → Idempotency-Key Atomic Ledger",
+          "category": "API Contracts",
+          "metric": "Exactly-once side effect",
+          "beforeCode": "app.post('/v1/charges', async (req, res) => {\n  // Client timeout + automatic retry charges the customer's card twice!\n  const receipt = await gateway.capture(req.body.userId, req.body.cents);\n  await db.insertCharge(receipt);\n  res.json(receipt);\n});",
+          "afterCode": "app.post('/v1/charges', async (req, res) => {\n  const idemKey = req.header('Idempotency-Key');\n  const claim = await db.claimIdempotencyKey(req.user.id, idemKey, req.bodyHash);\n  if (claim.status === 'COMPLETED') return res.json(claim.cachedResponse);\n  if (claim.status === 'IN_FLIGHT') return res.status(409).json({ retryAfterMs: 500 });\n  const receipt = await gateway.captureWithKey(idemKey, req.body.cents);\n  await db.completeIdempotencyKey(req.user.id, idemKey, receipt);\n  res.json(receipt);\n});",
+          "whyItMatters": "Network timeouts make at-least-once client retries inevitable. Persisting an atomic (tenant_id, idempotency_key) state machine turns duplicate retries into safe deterministic replays.",
+          "itemId": "design-idempotent-retries"
+        },
+        {
+          "id": "idiom-jittered-backoff-breaker",
+          "title": "4. Synchronized Retry Storm → Full-Jitter Backoff + Circuit Breaker",
+          "category": "Fault Tolerance",
+          "metric": "Bounded retries and breaker-gated attempts",
+          "beforeCode": "for (let attempt = 1; attempt <= 5; attempt++) {\n  try { return await rpc.call(req); }\n  catch {\n    // Every caller wakes up at exact 1s, 2s, 4s marks and re-crashes recovering host!\n    await sleep(1000 * 2 ** (attempt - 1));\n  }\n}",
+          "afterCode": "const maxAttempts = 3;\nfor (let attempt = 1; attempt <= maxAttempts; attempt++) {\n  if (!breaker.allowRequest()) throw new FastFailDegradedError();\n  try {\n    const res = await rpc.callWithDeadline(req, 250);\n    breaker.recordSuccess();\n    return res;\n  } catch (err) {\n    breaker.recordFailure();\n    if (attempt === maxAttempts || !isRetryable(err) || !retryBudget.tryConsume()) throw err;\n    const cap = Math.min(4000, 100 * 2 ** attempt);\n    await sleep(Math.random() * cap);\n  }\n}",
+          "whyItMatters": "Full jitter spreads retries across a time range. Each RPC attempt checks the breaker, including retries after it opens. Retry only replay-safe operations, reserve budget before scheduling retries, and surface terminal errors immediately.",
+          "itemId": "design-idempotent-retries"
+        },
+        {
+          "id": "idiom-hot-key-salting",
+          "title": "5. Hot Celebrity Partition Key → Salted Write Shards + Read Aggregator",
+          "category": "Sharding",
+          "metric": "16x write-hotspot relief",
+          "beforeCode": "// Partitioned solely by postId: one viral post sends 80,000 writes/s to Shard #7!\nawait shardRouter.getShard(postId).incrementLikes(postId, 1);\nconst total = await shardRouter.getShard(postId).readLikes(postId);",
+          "afterCode": "const BUCKETS = 16;\nconst writeKey = `${postId}#${Math.floor(Math.random() * BUCKETS)}`;\nawait shardRouter.getShard(writeKey).incrementLikes(writeKey, 1);\n\n// Scatter-gather read (behind 2s jittered edge cache):\nconst parts = await Promise.all(\n  Array.from({ length: BUCKETS }, (_, b) => shardRouter.getShard(`${postId}#${b}`).readLikes(`${postId}#${b}`))\n);\nconst total = parts.reduce((sum, n) => sum + n, 0);",
+          "whyItMatters": "Adding more cluster nodes never fixes a single-key hotspot if hash(postId) still maps to one partition. Salting hot keys across S deterministic buckets spreads write IOPS evenly while bounding read fan-in to S.",
+          "itemId": "design-running-counters"
+        },
+        {
+          "id": "idiom-keyset-pagination",
+          "title": "6. Deep OFFSET 100000 Scan → Keyset Cursor Pagination",
+          "category": "Database Indexing",
+          "metric": "O(offset + limit) → O(log N + limit)",
+          "beforeCode": "-- Deep offsets visit and discard preceding qualifying rows.\nSELECT id, created_at, title FROM events\nWHERE org_id = $1\nORDER BY created_at DESC, id DESC\nLIMIT 50 OFFSET 100000;",
+          "afterCode": "-- Use a composite B-tree on (org_id, created_at DESC, id DESC).\nSELECT id, created_at, title FROM events\nWHERE org_id = $1\n  AND (created_at, id) < ($2, $3)\nORDER BY created_at DESC, id DESC\nLIMIT 50;",
+          "whyItMatters": "Deep offsets visit preceding rows and can shift when inserts arrive. With non-null sort keys and a unique id tie-breaker, the cursor seeks into the composite index in O(log N + limit) time regardless of page depth.",
+          "itemId": "design-resumable-iterators"
+        },
+        {
+          "id": "idiom-chatty-chain-to-projection",
+          "title": "7. Chatty Serial Microservice Chain → Coarse-Grained Projection / Parallel BFF",
+          "category": "Latency & SLA",
+          "metric": "6 serial RTTs → 1 local read",
+          "beforeCode": "// Critical path chains 5 serial RPCs + N+1 loop: p99 = sum of tail latencies!\nconst user = await userSvc.get(uid);\nconst tier = await billingSvc.getTier(uid);\nconst orders = await orderSvc.list(uid);\nfor (const o of orders) o.ship = await shipSvc.status(o.id);",
+          "afterCode": "// Async domain events maintain denormalized OrderSummaryView keyed by user_id;\n// BFF fetches independent enrichments concurrently with bounded deadline:\nconst [dashboard, livePromo] = await Promise.all([\n  summaryStore.getByUser(uid), // Pre-joined via Kafka order/shipping events\n  promoSvc.getOptional(uid, { timeoutMs: 80 }).catch(() => null)\n]);",
+          "whyItMatters": "Serial N+1 RPCs multiply failure rates and sum p99 latencies. Pre-joining read views from async events and isolating optional enrichments behind short deadlines keeps the critical path fast and resilient.",
+          "itemId": "prep-design-exclusive-time-of-functions"
+        },
+        {
+          "id": "idiom-consistent-hashing",
+          "title": "8. Naive hash(k) % N Resharding → Virtual-Node Consistent Hashing Ring",
+          "category": "Load Balancing",
+          "metric": "90% cache eviction → ~10% move",
+          "beforeCode": "// Scaling pool from N=9 to N=10 remaps 90% of keys, causing an instant origin outage!\nfunction pickCacheNode(key, nodes) {\n  return nodes[murmur3(key) % nodes.length];\n}",
+          "afterCode": "// 150 virtual tokens per node sorted on 2^32 ring; binary-search first token >= hash(key)\nfunction pickCacheNode(key, ring) {\n  const h = murmur3(key);\n  let lo = 0, hi = ring.length;\n  while (lo < hi) {\n    const mid = (lo + hi) >>> 1;\n    if (ring[mid].token >= h) hi = mid; else lo = mid + 1;\n  }\n  return ring[lo < ring.length ? lo : 0].nodeId;\n}",
+          "whyItMatters": "Modulo hashing ties every key's slot to the exact array length N. A sorted virtual-node hash ring moves only ~K/N keys between adjacent ring segments when a host joins or leaves.",
+          "itemId": "design-consistent-hashing"
+        }
+      ]
+    }
+  ],
+  "memoryInspectors": [
+    {
+      "id": "design-state-machine-inspector",
+      "title": "System & Concurrency State-Machine Tracer",
+      "summary": "Step frame-by-frame through pointer, counter, lock, and ledger state across four foundational production resilience machines.",
+      "scenarios": [
+        {
+          "id": "scenario-circuit-breaker",
+          "title": "1. Circuit Breaker State Machine (Closed → Open → Half-Open → Closed)",
+          "code": "class CircuitBreaker {\n  // state: 'CLOSED' | 'OPEN' | 'HALF_OPEN'\n  allow(now): if OPEN and now >= openUntil -> transition HALF_OPEN (1 probe)\n  onFailure(now): failures++; if failures >= threshold or HALF_OPEN -> OPEN\n  onSuccess(): failures = 0; probeInFlight = false; state = 'CLOSED'\n}",
+          "steps": [
+            {
+              "label": "Closed: Healthy traffic & sliding failure count below threshold",
+              "explanation": "Calls pass straight through to PaymentGateway. Two transient timeouts increment failures to 2/3, keeping the breaker CLOSED.",
+              "stack": [
+                {
+                  "name": "callerReq",
+                  "value": "POST /charge (t=1000ms)",
+                  "targetId": "breaker-state"
+                },
+                {
+                  "name": "decision",
+                  "value": "ALLOW (normal path)"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "breaker-state",
+                  "kind": "CircuitBreaker",
+                  "header": "threshold=3, cooldownMs=5000",
+                  "fields": [
+                    {
+                      "label": "state",
+                      "value": "CLOSED",
+                      "highlight": true
+                    },
+                    {
+                      "label": "consecutiveFailures",
+                      "value": "2"
+                    },
+                    {
+                      "label": "openUntilMs",
+                      "value": "0"
+                    },
+                    {
+                      "label": "probeInFlight",
+                      "value": "false"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Trip to Open: 3rd failure opens circuit & starts fast-fail cooldown",
+              "explanation": "At t=1120ms the 3rd consecutive timeout hits threshold=3. State flips to OPEN with openUntilMs=6120; subsequent callers fail fast in <0.1ms without touching the overloaded downstream.",
+              "stack": [
+                {
+                  "name": "callerReq",
+                  "value": "POST /charge (t=1120ms -> 504 Timeout)",
+                  "targetId": "breaker-state"
+                },
+                {
+                  "name": "subsequentCallers",
+                  "value": "FAST_FAIL (CircuitOpenError)"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "breaker-state",
+                  "kind": "CircuitBreaker",
+                  "header": "threshold=3, cooldownMs=5000",
+                  "fields": [
+                    {
+                      "label": "state",
+                      "value": "OPEN",
+                      "highlight": true
+                    },
+                    {
+                      "label": "consecutiveFailures",
+                      "value": "3",
+                      "highlight": true
+                    },
+                    {
+                      "label": "openUntilMs",
+                      "value": "6120",
+                      "highlight": true
+                    },
+                    {
+                      "label": "probeInFlight",
+                      "value": "false"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Half-Open Probe: Cooldown expires; admit exactly 1 trial request",
+              "explanation": "At t=6200ms (>= 6120), the first arriving caller CAS-transitions state to HALF_OPEN and sets probeInFlight=true. Concurrent peers still fast-fail until the single probe reports back.",
+              "stack": [
+                {
+                  "name": "probeCaller",
+                  "value": "Req #801 admitted as sole probe (t=6200ms)",
+                  "targetId": "breaker-state"
+                },
+                {
+                  "name": "peerCaller802",
+                  "value": "FAST_FAIL (probe already in flight)"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "breaker-state",
+                  "kind": "CircuitBreaker",
+                  "header": "threshold=3, cooldownMs=5000",
+                  "fields": [
+                    {
+                      "label": "state",
+                      "value": "HALF_OPEN",
+                      "highlight": true
+                    },
+                    {
+                      "label": "consecutiveFailures",
+                      "value": "3"
+                    },
+                    {
+                      "label": "openUntilMs",
+                      "value": "6120"
+                    },
+                    {
+                      "label": "probeInFlight",
+                      "value": "true",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Recovery to Closed: Probe succeeds & resets failure counters",
+              "explanation": "Req #801 returns 200 OK in 35ms. onSuccess() zeroes consecutiveFailures, clears probeInFlight, and restores CLOSED state for full traffic.",
+              "stack": [
+                {
+                  "name": "probeCaller",
+                  "value": "200 OK (t=6235ms)",
+                  "targetId": "breaker-state"
+                },
+                {
+                  "name": "fleetTraffic",
+                  "value": "RESUMED"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "breaker-state",
+                  "kind": "CircuitBreaker",
+                  "header": "threshold=3, cooldownMs=5000",
+                  "fields": [
+                    {
+                      "label": "state",
+                      "value": "CLOSED",
+                      "highlight": true
+                    },
+                    {
+                      "label": "consecutiveFailures",
+                      "value": "0",
+                      "highlight": true
+                    },
+                    {
+                      "label": "openUntilMs",
+                      "value": "0"
+                    },
+                    {
+                      "label": "probeInFlight",
+                      "value": "false",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scenario-singleflight-cache",
+          "title": "2. Cache-Aside + Singleflight Miss Coalescing",
+          "code": "async function getProfile(key) {\n  const hit = lru.get(key); // O(1) map + promote to head\n  if (hit !== undefined) return hit;\n  return inflight.do(key, async () => {\n    const row = await db.queryProfile(key);\n    lru.put(key, row, jitteredTtl(300));\n    return row;\n  });\n}",
+          "steps": [
+            {
+              "label": "Cold Miss: Leader request misses LRU & registers in-flight Promise",
+              "explanation": "Req #1 looks up 'user:42' in LRU map (miss), inserts a pending Promise entry in inflight['user:42'], and issues the single SQL query to PostgreSQL.",
+              "stack": [
+                {
+                  "name": "req1 (leader)",
+                  "value": "await db.queryProfile('user:42')",
+                  "targetId": "inflight-map"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "lru-cache",
+                  "kind": "LRUCache",
+                  "header": "size=1, cap=2",
+                  "fields": [
+                    {
+                      "label": "byKey",
+                      "value": "{ 'user:7' -> Node(7) }"
+                    },
+                    {
+                      "label": "order (MRU->LRU)",
+                      "value": "[user:7]"
+                    }
+                  ]
+                },
+                {
+                  "id": "inflight-map",
+                  "kind": "SingleflightMap",
+                  "header": "activeKeys=1",
+                  "fields": [
+                    {
+                      "label": "user:42",
+                      "value": "Promise<pending> (waiters: 1)",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Burst Coalescing: 49 concurrent callers attach to the same flight",
+              "explanation": "While PostgreSQL is still executing (t+8ms), Reqs #2..#50 arrive for 'user:42'. Each sees the existing inflight entry and subscribes without issuing any additional SQL queries.",
+              "stack": [
+                {
+                  "name": "req1 (leader)",
+                  "value": "in-flight SQL (1 DB connection)",
+                  "targetId": "inflight-map"
+                },
+                {
+                  "name": "req2..req50",
+                  "value": "awaiting shared Promise",
+                  "targetId": "inflight-map"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "lru-cache",
+                  "kind": "LRUCache",
+                  "header": "size=1, cap=2",
+                  "fields": [
+                    {
+                      "label": "byKey",
+                      "value": "{ 'user:7' -> Node(7) }"
+                    },
+                    {
+                      "label": "order (MRU->LRU)",
+                      "value": "[user:7]"
+                    }
+                  ]
+                },
+                {
+                  "id": "inflight-map",
+                  "kind": "SingleflightMap",
+                  "header": "activeKeys=1",
+                  "fields": [
+                    {
+                      "label": "user:42",
+                      "value": "Promise<pending> (waiters: 50, dbQueries: 1)",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Populate & Fan-Out: DB returns, LRU inserts at MRU head, flight clears",
+              "explanation": "PostgreSQL returns row v1. Leader writes 'user:42' at MRU head with jittered TTL=314s, deletes inflight['user:42'], and resolves all 50 callers simultaneously.",
+              "stack": [
+                {
+                  "name": "req1..req50",
+                  "value": "resolved Profile(user:42)",
+                  "targetId": "lru-cache"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "lru-cache",
+                  "kind": "LRUCache",
+                  "header": "size=2, cap=2",
+                  "fields": [
+                    {
+                      "label": "byKey",
+                      "value": "{ 'user:42' -> Node(42), 'user:7' -> Node(7) }",
+                      "highlight": true
+                    },
+                    {
+                      "label": "order (MRU->LRU)",
+                      "value": "[user:42 (ttl=314s), user:7]",
+                      "highlight": true
+                    }
+                  ]
+                },
+                {
+                  "id": "inflight-map",
+                  "kind": "SingleflightMap",
+                  "header": "activeKeys=0",
+                  "fields": [
+                    {
+                      "label": "entries",
+                      "value": "{ } (cleared in finally)",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Warm O(1) Hit & Eviction Invariant: Subsequent puts keep map & list synced",
+              "explanation": "A new key 'user:99' arrives at full capacity=2: tail 'user:7' is unlinked AND deleted from byKey, keeping 'user:42' warm in RAM.",
+              "stack": [
+                {
+                  "name": "put('user:99')",
+                  "value": "evicts LRU tail 'user:7' from list + map",
+                  "targetId": "lru-cache"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "lru-cache",
+                  "kind": "LRUCache",
+                  "header": "size=2, cap=2 (1:1 membership preserved)",
+                  "fields": [
+                    {
+                      "label": "byKey",
+                      "value": "{ 'user:99' -> Node(99), 'user:42' -> Node(42) }",
+                      "highlight": true
+                    },
+                    {
+                      "label": "order (MRU->LRU)",
+                      "value": "[user:99, user:42]",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scenario-token-bucket",
+          "title": "3. Token-Bucket Rate Limiter Refill & Refused-Call Invariant",
+          "code": "// capacity = 3 tokens, refillRate = 1 token / 1000ms\nfunction allow(key, nowMs) {\n  const b = buckets.get(key) ?? { tokens: 3, lastMs: nowMs };\n  const refilled = Math.min(3, b.tokens + (nowMs - b.lastMs) / 1000);\n  if (refilled < 1) return false; // DO NOT overwrite b on rejection!\n  buckets.set(key, { tokens: refilled - 1, lastMs: nowMs });\n  return true;\n}",
+          "steps": [
+            {
+              "label": "Burst Arrival (t=0ms): 3 rapid calls drain burst capacity from 3 → 0",
+              "explanation": "Tenant 'api:acme' sends 3 back-to-back calls at t=0ms. All 3 succeed, leaving tokens=0.0 and lastMs=0.",
+              "stack": [
+                {
+                  "name": "calls 1..3 (t=0ms)",
+                  "value": "ALLOWED x3",
+                  "targetId": "bucket-acme"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "bucket-acme",
+                  "kind": "TokenBucket",
+                  "header": "capacity=3, rate=1.0 tok/s",
+                  "fields": [
+                    {
+                      "label": "tokens",
+                      "value": "0.0",
+                      "highlight": true
+                    },
+                    {
+                      "label": "lastMs",
+                      "value": "0",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Refused Call (t=400ms): Insufficient fractional refill leaves state untouched",
+              "explanation": "At t=400ms, refilled = min(3, 0 + 0.4) = 0.4 < 1. Call #4 is REJECTED (429 Retry-After: 0.6s) and bucket state stays (tokens=0.0, lastMs=0) so the earned 400ms progress is not lost!",
+              "stack": [
+                {
+                  "name": "call 4 (t=400ms)",
+                  "value": "429 TOO MANY REQUESTS (refilled=0.4 < 1)",
+                  "targetId": "bucket-acme"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "bucket-acme",
+                  "kind": "TokenBucket",
+                  "header": "capacity=3, rate=1.0 tok/s",
+                  "fields": [
+                    {
+                      "label": "tokens",
+                      "value": "0.0 (unchanged!)",
+                      "highlight": true
+                    },
+                    {
+                      "label": "lastMs",
+                      "value": "0 (unchanged!)",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Steady Recovery (t=1200ms): 1.2 tokens accrued → 1 consumed, 0.2 retained",
+              "explanation": "At t=1200ms, refilled = min(3, 0 + 1.2) = 1.2 >= 1. Call #5 is ALLOWED, deducting 1.0 and preserving the fractional 0.2 remainder at lastMs=1200.",
+              "stack": [
+                {
+                  "name": "call 5 (t=1200ms)",
+                  "value": "200 OK (consumed 1.0 of 1.2)",
+                  "targetId": "bucket-acme"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "bucket-acme",
+                  "kind": "TokenBucket",
+                  "header": "capacity=3, rate=1.0 tok/s",
+                  "fields": [
+                    {
+                      "label": "tokens",
+                      "value": "0.2",
+                      "highlight": true
+                    },
+                    {
+                      "label": "lastMs",
+                      "value": "1200",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Idle Ceiling (t=9000ms): Long idle period caps tokens at capacity=3",
+              "explanation": "After 7.8s idle, 0.2 + 7.8 = 8.0 clamps via Math.min(3, 8.0) to 3.0 before deducting 1 -> tokens=2.0, preventing unbounded credit hoarding.",
+              "stack": [
+                {
+                  "name": "call 6 (t=9000ms)",
+                  "value": "200 OK (clamped at cap=3, then -1)",
+                  "targetId": "bucket-acme"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "bucket-acme",
+                  "kind": "TokenBucket",
+                  "header": "capacity=3, rate=1.0 tok/s",
+                  "fields": [
+                    {
+                      "label": "tokens",
+                      "value": "2.0",
+                      "highlight": true
+                    },
+                    {
+                      "label": "lastMs",
+                      "value": "9000",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scenario-transactional-outbox",
+          "title": "4. Transactional Outbox + Relay Idempotent Delivery",
+          "code": "// Producer TX: INSERT orders + INSERT outbox COMMIT atomically\n// Relay: poll unpublished -> publish(event_id) -> mark published_at\n// Consumer TX: INSERT processed_events(event_id) ON CONFLICT DO NOTHING",
+          "steps": [
+            {
+              "label": "Step 1 — Atomic Local Commit: Order row + Outbox row commit together",
+              "explanation": "CheckoutService commits order ord_91 and outbox event evt_501 in a single PostgreSQL transaction. Even if Kafka is down, evt_501 is durably persisted.",
+              "stack": [
+                {
+                  "name": "checkoutTx",
+                  "value": "COMMIT (ord_91 + evt_501)",
+                  "targetId": "orders-db"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "orders-db",
+                  "kind": "OrdersDatabase",
+                  "header": "PostgreSQL Primary",
+                  "fields": [
+                    {
+                      "label": "orders[ord_91]",
+                      "value": "status=PAID, cents=4900",
+                      "highlight": true
+                    },
+                    {
+                      "label": "outbox[evt_501]",
+                      "value": "published_at=NULL, key=ord_91",
+                      "highlight": true
+                    }
+                  ]
+                },
+                {
+                  "id": "consumer-db",
+                  "kind": "InventoryDatabase",
+                  "header": "Downstream Consumer",
+                  "fields": [
+                    {
+                      "label": "processed_events",
+                      "value": "{ }"
+                    },
+                    {
+                      "label": "sku_stock",
+                      "value": "10"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Step 2 — Broker Ack Drop: Relay publishes evt_501, consumer commits, ack times out",
+              "explanation": "OutboxRelay publishes evt_501 to Kafka; InventoryService consumes it, inserts evt_501 into processed_events, and decrements sku_stock to 9 — but Relay crashes before setting published_at!",
+              "stack": [
+                {
+                  "name": "relayWorker",
+                  "value": "broker ack lost before DB mark!",
+                  "targetId": "orders-db"
+                },
+                {
+                  "name": "inventoryConsumer",
+                  "value": "processed evt_501 once",
+                  "targetId": "consumer-db"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "orders-db",
+                  "kind": "OrdersDatabase",
+                  "header": "PostgreSQL Primary",
+                  "fields": [
+                    {
+                      "label": "orders[ord_91]",
+                      "value": "status=PAID, cents=4900"
+                    },
+                    {
+                      "label": "outbox[evt_501]",
+                      "value": "published_at=NULL (pending retry)",
+                      "highlight": true
+                    }
+                  ]
+                },
+                {
+                  "id": "consumer-db",
+                  "kind": "InventoryDatabase",
+                  "header": "Downstream Consumer",
+                  "fields": [
+                    {
+                      "label": "processed_events",
+                      "value": "{ 'evt_501' }",
+                      "highlight": true
+                    },
+                    {
+                      "label": "sku_stock",
+                      "value": "9 (decremented once)",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Step 3 — Idempotent Redelivery: Duplicate publish is absorbed safely",
+              "explanation": "Restarted Relay re-reads unpublished evt_501 and republishes it. InventoryService runs INSERT INTO processed_events('evt_501') ON CONFLICT DO NOTHING (0 rows inserted) and skips double-decrementing stock!",
+              "stack": [
+                {
+                  "name": "relayRestart",
+                  "value": "re-publishes evt_501 (at-least-once)",
+                  "targetId": "consumer-db"
+                },
+                {
+                  "name": "dedupeGuard",
+                  "value": "ON CONFLICT (evt_501) -> NO-OP"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "orders-db",
+                  "kind": "OrdersDatabase",
+                  "header": "PostgreSQL Primary",
+                  "fields": [
+                    {
+                      "label": "orders[ord_91]",
+                      "value": "status=PAID, cents=4900"
+                    },
+                    {
+                      "label": "outbox[evt_501]",
+                      "value": "published_at=NULL"
+                    }
+                  ]
+                },
+                {
+                  "id": "consumer-db",
+                  "kind": "InventoryDatabase",
+                  "header": "Downstream Consumer",
+                  "fields": [
+                    {
+                      "label": "processed_events",
+                      "value": "{ 'evt_501' } (duplicate ignored)",
+                      "highlight": true
+                    },
+                    {
+                      "label": "sku_stock",
+                      "value": "9 (invariant preserved!)",
+                      "highlight": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Step 4 — Relay Checkpoint: Outbox row marked published_at & ready for archival",
+              "explanation": "Relay receives broker ack on retry and updates outbox[evt_501].published_at = '2026-11-30T01:00:02Z'. End-to-end effectively-once state transition achieved without 2PC.",
+              "stack": [
+                {
+                  "name": "relayWorker",
+                  "value": "UPDATE outbox SET published_at = NOW()",
+                  "targetId": "orders-db"
+                }
+              ],
+              "heap": [
+                {
+                  "id": "orders-db",
+                  "kind": "OrdersDatabase",
+                  "header": "PostgreSQL Primary",
+                  "fields": [
+                    {
+                      "label": "orders[ord_91]",
+                      "value": "status=PAID, cents=4900"
+                    },
+                    {
+                      "label": "outbox[evt_501]",
+                      "value": "published_at=2026-11-30T01:00:02Z",
+                      "highlight": true
+                    }
+                  ]
+                },
+                {
+                  "id": "consumer-db",
+                  "kind": "InventoryDatabase",
+                  "header": "Downstream Consumer",
+                  "fields": [
+                    {
+                      "label": "processed_events",
+                      "value": "{ 'evt_501' }"
+                    },
+                    {
+                      "label": "sku_stock",
+                      "value": "9"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refactorClinics": [
+    {
+      "id": "design-spof-bottleneck-clinic",
+      "title": "System-Design Bottleneck, Invariant & SPOF Triage Clinic",
+      "summary": "Diagnose eight production incidents spanning cache ghost keys, limiter lockouts, double-spends, synchronous fan-out SPOFs, queue saturation, cache races, hot-row locks, and split-brain leases.",
+      "drills": [
+        {
+          "id": "drill-lru-ghost-key",
+          "title": "Ghost Key Leak & Capacity Drift on LRU Eviction",
+          "category": "Data-Structure Invariant",
+          "symptom": "After eviction begins, get(evictedKey) still returns stale values instead of -1 and HashMap memory grows without bound.",
+          "buggyCode": "put(key, value) {\n  if (this.byKey.has(key)) {\n    const node = this.byKey.get(key);\n    node.value = value;\n    this.moveToFront(node);\n    return;\n  }\n  if (this.byKey.size === this.capacity) {\n    this.unlink(this.tail.prev); // Unlinked from recency list!\n  }\n  const fresh = new Node(key, value);\n  this.insertAtFront(fresh);\n  this.byKey.set(key, fresh);\n}",
+          "prompt": "Which invariant is broken during capacity eviction, and how should put() restore it?",
+          "choices": [
+            {
+              "label": "Store the key on every list node and delete victim.key from this.byKey whenever tail.prev is unlinked.",
+              "correct": true,
+              "fixedCode": "if (this.byKey.size === this.capacity) {\n  const victim = this.tail.prev;\n  this.unlink(victim);\n  this.byKey.delete(victim.key); // Restore 1-to-1 map <-> list invariant\n}",
+              "feedback": "Exact match: every node must carry its own key so eviction removes the entry from both the doubly linked list and the hash map in O(1)."
+            },
+            {
+              "label": "Scan this.byKey entries linearly on every eviction to find which node has prev === null.",
+              "feedback": "Scanning the map turns O(1) put() into O(capacity) and violates the operation contract."
+            },
+            {
+              "label": "Clear the entire HashMap whenever this.byKey.size reaches this.capacity.",
+              "feedback": "Flushing the whole cache destroys hit rate and causes periodic cache-cliff stampedes against the database."
+            }
+          ]
+        },
+        {
+          "id": "drill-rate-limiter-lockout",
+          "title": "Permanent Caller Lockout from Updating Timestamp on Rejected Calls",
+          "category": "Rate-Limiting Contract",
+          "symptom": "Clients polling once every 3 seconds against a 10-second per-message deduplicator never get another message through, even after minutes.",
+          "buggyCode": "shouldPrintMessage(timestamp, message) {\n  const last = this.lastSeen.get(message);\n  this.lastSeen.set(message, timestamp);\n  if (last !== undefined && timestamp - last < 10) {\n    return false;\n  }\n  return true;\n}",
+          "prompt": "Why does polling every 3s starve the caller forever, and what fixes the contract?",
+          "choices": [
+            {
+              "label": "Mutate lastSeen.set(message, timestamp) ONLY when the call is accepted (timestamp - last >= 10 or unseen).",
+              "correct": true,
+              "fixedCode": "shouldPrintMessage(timestamp, message) {\n  const nextAllowed = this.nextAllowedAt.get(message) ?? 0;\n  if (timestamp < nextAllowed) return false; // Leave state untouched!\n  this.nextAllowedAt.set(message, timestamp + 10);\n  return true;\n}",
+              "feedback": "Refused requests must never mutate limiter state; stamping rejected calls resets the 10-second cooldown window on every poll."
+            },
+            {
+              "label": "Delete the message key from lastSeen whenever timestamp - last < 10 returns false.",
+              "feedback": "Deleting on rejection would let the immediate next duplicate call succeed well inside the 10-second window."
+            },
+            {
+              "label": "Switch from a HashMap to a sorted array of all historical message strings.",
+              "feedback": "Changing containers does not fix the state-mutation bug and degrades lookup from O(1) to O(log N) or O(N)."
+            }
+          ]
+        },
+        {
+          "id": "drill-wallet-double-spend",
+          "title": "Read-Modify-Write Wallet Double-Spend Under Concurrent Retries",
+          "category": "ACID & Concurrency",
+          "symptom": "Two simultaneous $80 withdrawal requests against a $100 wallet both succeed, leaving the balance at $20 instead of rejecting the second.",
+          "buggyCode": "async function withdraw(userId, cents) {\n  const row = await db.query('SELECT balance FROM wallets WHERE user_id = $1', [userId]);\n  if (row.balance < cents) throw new InsufficientFundsError();\n  await db.query(\n    'UPDATE wallets SET balance = $1 WHERE user_id = $2',\n    [row.balance - cents, userId]\n  );\n}",
+          "prompt": "How do you eliminate both the lost-update race and duplicate retry execution?",
+          "choices": [
+            {
+              "label": "Use an atomic conditional debit (SET balance = balance - $2 WHERE balance >= $2) paired with an Idempotency-Key ledger insert inside one transaction.",
+              "correct": true,
+              "fixedCode": "await db.transaction(async (tx) => {\n  const ins = await tx.query(\n    'INSERT INTO ledger (tx_key, user_id, delta) VALUES ($1, $2, -$3) ON CONFLICT DO NOTHING RETURNING tx_key',\n    [idemKey, userId, cents]\n  );\n  if (!ins.rowCount) return; // Already processed retry\n  const upd = await tx.query(\n    'UPDATE wallets SET balance = balance - $1 WHERE user_id = $2 AND balance >= $1',\n    [cents, userId]\n  );\n  if (!upd.rowCount) throw new InsufficientFundsError();\n});",
+              "feedback": "Pushing the predicate and relative decrement into one transactional SQL statement acquires the row lock atomically, while tx_key prevents retry double-debits."
+            },
+            {
+              "label": "Cache the wallet balance in Redis with a 5-second TTL before running the UPDATE.",
+              "feedback": "Reading a cached balance makes the stale read window even wider and still allows concurrent lost updates."
+            },
+            {
+              "label": "Add a 200ms sleep before the UPDATE so concurrent requests stagger naturally.",
+              "feedback": "Sleeping widens the race window between SELECT and UPDATE and directly increases p99 latency."
+            }
+          ]
+        },
+        {
+          "id": "drill-sync-webhook-spof",
+          "title": "Synchronous Third-Party Webhook Fan-Out Inside Checkout Transaction",
+          "category": "SPOF & Tail Latency",
+          "symptom": "Whenever a partner analytics or ERP webhook endpoint slows to 8s, customer checkout p99 spikes to 10s and DB connection pools exhaust.",
+          "buggyCode": "async function placeOrder(order) {\n  return db.transaction(async (tx) => {\n    await tx.insertOrder(order);\n    // Holding open DB transaction + connection while calling external HTTP!\n    await fetch(order.partnerWebhookUrl, { method: 'POST', body: JSON.stringify(order) });\n    await emailProvider.sendReceipt(order.email, order.id);\n    return { orderId: order.id };\n  });\n}",
+          "prompt": "Which architectural refactoring removes external SPOFs from the checkout critical path?",
+          "choices": [
+            {
+              "label": "Commit only insertOrder + an outbox row in the DB transaction, return 201 immediately, and deliver webhooks/emails asynchronously via bounded queue workers with timeouts and retries.",
+              "correct": true,
+              "fixedCode": "async function placeOrder(order) {\n  await db.transaction(async (tx) => {\n    await tx.insertOrder(order);\n    await tx.insertOutbox({ eventId: uuidv7(), type: 'order.placed', payload: order });\n  });\n  return { orderId: order.id }; // DB connection released in <5ms!\n}",
+              "feedback": "Never perform network RPCs inside an open DB transaction. Decoupling side effects via Transactional Outbox protects DB connection pools and isolates checkout availability from third-party outages."
+            },
+            {
+              "label": "Increase the PostgreSQL max_connections setting from 100 to 5,000.",
+              "feedback": "5,000 active PostgreSQL backends thrash CPU context switches and shared-buffer locks without fixing the slow external dependency."
+            },
+            {
+              "label": "Wrap fetch() in Promise.all() while still awaiting it inside db.transaction().",
+              "feedback": "Parallelizing inside the transaction still holds DB locks and connections hostage to the slowest external endpoint."
+            }
+          ]
+        },
+        {
+          "id": "drill-unbounded-queue-saturation",
+          "title": "Unbounded In-Memory Queue & Missing Downstream Timeout Cascade",
+          "category": "Load Shedding & Bulkheads",
+          "symptom": "During a downstream slowdown, API pods hit OOMKilled one by one, shifting traffic to surviving pods until the entire cluster collapses.",
+          "buggyCode": "const pendingJobs = []; // Unbounded array in Node heap\napp.post('/render', (req, res) => {\n  pendingJobs.push(req.body);\n  workLoop();\n  res.status(202).end();\n});\nasync function workLoop() {\n  const job = pendingJobs.shift();\n  if (job) await fetch('http://renderer/run', { method: 'POST', body: JSON.stringify(job) }); // No timeout!\n}",
+          "prompt": "What combination prevents memory exhaustion and cascading pod death?",
+          "choices": [
+            {
+              "label": "Enforce a bounded queue capacity + concurrency semaphore (return 429/503 Retry-After when full) and attach an explicit AbortSignal.timeout() to every downstream fetch.",
+              "correct": true,
+              "fixedCode": "if (pendingJobs.length >= MAX_QUEUE_DEPTH) {\n  return res.status(503).set('Retry-After', '2').json({ error: 'overloaded' });\n}\n// Inside bounded worker pool:\nawait fetch('http://renderer/run', {\n  method: 'POST',\n  body: JSON.stringify(job),\n  signal: AbortSignal.timeout(1500)\n});",
+              "feedback": "Unbounded queues trade latency for inevitable OOM crashes. Bounded queues, concurrency bulkheads, explicit timeouts, and fast 503 load shedding keep pods alive under overload."
+            },
+            {
+              "label": "Double container memory limits so pendingJobs can buffer millions of payloads.",
+              "feedback": "Larger heaps only delay the OOM crash by minutes while queuing multi-minute stale requests that callers have already abandoned."
+            },
+            {
+              "label": "Spawn a new worker promise immediately on every POST without a queue.",
+              "feedback": "Unbounded concurrent outbound sockets exhaust ephemeral ports and file descriptors just as quickly."
+            }
+          ]
+        },
+        {
+          "id": "drill-stale-cache-populate-race",
+          "title": "Stale Reader Overwriting Fresh Database Update in Cache",
+          "category": "Cache Coherency",
+          "symptom": "Occasionally after a price update commits, Redis serves the old price for the entire 1-hour TTL even though the writer updated the DB.",
+          "buggyCode": "// Reader A misses cache, reads price=$10 from DB, then pauses on GC...\n// Writer B updates DB price=$25 and sets Redis cache='25'\n// Reader A resumes and runs:\nawait redis.setEx(`price:${sku}`, 3600, JSON.stringify(staleRowFromBeforePause));",
+          "prompt": "How do you prevent slow concurrent readers or out-of-order writers from pinning stale values in Redis?",
+          "choices": [
+            {
+              "label": "Publish the committed row version as a retained fence, invalidate its old payload atomically, and reject reader fills below that fence.",
+              "correct": true,
+              "fixedCode": "// cache.atomic uses one Redis script per update. The version survives payload TTL and eviction.\nfunction publishCommittedVersion(key, committedVersion) {\n  return cache.atomic(key, entry => {\n    if (committedVersion <= entry.version) return;\n    entry.version = committedVersion;\n    entry.clearPayload();\n  });\n}\n\nfunction populateCache(key, row) {\n  return cache.atomic(key, entry => {\n    if (row.version < entry.version) return;\n    entry.version = row.version;\n    entry.setPayload(row, { ttlSeconds: 3600 });\n  });\n}",
+              "feedback": "A writer publishes its version after the database commit. Once the fence advances, no older fill can recreate the payload, even on an empty cache. Retain the fence until delayed fills can no longer arrive. Cache reads may still lag the database between commit and fence publication."
+            },
+            {
+              "label": "Have Writer B write to Redis BEFORE committing the PostgreSQL transaction.",
+              "feedback": "Writing cache before DB commit exposes uncommitted data if the transaction rolls back and makes the Reader-overwrites-Writer race even more likely."
+            },
+            {
+              "label": "Increase Redis TTL from 1 hour to 24 hours to reduce the number of cache misses.",
+              "feedback": "A longer TTL makes any race condition persist 24x longer instead of preventing it."
+            }
+          ]
+        },
+        {
+          "id": "drill-hot-row-counter-lock",
+          "title": "Single-Row UPDATE Lock Convoy on Viral View Counter",
+          "category": "Database Contention",
+          "symptom": "When a livestream crosses 40,000 views/sec, PostgreSQL CPU spikes on lwlock:tuple/transactionid wait events and unrelated queries stall.",
+          "buggyCode": "app.post('/streams/:id/view', async (req, res) => {\n  await db.query(\n    'UPDATE livestreams SET view_count = view_count + 1 WHERE id = $1',\n    [req.params.id]\n  );\n  res.status(204).end();\n});",
+          "prompt": "How should high-frequency counter increments be architected so one viral entity never serializes thousands of DB transactions/sec?",
+          "choices": [
+            {
+              "label": "Buffer increments in memory / Redis sharded sub-counters (or Kafka stream) and flush batched delta sums (+N) to N salted DB counter buckets every 1–2 seconds.",
+              "correct": true,
+              "fixedCode": "// In-process / Redis atomic counter batcher flushed every 1s:\nlocalCounts.set(streamId, (localCounts.get(streamId) ?? 0) + 1);\n// Periodic flush:\n// INSERT INTO stream_counter_shards (stream_id, bucket, views) VALUES ($1, $2, $3)\n// ON CONFLICT (stream_id, bucket) DO UPDATE SET views = stream_counter_shards.views + EXCLUDED.views;",
+              "feedback": "Coalescing thousands of +1 hits into periodic +Delta batch flushes across sharded buckets reduces row-lock acquisitions by 3–4 orders of magnitude."
+            },
+            {
+              "label": "Wrap the single-row UPDATE in SERIALIZABLE isolation level.",
+              "feedback": "SERIALIZABLE on a hot single row causes massive serialization_failure aborts and retry amplification."
+            },
+            {
+              "label": "Add a secondary B-tree index on the view_count column.",
+              "feedback": "Indexing a frequently mutated column disables PostgreSQL HOT updates and increases write amplification."
+            }
+          ]
+        },
+        {
+          "id": "drill-fencing-token-lease",
+          "title": "Distributed Lock Split-Brain Write After GC Pause",
+          "category": "Distributed Consensus",
+          "symptom": "Worker 1 acquires a 10s Redis lock, hits a 12s stop-the-world GC pause while Worker 2 acquires the expired lock and writes v2; Worker 1 wakes up and overwrites v2 with corrupt v1.",
+          "buggyCode": "const acquired = await lockSvc.acquire('invoice:88', { ttlMs: 10000 });\nif (!acquired) return;\nconst draft = computeSettlement(); // 12s GC pause happens right here!\nawait objectStore.put('invoice:88', draft); // Blindly overwrites newer holder's data!",
+          "prompt": "What protocol guarantee stops a paused former lock holder from corrupting storage after its lease expires?",
+          "choices": [
+            {
+              "label": "Issue a strictly increasing fencing token from a consensus lock service on every lease grant, and require the storage layer to reject any write with token < maxSeenToken[key].",
+              "correct": true,
+              "fixedCode": "const { fencingToken } = await consensusLock.acquire('invoice:88', { ttlMs: 10000 });\nconst draft = computeSettlement();\n// Storage atomically checks: WHERE key = 'invoice:88' AND max_token < $fencingToken\nawait storage.putWithFencingToken('invoice:88', draft, fencingToken);",
+              "feedback": "Wall-clock TTLs alone cannot stop a paused process from sending a delayed packet. Monotonic fencing tokens enforced by the storage server make stale-leader writes provably harmless."
+            },
+            {
+              "label": "Check lockSvc.isHeldByMe() right before calling objectStore.put().",
+              "feedback": "A process can still pause between isHeldByMe() returning true and objectStore.put() arriving at the storage server (TOCTOU race)."
+            },
+            {
+              "label": "Synchronize Worker 1 and Worker 2 clocks with standard NTP.",
+              "feedback": "NTP fixes clock drift to milliseconds, not process/network/GC pauses between a lease check and a storage write."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "referenceDecks": [
+    {
+      "id": "design-latency-and-scale-deck",
+      "title": "Latency Numbers, Capacity Math & Data-Structure Invariants",
+      "summary": "Core hardware/network latency orders of magnitude, QPS-to-storage formulas, composite availability math, quorum equations, and O(1)/O(log N) state invariants.",
+      "cards": [
+        {
+          "id": "ref-latency-numbers",
+          "category": "Latency Numbers",
+          "title": "Latency Numbers Every Designer Should Know",
+          "signature": "L1 ~1ns · RAM ~100ns · NVMe ~25us · Intra-AZ ~0.5ms · Cross-Region ~75ms",
+          "complexity": "Orders of Magnitude",
+          "rules": [
+            "CPU L1/L2 cache: 1–4 ns; Main RAM reference: ~100 ns (100x slower than L1).",
+            "Random NVMe SSD read: 15–50 us; Sequential SSD throughput: 3–7 GB/s.",
+            "Same-AZ TCP round trip: ~0.3–0.5 ms; Cross-AZ (same region): 1–2 ms.",
+            "US East <-> US West RTT: ~65–75 ms; US <-> Europe/Asia RTT: 80–180 ms."
+          ],
+          "gotcha": "50 serial cross-AZ SQL queries add 50–100 ms of pure wire RTT before a single CPU instruction runs.",
+          "itemId": "design-constant-time-state"
+        },
+        {
+          "id": "ref-capacity-envelope",
+          "category": "Capacity Math",
+          "title": "QPS, Bandwidth & Storage Back-of-the-Envelope Rules",
+          "signature": "Avg QPS = (DAU * opsPerDay) / 86,400 · Peak QPS ≈ 3 * Avg QPS",
+          "complexity": "10^5 sec/day shortcut",
+          "rules": [
+            "1M requests/day ≈ 12 QPS average (~36 QPS peak); 100M requests/day ≈ 1,160 QPS average.",
+            "Daily storage = Writes/day * PayloadBytes; Annual = Daily * 365 (plus 1.3x–2x index & replication overhead).",
+            "Cache sizing: 20% of active daily read dataset in RAM typically serves 80%+ of read traffic (Pareto working set)."
+          ],
+          "gotcha": "Always distinguish bits per second (network NIC Gbps) from Bytes (storage TB/GB): 1 Byte = 8 bits.",
+          "itemId": "design-capacity-estimates"
+        },
+        {
+          "id": "ref-availability-nines",
+          "category": "Reliability & SLA",
+          "title": "Availability Nines & Serial vs. Parallel SLA Math",
+          "signature": "Serial: A_total = prod(A_i) · Active-Active: A_pair = 1 - (1 - A)^2",
+          "complexity": "Error Budget",
+          "rules": [
+            "99.9% (3 nines) = 8.76 hr/yr (43.8 min/mo); 99.95% = 4.38 hr/yr; 99.99% (4 nines) = 52.6 min/yr.",
+            "Five serial synchronous services each at 99.9% drop composite availability to 99.9%^5 ≈ 99.50% (43.8 hr/yr downtime).",
+            "Remove non-essential dependencies from the synchronous path or serve cached stale-while-revalidate fallbacks."
+          ],
+          "gotcha": "Two replicas sharing one database primary, config push, or availability zone fail together — errors are correlated, not independent.",
+          "itemId": "design-slos-and-percentiles"
+        },
+        {
+          "id": "ref-quorum-pacelc",
+          "category": "Distributed Storage",
+          "title": "Quorum Overlap (W + R > N) & PACELC Theorem",
+          "signature": "Strict Quorum: W + R > N and W > N/2 · Common N=3, W=2, R=2",
+          "complexity": "1 Quorum RTT",
+          "rules": [
+            "When W + R > N, the read replica set and latest write replica set intersect in at least one node.",
+            "PACELC: If Partition (P) trade off Availability vs Consistency; Else (E, normal ops) trade off Latency vs Consistency.",
+            "Leaderless W+R>N with sloppy quorum / LWW is still NOT linearizable without read-repair / consensus CAS (Paxos/Raft)."
+          ],
+          "gotcha": "Wall-clock Last-Write-Wins (LWW) silently drops concurrent writes when NTP clocks skew by even a few milliseconds.",
+          "itemId": "design-replication-quorums"
+        },
+        {
+          "id": "ref-lru-cache-invariant",
+          "category": "OOD Invariants",
+          "title": "LRU Cache Dual-Structure Invariant",
+          "signature": "Map<K, Node<K,V>> + Sentinel DoublyLinkedList (head <-> MRU ... LRU <-> tail)",
+          "complexity": "O(1) get · O(1) put",
+          "rules": [
+            "Dummy head and tail sentinels eliminate null-pointer branches on unlink(node) and insertAfterHead(node).",
+            "Every live key exists in both Map and List; every Node stores its own key so tail.prev eviction deletes from Map in O(1).",
+            "Updating an existing key overwrites node.value and promotes to MRU without changing size or evicting."
+          ],
+          "gotcha": "A get(key) miss must return -1 without mutating size or recency order.",
+          "itemId": "lru-cache-core"
+        },
+        {
+          "id": "ref-consistent-hashing-vnodes",
+          "category": "Load Balancing",
+          "title": "Consistent Hashing Ring & Virtual Node Balance",
+          "signature": "ring = sorted[(hash(`${nodeId}#${v}`), nodeId)] · ceilingSearch(hash(key))",
+          "complexity": "O(log(N*V)) lookup",
+          "rules": [
+            "Adding or removing 1 node in an N-node ring remaps only ~K/N keys instead of ~(N-1)/N under hash(k) % N.",
+            "100–200 virtual nodes per physical host reduce key-count standard deviation to <5–10% and allow weighted hardware tiers.",
+            "Consistent Hashing with Bounded Loads caps each host at (1 + epsilon) * avgLoad to prevent clockwise cascade."
+          ],
+          "gotcha": "With only 1 token per physical host (no virtual nodes), hash spacing variance leaves some hosts with 3x–5x average load.",
+          "itemId": "design-consistent-hashing"
+        },
+        {
+          "id": "ref-mvcc-time-travel",
+          "category": "Versioned State",
+          "title": "MVCC Snapshot History & Binary-Search Time Travel",
+          "signature": "history[key] = [(v0, val0), (v3, val3), ...] · rightmost ver <= querySnap",
+          "complexity": "O(1) set · O(log V) get",
+          "rules": [
+            "Record a new pair only when set(key, val) mutates a key; multiple writes within the same snapshot overwrite history.at(-1).",
+            "Historical get(key, snapId) binary-searches for upper_bound(snapId) - 1 in that key's monotonically sorted version list.",
+            "Coalescing unchanged keys reduces memory from O(S * N) full-array copies to O(total writes)."
+          ],
+          "gotcha": "Querying a snapId earlier than a key's first write returns the default initial value (e.g., 0 or null), not history[0].",
+          "itemId": "prep-design-snapshot-array"
+        }
+      ]
+    },
+    {
+      "id": "design-api-sharding-observability-deck",
+      "title": "API Contracts, Rate Limiting, Sharding & Observability (RED / USE)",
+      "summary": "Production checklists for idempotency headers, rate-limiter algorithms, outbox delivery, partition key invariants, cursor pagination, and RED/USE telemetry.",
+      "cards": [
+        {
+          "id": "ref-api-idempotency",
+          "category": "API Resilience",
+          "title": "API Idempotency Headers & Atomic State Recovery",
+          "signature": "Idempotency-Key: <client-uuid> · UNIQUE (tenant_id, idempotency_key)",
+          "complexity": "O(1) indexed lookup",
+          "rules": [
+            "Scope idempotency keys per authenticated tenant so two tenants cannot collide or probe each other's keys.",
+            "Hash the canonical request payload; return 422 Unprocessable Entity if a client reuses the same key with different parameters.",
+            "Store serialized status + response body with a 24h–72h TTL so retried network drops replay the exact original result."
+          ],
+          "gotcha": "Only cache terminal outcomes or clean retryable failures; release or advance keys cleanly if a transient pre-effect error occurs.",
+          "itemId": "design-idempotent-retries"
+        },
+        {
+          "id": "ref-rate-limiting-contracts",
+          "category": "Traffic Control",
+          "title": "Rate-Limiting Algorithms & HTTP Quota Headers",
+          "signature": "429 Too Many Requests · Retry-After · RateLimit-Remaining · RateLimit-Reset",
+          "complexity": "O(1) Token / Window",
+          "rules": [
+            "Token Bucket: O(1) state, permits bursts up to bucket capacity while enforcing long-run refill rate.",
+            "Sliding-Window Counter: blends prevWindow * (1 - elapsedRatio) + currWindow in O(1) space without fixed-window boundary 2x spikes.",
+            "Always return Retry-After with jitter guidance so throttled SDKs back off instead of hammering the gateway."
+          ],
+          "gotcha": "Refused requests must never deduct tokens, append timestamps, or extend per-key cooldown deadlines.",
+          "itemId": "design-token-buckets"
+        },
+        {
+          "id": "ref-outbox-cdc",
+          "category": "Async Messaging",
+          "title": "Transactional Outbox & Idempotent Consumer Contract",
+          "signature": "Producer: ACID(State + Outbox) · Consumer: Dedupe(event_id) + Process",
+          "complexity": "At-Least-Once + Idempotent",
+          "rules": [
+            "Tail the outbox table via WAL/binlog CDC (Debezium) or SKIP LOCKED polling batches ordered by sequence.",
+            "Include event_id, aggregate_id (partition key), schema_version, and occurred_at on every envelope.",
+            "Consumers must tolerate duplicate delivery and out-of-partition reorderings using event_id + entity version checks."
+          ],
+          "gotcha": "Publishing to Kafka inside an uncommitted DB transaction leaks phantom events whenever the DB transaction rolls back.",
+          "itemId": "design-idempotent-retries"
+        },
+        {
+          "id": "ref-sharding-invariants",
+          "category": "Sharding",
+          "title": "Sharding Key Selection & Hot-Partition Mitigation",
+          "signature": "ShardKey = highCardinality(tenant_id, bucket) · Avoid monotonic timestamp-only keys",
+          "complexity": "O(1) single-shard route",
+          "rules": [
+            "Choose a shard key that co-locates the 95% common query pattern on a single shard to avoid scatter-gather fan-out.",
+            "Never range-shard purely by current timestamp — 100% of live writes will slam the newest range tablet.",
+            "Mitigate celebrity/jumbo-tenant skew with salted composite keys (key#0..S-1) or dedicated isolated tenant cells."
+          ],
+          "gotcha": "Cross-shard secondary indexes either slow every write (global sync index) or require scatter-gather across all shards (local index).",
+          "itemId": "prep-design-tiny-url"
+        },
+        {
+          "id": "ref-cursor-pagination-intervals",
+          "category": "Streams & Ranges",
+          "title": "Keyset Cursor Pagination & Half-Open [start, end) Intervals",
+          "signature": "Cursor: base64(last_sort_val, last_id) · Overlap: a.start < b.end && b.start < a.end",
+          "complexity": "O(log N) seek",
+          "rules": [
+            "Always include a unique tie-breaker column (e.g., id) in keyset cursors so identical timestamps never drop rows across pages.",
+            "Represent time/byte spans as half-open [start, end): length is end - start, and adjacent [10, 20) + [20, 30) touch cleanly without overlap.",
+            "Keep merged interval sets sorted and disjoint so coverage and conflict checks run in O(log N) binary search."
+          ],
+          "gotcha": "Using <= instead of strict < on half-open intervals falsely flags back-to-back [10, 20) and [20, 30) bookings as conflicting.",
+          "itemId": "design-interval-sets"
+        },
+        {
+          "id": "ref-red-metrics",
+          "category": "Observability",
+          "title": "RED Metrics for Request-Driven Microservices",
+          "signature": "Rate (req/s) · Errors (5xx / failed req/s) · Duration (p50, p95, p99, p99.9)",
+          "complexity": "Service-Level Telemetry",
+          "rules": [
+            "Track latency with HDR histograms / native exponential buckets — never average pre-computed p99s across pods!",
+            "Alert on multi-window SLO error-budget burn rate (e.g., 2% budget burned in 1 hour) rather than noisy raw CPU spikes.",
+            "Propagate W3C traceparent context + remaining deadline budget across every RPC and async outbox header."
+          ],
+          "gotcha": "Averages hide tail pain: if 99% of calls take 5ms and 1% time out at 10,000ms, the mean looks fine (~105ms) while 1 in 20 multi-RPC pages fail.",
+          "itemId": "design-slos-and-percentiles"
+        },
+        {
+          "id": "ref-use-metrics",
+          "category": "Observability",
+          "title": "USE Metrics for Compute, Storage & Queue Resources",
+          "signature": "Utilization (% busy) · Saturation (queue depth / wait) · Errors (drops / ECC / resets)",
+          "complexity": "Resource Bottleneck Check",
+          "rules": [
+            "Inspect every hardware and pool resource (CPU runqueue, DB connection pool, disk I/O queue, NIC ring buffer, GC pause) for U, S, and E.",
+            "By Kingman's queueing formula, tail wait time explodes non-linearly ~(rho / (1 - rho)) once utilization rho exceeds 75%–80%.",
+            "Pair resource saturation alerts with adaptive concurrency limits (Little's Law: L = lambda * W) to shed excess load before queues blow up."
+          ],
+          "gotcha": "5-minute average CPU utilization of 40% can conceal 100% micro-burst saturation and dropped packets on a single hot thread.",
+          "itemId": "prep-design-find-servers-that-handled-most-number-of-requests"
+        }
+      ]
+    }
+  ],
+  "realWorldScenarios": [
+    {
+      "id": "case-stripe-idempotent-ledger",
+      "title": "Exactly-Once Financial Mutations Over Unreliable Networks",
+      "system": "Stripe Payments API",
+      "domain": "Fintech & Distributed Ledgers",
+      "problem": "Mobile apps, merchant backends, and webhook workers routinely suffer TCP resets after a charge succeeds, triggering client retries that must never double-bill a cardholder.",
+      "courseConcept": "API Contract Invariants & Atomic State Machines",
+      "architectureMove": "Persisted per-merchant Idempotency-Key records with request-param fingerprinting and atomic recovery points (created -> charge_attempted -> ledger_committed), replaying deterministic snapshots on retry while recording immutable double-entry ledger rows.",
+      "metrics": [
+        "0 duplicate card captures under client retry storms",
+        "24h+ deterministic response replay window",
+        "99.999%+ payment API availability target"
+      ],
+      "itemIds": [
+        "design-idempotent-retries",
+        "design-invariants-and-tests",
+        "design-running-counters"
+      ]
+    },
+    {
+      "id": "case-discord-trillion-messages",
+      "title": "Scaling Past Trillions of Messages Without GC Tail Spikes",
+      "system": "Discord Message Storage",
+      "domain": "Real-Time Messaging & Wide-Column Storage",
+      "problem": "Hot voice/text channels with tens of thousands of simultaneous readers triggered JVM garbage-collection pauses and SSTable compaction stalls on Cassandra clusters.",
+      "courseConcept": "Cache Coalescing & Partitioned Key Design",
+      "architectureMove": "Migrated from Cassandra to shard-per-core C++ ScyllaDB partitioned by (channel_id, bucket) with Snowflake clustering IDs, fronted by Rust Data Services performing Singleflight request coalescing and consistent-hash ring routing so 50,000 readers on one channel collapse into 1 DB query.",
+      "metrics": [
+        "p99 read latency cut from 40–125ms to ~15ms",
+        "Cluster shrunk from 177 Cassandra nodes to 72 ScyllaDB nodes",
+        "Trillions of stored messages with zero GC stop-the-world stalls"
+      ],
+      "itemIds": [
+        "design-constant-time-state",
+        "lru-cache-core",
+        "design-load-balancing"
+      ]
+    },
+    {
+      "id": "case-twitter-hybrid-fanout",
+      "title": "Taming Power-Law Celebrity Fan-Out on Home Timelines",
+      "system": "Twitter / X Home Timeline",
+      "domain": "Social Graph & Feed Materialization",
+      "problem": "Pure fan-out-on-write kept home timeline reads fast in Redis, but a single post from a 50M-follower account queued 50M Redis LPUSH operations and delayed timelines for minutes.",
+      "courseConcept": "Amortized Write vs. Read-Merge Tradeoffs",
+      "architectureMove": "Adopted a Hybrid Push/Pull architecture: normal authors (<high-follower threshold) push tweet IDs asynchronously into follower Redis timeline lists, while high-degree celebrity accounts skip write fan-out and have their recent tweets merged via K-way cursor read when followers open the app.",
+      "metrics": [
+        "Eliminated multi-minute celebrity fan-out lag",
+        "p99 timeline assembly kept under ~50ms",
+        "Orders-of-magnitude reduction in Redis write IOPS"
+      ],
+      "itemIds": [
+        "design-resumable-iterators",
+        "prep-design-dot-product-of-two-sparse-vectors",
+        "lru-cache-core"
+      ]
+    },
+    {
+      "id": "case-uber-h3-dispatch",
+      "title": "Real-Time Driver Indexing & Surge Supply/Demand Matching",
+      "system": "Uber Marketplace & DISCO",
+      "domain": "Geospatial Indexing & Sharded State",
+      "problem": "Millions of moving drivers emit GPS pings every 4 seconds; querying nearby available cars and computing dynamic surge zones via naive lat/lng bounding-box SQL scans cannot meet sub-second dispatch SLAs.",
+      "courseConcept": "Discrete Spatial Partitioning & O(1) Running Aggregates",
+      "architectureMove": "Indexed Earth into hierarchical H3 hexagonal cell IDs (uniform 6-neighbor distance), sharded in-memory driver state across a consistent-hash ring by H3 region, and maintained per-hex running supply/demand counters updated in O(1) as drivers cross cell boundaries.",
+      "metrics": [
+        "Millions of GPS location updates/sec ingested",
+        "Constant-time k-ring neighbor lookup (1 + 3k(k+1) hexes)",
+        "Eliminated rectangular geohash corner distortion"
+      ],
+      "itemIds": [
+        "design-running-counters",
+        "prep-design-detect-squares",
+        "design-load-balancing"
+      ]
+    },
+    {
+      "id": "case-cloudflare-edge-ratelimit",
+      "title": "Global Sub-Millisecond Edge Rate Limiting Across 300+ Cities",
+      "system": "Cloudflare Edge Network",
+      "domain": "API Gateway & DDoS / Abuse Mitigation",
+      "problem": "Synchronizing every incoming HTTP request against a single centralized Redis cluster would add 50–150ms cross-continent RTT and turn the limiter itself into a global SPOF during volumetric attacks.",
+      "courseConcept": "Sliding-Window Counter Approximation & Local Fast Paths",
+      "architectureMove": "Evaluated O(1)-memory Sliding-Window Counters (weighted previous + current window) locally inside each PoP with consistent-hashed PoP-level coordination and asynchronous batch increments, rejecting abusive keys in microseconds at the edge without touching origin servers.",
+      "metrics": [
+        "<1ms p99 edge rate-limit check overhead",
+        "O(1) memory (2 counters per active key vs O(K) timestamp logs)",
+        "Smooth rolling enforcement with <0.01% boundary drift"
+      ],
+      "itemIds": [
+        "design-token-buckets",
+        "design-rate-limiters",
+        "prep-design-logger-rate-limiter"
+      ]
+    },
+    {
+      "id": "case-netflix-adaptive-load-shedding",
+      "title": "Preventing Cascading Fleet Outages with Adaptive Concurrency Limits",
+      "system": "Netflix Edge & Zuul / Resilience4j",
+      "domain": "Microservice Resilience & Overload Control",
+      "problem": "Static thread-pool and rate-limit thresholds drifted whenever payload mix, instance types, or downstream latency shifted, causing either premature 503 rejections or sudden queue saturation.",
+      "courseConcept": "Queueing Bounds, Circuit Breakers & Priority Shedding",
+      "architectureMove": "Implemented TCP Vegas / Gradient2 adaptive concurrency limiters (measuring baseline vs. current RTT to infer queue buildup via Little's Law), combined with request-priority load shedding (dropping non-critical recommendations before playback start) and hedged/fallback responses.",
+      "metrics": [
+        "Zero manual static thread-pool retuning across deploys",
+        "Core video playback preserved during partial tier brownouts",
+        "Prevented metastable retry cascades across hundreds of microservices"
+      ],
+      "itemIds": [
+        "design-slos-and-percentiles",
+        "prep-design-find-servers-that-handled-most-number-of-requests",
+        "prep-design-exclusive-time-of-functions",
+        "design-invariants-and-tests"
+      ]
+    }
+  ]
+}

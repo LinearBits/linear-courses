@@ -1,0 +1,2073 @@
+{
+  "entries": [
+    {
+      "id": "design-constant-time-state",
+      "title": "Designing an O(1) LRU cache",
+      "summary": "Pair direct lookup with explicit recency order and keep both structures synchronized.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "design",
+        "hash-maps",
+        "linked-lists"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "An LRU cache needs two different capabilities: find a key immediately and identify the least recently used key immediately. A hash map supplies lookup; a doubly linked list supplies removable recency order."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Every live key has exactly one map entry and one list node. The list runs from most recent at the front to least recent at the back, and the map points to those same nodes."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Get",
+              "caption": "Find the node in the map and move it to the most-recent end."
+            },
+            {
+              "title": "Put",
+              "caption": "Update an existing node or insert a new node at the most-recent end."
+            },
+            {
+              "title": "Evict",
+              "caption": "When over capacity, remove the least-recent node from both list and map."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "get(key):\n  node = byKey[key]\n  if missing: return -1\n  move node to most-recent end\n  return node.value\n\nput(key, value):\n  update or insert at most-recent end\n  if size > capacity:\n    remove least-recent node from list and map",
+          "caption": "Direct node references avoid scanning the recency list."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Most cache bugs update only one structure. Treat every insert, move, and eviction as an atomic restoration of the map-list invariant."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Evict from both structures. Unlinking the list node without deleting its map key leaves a ghost entry that get will still find."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "One data structure rarely satisfies every operation in a design problem.",
+            "Map lookup plus doubly linked list updates gives O(1) get and put.",
+            "Every mutation must preserve one-to-one membership across both structures."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "lru-cache-core",
+          "note": "Exercise updates, access promotion, capacity eviction, and capacity one."
+        }
+      ]
+    },
+    {
+      "id": "design-running-counters",
+      "title": "Answer queries from running counters",
+      "summary": "Update a small aggregate on every write so each read is a lookup instead of a scan.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "design",
+        "hash-maps",
+        "counting"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Many design problems ask a question about everything written so far: is a parking size full, did this move complete a line, how many lines had each level, how many squares does a point close. Rescanning the stored history gives the right answer but costs time proportional to every write ever made. Instead, decide which aggregate each read needs and adjust it in O(1) on the write that changes it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Between calls, every counter equals one exact fact about the full history: free spaces of one size, the signed mark total on one line, lines seen per level, or copies of one point. Writes adjust only the counters they touch, and reads never rebuild them."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Name the read",
+              "caption": "Write down what each query returns and which facts decide it."
+            },
+            {
+              "title": "Pick the aggregate",
+              "caption": "Choose the smallest counter set that determines the answer: per-size slots, per-line totals, or a frequency map."
+            },
+            {
+              "title": "Update on write",
+              "caption": "Every mutating call adjusts each affected counter once before it returns."
+            },
+            {
+              "title": "Read in O(1)",
+              "caption": "Queries combine counters and never revisit the history."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "move(row, col, player):\n  d = +1 if player == 1 else -1\n  rows[row] += d\n  cols[col] += d\n  if row == col: diag += d\n  if row + col == n - 1: anti += d\n  if n in {|rows[row]|, |cols[col]|, |diag|, |anti|}:\n    return player\n  return 0",
+          "caption": "Tic-Tac-Toe keeps one signed total per line, so a win check reads four counters instead of the board."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Problem",
+              "Counter",
+              "Read"
+            ],
+            [
+              "Parking System",
+              "`slots[t]` free spaces per size",
+              "`addCar(t)` succeeds only while `slots[t] > 0`"
+            ],
+            [
+              "Tic-Tac-Toe",
+              "signed total per row, column, and diagonal",
+              "a line is won when its total reaches `n` or `-n`"
+            ],
+            [
+              "Log Analyzer",
+              "`total` plus `byLevel[level]`",
+              "`report()` copies the counts"
+            ],
+            [
+              "Detect Squares",
+              "`cnt[(x, y)]` copies of each point",
+              "multiply three corner counts per diagonal corner"
+            ]
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Multiplicity is part of the state. Detect Squares stores a count per point, not a set, because two copies of one corner close two different squares; a set would silently undercount."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Guard the exact boundary. Parking System must refuse when `slots[t]` is 0; a `slots[t] >= 0` test admits one car too many and leaves the counter at -1."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Decide what each read returns, then store only the aggregate that determines it.",
+            "Update counters on the write that changes them; reads must not rescan history.",
+            "A signed total tracks two players on one line, and only a single-owner line reaches n or -n.",
+            "Keep counts, not sets, when duplicates change the answer."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-design-parking-system",
+          "note": "Index one counter by car type and refuse at zero."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-design-tic-tac-toe",
+          "note": "Track row, column, diagonal, and anti-diagonal totals; the anti-diagonal is row + col = n - 1."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-log-analyzer",
+          "note": "Normalize the level key before counting, and count a blank line only in the total."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-detect-squares",
+          "note": "Multiply three corner counts for every diagonal corner with a positive side length."
+        }
+      ]
+    },
+    {
+      "id": "design-array-index-map",
+      "title": "O(1) insert, delete, and getRandom",
+      "summary": "Keep values dense in an array, map each value to its slot, and delete by moving the last value into the hole.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "design",
+        "hash-maps",
+        "arrays",
+        "randomization"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A hash set inserts and deletes in O(1) on average but cannot return a uniformly random member without walking its buckets. An array returns a random slot in O(1) but deletes from the middle in O(n). Pair them: the array stores the values with no holes, and a map records each value's slot so a delete can find the hole and fill it from the end."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "The array holds each live value exactly once with no holes, and the map agrees with it: `pos[vals[i]]` is `i` for every slot. Because there are no holes, a uniformly random index is a uniformly random member."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Insert",
+              "caption": "If the map already has the value, return false; otherwise record its slot as the current length and append it."
+            },
+            {
+              "title": "Remove",
+              "caption": "Find the hole with the map, move the last value into it, record that value's new slot, then pop the tail and delete the removed key."
+            },
+            {
+              "title": "getRandom",
+              "caption": "Return the value at a uniformly random index in [0, length)."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "remove(v):\n  if v not in pos: return false\n  i = pos[v]\n  last = vals[len(vals) - 1]\n  vals[i] = last\n  pos[last] = i\n  vals.pop()\n  delete pos[v]\n  return true",
+          "caption": "Record the moved value's slot before deleting the removed key, so removing the last value is a harmless self-copy."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "When you cannot keep an index"
+        },
+        {
+          "kind": "prose",
+          "text": "Random Pick Index asks for a uniformly random position among the indices that hold a target, with duplicates allowed and no budget for a value-to-positions map. Reservoir sampling scans once: on the k-th match, replace the held index with probability 1/k. The k-th match is chosen with probability 1/k and survives each later match j with probability (j - 1)/j, so after m matches every one of them is held with probability exactly 1/m."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "pick(target):\n  count = 0\n  answer = -1\n  for i in 0 .. len(nums) - 1:\n    if nums[i] != target: continue\n    count += 1\n    if randomInt(0, count - 1) == 0:   // probability 1/count\n      answer = i\n  return answer",
+          "caption": "One pass and O(1) extra space; nothing is stored between picks."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Moving the last value into the hole without updating its map entry leaves `pos[last]` pointing past the end of the shrunken array. The next remove of that value reads or writes out of bounds."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A dense array gives O(1) uniform random access; a value-to-slot map gives O(1) lookup.",
+            "Delete by moving the last value into the hole and popping the tail, never by shifting.",
+            "Update the moved value's slot before deleting the removed key.",
+            "Without an index, reservoir sampling picks uniformly in one pass and O(1) space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-insert-delete-getrandom-o1",
+          "note": "Exercise duplicate inserts, absent removes, and removing the value in the last slot."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-random-pick-index",
+          "note": "Replace the held index with probability 1/count on each match."
+        }
+      ]
+    },
+    {
+      "id": "design-rate-limiters",
+      "title": "Rate limiting with per-key timestamps",
+      "summary": "Store only the time facts the rule needs, change them only on accepted calls, and match the window to the contract.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "design",
+        "hash-maps",
+        "rate-limiting"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A rate limiter answers one question per call: may this key act now? Logger Rate Limiter allows a message when it has not printed in the last 10 seconds, so the only fact worth storing per message is the timestamp of its last accepted print. A hash map from message to that timestamp answers each call in O(1) average time."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "`last[m]` is the timestamp of message m's most recent accepted call. Refused calls change nothing, so a call at time t is accepted exactly when m is absent or `t >= last[m] + 10`."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Look up",
+              "caption": "Read the key's last accepted timestamp."
+            },
+            {
+              "title": "Refuse",
+              "caption": "If it exists and t is earlier than that timestamp plus 10, return false and leave the map unchanged."
+            },
+            {
+              "title": "Accept",
+              "caption": "Otherwise store t as the key's last timestamp and return true."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "shouldPrint(t, message):\n  if message in last and t < last[message] + 10:\n    return false\n  last[message] = t\n  return true",
+          "caption": "The boundary is inclusive: printed at 1, the same message prints again at exactly 11."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Choosing a window"
+        },
+        {
+          "kind": "prose",
+          "text": "Production limiters usually allow up to N calls per window of length W rather than one call per cooldown. The guarantee you promise decides the state you keep per key."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Strategy",
+              "State per key",
+              "Guarantee",
+              "Cost per call"
+            ],
+            [
+              "Cooldown (Logger)",
+              "last accepted time",
+              "one accept per 10 seconds",
+              "O(1)"
+            ],
+            [
+              "Fixed window",
+              "current window start and count",
+              "N per aligned window, but up to 2N in a span shorter than W across a boundary",
+              "O(1)"
+            ],
+            [
+              "Sliding log",
+              "queue of accepted times",
+              "at most N in every window of length W",
+              "amortized O(1), O(N) memory"
+            ],
+            [
+              "Token bucket",
+              "token count and last refill time",
+              "bursts up to the bucket size, long-run rate r",
+              "O(1)"
+            ]
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "allow(t, key):\n  log = logs[key]                  // accepted times, oldest first\n  while log not empty and log.front <= t - W:\n    log.popFront()                 // expired: outside (t - W, t]\n  if log.size == N: return false\n  log.pushBack(t)\n  return true",
+          "caption": "A sliding log with N = 1 and W = 10 accepts exactly the calls Logger Rate Limiter accepts."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Restamping on a refused call stretches the cooldown. If foo prints at 1 and the refused call at 10 overwrites its timestamp, the call at 11 is refused too, although it is exactly 10 seconds after the last print."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Memory grows with distinct keys. Say how you would drop stale keys, for example with a periodic sweep that deletes entries older than the window; an expired entry can never refuse a call, so deleting it changes no answer."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Store only what the rule needs: a cooldown keeps one timestamp per key.",
+            "Refused calls must not change state.",
+            "Fixed windows are cheap but allow 2N across a boundary; sliding logs are exact; token buckets allow controlled bursts.",
+            "State whether the boundary is inclusive, then test that exact timestamp."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-logger-rate-limiter",
+          "note": "Check the inclusive boundary at last + 10 and that different messages never block each other."
+        }
+      ]
+    },
+    {
+      "id": "design-versioned-state",
+      "title": "Versioned state and time-travel reads",
+      "summary": "Record per-key histories in version order and answer past reads with a binary search for the last version at or before the query.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "design",
+        "binary-search",
+        "versioning"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Snapshot Array, Version Control Snapshot, and time-based key-value stores all promise reads of the past. Copying all state for every version is simple and makes reads O(1), but costs time and memory proportional to the number of keys on every version. Recording only changes is cheaper: each key keeps a history of (version, value) pairs in increasing version order, and a read finds the newest pair at or before the requested version."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Each key's history is sorted by strictly increasing version, and its value at version s is the value of the last pair stamped at or before s. A pair never changes once a newer version exists."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Set",
+              "caption": "If the key's last pair carries the current version, overwrite its value; otherwise append (version, value)."
+            },
+            {
+              "title": "Snap",
+              "caption": "Return the current version id, then increment it. Nothing is copied."
+            },
+            {
+              "title": "Get",
+              "caption": "Binary-search the key's history for the last pair stamped at or before s and return its value."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "get(index, snapId):\n  h = history[index]           // (version, value) pairs, sorted\n  lo = 0, hi = len(h)          // find the first pair with version > snapId\n  while lo < hi:\n    mid = (lo + hi) / 2\n    if h[mid].version <= snapId: lo = mid + 1\n    else: hi = mid\n  if lo == 0: return 0         // nothing recorded at or before snapId\n  return h[lo - 1].value",
+          "caption": "An upper-bound search returns the last pair at or before the snapshot, not an exact match."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Design",
+              "Write",
+              "Read",
+              "Memory"
+            ],
+            [
+              "Per-key history (Snapshot Array)",
+              "O(1) per set and snap",
+              "O(log k) for k pairs on the key",
+              "O(n + sets)"
+            ],
+            [
+              "Full copy per version (Version Control Snapshot)",
+              "O(keys) per version",
+              "O(1) average",
+              "O(versions × keys)"
+            ]
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Searching for an exact version misses unchanged keys. After set(0, 5), snap(), snap(), index 0 has no pair stamped 1, yet get(0, 1) must return 5."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "If you choose full copies, append a real copy of the map for every version. Appending the same map object makes every version share it, so old versions show later writes."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Store changes, not copies: one sorted history per key.",
+            "A read takes the last version at or before the query, found by binary search.",
+            "Overwrite within the current version so each history stays strictly increasing.",
+            "Full copies trade O(keys) per version for O(1) reads, and they must be real copies."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-snapshot-array",
+          "note": "Seed every index, overwrite within the current snap id, and search for the last pair at or before snapId."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-version-control-snapshot",
+          "note": "Append a copy for every set and return (0, false) for versions out of range."
+        }
+      ]
+    },
+    {
+      "id": "design-resumable-iterators",
+      "title": "Iterators that resume between calls",
+      "summary": "Keep the cursor and any buffered leftovers in fields so each call continues exactly where the last one stopped.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "design",
+        "iterators",
+        "streams"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "An iterator-style API is called repeatedly, and every call must continue from where the previous one stopped. The design question is which progress to keep between calls: a position inside compressed input, characters fetched but not yet returned, or a cursor in each of two sorted lists. Keep that progress in fields, never in locals, and walk compressed input unit by unit instead of expanding it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Between calls, the fields record exactly what has been consumed and what is still owed. RLE Iterator keeps one pair index and the remaining count of that pair; Read4 II keeps the unread characters of read4's last delivery."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Consume whole units",
+              "caption": "While the request is larger than the current unit, subtract the unit and advance to the next one."
+            },
+            {
+              "title": "Stop inside a unit",
+              "caption": "Take only what the request needs and leave the remainder in place for the next call."
+            },
+            {
+              "title": "Report exhaustion",
+              "caption": "Once the input runs out, return the sentinel, such as -1 or 0, on this and every later call."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "next(n):\n  while idx < len(enc) and n > enc[idx]:\n    n -= enc[idx]             // this run is fully spent\n    idx += 2\n  if idx >= len(enc): return -1\n  enc[idx] -= n               // leave the remainder for later calls\n  return enc[idx + 1]",
+          "caption": "Counts can reach 10⁹, so walk the run pairs and never expand them."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Buffered reads"
+        },
+        {
+          "kind": "prose",
+          "text": "Read N Characters Given Read4 II can read the file only in chunks of up to four characters, but callers ask for any count. read4 cannot unread, so characters fetched past the request must wait in a buffer until the next call. The buffer and its read position are fields of the reader."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "read(buf, n):\n  copied = 0\n  while copied < n:\n    if i4 == n4:              // buffer drained: refill it\n      n4 = read4(buf4)\n      i4 = 0\n      if n4 == 0: break       // end of file\n    buf[copied] = buf4[i4]\n    copied += 1\n    i4 += 1\n  return copied",
+          "caption": "`buf4`, `i4`, and `n4` are fields, so read(1) then read(3) on \"abc\" return 1 and then 2."
+        },
+        {
+          "kind": "prose",
+          "text": "Dot Product of Two Sparse Vectors applies the same cursor discipline to two inputs. Each vector keeps its nonzero (index, value) pairs in index order; the product advances whichever cursor holds the smaller index and multiplies only when the two indices match."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Calling read4 at the start of every read throws away the characters still waiting in the buffer, and advancing past a run that only partly covered the request drops its leftover copies. Both bugs pass single-call tests and fail on the second call."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Progress lives in fields; locals reset on every call.",
+            "Walk compressed or chunked input by units, never by expanding it.",
+            "Leave a partial unit in place so the next call starts from it.",
+            "Test call sequences, not single calls: these bugs appear on the second call."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-rle-iterator",
+          "note": "Consume whole runs, stop inside a partial one, and return -1 once exhausted."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-read-n-characters-given-read4-ii-call-multiple-times",
+          "note": "Drain buffered characters before calling read4 again."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-dot-product-of-two-sparse-vectors",
+          "note": "Store nonzero pairs in index order and advance only the cursor on the smaller index."
+        }
+      ]
+    },
+    {
+      "id": "design-interval-sets",
+      "title": "Interval sets that stay disjoint",
+      "summary": "Use half-open intervals, a strict overlap test, and a sorted disjoint list so bookings, coverage, and painting follow one rule.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "intervals",
+        "binary-search"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Calendars, coverage trackers, and painting logs all store sets of intervals and answer questions about overlap. Write intervals as half-open [start, end), so touching intervals such as [10, 20) and [20, 30) share no point and every length is end - start. Two half-open intervals overlap exactly when `s1 < e2 && s2 < e1`."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Stored intervals stay sorted by start and pairwise disjoint, and a coverage set also keeps them non-touching. Then a range [l, r) is fully covered exactly when one stored interval contains all of it."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Book",
+              "caption": "My Calendar I rejects a booking if the strict overlap test hits any accepted booking; otherwise it stores it."
+            },
+            {
+              "title": "Add",
+              "caption": "Range Module absorbs every stored interval that overlaps or touches [l, r) into one merged interval."
+            },
+            {
+              "title": "Remove",
+              "caption": "Cut each overlapping interval down to its pieces outside [l, r); a cut in the middle splits one interval into two."
+            },
+            {
+              "title": "Query",
+              "caption": "Binary-search the first interval whose end is greater than l, then check that it starts at or before l and ends at or after r."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "addRange(l, r):\n  out = []\n  i = 0\n  while i < len(iv) and iv[i].end < l:      // strictly before, not touching\n    out.append(iv[i]); i += 1\n  while i < len(iv) and iv[i].start <= r:   // overlaps or touches\n    l = min(l, iv[i].start)\n    r = max(r, iv[i].end)\n    i += 1\n  out.append([l, r))\n  out.extend(iv[i:])\n  iv = out",
+          "caption": "Absorbing touching neighbors keeps the list non-touching, so one interval answers every query."
+        },
+        {
+          "kind": "prose",
+          "text": "Amount of New Area Painted Each Day adds a twist: each day counts only the units no earlier day painted. A jump array links each painted unit to a later unit such that every unit in between is painted, so a later day hops over old paint instead of rescanning it and each unit is counted once."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Using <= in the overlap test makes touching intervals collide, so [20, 30) is refused after [10, 20). With half-open intervals both comparisons are strict."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "A sorted list makes add and remove O(n) and query O(log n). If updates dominate, a balanced tree keyed by start makes every operation O(log n) amortized, because each operation inserts at most two intervals and every interval is removed at most once."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Half-open intervals make touching intervals disjoint and every length end - start.",
+            "Overlap is `s1 < e2 && s2 < e1`, strict on both sides.",
+            "Keep coverage sets sorted, disjoint, and non-touching so one interval answers a query.",
+            "A remove can split one interval into two."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-my-calendar-i",
+          "note": "Accept touching bookings and refuse containment in either direction."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-range-module",
+          "note": "Merge touching intervals on add and split intervals on remove."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-amount-of-new-area-painted-each-day",
+          "note": "Hop over painted cells with a jump array so each unit is counted once."
+        }
+      ]
+    },
+    {
+      "id": "design-tries-and-stacks",
+      "title": "Tries and stacks as structured state",
+      "summary": "Model path-shaped data as a trie and nested or postfix work as a stack so each operation touches only its own path.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "tries",
+        "stacks-queues"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Some state has shape. File paths and phone numbers share prefixes, so a trie stores each shared prefix once and makes every path one walk from the root. Nested calls and postfix expressions finish in last-in, first-out order, so a stack holds exactly the work that is still open. Matching the structure to the shape keeps every operation proportional to the path or token it touches."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "In a trie, each node is one path segment or digit, and a path's data lives at the node where its walk ends. In a stack, every entry is unfinished work, and the top is always the innermost item still open."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Split the key",
+              "caption": "Turn a path into segments, skipping the empty pieces around \"/\", or a number into digits."
+            },
+            {
+              "title": "Walk or create",
+              "caption": "Follow one child per segment; creating operations add missing children, and read-only ones stop at a missing child."
+            },
+            {
+              "title": "Act at the end node",
+              "caption": "Append file content, list children in sorted order, or return the names stored on the prefix node."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "walk(path, create):\n  node = root\n  for part in path.split(\"/\"):\n    if part == \"\": continue          // \"/\" is the root itself\n    if part not in node.children:\n      if not create: return null\n      node.children[part] = Node(part)\n    node = node.children[part]\n  return node\n\nls(path):\n  node = walk(path, false)\n  if node.isFile: return [node.name]\n  return sorted(node.children.keys())",
+          "caption": "Listing a file returns its own name; listing a directory returns its children in lexicographic order."
+        },
+        {
+          "kind": "prose",
+          "text": "Phone Directory stores each name on every node along its number, the root included, not only at the last digit. Then `suggest(prefix)` is the list already sitting at the prefix node, in insertion order. A separate number-to-name map answers exact lookups without touching the trie."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Stacks for nested work"
+        },
+        {
+          "kind": "prose",
+          "text": "Exclusive Time of Functions credits each tick to the function on top of the call stack: a start pauses the caller, and an end pops the callee and hands time back to the caller. Design an Expression Tree builds bottom-up from postfix tokens: a number pushes a leaf, and an operator pops its right operand first, then its left, and pushes the combined node."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "for log in logs:\n  id, kind, t = parse(log)\n  if kind == \"start\":\n    if stack not empty: time[stack.top] += t - prev\n    stack.push(id)\n    prev = t\n  else:                              // an end includes tick t\n    time[stack.pop()] += t - prev + 1\n    prev = t + 1",
+          "caption": "An end timestamp marks the end of tick t, so the callee earns t - prev + 1 and the caller resumes at t + 1."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Operand order matters for subtraction and division. In postfix `10 2 /`, the first pop is the right operand 2 and the second pop is the left operand 10; swapping them computes 2 / 10."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Shared prefixes suggest a trie: one node per segment, one walk per operation.",
+            "When reads ask by prefix, store the answer on every node along the path.",
+            "Nested or postfix work suggests a stack whose top is the innermost open item.",
+            "Decide whether a timestamp is a tick or a boundary before crediting time."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-design-in-memory-file-system",
+          "note": "Append file content instead of overwriting it, and list a file as its own name."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-phone-directory",
+          "note": "Record each name on every node along its number."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-exclusive-time-of-functions",
+          "note": "Credit t - prev + 1 on an end and resume the caller at t + 1."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-design-an-expression-tree-with-evaluate-function",
+          "note": "Pop the right operand first, and truncate division toward zero."
+        }
+      ]
+    },
+    {
+      "id": "design-load-balancing",
+      "title": "Assigning requests to servers",
+      "summary": "Rotate a cursor for round robin, release finished servers by end time, and choose the next free server by rule.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "heaps",
+        "load-balancing"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Load-balancing designs decide which server answers each request while servers join, leave, or stay busy. Round robin needs only a cursor into the server list. Assignment with busy periods needs two views: a min-heap of busy servers ordered by end time, so finished servers come back in time order, and a free set that finds the next eligible server quickly."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "For round robin, the cursor always names the server that answers the next call and stays in [0, length). For busy assignment, before a request arriving at t is placed, every server whose end time is at or before t is back in the free set."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Release",
+              "caption": "Pop every busy server whose end time is at or before the arrival and return it to the free set."
+            },
+            {
+              "title": "Choose",
+              "caption": "Apply the rule: the next server in rotation, the lowest free id, or the first free id at or after i mod k, wrapping around."
+            },
+            {
+              "title": "Book",
+              "caption": "Push the chosen server onto the busy heap with its new end time, or drop the request when nothing is free."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "next():\n  if servers is empty: return none\n  s = servers[idx]\n  idx = (idx + 1) % len(servers)\n  return s\n\nremove(name):\n  i = indexOf(name)\n  servers.removeAt(i)\n  if i < idx: idx -= 1\n  if idx >= len(servers): idx = 0",
+          "caption": "Removing a server before the cursor shifts the cursor left, so the same server still answers next."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "for i, (arrival, load) in requests:\n  while busy not empty and busy.top.end <= arrival:\n    free.add(busy.pop().id)\n  if free is empty: continue           // request dropped\n  id = free.firstAtOrAfter(i % k) or free.first()\n  free.remove(id)\n  busy.push((arrival + load, id))\n  handled[id] += 1",
+          "caption": "`firstAtOrAfter` is a sorted-set ceiling or a Fenwick-tree rank query; both take O(log k)."
+        },
+        {
+          "kind": "prose",
+          "text": "Round robin spreads requests evenly when any server can answer any request. When a key must keep reaching the same server, such as a cache shard, routing hashes the key instead. Plain `hash(key) % n` moves most keys when n changes; consistent hashing places servers and keys on a hash ring and sends each key to the next server clockwise, so adding or removing one server moves only the keys in its arc, about 1/n of them."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Release with end <= arrival, not end < arrival. A server busy until 5 can take a request that arrives at 5; the strict test drops requests that should have been served."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Round robin reads the cursor's server first, then advances modulo the current length.",
+            "Shift the cursor on removal so the next server in turn does not change.",
+            "Busy servers wait in a min-heap by end time; release every one with end <= arrival first.",
+            "Keys that must stick to a server need consistent hashing, which moves about 1/n of them per change."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-load-balancer",
+          "note": "Read before advancing, and fix the cursor after a removal."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-find-servers-that-handled-most-number-of-requests",
+          "note": "Release by end time, then take the first free id at or after i mod k, wrapping around."
+        }
+      ]
+    },
+    {
+      "id": "design-invariants-and-tests",
+      "title": "Choosing invariants and testing an API",
+      "summary": "State the contract, write the invariant every method restores, and test call sequences that cross every boundary.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "design",
+        "invariants",
+        "testing"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Every design in this course follows the same method. Write the operation contract first, then one invariant that ties the data structures together, then check that each method preserves it. Finally, test sequences of calls: design bugs rarely show on the first call and usually surface on the second or third."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The method"
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Contract",
+              "caption": "List each method with its return value, required cost, and behavior on missing keys, repeats, and empty state."
+            },
+            {
+              "title": "State",
+              "caption": "Choose the smallest set of structures that meets every cost, and name which structure serves which method."
+            },
+            {
+              "title": "Invariant",
+              "caption": "Write one sentence that must hold between calls and links every structure. A method may break it midway but must restore it before returning."
+            },
+            {
+              "title": "Tests",
+              "caption": "Write short call sequences that cross every boundary: empty, one element, capacity, repeats, and the exact edge of each comparison."
+            }
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "A good invariant is checkable. If a debug method can assert it after every call, a failing sequence points at the exact call that broke it. In Tiny URL the two maps stay exact inverses; in Guess the Word the secret is never filtered out of the candidates."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "checkInvariant():\n  for long, short in toShort:\n    assert toLong[short] == long      // the maps are exact inverses\n  assert len(toLong) == len(toShort)  // no one-sided entries\n  assert nextId == len(toShort)       // a repeated URL never burns an id",
+          "caption": "Call the check after every operation in tests, and leave it out of production paths."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Boundary",
+              "Sequence",
+              "Expected"
+            ],
+            [
+              "Repeat",
+              "Tiny URL: encode(A), encode(A)",
+              "the same link both times; the counter stays at 1"
+            ],
+            [
+              "Missing",
+              "Tiny URL: decode a link that was never issued",
+              "nothing, never some other URL"
+            ],
+            [
+              "Capacity",
+              "LRU, capacity 2: put 1, put 2, get 1, put 3, get 2",
+              "-1, because key 2 was least recent"
+            ],
+            [
+              "Exact edge",
+              "Logger: foo at 1, then foo at 11",
+              "true, true"
+            ],
+            [
+              "Feedback",
+              "Guess the Word: a guess scores m",
+              "keep only words with exactly m position matches against it"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "Guess the Word shows an invariant steering an algorithm rather than a data structure. Each score m from `master.guess` is a fact about the secret, so keeping only the words that match the guess in exactly m positions can never remove the secret. Guessing the word whose largest score group is smallest shrinks the candidates fastest, which is how the search stays within the guess limit."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Tests that call each method once rarely fail. Stale map entries after eviction, restamped refusals, and lost buffer contents only appear in a sequence, so every test plan needs sequences that reach each boundary."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Contract first: return values, costs, and behavior on repeats, misses, and empty state.",
+            "One invariant links every structure, and each method restores it before returning.",
+            "Make the invariant checkable and assert it after every call in tests.",
+            "Test sequences that cross every boundary, including the exact edge of each comparison."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "Return the same link for a repeated URL and nothing for a link that was never issued."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-guess-the-word",
+          "note": "Filter by exact position matches and guess the word that splits the survivors most evenly."
+        }
+      ]
+    },
+    {
+      "id": "design-thread-safety",
+      "title": "Thread-safe designs and atomic updates",
+      "summary": "Guard each check-then-act sequence with one lock so concurrent calls never see or break a half-restored invariant.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "design",
+        "concurrency",
+        "invariants"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Every design so far assumed one call at a time. A server runs many calls at once, and a method that is correct alone can fail when two calls interleave. Parking System checks that `slots[t]` is not 0 and then decrements it; if two threads both read 1 before either one writes, both cars are told they took the last space. The fix is not a new data structure but a rule about which steps must happen together."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Each invariant has one lock that guards every field it ties together. A method holds that lock from its first read of those fields to its last write, so no other call can observe or act on a half-restored state."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Find shared state",
+              "caption": "List the fields more than one call can read or write: counters, maps, lists, and cursors. Locals and arguments belong to one call and need no lock."
+            },
+            {
+              "title": "Group by invariant",
+              "caption": "Fields tied by one invariant, such as an LRU map and its recency list, share one lock."
+            },
+            {
+              "title": "Lock the whole sequence",
+              "caption": "Hold the lock from the check through the write, so the decision and the change form one atomic step."
+            },
+            {
+              "title": "Keep it short",
+              "caption": "Do slow work, such as I/O or network calls, before taking the lock or after releasing it."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "addCar(t):\n  with lock(mu):            // check and write as one step\n    if slots[t] == 0:\n      return false\n    slots[t] -= 1\n    return true",
+          "caption": "The zero check and the decrement sit under one lock, so two callers can never both take the last space."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Design",
+              "Shared state",
+              "Race without a lock",
+              "Guard"
+            ],
+            [
+              "Parking System",
+              "`slots[t]`",
+              "two cars both take the last space",
+              "one lock around the check and the decrement"
+            ],
+            [
+              "LRU Cache",
+              "map and recency list",
+              "a get relinks a node while a put evicts it",
+              "one lock for both structures, taken by get as well"
+            ],
+            [
+              "Logger Rate Limiter",
+              "`last[m]` per message",
+              "two calls for one message both print",
+              "a lock per shard of messages, each guarding that shard's own map"
+            ],
+            [
+              "Load Balancer",
+              "server list and `idx`",
+              "two calls read the same `idx` and serve one server twice",
+              "one lock around read-and-advance"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Less waiting, same guarantee"
+        },
+        {
+          "kind": "prose",
+          "text": "One global lock is correct but makes every call wait for every other. When the invariant is per key, as in Logger Rate Limiter, split the keys into shards by `hash(key) % 64` and give each shard its own map and its own lock: calls on different shards run in parallel, calls on the same shard still take turns, and calls on the same key see each other's writes. A lock protects only the data it guards, so 64 locks around one shared map still let two shards write that map at once, and in Go that crashes the program with a fatal concurrent map write. When the whole invariant lives in one integer, such as a request counter, an atomic increment or compare-and-swap replaces the lock."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "An LRU get looks like a read but moves its node to the front, so the shared mode of a reader-writer lock is not enough. Take the exclusive lock on every get, or record hits in a buffer and apply them to the list in batches under the lock, as production caches do."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Checking outside the lock and writing inside it still races. Two threads can both see `slots[t] == 1`, then take the lock one after the other and both decrement, leaving the counter at -1. The check belongs under the same lock as the write."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A method that is correct alone can break when two calls interleave between its check and its write.",
+            "Use one lock per invariant, held from the first read to the last write.",
+            "An LRU get changes recency, so it needs the same exclusive lock as put.",
+            "Shards that each own a map and a lock, or an atomic counter, cut waiting without giving up correctness."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-design-parking-system",
+          "note": "If addCar is called from many threads, keep the zero check and the decrement under one lock."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "lru-cache-core",
+          "note": "Guard the map and the recency list with one lock, and take it on get as well as put."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-logger-rate-limiter",
+          "note": "Give each message shard its own map and lock: messages on different shards run in parallel, and only messages that share a shard take turns."
+        }
+      ]
+    },
+    {
+      "id": "design-capacity-estimates",
+      "title": "Back-of-the-envelope capacity estimates",
+      "summary": "Turn users and actions into requests per second, storage, and cache size, then let those numbers choose the design.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "design",
+        "estimation",
+        "capacity"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A system design starts with a size. One million new links a day and one hundred million a day lead to different designs, and a few multiplications tell you which one you are building. Every estimate is a rate, a size, or a duration multiplied together; rounding each factor to one significant figure keeps the arithmetic in your head and the order of magnitude right."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Every number carries its unit, and every result is a product of rates, sizes, and durations. Round each factor to one significant figure, keep the powers of ten explicit, and size servers for the peak, not the average."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Rate",
+              "caption": "Multiply users by actions per user per day, then divide by 86,400 seconds, about 10^5, to get requests per second."
+            },
+            {
+              "title": "Peak",
+              "caption": "Multiply the average by a peak factor, usually 2 to 3, unless the problem gives one."
+            },
+            {
+              "title": "Storage",
+              "caption": "Multiply writes per day by bytes per record and by the days you keep them."
+            },
+            {
+              "title": "Memory and keys",
+              "caption": "Cache the hot fraction of daily reads, and pick a key length whose alphabet covers every record you will store."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "writes  = 1e6 links/day / 86,400 s   ~ 12 per s\nreads   = 100 x writes               ~ 1,200 per s\npeak    = 3 x reads                  ~ 3,500 per s\nstorage = 1e6 x 500 B x 365 x 5      ~ 0.9 TB\nlinks   = 1e6 x 365 x 5              ~ 1.8e9\ncode    = 62^6 ~ 5.7e10 > 1.8e9      -> 6 chars\ncache   = 0.2 x 1e8 reads x 500 B    ~ 10 GB",
+          "caption": "Tiny URL at 1 million new links a day, 100 reads per write, and 500 bytes per link."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Shortcut",
+              "Value"
+            ],
+            [
+              "Seconds in a day",
+              "86,400, about 10^5"
+            ],
+            [
+              "1 million requests a day",
+              "about 12 a second"
+            ],
+            [
+              "1 million records of 1 KB",
+              "1 GB"
+            ],
+            [
+              "62^6 and 62^7",
+              "about 5.7 × 10^10 and 3.5 × 10^12"
+            ],
+            [
+              "2^32",
+              "about 4.3 × 10^9"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "The numbers then choose the design. About 3,500 reads a second and a 10 GB hot set fit one cache node in front of the database, so reads scale by caching rather than by sharding. Writes at 12 a second are easy for one database, 0.9 TB over five years still fits on one machine, and 1.8 billion links say that codes need at least 6 base-62 characters."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "State each assumption out loud and keep the arithmetic loose: 86,400 is close enough to 10^5 that 1 million writes a day is about 10 a second. The interviewer wants the order of magnitude and the decision it drives, such as one database or many, not the third digit."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Sizing servers for the daily average leaves them saturated at the peak. Traffic often peaks at 2 to 3 times the average, so 1,200 average reads a second must be served at about 3,500."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Requests per second = users × actions per day ÷ about 10^5 seconds.",
+            "Size for the peak, 2 to 3 times the average unless told otherwise.",
+            "Storage = writes per day × record size × retention, with the unit on every number.",
+            "Pick a key length whose alphabet covers every record: 62^6 is about 5.7 × 10^10."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "Estimate how many links five years produce, then check how many base-62 characters the counter needs."
+        }
+      ]
+    },
+    {
+      "id": "design-cache-invalidation",
+      "title": "Caching reads and invalidating on writes",
+      "summary": "Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "caching",
+        "hash-maps"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "An LRU cache decides which entries to keep. A cache in front of a database must also decide when an entry is wrong. With cache-aside, readers check the cache first and fill it from the database on a miss; writers update the database and then delete the cached key, so the next reader loads the new value. Data that never changes, such as an issued Tiny URL link, can be cached with no invalidation at all."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "A cached value is either absent or a value the database committed, and every committed write deletes its key after the commit. A TTL caps how long any entry the delete missed can stay stale."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Read",
+              "caption": "Look up the key in the cache; on a hit, return it without touching the database."
+            },
+            {
+              "title": "Miss",
+              "caption": "Load the value from the database, store it with a TTL, and return it. Never cache a failed load."
+            },
+            {
+              "title": "Write",
+              "caption": "Commit the new value to the database first, then delete the key from the cache."
+            },
+            {
+              "title": "Expire",
+              "caption": "When the TTL passes, the entry disappears and the next read reloads it."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "get(key):\n  v = cache.get(key)\n  if v is not missing: return v      // hit\n  v = db.read(key)                   // miss: load from the source\n  cache.set(key, v, ttl)\n  return v\n\nupdate(key, v):\n  db.write(key, v)                   // commit first\n  cache.delete(key)                  // then invalidate",
+          "caption": "Deleting after the commit sends the next reader to the committed value; the TTL bounds the rare race that slips past."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Pattern",
+              "Write path",
+              "Trade-off"
+            ],
+            [
+              "Cache-aside, delete on write",
+              "commit to the database, then delete the key",
+              "the next read pays one miss; a reader that loaded just before the write can refill the old value until the TTL"
+            ],
+            [
+              "Write-through",
+              "write the cache and the database together",
+              "reads usually see the latest write, but concurrent writers can set the cache out of commit order; every write pays twice, and rarely read keys fill the cache"
+            ],
+            [
+              "Write-back",
+              "write the cache now, flush to the database later",
+              "fastest writes, but a crash before the flush loses them"
+            ],
+            [
+              "Immutable values",
+              "never rewritten",
+              "no invalidation at all; Tiny URL links can be cached forever"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Stampedes on hot keys"
+        },
+        {
+          "kind": "prose",
+          "text": "When a hot key expires, every reader misses at the same moment and all of them query the database for the same row. Let one caller load it: the first miss records a pending load for the key, and later misses wait for that result instead of loading again, a pattern often called single-flight. Adding a little random jitter to each TTL keeps keys that were cached together from expiring together."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Delete rather than update the cached value on a write. Two writers that each set the cache can finish in the opposite order from their database commits and leave the older value cached until the next write or the TTL; a delete leaves nothing to reorder."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Deleting the cached key before writing the database reopens the window: a reader can miss, load the old row, and refill the cache before the write commits, so the old value stays cached after the update. Write the database first, then delete."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Cache-aside: a hit returns, a miss loads from the source and fills the cache with a TTL.",
+            "On a write, commit to the source first, then delete the key instead of updating it.",
+            "A TTL is the safety net that bounds any staleness invalidation misses.",
+            "Let one caller load a missing hot key while the others wait, and jitter TTLs so keys do not expire together."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "lru-cache-core",
+          "note": "Capacity decides which entries stay; deletes and TTLs decide which entries are still true."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "Issued links never change, so decode can be cached with no invalidation; a miss falls back to toLong."
+        }
+      ]
+    },
+    {
+      "id": "design-consistent-hashing",
+      "title": "Partitioning keys with consistent hashing",
+      "summary": "Place servers and keys on one hash ring so each key belongs to the next server clockwise and a pool change moves only nearby keys.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "hashing",
+        "binary-search"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "When data outgrows one machine, each key needs a home server that every client computes the same way. `hash(key) % n` spreads keys evenly, but going from 4 servers to 5 changes the remainder of about 4 in 5 keys, so most cached entries miss at once. Consistent hashing places servers and keys on the same circle of hash values: a key belongs to the first server point clockwise from it, so a new server takes keys only from the arc it lands in."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "The ring is a sorted array of (point, server) pairs. A key belongs to the first point at or after hash(key), or to the first point in the array when its hash is past the last one, so every key has exactly one owner."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Place",
+              "caption": "Hash each server's name, or each of its virtual node names, to points and keep the points sorted."
+            },
+            {
+              "title": "Look up",
+              "caption": "Binary-search for the first point at or after hash(key); past the end, wrap to index 0."
+            },
+            {
+              "title": "Add",
+              "caption": "Insert the new server's points; it takes only the keys between each new point and the point before it."
+            },
+            {
+              "title": "Remove",
+              "caption": "Delete the server's points; its keys move to the next point clockwise, and no other key moves."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "owner(key):\n  h = hash(key)\n  i = first index with ring[i].point >= h   // binary search\n  if i == len(ring): i = 0                  // wrap past the top\n  return ring[i].server",
+          "caption": "One lower-bound search per lookup, O(log p) for p points, and the wrap keeps the circle closed."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Scheme",
+              "Keys moved when server n + 1 joins",
+              "Balance"
+            ],
+            [
+              "`hash(key) % n`",
+              "about n/(n+1) of all keys",
+              "even, until n changes"
+            ],
+            [
+              "Ring, one point per server",
+              "only the new server's arc, about 1/(n+1) on average",
+              "uneven: arc lengths vary widely"
+            ],
+            [
+              "Ring with virtual nodes",
+              "about 1/(n+1), taken from many servers",
+              "close to even, and more points per server even it further"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Virtual nodes and replicas"
+        },
+        {
+          "kind": "prose",
+          "text": "With one point per server, arcs differ a lot in length, so one server can own twice another's share. Virtual nodes hash each server to many points, such as `A#0`, `A#1` and `A#2`, so each server owns many small arcs and the totals even out; when a server leaves, its arcs fall to many different neighbors instead of one. To keep r copies of a key, walk clockwise from its owner and take the first r distinct servers."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Find Servers That Handled Most Number of Requests uses the same lookup without hashing: request i tries server i mod k and takes the first free server at or after it, wrapping around. A sorted set's ceiling query plus a wrap to the first element is exactly a ring lookup over the free servers."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Forgetting the wrap breaks every key that hashes past the last point. The search returns len(ring), which is out of range; those keys belong to ring[0], the first point clockwise."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "`hash % n` remaps about n/(n+1) of the keys when a server joins; a ring moves about 1/(n+1).",
+            "A key's owner is the first point at or after its hash, wrapping to index 0.",
+            "Virtual nodes give each server many small arcs, which evens out load and spreads a departure over many neighbors.",
+            "Replicas are the next r distinct servers clockwise."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-find-servers-that-handled-most-number-of-requests",
+          "note": "The first free id at or after i mod k, wrapping around, is the ring's ceiling-and-wrap lookup."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-load-balancer",
+          "note": "Round robin suits interchangeable servers; keys that must reach the same server need a ring instead."
+        }
+      ]
+    },
+    {
+      "id": "design-replication-quorums",
+      "title": "Replicas, versions, and quorum reads",
+      "summary": "Stamp every write with a version, make write and read quorums overlap, and return the newest version a read quorum sees.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "replication",
+        "versioning"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "One copy of the data is one failure away from an outage, so real systems keep N replicas. Copies drift: a replica that missed a write still answers reads. Two rules keep reads honest. Every write carries a version that only grows, like Snapshot Array's (snapId, value) pairs, and a read that hears from enough replicas is guaranteed to reach at least one that saw the latest write."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Each replica keeps the highest-versioned value it has seen for a key. A write succeeds once W replicas store it and a read waits for R replies; with W + R > N, the two sets share a replica, so the highest version among the replies is at least as new as every write that completed before the read began."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Version",
+              "caption": "Stamp each write with a version higher than any earlier version of that key."
+            },
+            {
+              "title": "Write to W",
+              "caption": "Send the write to all N replicas and report success once W of them have stored it."
+            },
+            {
+              "title": "Read from R",
+              "caption": "Ask the replicas and wait for R replies."
+            },
+            {
+              "title": "Pick the newest",
+              "caption": "Return the value with the highest version, and send it to any replica that replied with an older one."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "read(key):\n  replies = ask all N replicas for (version, value) of key\n  wait until R replies arrive\n  best = the reply with the highest version\n  for each reply older than best:\n    send best to that replica       // read repair\n  return best.value",
+          "caption": "With W + R > N, at least one of the R replies saw the latest completed write, and the highest version finds it."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "N, W, R",
+              "Overlap",
+              "Behavior"
+            ],
+            [
+              "3, 2, 2",
+              "yes: 2 + 2 > 3",
+              "reads see the latest completed write; one replica can be down for both reads and writes"
+            ],
+            [
+              "3, 3, 1",
+              "yes: 3 + 1 > 3",
+              "fast reads, but one down replica blocks every write"
+            ],
+            [
+              "3, 1, 1",
+              "no: 1 + 1 <= 3",
+              "fast and available, but a read can miss a completed write"
+            ],
+            [
+              "5, 3, 3",
+              "yes: 3 + 3 > 5",
+              "reads and writes both survive two down replicas"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "One leader, many followers"
+        },
+        {
+          "kind": "prose",
+          "text": "Leader-follower replication sends every write through one leader, which orders the writes and ships them to followers. Reads from the leader are fresh; reads from a follower can lag behind. A client that just wrote can keep the version its write returned and read only from a replica that has reached that version, which gives read-your-writes without sending every read to the leader."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Name the trade you are making. Synchronous replication waits for followers and loses nothing when the leader dies; asynchronous replication answers sooner but can lose the newest writes on failover. During a network partition, a replicated system must either refuse some requests or serve possibly stale answers, which is the CAP choice."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Returning the first reply instead of the highest version hands back whatever the fastest replica holds, and nothing says the fastest replica saw the latest write. Wait for R replies and compare versions."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Version every write; the highest version is the newest value.",
+            "W + R > N makes every read quorum overlap the latest write quorum.",
+            "Smaller W or R trades freshness for latency and availability.",
+            "Read repair heals stale replicas, and a version token gives read-your-writes."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-snapshot-array",
+          "note": "Each index keeps (snapId, value) pairs in increasing order; replicas compare the same kind of growing version to pick the newest value."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-version-control-snapshot",
+          "note": "Every set appends a version that never changes, the same append-only history a leader ships to its followers."
+        }
+      ]
+    },
+    {
+      "id": "design-idempotent-retries",
+      "title": "Retries, queues, and idempotency keys",
+      "summary": "Expect messages to arrive at least once, claim each idempotency key before the effect, and acknowledge only after its result is recorded.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "queues",
+        "idempotency"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Networks drop replies, so clients retry, and a queue redelivers any message whose consumer crashed before acknowledging it. Both turn one request into two or more deliveries. No network can promise exactly-once delivery, but a design can promise an exactly-once effect: tag each request with an idempotency key, claim the key before running the effect, record the result under it, and answer a repeat from the record instead of running the effect again."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Each idempotency key is claimed once, by an insert that a unique constraint lets only one delivery win, and ends with one recorded result. A repeat with that key gets the recorded result and changes nothing, and a message is acknowledged only after its result is recorded. An effect in the same database commits in one transaction with the claim; an effect outside it, such as a card charge, carries the same key so the processor applies it only once."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Tag",
+              "caption": "The client creates one key per logical request, such as a random UUID, and sends the same key on every retry."
+            },
+            {
+              "title": "Claim",
+              "caption": "Insert the key as IN_FLIGHT into a table where it is unique. Only one delivery's insert succeeds; a duplicate fails and reads the row instead, replaying the result if the row is DONE."
+            },
+            {
+              "title": "Apply",
+              "caption": "Run the effect. A write to the same database joins the claim's transaction; a call to a card processor sends the same key, so a repeated call returns the first charge."
+            },
+            {
+              "title": "Record and acknowledge",
+              "caption": "Store the result and mark the key DONE, then ack the message or reply to the client."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "handle(msg):\n  if insert(done, msg.key, IN_FLIGHT) fails:   // unique key: one claim wins\n    row = done[msg.key]                        // a retry or a redelivery\n    if row.state == DONE:\n      ack(msg); return row.result              // replay, never charge again\n    // IN_FLIGHT: resume; the processor dedupes the key\n  result = processor.charge(msg.amount, key = msg.key)\n  done[msg.key] = (DONE, result)               // record the result\n  ack(msg)                                     // only after the record\n  return result",
+          "caption": "A crash after the charge leaves the key IN_FLIGHT; the redelivery charges again with the same key, and the processor returns the first charge instead of making a second."
+        },
+        {
+          "kind": "prose",
+          "text": "When the effect is a write to the same database, such as crediting loyalty points, put the claim, the effect and the result in one transaction. A duplicate insert then aborts the whole transaction, so two deliveries that arrive together still apply the credit once. Checking for the key and then writing it is not enough: both deliveries can check, both miss, and both apply."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Delivery",
+              "What a crash causes",
+              "What the consumer needs"
+            ],
+            [
+              "At most once: ack, then work",
+              "the message is lost",
+              "nothing to dedupe, but work can vanish"
+            ],
+            [
+              "At least once: work, then ack",
+              "the message is delivered again",
+              "idempotent handling by key"
+            ],
+            [
+              "Effectively once",
+              "duplicates arrive, effects apply once",
+              "at-least-once delivery plus an idempotency record"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Retrying without a stampede"
+        },
+        {
+          "kind": "prose",
+          "text": "A retry should wait longer after each failure. Exponential backoff doubles the delay up to a cap, and full jitter picks a random delay between 0 and that bound, so thousands of clients that failed together do not retry together. After a fixed number of attempts, move the message to a dead-letter queue for a person to inspect instead of retrying a message that can never succeed."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "delay(attempt):\n  bound = min(cap, base * 2^attempt)\n  return random(0, bound)            // full jitter",
+          "caption": "With base 0.5 s and cap 30 s, attempt 3 waits up to 4 s and attempt 8 at most 30 s."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Tiny URL's encode is idempotent by design: a repeated long URL returns the link it already has and never burns a new id. That is the same record-and-replay rule, with the long URL itself as the key."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "A card charge happens at the processor, outside every database transaction, so it cannot commit together with a local record of its key. Charge first and save the key after, and a crash between the two leaves a charge with no record; the redelivery charges the card again. Claim the key first and send it with the charge, so the processor returns the first charge instead."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Retries and redeliveries make duplicates normal, so design for at-least-once delivery.",
+            "Claim each key with a plain insert on a unique key; a duplicate insert fails, so only one delivery wins.",
+            "Commit a local effect in the claim's transaction, send the key with any external effect, and ack only after the result is recorded.",
+            "Back off exponentially with jitter, cap the attempts, and dead-letter what keeps failing."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "A repeated encode returns the existing link: the long URL is the idempotency key and toShort is the record."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-logger-rate-limiter",
+          "note": "Dropping a message printed in the last 10 seconds is a time-boxed dedupe window, a cheap cousin of an idempotency record; a refused call does not restart the window."
+        }
+      ]
+    },
+    {
+      "id": "design-token-buckets",
+      "title": "Token buckets and distributed rate limits",
+      "summary": "Refill tokens from elapsed time, cap the bucket at its burst size, and spend each token with one atomic check.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "rate-limiting",
+        "hash-maps"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Logger Rate Limiter allows one print per message every 10 seconds. A public API usually promises more: about 2 requests a second per user with bursts of up to 20, enforced across a fleet of servers. A token bucket meets that contract with two numbers per key. Tokens drip in at rate r up to capacity b, and each request spends one token or is refused. Nothing ticks in the background: each call adds the refill earned since the previous call."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "After each call, tokens equals what the bucket would hold had it refilled continuously since the previous update, never more than capacity, and last is the time of that update. A request is allowed exactly when at least one whole token is there, and only an allowed request spends one."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Refill",
+              "caption": "Add (now - last) × rate tokens, cap the total at capacity, and set last to now."
+            },
+            {
+              "title": "Decide",
+              "caption": "If at least one token is left, spend it and allow the request."
+            },
+            {
+              "title": "Refuse",
+              "caption": "Otherwise refuse with HTTP 429 and a Retry-After of (1 - tokens) / rate seconds."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "allow(key, now):\n  b = buckets[key]                     // a new key starts full\n  b.tokens = min(capacity, b.tokens + (now - b.last) * rate)\n  b.last = now\n  if b.tokens < 1: return false        // retry after (1 - tokens) / rate\n  b.tokens -= 1\n  return true",
+          "caption": "Two numbers per key and O(1) per call; the min caps the burst after a long idle."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Algorithm",
+              "State per key",
+              "Behavior"
+            ],
+            [
+              "Token bucket",
+              "tokens and last refill time",
+              "bursts up to capacity, then rate r on average"
+            ],
+            [
+              "Leaky bucket",
+              "a queue drained at rate r",
+              "smooth output at exactly r, at the cost of queueing delay"
+            ],
+            [
+              "Sliding-window counter",
+              "counts for the current and previous fixed windows",
+              "estimates the last W seconds as prev × (1 - elapsed / W) + curr"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "A sliding-window counter weights the previous window by how much of it still overlaps the last W seconds. With W = 60 seconds, 30 seconds into a window that has 40 requests after a previous window of 100, the estimate is 100 × 0.5 + 40 = 90. It needs two counters per key and avoids the fixed window's double burst at a boundary, at the price of assuming the previous window's requests were spread evenly."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "One limit, many servers"
+        },
+        {
+          "kind": "prose",
+          "text": "When each server keeps its own buckets, a user whose requests spread over 10 servers gets 10 times the limit. Keep the buckets in a shared store and make refill, check, and spend one atomic step, such as a script that runs inside the store or a compare-and-swap retry loop. Otherwise two servers can both read 1 token, both allow, and both write back 0."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Logger Rate Limiter is a token bucket with capacity 1 that refills 0.1 tokens a second. A print at 1 spends the token, a call at 10 finds 0.9 tokens and is refused, and a call at 11 finds a whole token again."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Refilling without the cap lets an idle key bank tokens without limit. A user silent for an hour at 2 tokens a second returns with 7,200 tokens and can fire them all at once; min(capacity, ...) keeps the worst burst at the bucket size."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A token bucket keeps two numbers per key and refills lazily from elapsed time.",
+            "Cap tokens at capacity so idle time never buys more than one full burst.",
+            "A sliding-window counter estimates the last W seconds from two fixed-window counts.",
+            "Across servers, refill, check, and spend in one atomic step in a shared store."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-logger-rate-limiter",
+          "note": "Model the 10-second rule as a bucket of capacity 1 that refills 0.1 tokens a second: 10 refuses and 11 allows."
+        }
+      ]
+    },
+    {
+      "id": "design-slos-and-percentiles",
+      "title": "Metrics, percentiles, and error budgets",
+      "summary": "Count good and total events, read latency from percentiles instead of the mean, and spend an error budget instead of chasing 100%.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "observability",
+        "counting"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A design is not finished until you can tell whether it is working. Observability starts with the same running counters as Log Analyzer: count every request, count the failures, and bucket the latencies, updating each counter on the request path so a dashboard reads them without scanning logs. Three numbers per service, rate, errors, and duration, answer most questions about it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "For every window, good and total count the same set of valid requests, and each latency bucket counts the requests whose latency fell in its range. Then the SLI is good / total, and any percentile is read from running bucket totals without storing a single request."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "SLI",
+              "caption": "Decide what counts as good, such as a successful response within 300 ms, and measure good / valid requests."
+            },
+            {
+              "title": "SLO",
+              "caption": "Set a target for the SLI over a window, such as 99.9% of requests good over 30 days."
+            },
+            {
+              "title": "Error budget",
+              "caption": "Allow (1 - SLO) of requests to fail; spend that budget on releases and incidents, and slow down when it runs out."
+            },
+            {
+              "title": "Percentiles",
+              "caption": "Report p50, p95, and p99 latency from histograms, never only the mean."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "record(latencyMs, ok):\n  total += 1\n  if ok and latencyMs <= 300: good += 1\n  buckets[bucketFor(latencyMs)] += 1\n\npercentile(p):                       // p = 0.99 for p99\n  target = ceil(p * total)\n  seen = 0\n  for bound, count in buckets (ascending):\n    seen += count\n    if seen >= target: return bound",
+          "caption": "Counters updated on every request answer the SLI and any percentile without keeping individual latencies."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Quantity",
+              "Formula",
+              "Example"
+            ],
+            [
+              "Availability SLI",
+              "good / valid requests",
+              "999,000 / 1,000,000 = 99.9%"
+            ],
+            [
+              "Error budget",
+              "(1 - SLO) × requests",
+              "0.1% of 1,000,000 = 1,000 bad requests"
+            ],
+            [
+              "Downtime budget",
+              "(1 - SLO) × time",
+              "99.9% over 30 days allows about 43 minutes"
+            ],
+            [
+              "Serial dependencies",
+              "multiply the availabilities",
+              "99.9% × 99.9% × 99.9% ≈ 99.7%"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "A histogram keeps one counter per latency bucket, such as up to 10, 50, 100, 300, and 1,000 ms, and p99 is the smallest bound whose running total reaches 99% of requests. Histograms from many servers add bucket by bucket, which is why a fleet's p99 is read from the merged buckets and never from an average of per-server percentiles."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Exclusive Time of Functions computes what tracing tools call self time: the time a call spent in its own code, not in the calls it made. A flame graph is built from exactly those stack pushes and pops."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Alerting on the mean hides the slow requests users remember. 95 requests at 10 ms and 5 at 1,000 ms average 59.5 ms, which looks healthy, while p99 is 1,000 ms. Watch p95 and p99, and merge histograms instead of averaging percentiles across servers."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "SLI = good / valid events; an SLO is a target for it over a window.",
+            "The error budget is (1 - SLO) of requests or time: 99.9% over 30 days allows about 43 minutes.",
+            "Read latency from percentiles; the mean hides the slow tail.",
+            "Serial dependencies multiply: three 99.9% services in a row give about 99.7%."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-log-analyzer",
+          "note": "Counting lines per level on ingest is the same write-path counter that feeds error-rate metrics."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-exclusive-time-of-functions",
+          "note": "Exclusive time is a trace span's self time: credit each tick to the call on top of the stack."
+        }
+      ]
+    }
+  ],
+  "order": {
+    "design-constant-time-state": 189,
+    "design-running-counters": 190,
+    "design-array-index-map": 191,
+    "design-rate-limiters": 192,
+    "design-versioned-state": 193,
+    "design-resumable-iterators": 194,
+    "design-interval-sets": 195,
+    "design-tries-and-stacks": 196,
+    "design-load-balancing": 197,
+    "design-invariants-and-tests": 198,
+    "design-thread-safety": 199,
+    "design-capacity-estimates": 200,
+    "design-cache-invalidation": 201,
+    "design-consistent-hashing": 202,
+    "design-replication-quorums": 203,
+    "design-idempotent-retries": 204,
+    "design-token-buckets": 205,
+    "design-slos-and-percentiles": 206
+  },
+  "groups": {
+    "foundationTopicLessons": [
+      "design-constant-time-state",
+      "design-running-counters",
+      "design-array-index-map",
+      "design-rate-limiters",
+      "design-versioned-state",
+      "design-resumable-iterators",
+      "design-interval-sets",
+      "design-tries-and-stacks",
+      "design-load-balancing",
+      "design-invariants-and-tests",
+      "design-thread-safety",
+      "design-capacity-estimates",
+      "design-cache-invalidation",
+      "design-consistent-hashing",
+      "design-replication-quorums",
+      "design-idempotent-retries",
+      "design-token-buckets",
+      "design-slos-and-percentiles"
+    ]
+  }
+}

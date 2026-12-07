@@ -1,0 +1,211 @@
+{
+  "merge-intervals-core": {
+    "recognitionCue": "Given closed intervals [start, end] in any order, return the disjoint intervals left after merging every overlap (touching ends like [1,4],[4,5] merge). Overlap is only a local check once the list is sorted by start.",
+    "invariant": "After sorting by start, only the last output interval can overlap the next input; every earlier output interval is final, and the output stays disjoint and in start order.",
+    "anchor": "Sorted by start, only the last tape can still stretch.",
+    "moves": [
+      "Sort the intervals by start and seed the output with the first one.",
+      "For each next interval, if its start <= the last output end, raise that end to max(last end, its end).",
+      "Otherwise a gap separates them: append it as the new last output interval; return the output after the sweep."
+    ],
+    "pitfall": "Setting last end = cur end instead of max(last end, cur end): a nested interval shrinks the merge, so [1,9],[2,3] comes out as [1,3] instead of [1,9].",
+    "edgeChecks": [
+      "[1,4],[4,5] → [1,5]: touching ends merge because the test is start <= end, not <.",
+      "[1,9],[2,3] → [1,9]: a nested interval changes nothing because max keeps the 9.",
+      "[8,10],[1,9],[2,3] → [1,10]; skipping the sort returns just [8,10].",
+      "A single interval comes back unchanged."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Sorted by check-in, each booking either reaches the last strip on the board and stretches it to the later checkout, or starts after that strip ends and gets a fresh strip of its own."
+  },
+  "prep-intervals-count-intervals-range": {
+    "recognitionCue": "Given inclusive integer intervals in any order, return how many distinct integers at least one of them covers. Overlapping spans must be counted once, so sort by start and measure the merged union.",
+    "invariant": "Every group already added ended before the next unread start with at least one uncovered integer in between, so each covered integer has been added to the total exactly once.",
+    "anchor": "Count integers, not intervals: each group is end − start + 1 wide.",
+    "moves": [
+      "Sort a copy of the intervals by start and open a group at the first one (groupStart, groupEnd).",
+      "While the next start <= groupEnd + 1, absorb it: groupEnd = max(groupEnd, its end).",
+      "At a gap or the end, add groupEnd − groupStart + 1 to the total and open the next group at the newcomer."
+    ],
+    "pitfall": "Summing each interval's own width double-counts overlaps: [1,3] [2,6] [8,10] [9,11] gives 3 + 5 + 3 + 3 = 14, but only 10 integers are covered.",
+    "edgeChecks": [
+      "[5,5] alone covers 1 integer: a width is end − start + 1, never end − start.",
+      "[2,3] inside [1,6] adds nothing: max keeps groupEnd at 6, so the total stays 6.",
+      "[1,2] [3,4] → 4, whether or not the +1 rule fuses them into one group.",
+      "No intervals → 0."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Sorted planks slide into solid runs wherever they overlap or butt end to end, and the counter tallies each run once — end − start + 1 marks — never plank by plank."
+  },
+  "prep-intervals-distance-of-nearest-stores": {
+    "recognitionCue": "Given store points and customer points on a plane, return for each customer the squared Euclidean distance to its nearest store — a per-customer minimum over every store, and squares compare exactly like true distances.",
+    "invariant": "While customer i is scanned, best is the smallest dx² + dy² among the stores checked so far for that customer alone, and squared distances rank stores exactly as real distances do.",
+    "anchor": "Compare squares; the root never changes the order.",
+    "moves": [
+      "For each customer, start best fresh at ∞ (the code uses −1 for 'nothing measured yet').",
+      "For every store compute d = dx*dx + dy*dy and set best = d when best is unset or d < best.",
+      "Write best into res[i], move on to the next customer, and return res."
+    ],
+    "pitfall": "Declaring best once outside the customer loop: customer (1,1)'s 2 survives into customer (3,2)'s scan, where 13 and 5 never beat it, so [2, 5] comes out as [2, 2].",
+    "edgeChecks": [
+      "A customer standing on a store answers 0.",
+      "Tied stores give the same distance, so it does not matter which one wins.",
+      "Return the squared distance, not its root: customer (3,2) with stores (0,0) and (4,0) answers 5, not √5.",
+      "No customers → empty result; there is always at least one store."
+    ],
+    "complexity": "O(s·c) time · O(1) space",
+    "story": "A shopper stretches a tape to every store in town and keeps only the shortest reading before the next shopper starts fresh."
+  },
+  "prep-intervals-draw-skyline": {
+    "recognitionCue": "Given buildings [left, right, height], return the skyline key points [x, h] where the outline's height changes. Heights enter and leave at edges and only the running maximum matters — sweep sorted edge events.",
+    "invariant": "Once every event at x is applied, the multiset holds the heights of the buildings covering x (left ≤ x < right) plus ground 0, and the last emitted height equals its maximum.",
+    "anchor": "Enter negative, leave positive; print only when the roofline moves.",
+    "moves": [
+      "Turn each building into (left, −h) and (right, +h) events and sort by x, then by signed height.",
+      "Sweep: on a start count h into the active multiset, on an end remove one h (ground 0 always stays).",
+      "After each event take the multiset's max; if it differs from the last emitted height, append (x, max)."
+    ],
+    "pitfall": "Handling an end before a start at the same x: [0,2,3],[2,5,3] then prints a false (2,0) followed by (2,3) instead of one continuous roof [[0,3],[5,0]].",
+    "edgeChecks": [
+      "[5,12,12] starting under the active 15 prints nothing at x = 5.",
+      "Same left edge [1,3,2],[1,3,3]: taller start first, so [[1,3],[3,0]] with no extra (1,2).",
+      "Equal adjacent roofs [0,2,3],[2,5,3] merge into [[0,3],[5,0]].",
+      "The last key point always drops to height 0 at the final right edge."
+    ],
+    "complexity": "O(n²) time · O(n) space",
+    "story": "A night watchman walks the street left to right and chalks a mark only where the tallest lit roof changes."
+  },
+  "prep-intervals-insert-interval": {
+    "recognitionCue": "Given sorted, non-overlapping closed intervals and a new interval x, return the list with x inserted and every interval it overlaps (touching counts) merged into it. The input is already sorted, so one pass: before, absorb, after.",
+    "invariant": "Every interval copied so far ends before x.start, x already spans every interval absorbed so far, and the unread tail stays in start order, so the output is always sorted and disjoint.",
+    "anchor": "Before, absorb, after — the middle collapses to one.",
+    "moves": [
+      "Copy every interval whose end < x.start straight to the output.",
+      "While the next interval's start <= x.end, absorb it: x.start = min of the starts, x.end = max of the ends.",
+      "Push the widened x once, then copy the remaining intervals unchanged."
+    ],
+    "pitfall": "Pushing x before absorbing the run it overlaps: inserting [4,8] into [1,2] [3,5] [6,7] [8,10] [12,16] leaves [3,5] [4,8] [6,7] [8,10] overlapping instead of one [3,10].",
+    "edgeChecks": [
+      "Touching merges: [3,5] into [1,3] [6,9] → [1,5] [6,9].",
+      "Nothing overlaps: [6,7] into [1,2] [3,4] → x is still pushed last: [1,2] [3,4] [6,7].",
+      "x swallows everything: [0,20] into [1,3] [6,9] → [0,20].",
+      "Empty list → [x]."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A new slat slides onto the sorted booking board: slats that end before it stay put, every slat it touches melts into it, and the slats beyond it are left untouched."
+  },
+  "prep-intervals-is-overlapped": {
+    "recognitionCue": "Given two axis-aligned rectangles (p1, q1 bottom-left and p2, q2 top-right corners), return true if they share positive area; touching edges do not count. Shared area needs overlap on the x axis and on the y axis.",
+    "invariant": "The rectangles share area exactly when both shadows overlap with positive length: min(right edges) > max(left edges) on x and min(top edges) > max(bottom edges) on y. One failing axis settles it.",
+    "anchor": "Two shadows, and both must overlap.",
+    "moves": [
+      "Project both rectangles onto x: any shared x range runs from max(p1.x, q1.x) to min(p2.x, q2.x).",
+      "If min(p2.x, q2.x) > max(p1.x, q1.x) is false, return false at once: the rectangles sit side by side.",
+      "Otherwise apply the same strict test to y, min(p2.y, q2.y) > max(p1.y, q1.y), and return its result."
+    ],
+    "pitfall": "Testing with >= instead of >: [1,6]×[1,4] and [3,8]×[4,7] only share the line y = 4, yet min(4, 7) >= max(1, 4) reports an overlap with zero area.",
+    "edgeChecks": [
+      "[1,6]×[1,4] vs [3,8]×[4,7] → false: x overlaps on (3, 6) but the y ranges only touch at 4.",
+      "Wide bar [0,6]×[2,4] across tall bar [2,4]×[0,6] → true, though no corner lies inside the other.",
+      "x ranges [1,3] and [5,9] → false, however much the y ranges overlap.",
+      "Corner-to-corner (0,0)–(2,2) and (2,2)–(4,4) → false: 2 > 2 fails on both axes."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "Two boxes under a lamp cast one shadow on the floor and one on the wall; they share space only if the floor shadows overlap with real width and the wall shadows do too."
+  },
+  "prep-intervals-is-square": {
+    "recognitionCue": "Given four integer points in any order, return true if they are the corners of a square with positive side, possibly tilted. An order-free shape test: compare the six pairwise squared distances instead of walking the points.",
+    "invariant": "A square corner is side away from two corners and diag away from the third, and the six pairwise squared distances are exactly four copies of side and two copies of diag, whatever the input order.",
+    "anchor": "Six strings, two lengths: four sides, two diagonals.",
+    "moves": [
+      "Compute d1, d2, d3 from p1 to the other points; side = their minimum, diag = their maximum; return false if side is 0.",
+      "Compute the other three squared distances (p2p3, p2p4, p3p4) and count how often each of the six values occurs.",
+      "Return true only if side is counted 4 times, diag 2 times, and side != diag."
+    ],
+    "pitfall": "Assuming the points come in order around the square: treating d1 = |p1p2|² as the side rejects the square (1,0),(2,3),(3,1),(0,2), where p1p2 is a diagonal (10) and the side is 5.",
+    "edgeChecks": [
+      "Tilted square (1,0),(2,3),(3,1),(0,2) → true: side 5 appears 4 times, diag 10 twice.",
+      "Rectangle (0,0),(0,1),(3,1),(3,0) → false: side 1 appears only twice.",
+      "Rhombus (0,1),(2,2),(4,1),(2,0) → false: four sides of 5, but diagonals 16 and 4.",
+      "A repeated point → false: side = 0 when p1 repeats; otherwise the 0 among the six breaks the 4 + 2 count."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "Stretch a string between every pair of the four pins: a true square leaves four strings of one length and two longer diagonals, whichever pin you start measuring from."
+  },
+  "prep-intervals-meeting-rooms-ii": {
+    "recognitionCue": "Given meetings [start, end] in any order, return the fewest rooms that fit them all; a room freed at t can host a meeting starting at t. The answer is the peak overlap, so sweep sorted starts against sorted ends.",
+    "invariant": "rooms + endIdx = starts swept so far. When starts[i] < ends[endIdx], exactly endIdx meetings have ended and handed on their rooms, so every opened room is still busy.",
+    "anchor": "Starts and ends unpaired; the earliest end frees the next room.",
+    "moves": [
+      "Copy the start times and the end times into two arrays and sort each one on its own.",
+      "Sweep the starts with endIdx at the earliest unused end: if starts[i] < ends[endIdx], open a room (rooms++).",
+      "Otherwise a meeting has ended: reuse its room with endIdx++. After the last start, rooms is the answer."
+    ],
+    "pitfall": "Testing starts[i] <= ends[endIdx]: a meeting that starts exactly when another ends gets its own room, so [6,9],[1,6],[2,4],[4,6] returns 3 instead of 2.",
+    "edgeChecks": [
+      "[1,5],[5,9] → 1: 5 < 5 is false, so the second meeting reuses the room.",
+      "[0,30],[5,10] → 2: a nested meeting still needs its own room.",
+      "[6,9],[1,6],[2,4],[4,6] (unsorted) → 2 once starts and ends are sorted.",
+      "n identical meetings → n rooms; pairwise disjoint meetings → 1 room."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Arrivals and departures hang on two separate sorted boards; each arrival checks the earliest departure and takes that freed room if the guest has left, or a new key if not."
+  },
+  "prep-intervals-schedule-meetings": {
+    "recognitionCue": "Given meetings [start, end] in any order, return true if one person can attend them all: no two overlap, though one may start exactly when another ends. Sorted by start, any clash shows up between neighbours.",
+    "invariant": "Sorted by start, while every earlier pair has cleared, sorted[i-1] ends last among the earlier meetings, so meeting i clashes with one of them exactly when sorted[i].start < sorted[i-1].end.",
+    "anchor": "Sort by start; a clash is always with your neighbour.",
+    "moves": [
+      "Copy the meetings and sort the copy by start time.",
+      "For i from 1, compare sorted[i].start with sorted[i-1].end; if start < end, return false at once.",
+      "If every neighbouring pair clears (touching ends are fine), return true."
+    ],
+    "pitfall": "Testing start <= prevEnd: back-to-back meetings count as a clash, so [5,8],[1,5],[8,12] returns false although [1,5] [5,8] [8,12] can all be attended.",
+    "edgeChecks": [
+      "[7,10],[2,4] → true, but only after sorting; in input order 2 < 10 fakes a clash.",
+      "[0,30],[5,10],[15,20] → false at the first pair: 5 < 30.",
+      "[5,8],[1,5],[8,12] → true: touching ends do not clash.",
+      "Zero or one meeting → true."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Pin the booking cards on the board in start order and run a finger down it: the first card that begins before the card above it ends means one person cannot make them all."
+  },
+  "prep-intervals-weighted-job-scheduler": {
+    "recognitionCue": "Given jobs (start, end, profit) in any order, return the largest total profit of jobs that do not overlap; a job may start when another ends. Profits make greedy fail, so run a DP over the end-sorted jobs.",
+    "invariant": "Sorted by end, dp[i] is the best profit using only jobs 0..i. Every job that can run before job i ends by its start and sits in a prefix, so dp[p] is already final when read.",
+    "anchor": "Sort by end; take pays profit plus the best that already finished.",
+    "moves": [
+      "Sort the jobs by end time and set dp[0] to the first job's profit.",
+      "For job i, binary-search the last p < i with end[p] <= start[i]; take = profit[i] + dp[p], or just profit[i] if there is none.",
+      "Set dp[i] = max(dp[i-1], take). The answer is dp[n-1]."
+    ],
+    "pitfall": "Searching for end < start instead of end <= start stops touching jobs from chaining: [1,3] 20 + [4,6] 70 + [6,9] 60 = 150 is missed and the answer drops to 100.",
+    "edgeChecks": [
+      "[2,100] 200 alone beats [1,3] 50 + [3,5] 20 + [6,19] 100 = 170 → 200.",
+      "No job ends by job i's start → the search returns −1 and take is its own profit.",
+      "Greedy by profit takes [3,10] 100 first and reaches only 120; the answer is 150.",
+      "Jobs sharing an end time: take the last of them, because dp never decreases."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Job cards hang in finish-time order; each new card either pays its fee plus the best total banked before it starts, or is passed over for the running best, and the richer choice stays."
+  },
+  "prep-arrays-jump-game": {
+    "recognitionCue": "Given nums where nums[i] is the longest jump allowed from index i, return true if index 0 can reach the last index, else false — each index covers [i, i + nums[i]], so track the union's right edge reach instead of trying paths.",
+    "invariant": "Before index i is read, reach is the farthest index any of nums[0..i−1] can jump to (0 at the start) and every index ≤ reach is reachable, so i > reach is a gap no jump crosses.",
+    "anchor": "Walk inside reach, stretch it each step.",
+    "moves": [
+      "Start reach = 0 and walk i from 0 while i ≤ reach and i < len(nums).",
+      "At each reachable i, stretch reach to i + nums[i] when that is farther.",
+      "When the walk stops (i passed reach or ran off the end), return reach ≥ len(nums) − 1."
+    ],
+    "pitfall": "Dropping the i ≤ reach guard: an unreachable index still stretches reach, so [3,2,1,0,4] uses the 4 at index 4 to reach 8 and returns true instead of false.",
+    "edgeChecks": [
+      "[0] → true: reach 0 already equals the last index 0.",
+      "[2,0,0] → true: i = 0 sets reach to 2, clearing both zeros.",
+      "[3,2,1,0,4] → false: reach stalls at 3, the walk stops at i = 4 > reach, and 3 < 4.",
+      "[0,1] → false: reach stays 0, so index 1 is never read."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Stepping stones cross a pond, each carved with its leap length; a rope from the bank is paid out to the farthest stone any rope-covered stone can throw to, and no one stands past its end."
+  }
+}

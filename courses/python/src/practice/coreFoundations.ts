@@ -1,0 +1,463 @@
+import type { CoursePractice } from '@linearbits/plugin-sdk/course-practice';
+
+export const coreFoundationsPractice = [
+  {
+    topicId: "python-values-types",
+    meta: {
+      id: "ext-python-missing-readings",
+      title: "Missing Thermometer Values",
+      difficulty: "Easy",
+      summary: "Find the smallest recorded reading while ignoring missing values.",
+      tags: ["python-micro","none","types"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n followed by n tokens. Treat NA as a missing reading and every other token as a signed integer. Print the smallest reading and the number of recorded readings, separated by a space. Print empty when there are no readings. A value of 0 is recorded. n is at most 100,000.",
+    sample: { stdin: "5\nNA 8 0 NA 3\n", stdout: "0 3\n" },
+    trace: [
+      {
+        label: "Start with no minimum",
+        explanation: "Use None while the minimum is absent. The first missing token leaves it absent.",
+        rows: [["min",["None"]],["count",[0]]],
+      },
+      {
+        label: "Record eight",
+        explanation: "Eight is the first measured value. Set it as the minimum and increment the count.",
+        rows: [["min",[8]],["count",[1]]],
+      },
+      {
+        label: "Keep zero",
+        explanation: "Zero is a valid measured value. It becomes the new minimum.",
+        rows: [["min",[0]],["count",[2]]],
+      },
+      {
+        label: "Report recorded data",
+        explanation: "Skip the next NA. The final three changes the count but does not lower zero.",
+        rows: [["min",[0]],["count",[3]]],
+      },
+    ],
+    similar: ["ext-python-supply-shortages","ext-python-hex-checksum"],
+  },
+  {
+    topicId: "python-values-types",
+    meta: {
+      id: "ext-python-clock-offsets",
+      title: "Wrap the Clock",
+      difficulty: "Easy",
+      summary: "Apply signed minute offsets on a 24-hour clock with floor modulo.",
+      tags: ["python-micro","modulo","conversion"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read a start time as HH:MM on a 24-hour clock, then n followed by n signed minute offsets. Apply the offsets in order, wrapping past midnight in either direction, and print the final time as HH:MM with two digits in each field. n is at most 100,000 and every offset is between −1,000,000,000 and 1,000,000,000.",
+    sample: { stdin: "23:30\n3\n45 -120 -1440\n", stdout: "22:15\n" },
+    trace: [
+      {
+        label: "Parse the start time",
+        explanation: "Split 23:30 at the colon and convert both parts. The clock starts 23 × 60 + 30 = 1410 minutes after midnight.",
+        rows: [["hh mm",[23,30]],["minutes",[1410]]],
+      },
+      {
+        label: "Wrap past midnight",
+        explanation: "Adding 45 gives 1455. Python's % 1440 keeps the result between 0 and 1439, so the clock wraps to 15.",
+        rows: [["raw",[1455]],["clock",[15]]],
+      },
+      {
+        label: "Wrap backward",
+        explanation: "Subtracting 120 gives −105. Floor modulo still lands between 0 and 1439: −105 % 1440 is 1335.",
+        rows: [["raw",[-105]],["clock",[1335]]],
+      },
+      {
+        label: "Subtract a whole day",
+        explanation: "Removing 1440 minutes reaches −105 again, which wraps back to 1335. A full day never changes the time.",
+        rows: [["raw",[-105]],["clock",[1335]]],
+      },
+      {
+        label: "Format two digits",
+        explanation: "divmod(1335, 60) gives 22 hours and 15 minutes. The :02d format pads each field to print 22:15.",
+        rows: [["hh mm",[22,15]]],
+      },
+    ],
+    similar: ["ext-python-missing-readings","ext-python-hex-checksum"],
+  },
+  {
+    topicId: "python-lists-grids",
+    meta: {
+      id: "ext-python-independent-grid",
+      title: "Independent Grid Rows",
+      difficulty: "Easy",
+      summary: "Edit cells in independent rows and report a total for each.",
+      tags: ["python-micro","lists","aliasing"],
+      timeComplexity: "O(r × c + u)",
+      spaceComplexity: "O(r × c)",
+    },
+    statement: "Read r, c, u, then u updates of the form row column value. Start with an r-by-c grid of zeros. Indices are zero-based and in range. Later writes replace earlier values in the same cell. Print each row's sum, from top to bottom, separated by one space. r and c are at most 100, u at most 10,000.",
+    sample: { stdin: "3 3 3\n0 1 7\n2 1 -2\n0 2 4\n", stdout: "11 0 -2\n" },
+    trace: [
+      {
+        label: "Allocate separate rows",
+        explanation: "Build one new list for each row in the grid.",
+        rows: [["row 0",[0,0,0]],["row 1",[0,0,0]],["row 2",[0,0,0]]],
+      },
+      {
+        label: "Set a cell",
+        explanation: "Write seven into column 1 of row 0. No other row shares that cell.",
+        rows: [["row 0",[0,7,0]],["row 1",[0,0,0]],["row 2",[0,0,0]]],
+      },
+      {
+        label: "Write the same column",
+        explanation: "The −2 in row 2 leaves the seven in row 0 untouched.",
+        rows: [["row 0",[0,7,0]],["row 1",[0,0,0]],["row 2",[0,-2,0]]],
+      },
+      {
+        label: "Add each row",
+        explanation: "Write the last four to row 0, then total the rows independently.",
+        rows: [["row 0",[0,7,4]],["totals",[11,0,-2]]],
+      },
+    ],
+    similar: ["ext-python-class-day-plan","ext-python-garden-paths"],
+  },
+  {
+    topicId: "python-lists-grids",
+    meta: {
+      id: "ext-python-orchard-harvest",
+      title: "Orchard Plot Harvests",
+      difficulty: "Medium",
+      summary: "Answer rectangle totals from a two-dimensional prefix table.",
+      tags: ["python-micro","prefix-sum","grid"],
+      timeComplexity: "O(r × c + q)",
+      spaceComplexity: "O(r × c + q) including output",
+    },
+    statement: "Read r and c, then r rows of c signed integers giving the harvest of each plot. Then read q followed by q queries top left bottom right, the zero-based inclusive corners of a rectangle with top ≤ bottom and left ≤ right. Print each rectangle's total on its own line. r and c are at most 300, q is at most 100,000, and every harvest is between −1,000,000 and 1,000,000.",
+    sample: { stdin: "3 3\n1 2 3\n4 5 6\n7 8 9\n2\n0 0 1 1\n1 1 2 2\n", stdout: "12\n28\n" },
+    trace: [
+      {
+        label: "Pad with zeros",
+        explanation: "Give the prefix table P one extra row and column of zeros. P[i][j] holds the total of every plot above and to the left of plot (i, j).",
+        rows: [["P row 0",[0,0,0,0]],["P row 1",[0,1,3,6]]],
+      },
+      {
+        label: "Fill each prefix cell",
+        explanation: "Each entry adds its plot to the totals above it and to its left, then subtracts the overlap that both totals counted.",
+        rows: [["P row 2",[0,5,12,21]],["P row 3",[0,12,27,45]]],
+      },
+      {
+        label: "Query the top-left",
+        explanation: "Rows 0–1 and columns 0–1 need P[2][2] = 12. The three other corner terms fall in the zero padding, so the total is 12.",
+        rows: [["terms",[12,0,0,0]],["total",[12]]],
+      },
+      {
+        label: "Query the bottom-right",
+        explanation: "Rows 1–2 and columns 1–2 use 45 − 6 − 12 + 1. Removing the strip above and the strip to the left subtracts their shared corner twice, so add it back: 28.",
+        rows: [["terms",[45,6,12,1]],["total",[28]]],
+      },
+    ],
+    similar: ["ext-python-independent-grid","ext-python-garden-paths","ext-python-delivery-window"],
+  },
+  {
+    topicId: "python-dicts-sets",
+    meta: {
+      id: "ext-python-supply-shortages",
+      title: "Supply Shortages",
+      difficulty: "Easy",
+      summary: "Subtract warehouse stock from requested supply counts.",
+      tags: ["python-micro","counter","frequency-count"],
+      timeComplexity: "O(n + m + k log k)",
+      spaceComplexity: "O(n + m) including input",
+    },
+    statement: "Read n and m followed by n requested item IDs and then m stocked item IDs. Each ID is a lowercase ASCII token. Print each positive shortage in the form ID=quantity, in lexicographic ID order, separated by spaces. Print stocked if nothing is missing. There are at most 20,000 requests and stock entries each.",
+    sample: { stdin: "6 4\npen pad pad pen pen tape\npad tape clip pen\n", stdout: "pad=1 pen=2\n" },
+    trace: [
+      {
+        label: "Count requests",
+        explanation: "Repeated request tokens add to the count for the same item ID.",
+        rows: [["IDs",["pad","pen","tape"]],["requested",[2,3,1]]],
+      },
+      {
+        label: "Count stock",
+        explanation: "The stock contains one pad, pen and tape. It also contains an unrequested clip.",
+        rows: [["IDs",["pad","pen","tape","clip"]],["stock",[1,1,1,1]]],
+      },
+      {
+        label: "Keep shortages",
+        explanation: "Counter subtraction keeps positive counts and drops covered or surplus items.",
+        rows: [["IDs",["pad","pen"]],["missing",[1,2]]],
+      },
+      {
+        label: "Sort the output",
+        explanation: "Sort the remaining IDs to give a stable order independent of the request order.",
+        rows: [["output",["pad","pen"]],["counts",[1,2]]],
+      },
+    ],
+    similar: ["ext-python-missing-readings","ext-python-priority-alerts"],
+  },
+  {
+    topicId: "python-dicts-sets",
+    meta: {
+      id: "ext-python-anagram-groups",
+      title: "Group the Anagrams",
+      difficulty: "Easy",
+      summary: "Group words under a sorted-letter key in first-seen order.",
+      tags: ["python-micro","defaultdict","grouping"],
+      timeComplexity: "O(n × k log k) for words of k letters",
+      spaceComplexity: "O(n × k)",
+    },
+    statement: "Read n followed by n lowercase words. Two words are anagrams when they use the same letters the same number of times. Print one line per group of anagrams, listing its words in input order separated by spaces, and order the lines by the first appearance of each group. Repeated words stay in their group. n is at most 20,000 and every word has at most 20 letters.",
+    sample: { stdin: "6\neat tea tan ate nat bat\n", stdout: "eat tea ate\ntan nat\nbat\n" },
+    trace: [
+      {
+        label: "Sort letters into keys",
+        explanation: "Sorting a word's letters gives a key that all of its anagrams share: eat and tea both become aet.",
+        rows: [["word",["eat","tea","tan"]],["key",["aet","aet","ant"]]],
+      },
+      {
+        label: "Append to a group",
+        explanation: "A defaultdict(list) creates the list for a new key on first use, so every word takes one append.",
+        rows: [["aet",["eat","tea"]],["ant",["tan"]]],
+      },
+      {
+        label: "Finish the groups",
+        explanation: "ate joins aet and nat joins ant. bat starts a third group under the key abt.",
+        rows: [["aet",["eat","tea","ate"]],["ant",["tan","nat"]],["abt",["bat"]]],
+      },
+      {
+        label: "Print in first order",
+        explanation: "Dictionaries keep insertion order, so iterating over the groups prints them in the order their first word appeared.",
+        rows: [["line 1",["eat","tea","ate"]],["line 2",["tan","nat"]],["line 3",["bat"]]],
+      },
+    ],
+    similar: ["ext-python-supply-shortages","ext-python-prefix-word-counts"],
+  },
+  {
+    topicId: "python-control-flow",
+    meta: {
+      id: "ext-python-load-trays",
+      title: "Load Trays in Order",
+      difficulty: "Easy",
+      summary: "Start the next tray only when the current load would overflow.",
+      tags: ["python-micro","greedy","branching"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n and a positive tray capacity, then n positive item weights. Load items in their given order. Once an item cannot fit on the current tray, close that tray and start another. Print the number of trays, 0 for no items, or −1 if any one item exceeds the capacity. n is at most 100,000.",
+    sample: { stdin: "5 6\n2 4 1 4 3\n", stdout: "3\n" },
+    trace: [
+      {
+        label: "Load the first tray",
+        explanation: "Two and four fit exactly. Keep the tray open until the next item arrives.",
+        rows: [["tray 1",[2,4]],["load",[6]]],
+      },
+      {
+        label: "Start tray two",
+        explanation: "The next item weighs one and cannot fit on the full tray.",
+        rows: [["tray 2",[1]],["load",[1]]],
+      },
+      {
+        label: "Load the next four",
+        explanation: "Tray two now weighs five. The final three would put it over capacity.",
+        rows: [["tray 2",[1,4]],["try total",[8]]],
+      },
+      {
+        label: "Start the last tray",
+        explanation: "Load the final item on its own and report the three trays used.",
+        rows: [["tray 3",[3]],["answer",[3]]],
+      },
+    ],
+    similar: ["ext-python-independent-grid","ext-python-window-coolest"],
+  },
+  {
+    topicId: "python-control-flow",
+    meta: {
+      id: "ext-python-shortest-target-run",
+      title: "Shortest Run Reaching the Target",
+      difficulty: "Medium",
+      summary: "Slide a window over positive values to find the shortest qualifying run.",
+      tags: ["python-micro","sliding-window","two-pointers"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(n) including input",
+    },
+    statement: "Read n and a target, then n positive integers. Print the length of the shortest contiguous run whose sum is at least the target, or 0 if no run reaches it. n is at most 100,000, every value is at most 10,000, and the target is between 1 and 1,000,000,000.",
+    sample: { stdin: "6 7\n2 3 1 2 4 3\n", stdout: "2\n" },
+    trace: [
+      {
+        label: "Grow to the target",
+        explanation: "Add values on the right until the sum reaches 7. The first four values total 8, so the best length so far is 4.",
+        rows: [["window",[2,3,1,2]],["sum",[8]],["best",[4]]],
+      },
+      {
+        label: "Shrink from the left",
+        explanation: "Dropping 2 leaves 6, which is below the target. Stop shrinking and grow the right edge again.",
+        rows: [["window",[3,1,2]],["sum",[6]],["best",[4]]],
+      },
+      {
+        label: "Grow and shrink again",
+        explanation: "Adding 4 makes 10. Dropping 3 leaves exactly 7 across three values, the new best. Dropping 1 then leaves 6, so shrinking stops.",
+        rows: [["window",[1,2,4]],["sum",[7]],["best",[3]]],
+      },
+      {
+        label: "Reach the shortest run",
+        explanation: "Adding 3 makes 9. Dropping 2 leaves 4 + 3 = 7, so the best length becomes 2.",
+        rows: [["window",[4,3]],["sum",[7]],["best",[2]]],
+      },
+      {
+        label: "Finish in one pass",
+        explanation: "Dropping 4 leaves 3 and the input ends. Each pointer only moves right, so the whole scan is linear.",
+        rows: [["window",[3]],["sum",[3]],["answer",[2]]],
+      },
+    ],
+    similar: ["ext-python-load-trays","ext-python-window-coolest","ext-python-orchard-harvest"],
+  },
+  {
+    topicId: "python-functions-recursion",
+    meta: {
+      id: "ext-python-two-counters",
+      title: "Two Independent Counters",
+      difficulty: "Easy",
+      summary: "Update two separate totals using counters that capture state.",
+      tags: ["python-micro","closure","nonlocal"],
+      timeComplexity: "O(n)",
+      spaceComplexity: "O(1)",
+    },
+    statement: "Read n followed by n lines of channel letter and signed change. Each channel is A or B. Both totals start at zero. Apply each change to the named channel and print A followed by B, separated by one space. Implement the channels using two instances of a closure with nonlocal state. n is at most 100,000.",
+    sample: { stdin: "4\nA 3\nB 8\nA -2\nB 2\n", stdout: "1 10\n" },
+    trace: [
+      {
+        label: "Make two closures",
+        explanation: "Each call to the factory gets its own captured total. Both start at zero.",
+        rows: [["A",[0]],["B",[0]]],
+      },
+      {
+        label: "Change A only",
+        explanation: "The call for channel A adds three to A's captured value.",
+        rows: [["A",[3]],["B",[0]]],
+      },
+      {
+        label: "Change two channels",
+        explanation: "B receives eight, then A receives a change of negative two.",
+        rows: [["A",[1]],["B",[8]]],
+      },
+      {
+        label: "Read both totals",
+        explanation: "The final update changes B to ten. A remains one.",
+        rows: [["A",[1]],["B",[10]]],
+      },
+    ],
+    similar: ["ext-python-class-day-plan","ext-python-load-trays"],
+  },
+  {
+    topicId: "python-functions-recursion",
+    meta: {
+      id: "ext-python-nested-box-weights",
+      title: "Weigh the Nested Boxes",
+      difficulty: "Easy",
+      summary: "Recurse through nested lists and weight each value by its depth.",
+      tags: ["python-micro","recursion","nested-lists"],
+      timeComplexity: "O(L) for an input of L characters",
+      spaceComplexity: "O(L)",
+    },
+    statement: "Read one line holding a nested list of integers in JSON syntax, such as [1,[4,[6]]]. An integer inside d pairs of brackets has depth d. Print the sum of every integer multiplied by its depth; empty lists add nothing. The line has at most 100,000 characters, lists nest at most 200 levels deep, and every integer is between −1,000 and 1,000.",
+    sample: { stdin: "[1,[4,[6]]]\n", stdout: "27\n" },
+    trace: [
+      {
+        label: "Weigh the outer list",
+        explanation: "The outer list has depth 1. Its integer adds 1 × 1, and its inner list goes to a recursive call at depth 2.",
+        rows: [["items",[1,"[..]"]],["depth",[1]]],
+      },
+      {
+        label: "Recurse one level",
+        explanation: "Inside, 4 adds 4 × 2 = 8. The list nested at this level becomes another call at depth 3.",
+        rows: [["items",[4,"[..]"]],["depth",[2]]],
+      },
+      {
+        label: "Reach the base case",
+        explanation: "The innermost list holds only 6, so this call loops without recursing and returns 6 × 3 = 18.",
+        rows: [["items",[6]],["depth",[3]]],
+      },
+      {
+        label: "Unwind the returns",
+        explanation: "Each call adds its own integers to the totals its children returned: 8 + 18 = 26, then 1 + 26 = 27.",
+        rows: [["returns",[18,26,27]]],
+      },
+    ],
+    similar: ["ext-python-two-counters","ext-python-bracket-strings"],
+  },
+  {
+    topicId: "python-classes-references",
+    meta: {
+      id: "ext-python-class-day-plan",
+      title: "Separate Day Plans",
+      difficulty: "Easy",
+      summary: "Keep each schedule's mutable task list isolated.",
+      tags: ["python-micro","dataclass","default-factory"],
+      timeComplexity: "O(n + k)",
+      spaceComplexity: "O(n + k)",
+    },
+    statement: "Read n and k. Create n independent day-plan objects with empty lists of task minutes. Read k updates, each an in-range zero-based day number followed by nonnegative minutes. Append every update to that day's list. Print the sum for every day, separated by spaces. n ≥ 1 and n and k are at most 100,000.",
+    sample: { stdin: "3 4\n0 5\n2 12\n0 9\n2 3\n", stdout: "14 0 15\n" },
+    trace: [
+      {
+        label: "Construct each plan",
+        explanation: "A default factory runs once for each object. Its result is a fresh list.",
+        rows: [["day 0",["—"]],["day 1",["—"]],["day 2",["—"]]],
+      },
+      {
+        label: "Send tasks to days",
+        explanation: "Append five minutes to day 0 and twelve to day 2.",
+        rows: [["day 0",[5]],["day 1",["—"]],["day 2",[12]]],
+      },
+      {
+        label: "Keep separate lists",
+        explanation: "The next two updates append to the designated plans while day 1 remains empty.",
+        rows: [["day 0",[5,9]],["day 1",["—"]],["day 2",[12,3]]],
+      },
+      {
+        label: "Sum each plan",
+        explanation: "Each object contributes its own total. An empty task list contributes zero.",
+        rows: [["totals",[14,0,15]]],
+      },
+    ],
+    similar: ["ext-python-independent-grid","ext-python-two-counters"],
+  },
+  {
+    topicId: "python-classes-references",
+    meta: {
+      id: "ext-python-prefix-word-counts",
+      title: "Count Words by Prefix",
+      difficulty: "Medium",
+      summary: "Store words in a trie whose nodes count the words passing through.",
+      tags: ["python-micro","trie","classes"],
+      timeComplexity: "O(total letters)",
+      spaceComplexity: "O(letters in the words)",
+    },
+    statement: "Read n and q, then n lowercase words and q lowercase prefixes. For each prefix, print on its own line how many of the n words start with it; repeated words count every time. Build a trie of node objects whose count records how many words pass through each node. The words and prefixes contain at most 200,000 letters in total.",
+    sample: { stdin: "4 4\ncar cat cart dog\nca cart d x\n", stdout: "3\n1\n1\n0\n" },
+    trace: [
+      {
+        label: "Insert car",
+        explanation: "Each character follows or creates one child node, and every node on the path gains one count.",
+        rows: [["path",["c","a","r"]],["count",[1,1,1]]],
+      },
+      {
+        label: "Share the prefix",
+        explanation: "cat reuses the c and a nodes, raising them to 2, and adds a new t node with count 1.",
+        rows: [["path",["c","a","t"]],["count",[2,2,1]]],
+      },
+      {
+        label: "Extend a word",
+        explanation: "cart walks c, a and r, then adds t below r. The shared nodes now count 3, 3 and 2.",
+        rows: [["path",["c","a","r","t"]],["count",[3,3,2,1]]],
+      },
+      {
+        label: "Answer by walking",
+        explanation: "The prefix ca ends at the a node, whose count 3 covers car, cat and cart. The prefix cart ends at a node with count 1.",
+        rows: [["prefix",["ca","cart"]],["answer",[3,1]]],
+      },
+      {
+        label: "Stop at a missing edge",
+        explanation: "Inserting dog gave the d node a count of 1. The root has no x child, so that walk stops and the prefix matches 0 words.",
+        rows: [["prefix",["d","x"]],["answer",[1,0]]],
+      },
+    ],
+    similar: ["ext-python-class-day-plan","ext-python-anagram-groups"],
+  },
+] satisfies readonly CoursePractice[];

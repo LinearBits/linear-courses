@@ -1,0 +1,614 @@
+{
+  "prep-design-random-pick-with-weight": {
+    "roomId": "design-random-pick-with-weight-depth-v3-2026-10-27",
+    "canonicalName": "Random Pick With Weight",
+    "imagePath": "/assets/memory-scene-previews/design-random-pick-with-weight-depth-v4-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "A bead lands on one family’s long stretch of raffle tickets while Tya closes a divider around the first end-post covering it.",
+    "performer": "tya",
+    "mode": "prefix ticket totals plus uniform draw and lower-bound search",
+    "action": "Tya closes one brass caliper toward the first cumulative ticket boundary at or beyond the fallen bead.",
+    "facts": [
+      {
+        "id": "prefix",
+        "slot": "data",
+        "label": "Keep each last ticket",
+        "value": "Each family owns a consecutive stretch whose length matches its tickets; an end-post marks the last ticket owned so far.",
+        "detail": "For weights [3,1,4,2], the end-post totals are [3,4,8,10]. Build them once.",
+        "code": "p := make([]int, len(w)); p[0] = w[0]; for i := 1; i < len(w); i++ { p[i] = p[i-1] + w[i] }"
+      },
+      {
+        "id": "draw",
+        "slot": "anchor",
+        "label": "Drop one bead over the full roll",
+        "value": "Every individual ticket position is equally likely, so a longer owned stretch catches the bead more often.",
+        "detail": "Choose an integer target uniformly from one through the final total; a fixed target of seven lands in the third stretch.",
+        "code": "target := rand.Intn(s.prefix[len(s.prefix)-1]) + 1"
+      },
+      {
+        "id": "find",
+        "slot": "turn",
+        "label": "Find the first post covering the bead",
+        "value": "The ordered posts let Tya discard half the remaining stretch at every caliper stroke.",
+        "detail": "Choose the first end-post that reaches the bead’s ticket; every earlier family is skipped.",
+        "code": "return sort.SearchInts(s.prefix, target)"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "prefix",
+        "label": "Unequal raffle stretches",
+        "x": 25,
+        "y": 63,
+        "detail": "Little Tya lays one continuous row of unequal owned ticket stretches.",
+        "characterId": "tya",
+        "factId": "prefix",
+        "placement": "authored",
+        "code": "p := make([]int, len(w)); p[0] = w[0]; for i := 1; i < len(w); i++ { p[i] = p[i-1] + w[i] }"
+      },
+      {
+        "id": "draw",
+        "label": "The bead on the roll",
+        "x": 53,
+        "y": 62,
+        "detail": "The uniformly dropped bead rests inside the longest ticket stretch.",
+        "factId": "draw",
+        "placement": "authored",
+        "code": "target := rand.Intn(s.prefix[len(s.prefix)-1]) + 1"
+      },
+      {
+        "id": "find",
+        "label": "The closing brass divider",
+        "x": 80,
+        "y": 31,
+        "detail": "Full-size Tya closes one caliper toward the first cumulative post covering the bead.",
+        "characterId": "tya",
+        "factId": "find",
+        "placement": "authored",
+        "code": "return sort.SearchInts(s.prefix, target)"
+      }
+    ],
+    "probe": {
+      "room": "a neighborhood raffle counter with one continuous ticket roll and ordered brass end-posts",
+      "who": "three staged echoes of canonical Tya in a pink hoodie and T tee",
+      "impossible": "one uniformly dropped bead favors longer family stretches without a biased throw",
+      "means": "build prefix ticket totals, draw uniformly across the total weight, then lower-bound the first prefix at least the draw"
+    }
+  },
+  "prep-design-range-module": {
+    "roomId": "design-range-module-depth-v3-2026-10-27",
+    "canonicalName": "Range Module",
+    "imagePath": "/assets/memory-scene-previews/design-range-module-depth-v4-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Bruno lifts one short patch from a covered neighborhood path; the bare gap breaks a once-continuous walk.",
+    "performer": "bruno",
+    "mode": "sorted disjoint half-open intervals with add, remove and coverage query",
+    "action": "Bruno lifts the one middle canvas patch; all other path covers and inspection bars remain still.",
+    "facts": [
+      {
+        "id": "add",
+        "slot": "data",
+        "label": "Join touching covers",
+        "value": "Two repair covers that overlap or touch become one uninterrupted stretch along the path.",
+        "detail": "Adding [3,6) after [1,3), [5,7) joins those two into [1,7); the stored covers stay sorted and disjoint.",
+        "code": "var merged [][2]int; i, n := 0, len(rm.intervals); for i < n && rm.intervals[i][1] < left { merged = append(merged, rm.intervals[i]); i++ }; for i < n && rm.intervals[i][0] <= right { if rm.intervals[i][0] < left { left = rm.intervals[i][0] }; if rm.intervals[i][1] > right { right = rm.intervals[i][1] }; i++ }; merged = append(merged, [2]int{left, right}); for i < n { merged = append(merged, rm.intervals[i]); i++ }; rm.intervals = merged"
+      },
+      {
+        "id": "remove",
+        "slot": "anchor",
+        "label": "Lift out an interior patch",
+        "value": "Removing a short middle stretch leaves two separate covered pieces; the bare gap cannot be treated as covered.",
+        "detail": "Removing [4,5) from [1,7) leaves [1,4) and [5,7). Preserve the half-open endpoints.",
+        "code": "var result [][2]int; for _, iv := range rm.intervals { if iv[1] <= left || iv[0] >= right { result = append(result, iv) } else { if iv[0] < left { result = append(result, [2]int{iv[0], left}) }; if iv[1] > right { result = append(result, [2]int{right, iv[1]}) } } }; rm.intervals = result"
+      },
+      {
+        "id": "query",
+        "slot": "turn",
+        "label": "Rest the inspection bar",
+        "value": "A requested walk is covered only if one stored stretch supports it end to end.",
+        "detail": "After removal, query [5,7) succeeds and query [3,6) fails. Find the first interval with end greater than the requested left.",
+        "code": "i := sort.Search(len(rm.intervals), func(i int) bool { return rm.intervals[i][1] > left }); return i < len(rm.intervals) && rm.intervals[i][0] <= left && rm.intervals[i][1] >= right"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "add",
+        "label": "Joined path cover",
+        "x": 23,
+        "y": 71,
+        "detail": "Small Bruno has joined touching green covers into a single path.",
+        "characterId": "bruno",
+        "factId": "add",
+        "placement": "authored",
+        "code": "var merged [][2]int; i, n := 0, len(rm.intervals); for i < n && rm.intervals[i][1] < left { merged = append(merged, rm.intervals[i]); i++ }; for i < n && rm.intervals[i][0] <= right { if rm.intervals[i][0] < left { left = rm.intervals[i][0] }; if rm.intervals[i][1] > right { right = rm.intervals[i][1] }; i++ }; merged = append(merged, [2]int{left, right}); for i < n { merged = append(merged, rm.intervals[i]); i++ }; rm.intervals = merged"
+      },
+      {
+        "id": "remove",
+        "label": "The lifted middle patch",
+        "x": 52,
+        "y": 51,
+        "detail": "Bruno lifts one middle patch and reveals a bare gap.",
+        "characterId": "bruno",
+        "factId": "remove",
+        "placement": "authored",
+        "code": "var result [][2]int; for _, iv := range rm.intervals { if iv[1] <= left || iv[0] >= right { result = append(result, iv) } else { if iv[0] < left { result = append(result, [2]int{iv[0], left}) }; if iv[1] > right { result = append(result, [2]int{right, iv[1]}) } } }; rm.intervals = result"
+      },
+      {
+        "id": "query",
+        "label": "The inspection bar",
+        "x": 82,
+        "y": 27,
+        "detail": "The far inspection bar cannot rest across an uncovered gap.",
+        "characterId": "bruno",
+        "factId": "query",
+        "placement": "authored",
+        "code": "i := sort.Search(len(rm.intervals), func(i int) bool { return rm.intervals[i][1] > left }); return i < len(rm.intervals) && rm.intervals[i][0] <= left && rm.intervals[i][1] >= right"
+      }
+    ],
+    "probe": {
+      "room": "a neighborhood sidewalk-repair workshop with a straight stone path and green canvas covers",
+      "who": "three staged echoes of canonical bald, bearded Bruno in his black tee",
+      "impossible": "a small missing interior patch makes a much longer claimed walk fail even though covers exist on both sides",
+      "means": "store sorted disjoint half-open intervals, merge on add, split on remove, and answer a query only if one interval contains the whole request"
+    }
+  },
+  "prep-design-read-n-characters-given-read4-ii-call-multiple-times": {
+    "roomId": "design-read4-ii-depth-v3-2026-10-27",
+    "canonicalName": "Read N Characters Given Read4 II - Call Multiple Times",
+    "imagePath": "/assets/memory-scene-previews/design-read4-ii-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Buffer serves the next library tray from tiles left in one four-cubby shuttle while the source gate stays shut.",
+    "performer": "buffer",
+    "mode": "persistent four-character buffer with position and filled count",
+    "action": "Buffer transfers one leftover tile from the shuttle into the next reader basket.",
+    "facts": [
+      {
+        "id": "state",
+        "slot": "data",
+        "label": "Keep the shuttle between requests",
+        "value": "The same four-cubby shuttle retains unread tiles when one reader asks for fewer than it already holds.",
+        "detail": "A Reader stores buf, i4 and n4 as fields. They must survive between Read calls.",
+        "code": "type Solution struct { buf4 [4]byte; i4, n4 int }"
+      },
+      {
+        "id": "refill",
+        "slot": "anchor",
+        "label": "Open the source only when empty",
+        "value": "The source shelf stays closed while any tile remains in the shuttle; an empty shuttle calls read4 once.",
+        "detail": "For file abcdefg, the first read(2) leaves c,d in the shuttle. The next read starts with c,d before fetching e,f,g.",
+        "code": "if s.i4 == s.n4 { s.n4 = read4(s.buf4[:]); s.i4 = 0; if s.n4 == 0 { break } }"
+      },
+      {
+        "id": "copy",
+        "slot": "turn",
+        "label": "Hand out only what was requested",
+        "value": "Each transferred tile advances the shuttle cursor; the reader receives at most the requested amount.",
+        "detail": "Successive requests for two, three and four characters yield ab, cde and fg; EOF returns fewer than requested.",
+        "code": "for total < n { if s.i4 == s.n4 { s.n4 = read4(s.buf4[:]); s.i4 = 0; if s.n4 == 0 { break } }; buf[total] = s.buf4[s.i4]; s.i4++; total++ }; return total"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "state",
+        "label": "The previous reader basket",
+        "x": 18,
+        "y": 77,
+        "detail": "Two tiles already handed out remain in the previous basket.",
+        "factId": "state",
+        "placement": "authored",
+        "code": "type Solution struct { buf4 [4]byte; i4, n4 int }"
+      },
+      {
+        "id": "refill",
+        "label": "Closed source gate and shuttle",
+        "x": 47,
+        "y": 59,
+        "detail": "The shelf gate stays closed while the shuttle still contains an unread tile.",
+        "factId": "refill",
+        "placement": "authored",
+        "code": "if s.i4 == s.n4 { s.n4 = read4(s.buf4[:]); s.i4 = 0; if s.n4 == 0 { break } }"
+      },
+      {
+        "id": "copy",
+        "label": "The next reader basket",
+        "x": 79,
+        "y": 45,
+        "detail": "Canonical Buffer hands the next leftover tile to the new basket.",
+        "characterId": "buffer",
+        "factId": "copy",
+        "placement": "authored",
+        "code": "for total < n { if s.i4 == s.n4 { s.n4 = read4(s.buf4[:]); s.i4 = 0; if s.n4 == 0 { break } }; buf[total] = s.buf4[s.i4]; s.i4++; total++ }; return total"
+      }
+    ],
+    "probe": {
+      "room": "a neighborhood library checkout desk with one four-cubby shuttle and a gated source shelf",
+      "who": "canonical old green tortoise Buffer with glasses and gray cap",
+      "impossible": "a later reader gets tiles while the source gate does not open again",
+      "means": "keep read4 buffer state across calls, refill only after consuming its contents, and copy at most n characters into each requested output"
+    }
+  },
+  "prep-design-rle-iterator": {
+    "roomId": "design-rle-iterator-depth-v3-2026-10-27",
+    "canonicalName": "RLE Iterator",
+    "imagePath": "/assets/memory-scene-previews/design-rle-iterator-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Buffer’s finger skips a collapsed empty ribbon box, then returns a swatch from the next still-rolled pack.",
+    "performer": "buffer",
+    "mode": "run-length pair cursor with in-place remaining counts",
+    "action": "Buffer moves one finger over the exhausted middle pack without unrolling any ribbon.",
+    "facts": [
+      {
+        "id": "store",
+        "slot": "data",
+        "label": "Store compact runs",
+        "value": "Each box keeps a remaining quantity beside one ribbon value; the long ribbon is never laid out.",
+        "detail": "Encoding [3,8,0,9,2,5] represents three eights, no nines and two fives. Store enc and the pair cursor.",
+        "code": "type RLEIterator struct { enc []int; idx int }; func Constructor(encoding []int) RLEIterator { return RLEIterator{enc: encoding} }"
+      },
+      {
+        "id": "skip",
+        "slot": "anchor",
+        "label": "Pass exhausted packs",
+        "value": "If the current box cannot satisfy the request, subtract its remaining quantity and jump to the next pair.",
+        "detail": "A request can cross a zero-count pack without yielding its value; the cursor only moves forward.",
+        "code": "n -= it.enc[it.idx]; it.idx += 2"
+      },
+      {
+        "id": "take",
+        "slot": "turn",
+        "label": "Return the value or exhaustion",
+        "value": "The satisfying pack loses the requested amount, and its value is returned; beyond the final box, nothing remains.",
+        "detail": "For next(2), next(1), next(1), next(2), the returns are 8, 8, 5, -1.",
+        "code": "func (it *RLEIterator) Next(n int) int { for it.idx < len(it.enc) { if it.enc[it.idx] >= n { it.enc[it.idx] -= n; return it.enc[it.idx+1] }; n -= it.enc[it.idx]; it.idx += 2 }; return -1 }"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "store",
+        "label": "The still-rolled first pack",
+        "x": 19,
+        "y": 67,
+        "detail": "Small Buffer keeps the blue ribbon compressed in its counted box.",
+        "characterId": "buffer",
+        "factId": "store",
+        "placement": "authored",
+        "code": "type RLEIterator struct { enc []int; idx int }; func Constructor(encoding []int) RLEIterator { return RLEIterator{enc: encoding} }"
+      },
+      {
+        "id": "skip",
+        "label": "The collapsed empty box",
+        "x": 50,
+        "y": 62,
+        "detail": "Buffer skips the empty middle box with one forward finger motion.",
+        "characterId": "buffer",
+        "factId": "skip",
+        "placement": "authored",
+        "code": "n -= it.enc[it.idx]; it.idx += 2"
+      },
+      {
+        "id": "take",
+        "label": "The returned green swatch",
+        "x": 80,
+        "y": 36,
+        "detail": "Full-size Buffer presents the next pack’s green value swatch.",
+        "characterId": "buffer",
+        "factId": "take",
+        "placement": "authored",
+        "code": "func (it *RLEIterator) Next(n int) int { for it.idx < len(it.enc) { if it.enc[it.idx] >= n { it.enc[it.idx] -= n; return it.enc[it.idx+1] }; n -= it.enc[it.idx]; it.idx += 2 }; return -1 }"
+      }
+    ],
+    "probe": {
+      "room": "a family craft-ribbon counter with compact counted packs and one collapsed empty pack",
+      "who": "three staged echoes of canonical old green tortoise Buffer",
+      "impossible": "Buffer skips an empty run and returns a later value without ever unrolling the long ribbon",
+      "means": "retain remaining counts and a run-pair cursor, subtract exhausted runs, then return the current value or -1"
+    }
+  },
+  "prep-design-snapshot-array": {
+    "roomId": "design-snapshot-array-depth-v3-2026-10-27",
+    "canonicalName": "Snapshot Array",
+    "imagePath": "/assets/memory-scene-previews/design-snapshot-array-depth-v4-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Ness opens an earlier family photo and still finds the old toy although the real cubby has been rearranged.",
+    "performer": "ness",
+    "mode": "per-index chronological value histories with snapshot ids",
+    "action": "Ness turns only one sealed photo page while the current toy cubby and older stickers remain fixed.",
+    "facts": [
+      {
+        "id": "init",
+        "slot": "data",
+        "label": "Give each cubby an empty starting photo",
+        "value": "Each index has its own small, ordered sticker history beginning with the zero value.",
+        "detail": "A SnapshotArray of length three starts each index history with [0,0].",
+        "code": "for i := range s { s[i] = [][2]int{{0, 0}} }"
+      },
+      {
+        "id": "set",
+        "slot": "anchor",
+        "label": "Update the current photo",
+        "value": "A change made before the next shutter click replaces the current sticker for that cubby; a later photo gets a new sticker.",
+        "detail": "Set(0,7) then set(0,9) in the same snap id stores only 9 for that version.",
+        "code": "arr := s.snaps[index]; if arr[len(arr)-1][0] == s.sid { arr[len(arr)-1][1] = val } else { s.snaps[index] = append(arr, [2]int{s.sid, val}) }"
+      },
+      {
+        "id": "read",
+        "slot": "turn",
+        "label": "Find the last sticker no later than the photo",
+        "value": "Sealed earlier pages remain unchanged even when toys move in the current cubby.",
+        "detail": "After snap id one, get(0,1) can return 9 while get(1,0) still returns 0. Search the index history for the last id at most the request.",
+        "code": "func (s *SnapshotArray) Snap() int { s.sid++; return s.sid - 1 }; func (s *SnapshotArray) Get(index, snapId int) int { arr := s.snaps[index]; i := sort.Search(len(arr), func(i int) bool { return arr[i][0] > snapId }) - 1; return arr[i][1] }"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "init",
+        "label": "The first cubby photo",
+        "x": 19,
+        "y": 50,
+        "detail": "Little Ness places a toy in one cubby’s current page.",
+        "characterId": "ness",
+        "factId": "init",
+        "placement": "authored",
+        "code": "for i := range s { s[i] = [][2]int{{0, 0}} }"
+      },
+      {
+        "id": "set",
+        "label": "The photo shutter",
+        "x": 49,
+        "y": 42,
+        "detail": "The brass shutter seals an old page before new changes.",
+        "characterId": "ness",
+        "factId": "set",
+        "placement": "authored",
+        "code": "arr := s.snaps[index]; if arr[len(arr)-1][0] == s.sid { arr[len(arr)-1][1] = val } else { s.snaps[index] = append(arr, [2]int{s.sid, val}) }"
+      },
+      {
+        "id": "read",
+        "label": "The earlier album page",
+        "x": 79,
+        "y": 46,
+        "detail": "Full-size Ness opens an old dog photo while the latest cubby has a bear.",
+        "characterId": "ness",
+        "factId": "read",
+        "placement": "authored",
+        "code": "func (s *SnapshotArray) Snap() int { s.sid++; return s.sid - 1 }; func (s *SnapshotArray) Get(index, snapId int) int { arr := s.snaps[index]; i := sort.Search(len(arr), func(i int) bool { return arr[i][0] > snapId }) - 1; return arr[i][1] }"
+      }
+    ],
+    "probe": {
+      "room": "a family toy-cubby photo archive with per-cubby sticker histories and a brass shutter",
+      "who": "three staged echoes of canonical teen detective Ness in black with gold badge",
+      "impossible": "an earlier photo still shows the old toy after the live cubby holds something else",
+      "means": "keep ordered change histories per index, coalesce updates within one snapshot id, and binary-search the last version no later than the requested snapshot"
+    }
+  },
+  "prep-design-stock-price-fluctuation": {
+    "roomId": "design-stock-price-fluctuation-depth-v3-2026-10-27",
+    "canonicalName": "Stock Price Fluctuation",
+    "imagePath": "/assets/memory-scene-previews/design-stock-price-fluctuation-depth-v4-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "H pulls an obsolete market slip from the top hopper; the corrected ledger exposes a different true extreme.",
+    "performer": "h",
+    "mode": "timestamp ledger with lazy max-heap and min-heap",
+    "action": "H removes one stale top price slip while the current-time clock and corrected ledger stay fixed.",
+    "facts": [
+      {
+        "id": "record",
+        "slot": "data",
+        "label": "Correct the timestamp ledger",
+        "value": "The ledger holds exactly one current price per timestamp; a correction replaces that entry without moving the latest-time pointer backward.",
+        "detail": "Updates at times one, two, three followed by a correction to time one leave current() at the price for time three.",
+        "code": "sp.records[timestamp] = price; if timestamp > sp.latestTime { sp.latestTime = timestamp }; heap.Push(sp.maxH, [2]int{price, timestamp}); heap.Push(sp.minH, [2]int{price, timestamp})"
+      },
+      {
+        "id": "stale",
+        "slot": "anchor",
+        "label": "Discard a stale top ticket only on inspection",
+        "value": "Both extreme hoppers keep old tickets until their exposed top disagrees with the ledger.",
+        "detail": "After time one is corrected from ten to three, the old high ticket is stale; maximum() pops it to reveal eight.",
+        "code": "for (*sp.maxH)[0][0] != sp.records[(*sp.maxH)[0][1]] { heap.Pop(sp.maxH) }"
+      },
+      {
+        "id": "answer",
+        "slot": "turn",
+        "label": "Read current and valid extremes",
+        "value": "The newest timestamp gives current, while the cleaned hopper tops give maximum and minimum.",
+        "detail": "With prices at times one, two, three of three, five, eight, current and maximum are eight, minimum is three.",
+        "code": "func (sp *StockPrice) Current() int { return sp.records[sp.latestTime] }; func (sp *StockPrice) Minimum() int { for (*sp.minH)[0][0] != sp.records[(*sp.minH)[0][1]] { heap.Pop(sp.minH) }; return (*sp.minH)[0][0] }"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "record",
+        "label": "The corrected market ledger",
+        "x": 23,
+        "y": 77,
+        "detail": "Small H writes a corrected price at the old time slot.",
+        "characterId": "h",
+        "factId": "record",
+        "placement": "authored",
+        "code": "sp.records[timestamp] = price; if timestamp > sp.latestTime { sp.latestTime = timestamp }; heap.Push(sp.maxH, [2]int{price, timestamp}); heap.Push(sp.minH, [2]int{price, timestamp})"
+      },
+      {
+        "id": "stale",
+        "label": "The stale top slip",
+        "x": 54,
+        "y": 34,
+        "detail": "Full-size H lifts an obsolete high ticket from the heap.",
+        "characterId": "h",
+        "factId": "stale",
+        "placement": "authored",
+        "code": "for (*sp.maxH)[0][0] != sp.records[(*sp.maxH)[0][1]] { heap.Pop(sp.maxH) }"
+      },
+      {
+        "id": "answer",
+        "label": "The paired hoppers and clock",
+        "x": 78,
+        "y": 47,
+        "detail": "Two ordered hoppers and a latest-time clock expose separate answers.",
+        "factId": "answer",
+        "placement": "authored",
+        "code": "func (sp *StockPrice) Current() int { return sp.records[sp.latestTime] }; func (sp *StockPrice) Minimum() int { for (*sp.minH)[0][0] != sp.records[(*sp.minH)[0][1]] { heap.Pop(sp.minH) }; return (*sp.minH)[0][0] }"
+      }
+    ],
+    "probe": {
+      "room": "a neighborhood produce market with a timestamp ledger, paired price hoppers and a latest-time clock",
+      "who": "three staged echoes of canonical tall Detective H in navy with badge",
+      "impossible": "the highest visible paper price is wrong until H removes it because its old timestamp was corrected",
+      "means": "overwrite the timestamp map, push every update to both heaps, lazily discard stale heap tops, and read current from the latest timestamp"
+    }
+  },
+  "prep-design-tiny-url": {
+    "roomId": "design-tiny-url-depth-v3-2026-10-27",
+    "canonicalName": "Tiny URL",
+    "imagePath": "/assets/memory-scene-previews/design-tiny-url-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Buffer inserts a small claim token and draws a full delivery scroll from the matching drawer.",
+    "performer": "buffer",
+    "mode": "monotonic base-62 key generation with two reciprocal maps",
+    "action": "Buffer inserts one token into a keyed drawer while the counter wheel and other scrolls stay still.",
+    "facts": [
+      {
+        "id": "state",
+        "slot": "data",
+        "label": "Keep two lookup books",
+        "value": "One book finds a token from a long address; the other retrieves the address from its short token.",
+        "detail": "A counter allocates fresh keys, and the two maps preserve both directions.",
+        "code": "type tinyUrl struct { nextID int; toShort map[string]string; toLong map[string]string; base string }"
+      },
+      {
+        "id": "encode",
+        "slot": "anchor",
+        "label": "Reuse an old token or stamp the next one",
+        "value": "An identical long scroll gets the same pocket tag, while a never-seen scroll advances the counter and enters both books.",
+        "detail": "Encoding cats, dogs, cats yields token one, token two, token one without consuming a third key.",
+        "code": "if short, ok := t.toShort[longURL]; ok { return short }; t.nextID++; short := t.base + \"/\" + tinyUrlEncodeID(t.nextID); t.toShort[longURL] = short; t.toLong[short] = longURL; return short"
+      },
+      {
+        "id": "decode",
+        "slot": "turn",
+        "label": "Retrieve the full scroll",
+        "value": "The tiny tag pulls out its stored address; a tag with no drawer returns no match.",
+        "detail": "The reverse map resolves the exact original address without reconstructing it from the token.",
+        "code": "longURL, ok := t.toLong[shortURL]; return longURL, ok"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "state",
+        "label": "The long delivery scroll",
+        "x": 17,
+        "y": 53,
+        "detail": "Little Buffer receives a scroll too long for a pocket tag.",
+        "characterId": "buffer",
+        "factId": "state",
+        "placement": "authored",
+        "code": "type tinyUrl struct { nextID int; toShort map[string]string; toLong map[string]string; base string }"
+      },
+      {
+        "id": "encode",
+        "label": "The two matching ledgers",
+        "x": 53,
+        "y": 47,
+        "detail": "A short token appears in both reciprocal pigeonhole books.",
+        "characterId": "buffer",
+        "factId": "encode",
+        "placement": "authored",
+        "code": "if short, ok := t.toShort[longURL]; ok { return short }; t.nextID++; short := t.base + \"/\" + tinyUrlEncodeID(t.nextID); t.toShort[longURL] = short; t.toLong[short] = longURL; return short"
+      },
+      {
+        "id": "decode",
+        "label": "The keyed drawer",
+        "x": 86,
+        "y": 36,
+        "detail": "Full-size Buffer uses the tiny token to retrieve the long scroll.",
+        "characterId": "buffer",
+        "factId": "decode",
+        "placement": "authored",
+        "code": "longURL, ok := t.toLong[shortURL]; return longURL, ok"
+      }
+    ],
+    "probe": {
+      "room": "a neighborhood post office with long address scrolls, short brass claim tags and two matching ledgers",
+      "who": "three staged echoes of canonical old green tortoise Buffer in a gray cap",
+      "impossible": "a pocket-sized token retrieves an entire long address, and a repeated scroll gets exactly the same token",
+      "means": "assign base-62 counter keys, store long-to-short and short-to-long maps, reuse prior encodings, and decode by reverse lookup"
+    }
+  },
+  "prep-design-version-control-snapshot": {
+    "roomId": "design-version-control-snapshot-depth-v3-2026-10-27",
+    "canonicalName": "Version Control Snapshot",
+    "imagePath": "/assets/memory-scene-previews/design-version-control-snapshot-depth-v6-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Link copies an entire family inventory page before changing one toy; an older sealed page keeps the earlier car.",
+    "performer": "link",
+    "mode": "full-map copy per set with immutable version-indexed history",
+    "action": "Link slides one carbon-copy sheet over the current inventory page while sealed old pages stay still.",
+    "facts": [
+      {
+        "id": "init",
+        "slot": "data",
+        "label": "Seal an empty first page",
+        "value": "Version zero begins as an empty inventory page.",
+        "detail": "Initialize history with one empty map so each following Set can append a new version.",
+        "code": "return &versionControlSnapshot{history: []map[string]int{{}}}"
+      },
+      {
+        "id": "copy",
+        "slot": "anchor",
+        "label": "Copy the whole page before one edit",
+        "value": "Every existing item moves onto a fresh sheet; only the requested key changes there, and the old sheet remains sealed.",
+        "detail": "Set(car,2), set(ball,5), set(car,3) create versions one, two and three. Never append the same map handle.",
+        "code": "cur := make(map[string]int, len(vc.history[len(vc.history)-1])+1); for k, v := range vc.history[len(vc.history)-1] { cur[k] = v }; cur[key] = value; vc.history = append(vc.history, cur)"
+      },
+      {
+        "id": "lookup",
+        "slot": "turn",
+        "label": "Read a particular old page",
+        "value": "The selected brass tab gives an earlier value even after newer pages changed it.",
+        "detail": "get(car,1) is two; get(ball,1) is missing; get(ball,3) is five. Check version bounds first.",
+        "code": "if version < 0 || version >= len(vc.history) { return 0, false }; val, ok := vc.history[version][key]; return val, ok"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "init",
+        "label": "The old sealed inventory page",
+        "x": 22,
+        "y": 48,
+        "detail": "Little Link holds an old full inventory sheet protected under glass.",
+        "characterId": "link",
+        "factId": "init",
+        "placement": "authored",
+        "code": "return &versionControlSnapshot{history: []map[string]int{{}}}"
+      },
+      {
+        "id": "copy",
+        "label": "The full carbon copy",
+        "x": 50,
+        "y": 53,
+        "detail": "Medium Link copies the whole page before replacing only the car token.",
+        "characterId": "link",
+        "factId": "copy",
+        "placement": "authored",
+        "code": "cur := make(map[string]int, len(vc.history[len(vc.history)-1])+1); for k, v := range vc.history[len(vc.history)-1] { cur[k] = v }; cur[key] = value; vc.history = append(vc.history, cur)"
+      },
+      {
+        "id": "lookup",
+        "label": "The selected old page",
+        "x": 83,
+        "y": 35,
+        "detail": "Full-size Link opens an earlier tab whose car color remains unchanged.",
+        "characterId": "link",
+        "factId": "lookup",
+        "placement": "authored",
+        "code": "if version < 0 || version >= len(vc.history) { return 0, false }; val, ok := vc.history[version][key]; return val, ok"
+      }
+    ],
+    "probe": {
+      "room": "a family inventory album with whole-page carbon copies and sealed brass version tabs",
+      "who": "three staged echoes of canonical boy maker Link with goggles, green jacket and belt chains",
+      "impossible": "changing one toy on the newest page leaves an entire earlier inventory page untouched",
+      "means": "copy the latest map before each set, append the new independent version, and look up a key in the requested page"
+    }
+  }
+}

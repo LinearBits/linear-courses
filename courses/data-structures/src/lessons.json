@@ -1,0 +1,2542 @@
+{
+  "entries": [
+    {
+      "id": "arrays-two-pointer-sorted",
+      "title": "Two pointers on sorted data",
+      "summary": "When the array is sorted, one pass from both ends beats checking every pair.",
+      "estimatedMinutes": 6,
+      "tags": [
+        "arrays",
+        "two-pointers",
+        "sorted"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Checking every pair for a target sum is _O(n²)_. If the array is **sorted**, moving the endpoints according to their sum throws away whole ranges of impossible pairs and finishes in one _O(n)_ sweep."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Converge from both ends"
+        },
+        {
+          "kind": "prose",
+          "text": "Put one pointer at the start and one at the end, then read the sum at the two ends. It tells you which pointer to move: too small means you need a bigger value, so raise the low end; too big means the opposite, so lower the high end. Every move permanently rules out a pair that can never work."
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func twoSum(nums []int, target int) (int, int) {\n\ti, j := 0, len(nums)-1\n\tfor i < j {\n\t\tsum := nums[i] + nums[j]\n\t\tswitch {\n\t\tcase sum == target:\n\t\t\treturn i, j\n\t\tcase sum < target:\n\t\t\ti++ // need a bigger sum: raise the low end\n\t\tdefault:\n\t\t\tj-- // need a smaller sum: lower the high end\n\t\t}\n\t}\n\treturn -1, -1\n}",
+          "caption": "Two-sum on a sorted array",
+          "run": {
+            "stdin": "{\"nums\":[2,7,11,15],\"target\":9}",
+            "expectedStdout": "[0,1]",
+            "challenge": "Change `target` to 26 and predict every pointer move before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Why sorting is the whole trick",
+          "text": "Sortedness makes the sum **monotonic** as each pointer moves. That is what lets a single comparison discard an entire block of pairs — without it, moving a pointer tells you nothing."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Two families of two-pointer"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Converging** — pointers start at opposite ends and move inward. Sorted pair sums use value order to skip candidates; palindrome checks compare mirrored characters; container-with-most-water moves past the shorter side.",
+            "**Same-direction** — a slow and a fast pointer both move forward. Use them for in-place removal or partitioning on unsorted data, cycle detection in a linked list, or deduplication of adjacent equal values in sorted data."
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "The converging scan is correct only on sorted input, because each move relies on sums growing with i and shrinking with j. On unsorted data, sort first or use a hash map."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Sorted input turns an _O(n²)_ pair search into an _O(n)_ two-pointer sweep.",
+            "Each pointer move discards a range of pairs because the sum is monotonic.",
+            "Opposite ends → converging; slow/fast in one direction → in-place scanning."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "two-sum-sorted",
+          "note": "Reach for the converging template before peeking at the solution."
+        }
+      ]
+    },
+    {
+      "id": "arrays-sliding-window-invariant",
+      "title": "Sliding windows: grow, shrink, hold the invariant",
+      "summary": "Keep the window valid by expanding on the right and contracting on the left.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "arrays",
+        "sliding-window",
+        "invariant"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A sliding window is a contiguous range `[left, right]` that slides across the array. The whole technique is a single discipline: define a property the window must satisfy, then move the ends so it always does."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "prose",
+          "text": "Pick the property _P_ your window must hold — \"at most k zeros\", \"no repeated character\", \"sum below the limit\". _P_ is the **invariant**. Every iteration you restore it before recording an answer, so the window is never in an illegal state when you measure it."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Expand",
+              "caption": "Advance right by one, pulling the new element into the window."
+            },
+            {
+              "title": "Restore",
+              "caption": "While the invariant is broken, advance left, dropping elements until P holds again."
+            },
+            {
+              "title": "Record",
+              "caption": "The window is now valid — update your answer from its current bounds."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func longestOnes(nums []int, k int) int {\n\tbest, left, zeros := 0, 0, 0\n\tfor right, x := range nums {\n\t\tif x == 0 {\n\t\t\tzeros++\n\t\t}\n\t\tfor zeros > k { // invariant broken: too many zeros inside\n\t\t\tif nums[left] == 0 {\n\t\t\t\tzeros--\n\t\t\t}\n\t\t\tleft++\n\t\t}\n\t\tif right-left+1 > best {\n\t\t\tbest = right - left + 1\n\t\t}\n\t}\n\treturn best\n}",
+          "caption": "Longest subarray with at most k zeros",
+          "run": {
+            "stdin": "{\"nums\":[1,1,0,0,1,1,1,0],\"k\":2}",
+            "expectedStdout": "7",
+            "challenge": "Drop `k` to 1 and predict where the window has to shrink before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Which direction do you shrink?",
+          "text": "For longest windows with an at-most constraint, shrink while invalid and measure after restoring. For shortest windows meeting an at-least constraint, measure and shrink while valid. These rules need a monotone constraint; negative-number sums can break the usual proof."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The two shapes"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Longest / largest** — grow greedily, shrink only when _P_ breaks, measure after restoring.",
+            "**Shortest / smallest** — for a monotone lower-bound condition, grow until it holds, then measure and shrink while it still holds."
+          ]
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A window is a range `[left, right]` plus an invariant it must satisfy.",
+            "right and left only advance; each index enters and leaves at most once, giving _O(n)_ when window updates cost O(1).",
+            "For monotone constraints: shrink while invalid for longest at-most windows; measure then shrink while valid for shortest at-least windows."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "longest-substring",
+          "note": "Maintain a window with no repeated characters, shrinking only when the invariant breaks."
+        }
+      ]
+    },
+    {
+      "id": "arrays-fixed-window",
+      "title": "Fixed-size windows: slide the running total",
+      "summary": "Never re-sum a window — add what enters, subtract what leaves.",
+      "estimatedMinutes": 5,
+      "tags": [
+        "arrays",
+        "sliding-window",
+        "fixed-window"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Some windows never change size: you scan every contiguous block of exactly `k` elements. Recomputing each block from scratch is _O(nk)_ — but almost all of the work repeats, and you can reuse it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Keep a running total"
+        },
+        {
+          "kind": "prose",
+          "text": "Consecutive windows of length `k` share `k-1` elements. When the window slides one step, exactly one element enters on the right and one leaves on the left. Maintain a running total and patch it with those two changes instead of re-reading the whole block."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Seed",
+              "caption": "Aggregate the first k elements once to prime the window."
+            },
+            {
+              "title": "Slide",
+              "caption": "Add the entering element and subtract the leaving one: nums[i] - nums[i-k]."
+            },
+            {
+              "title": "Track",
+              "caption": "Compare the fresh total against your best after each slide."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func maxSum(nums []int, k int) int {\n\tsum := 0\n\tfor i := 0; i < k; i++ { // seed the first window\n\t\tsum += nums[i]\n\t}\n\tbest := sum\n\tfor i := k; i < len(nums); i++ {\n\t\tsum += nums[i] - nums[i-k] // add the entering value, drop the leaving one\n\t\tif sum > best {\n\t\t\tbest = sum\n\t\t}\n\t}\n\treturn best\n}",
+          "caption": "Max sum of any k-length window",
+          "run": {
+            "stdin": "{\"nums\":[1,5,2,8,3],\"k\":2}",
+            "expectedStdout": "11",
+            "challenge": "Change `k` to 3 and predict the winning window before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Mind the edges",
+          "text": "The code assumes `1 <= k <= len(nums)`; validate that contract before calling it. Without a valid window, the seed loop can read past the slice. The single add-and-subtract line turns _O(nk)_ into _O(n)_."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "A fixed window must stay k long. Each step adds the entering value and subtracts nums[i-k], the value that just left."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A fixed window slides by one: one element in, one out — so patch the aggregate, do not rebuild it.",
+            "Seed the first k elements, then update with nums[i] - nums[i-k] each step.",
+            "Running total collapses _O(nk)_ into a single _O(n)_ pass."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "max-subarray-sum-k",
+          "note": "Nail the seed-then-slide rhythm here before tackling variable windows."
+        }
+      ]
+    },
+    {
+      "id": "trees-recursion-subtree",
+      "title": "Recursion on trees: a subtree is a smaller tree",
+      "summary": "Many tree questions reduce naturally to answers from child subtrees.",
+      "estimatedMinutes": 6,
+      "tags": [
+        "trees",
+        "recursion",
+        "dfs"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Trees are the place where recursion finally feels obvious. The reason is structural: a binary tree is either **empty**, or a node holding a value and two children — and each child is _itself_ a tree. The left subtree is a smaller tree. The right subtree is a smaller tree. So a function that answers a question about a tree can answer it by asking the same question about its two subtrees."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The whole shape in one sentence"
+        },
+        {
+          "kind": "prose",
+          "text": "Many recursive tree functions follow one skeleton: handle the empty tree, recurse into the two children, then combine their answers with the current node."
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "The base case is the empty tree",
+          "text": "`root == nil` is not an edge case you bolt on later — it is the bottom of the recursion. Get its return value right (0, nil, true, an empty slice) and the rest of the function usually writes itself."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Three slots to fill"
+        },
+        {
+          "kind": "list",
+          "ordered": true,
+          "items": [
+            "**Base case** — what is the answer for an empty tree?",
+            "**Recurse** — call yourself on `root.Left` and `root.Right`.",
+            "**Combine** — fold the two child answers together with `root.Val`."
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "type TreeNode struct {\n\tVal   int\n\tLeft  *TreeNode\n\tRight *TreeNode\n}\n\nfunc maxDepth(root *TreeNode) int {\n\tif root == nil {\n\t\treturn 0 // base case: an empty tree has depth 0\n\t}\n\tl := maxDepth(root.Left)  // smaller tree\n\tr := maxDepth(root.Right) // smaller tree\n\tif l > r {\n\t\treturn l + 1\n\t}\n\treturn r + 1 // combine: deeper child + this node\n}",
+          "caption": "Max depth: base case 0, combine with max + 1",
+          "run": {
+            "stdin": "{\"root\":[3,9,20,null,null,15,7]}",
+            "expectedStdout": "3",
+            "challenge": "Hang a deeper child under 15 and predict the new depth before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Take the leap of faith",
+          "text": "Trust that the recursive call already returns the correct answer for the subtree. Your only job is the combine step. If you find yourself reaching past `root.Left` into `root.Left.Left`, you are fighting the recursion instead of using it."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "A full recursive tree computation visits each of n nodes once, so it takes O(n) time. The call stack holds at most one root-to-leaf path: O(h) space for tree height h, which is O(n) in a fully skewed tree."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A tree is empty, or a node whose two children are themselves trees.",
+            "Fill three slots: base case, recurse on both children, combine.",
+            "The empty-tree return value anchors the whole recursion.",
+            "Assume the recursive call is correct on the subtree — only combine."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "tree-traversals",
+          "note": "Every traversal here is this same skeleton with the 'combine' step moved around."
+        }
+      ]
+    },
+    {
+      "id": "trees-four-traversals",
+      "title": "The four traversals and when to use each",
+      "summary": "Pre, in, and post order are one walk; level order is a different beast.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "trees",
+        "traversal",
+        "dfs",
+        "bfs"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "There are four canonical ways to visit every node of a tree. Three of them — **preorder**, **inorder**, **postorder** — are the _exact same_ depth-first walk. The only thing that changes is the single moment you record the node relative to recursing into its children."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Three DFS orders, one walk"
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "func inorder(root *TreeNode, out *[]int) {\n\tif root == nil {\n\t\treturn\n\t}\n\t// *out = append(*out, root.Val) // <- here = PREORDER (node, left, right)\n\tinorder(root.Left, out)\n\t*out = append(*out, root.Val) // <- here = INORDER (left, node, right)\n\tinorder(root.Right, out)\n\t// *out = append(*out, root.Val) // <- here = POSTORDER (left, right, node)\n}",
+          "caption": "Move the append line to switch order: before = preorder, between = inorder, after = postorder"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Preorder** (node → left → right) — you see a parent _before_ its children. Use it to copy or serialize a tree, or to build one top-down.",
+            "**Inorder** (left → node → right) — on a **binary search tree** this emits values in **sorted order**. The go-to for anything BST-shaped.",
+            "**Postorder** (left → right → node) — children finish _before_ the parent. Use it for bottom-up answers (height, subtree sums, deleting/freeing a tree) where a node needs its children's results first."
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Two reflexes worth memorizing",
+          "text": "Inorder of a BST is sorted. Postorder is the shape of every bottom-up computation — if a node's answer depends on its subtrees' answers, you are doing postorder whether you name it or not."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Level order: go wide, not deep"
+        },
+        {
+          "kind": "prose",
+          "text": "The fourth traversal is **breadth-first**: visit all nodes at depth 0, then depth 1, then depth 2. It is not the DFS walk at all — it needs a **queue**, and it processes the tree in rings. Reach for it when the answer is about levels: the shortest path to a leaf, a right-side view, or grouping nodes by depth."
+        },
+        {
+          "kind": "code",
+          "id": "level-order-lab",
+          "lang": "go",
+          "code": "func levelOrder(root *TreeNode) [][]int {\n\tvar res [][]int\n\tif root == nil {\n\t\treturn res\n\t}\n\tq := []*TreeNode{root}\n\tfor len(q) > 0 {\n\t\tvar level []int\n\t\tnext := q\n\t\tq = nil\n\t\tfor _, n := range next {\n\t\t\tlevel = append(level, n.Val)\n\t\t\tif n.Left != nil {\n\t\t\t\tq = append(q, n.Left)\n\t\t\t}\n\t\t\tif n.Right != nil {\n\t\t\t\tq = append(q, n.Right)\n\t\t\t}\n\t\t}\n\t\tres = append(res, level)\n\t}\n\treturn res\n}",
+          "caption": "Level order, grouped one slice per level",
+          "run": {
+            "stdin": "{\"root\":[3,9,20,null,null,15,7]}",
+            "expectedStdout": "[[3],[9,20],[15,7]]",
+            "challenge": "Hang a child under 15 and predict which level it joins before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Rule of thumb",
+          "text": "Sorted output from a BST → inorder. Bottom-up (height, sums, delete) → postorder. Copy/serialize top-down → preorder. Grouping nodes by level or finding a shallowest target → level order (BFS queue)."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "Every traversal visits each of n nodes once, so all four take O(n) time. DFS uses O(h) call-stack space for height h; BFS uses O(w) queue space for maximum tree width w, excluding the returned output."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Inorder output is sorted only for a binary search tree. On any other binary tree, inorder is just left, node, right."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Pre/in/post order are one DFS walk — only the visit moment moves.",
+            "Inorder of a BST yields sorted values.",
+            "Postorder = children before parent = every bottom-up computation.",
+            "Level order is BFS with a queue: use it to group levels or find a shallowest target."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "tree-traversals",
+          "note": "Implement all four here — notice how little code separates the three DFS orders."
+        }
+      ]
+    },
+    {
+      "id": "trees-trie-tree-of-characters",
+      "title": "A trie is a tree of characters",
+      "summary": "Store words by their letters along the path, and prefix search becomes a walk.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "trees",
+        "trie",
+        "strings"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A **trie** (prefix tree) is not a new data structure so much as a tree with a clever labeling: each edge is a character, and the path from the root down to a node _spells a prefix_. Words that share a prefix share a path. That single idea is what makes a trie fast at questions like \"do any stored words start with `app`?\""
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The node is itself a tree"
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "type Trie struct {\n\tchildren [26]*Trie // children['a'-'a'] ... children['z'-'a']\n\tisWord   bool      // true if a word ends exactly here\n}\n\nfunc Constructor() Trie {\n\treturn Trie{}\n}",
+          "caption": "One child slot per lowercase letter, plus an end-of-word flag"
+        },
+        {
+          "kind": "prose",
+          "text": "Look at the type: every entry in `children` is another `*Trie`. So a child is a smaller trie — the same _a subtree is a smaller tree_ idea from recursion, now with 26 possible children instead of 2. To descend one character is to move from a tree to one of its subtrees."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Alphabet contract",
+          "text": "This fixed-array version accepts lowercase ASCII `a`–`z` only. Other characters need validation or a different child lookup, such as a map keyed by runes."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "One walk: insert, search, and prefix"
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "func (t *Trie) Insert(word string) {\n\tnode := t\n\tfor i := 0; i < len(word); i++ {\n\t\tc := word[i] - 'a'\n\t\tif node.children[c] == nil {\n\t\t\tnode.children[c] = &Trie{}\n\t\t}\n\t\tnode = node.children[c]\n\t}\n\tnode.isWord = true\n}\n\n// walk follows s and returns the node it lands on, or nil if the path breaks.\nfunc (t *Trie) walk(s string) *Trie {\n\tnode := t\n\tfor i := 0; i < len(s); i++ {\n\t\tc := s[i] - 'a'\n\t\tif node.children[c] == nil {\n\t\t\treturn nil\n\t\t}\n\t\tnode = node.children[c]\n\t}\n\treturn node\n}\n\nfunc (t *Trie) Search(word string) bool {\n\tnode := t.walk(word)\n\treturn node != nil && node.isWord\n}\n\nfunc (t *Trie) StartsWith(prefix string) bool {\n\treturn t.walk(prefix) != nil\n}",
+          "caption": "Insert creates missing nodes; walk just follows them"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Search** and **StartsWith** run the _identical_ walk down the tree.",
+            "The only difference: search also checks `isWord` — did a word end exactly here, or did we just pass through?",
+            "Insert is the same walk, except it creates a child whenever the path is missing."
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Why bother versus a hash set",
+          "text": "A hash set answers \"is this exact word stored?\" in O(len). A trie answers that _and_ \"does any word start with this prefix?\" in O(len) — independent of how many words you stored. Prefix queries are the whole reason a trie exists."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Surviving the walk proves only that the prefix exists. Search must also check the isWord flag on the last node; startsWith is the method that stops at the walk."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A trie is a tree whose edges are characters; a root-to-node path spells a prefix.",
+            "Each child is itself a smaller trie — the recursion mindset transfers directly.",
+            "Insert, search, and prefix-check are the same downward walk.",
+            "`isWord` is what separates a real word from a prefix passed through en route."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "trie",
+          "note": "Build insert / search / startsWith here — they are three views of one walk."
+        }
+      ]
+    },
+    {
+      "id": "heaps-invariant-sift",
+      "title": "The heap invariant & sift-up/sift-down",
+      "summary": "A heap is just an array that keeps its smallest value on top.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "heaps",
+        "binary-heap",
+        "sift"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A **binary heap** is a complete binary tree flattened into an array. It never sorts its elements — it maintains one weak promise, the _heap invariant_, and that promise is exactly enough to read the min (or max) in O(1) and update it in O(log n)."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "prose",
+          "text": "In a **min-heap**, every parent is `<=` both of its children. Nothing is said about siblings or cousins — only the parent/child edge matters. Because the tree is _complete_ (filled left-to-right), you never store pointers; the array index does the work."
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Node `i` sits at `data[i]`.",
+            "Its parent is `(i-1)/2`.",
+            "Its children are `2*i+1` and `2*i+2`."
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Weak by design",
+          "text": "The root is the global minimum, but index 1 is not _necessarily_ the second smallest — the runner-up is always one of the root's two children, yet nothing pins it to index 1 rather than index 2. A heap is not a sorted array; it is the cheapest structure that keeps the extreme element reachable."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Sift-up: restore after a push"
+        },
+        {
+          "kind": "prose",
+          "text": "Append the new value as the last leaf, then bubble it up while it is smaller than its parent. It travels at most the height of the tree, so a push costs O(log n)."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "type MinHeap struct{ data []int }\n\nfunc (h *MinHeap) Push(x int) {\n\th.data = append(h.data, x) // add at the end...\n\ti := len(h.data) - 1\n\tfor i > 0 { // ...then sift it up\n\t\tparent := (i - 1) / 2\n\t\tif h.data[parent] <= h.data[i] {\n\t\t\tbreak\n\t\t}\n\t\th.data[parent], h.data[i] = h.data[i], h.data[parent]\n\t\ti = parent\n\t}\n}",
+          "caption": "Push + sift-up on a min-heap"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Sift-down: restore after a pop"
+        },
+        {
+          "kind": "prose",
+          "text": "To remove the min, save the root, move the last leaf into its place, then push that value down — always swapping toward the _smaller_ child until both children are `>=` it. Picking the smaller child is what preserves the invariant."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "func (h *MinHeap) Pop() int {\n\ttop := h.data[0]\n\tn := len(h.data) - 1\n\th.data[0] = h.data[n] // move the last leaf to the root...\n\th.data = h.data[:n]\n\ti := 0\n\tfor { // ...then sift it down\n\t\tl, r, small := 2*i+1, 2*i+2, i\n\t\tif l < n && h.data[l] < h.data[small] {\n\t\t\tsmall = l\n\t\t}\n\t\tif r < n && h.data[r] < h.data[small] {\n\t\t\tsmall = r\n\t\t}\n\t\tif small == i {\n\t\t\tbreak\n\t\t}\n\t\th.data[i], h.data[small] = h.data[small], h.data[i]\n\t\ti = small\n\t}\n\treturn top\n}",
+          "caption": "Pop + sift-down on a min-heap"
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "In a min-heap, sift down by swapping with the smaller child. Swapping with the larger child puts it above its smaller sibling and breaks parent ≤ children."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A heap is a complete tree stored in an array — indices replace pointers.",
+            "The only rule: parent `<=` children (min-heap). Siblings are unordered.",
+            "Push = append + sift-up; Pop = swap-root-with-last + sift-down. Both O(log n).",
+            "Peek at the min is O(1) — it is always `data[0]`."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "heap-operations",
+          "note": "Trace push and pop by hand, watching each sift restore the invariant one swap at a time."
+        }
+      ]
+    },
+    {
+      "id": "heaps-priority-queue-top-k",
+      "title": "Top-K with a priority queue",
+      "summary": "A size-K heap finds the K largest values in one pass.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "heaps",
+        "priority-queue",
+        "top-k"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "You rarely hand-roll a heap in an interview — you reach for Go's `container/heap`. It gives you the sift logic for free; you only supply ordering and how to add/remove the backing slice."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The container/heap adapter"
+        },
+        {
+          "kind": "prose",
+          "text": "Implement `sort.Interface` (`Len`, `Less`, `Swap`) plus `Push`/`Pop` that mutate the slice. `Less` decides the flavor: `<` gives a min-heap, `>` gives a max-heap."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "import \"container/heap\"\n\n// IntHeap is a min-heap of ints implementing heap.Interface.\ntype IntHeap []int\n\nfunc (h IntHeap) Len() int           { return len(h) }\nfunc (h IntHeap) Less(i, j int) bool { return h[i] < h[j] }\nfunc (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }\n\nfunc (h *IntHeap) Push(x any) { *h = append(*h, x.(int)) }\n\nfunc (h *IntHeap) Pop() any {\n\told := *h\n\tn := len(old)\n\tx := old[n-1]\n\t*h = old[:n-1]\n\treturn x\n}",
+          "caption": "A reusable min-heap of ints"
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Call the package, not the method",
+          "text": "Always use `heap.Push(h, x)` and `heap.Pop(h)` — the free functions run the sift. Calling `h.Push` / `h.Pop` directly skips it and quietly corrupts the invariant."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Top-K with a bounded heap"
+        },
+        {
+          "kind": "prose",
+          "text": "To find the K _largest_ values, keep a **min-heap of size K**. Its top is the smallest of your current champions, so any new value only needs to beat that one number to earn a spot — and evict the loser."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "// topK returns the k largest values (heap order, not sorted).\nfunc topK(nums []int, k int) []int {\n\tif k <= 0 {\n\t\treturn nil\n\t}\n\tif k > len(nums) {\n\t\tk = len(nums)\n\t}\n\th := &IntHeap{}\n\tfor _, x := range nums {\n\t\theap.Push(h, x)\n\t\tif h.Len() > k {\n\t\t\theap.Pop(h) // drop the current smallest\n\t\t}\n\t}\n\treturn *h\n}",
+          "caption": "K largest in one pass — O(n log(k+1)) time, O(k) space"
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Which heap for which K?",
+          "text": "K _largest_ → min-heap of size K (evict the smallest). K _smallest_ → max-heap of size K (evict the largest). It feels backwards until you say it out loud: the top is the element on the chopping block."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "`container/heap` gives you sift-up/down; you supply `Less` and slice mutation.",
+            "K largest ⇒ min-heap capped at K; the root is the eviction candidate.",
+            "For 1 ≤ k ≤ n, a bounded heap takes O(n log(k+1)) time and O(k) space.",
+            "Sorting is O(n log n); a bounded heap is useful when k is small relative to n."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "heap-operations",
+          "note": "The push/pop you drill here are the exact primitives topK leans on."
+        }
+      ]
+    },
+    {
+      "id": "heaps-streaming-median",
+      "title": "Streaming median with two heaps",
+      "summary": "Split the stream into two heaps and the median lives at their tops.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "heaps",
+        "two-heaps",
+        "streaming-median"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "You get numbers one at a time and must report the running **median** after each. Re-sorting all n values for every query costs O(n log n) per query. Two heaps make each insert O(log n) and each median O(1)."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Two heaps, balanced"
+        },
+        {
+          "kind": "prose",
+          "text": "Cut the sorted stream in the middle. The lower half lives in a **max-heap** (`lo`) so its top is the largest of the small numbers; the upper half lives in a **min-heap** (`hi`) so its top is the smallest of the big numbers. The median sits right at that seam."
+        },
+        {
+          "kind": "list",
+          "items": [
+            "`lo` = max-heap of the smaller half — its top is the seam's low side.",
+            "`hi` = min-heap of the larger half — its top is the seam's high side.",
+            "Keep the sizes within one: `len(lo) == len(hi)` or `len(lo) == len(hi)+1`."
+          ]
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Insert",
+              "caption": "Push the new value into lo (the low half)."
+            },
+            {
+              "title": "Shuttle",
+              "caption": "Pop lo's max and push it to hi — this guarantees every element of lo <= every element of hi."
+            },
+            {
+              "title": "Rebalance",
+              "caption": "If hi is now larger than lo, move hi's min back to lo so lo never trails."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "// MaxIntHeap reuses the slice operations and reverses the ordering.\ntype MaxIntHeap struct{ IntHeap }\n\nfunc (h MaxIntHeap) Less(i, j int) bool { return h.IntHeap[i] > h.IntHeap[j] }\n\ntype MedianFinder struct {\n\tlo *MaxIntHeap\n\thi *IntHeap\n}\n\nfunc NewMedianFinder() *MedianFinder {\n\treturn &MedianFinder{lo: &MaxIntHeap{}, hi: &IntHeap{}}\n}\n\nfunc (m *MedianFinder) Add(x int) {\n\theap.Push(m.lo, x)                    // tentatively into the low half\n\theap.Push(m.hi, heap.Pop(m.lo).(int)) // shuttle its max up to hi\n\tif m.hi.Len() > m.lo.Len() {          // keep lo >= hi in size\n\t\theap.Push(m.lo, heap.Pop(m.hi).(int))\n\t}\n}\n\nfunc (m *MedianFinder) Median() (float64, bool) {\n\tif m.lo.Len() == 0 {\n\t\treturn 0, false // no median before the first insert\n\t}\n\tif m.lo.Len() > m.hi.Len() {\n\t\treturn float64(m.lo.IntHeap[0]), true\n\t}\n\tlow, high := m.lo.IntHeap[0], (*m.hi)[0]\n\twhole := low/2 + high/2\n\treturn float64(whole) + float64(low%2+high%2)/2, true\n}",
+          "caption": "MedianFinder — reuses the IntHeap adapter from the top-K lesson"
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Handle the first value",
+          "text": "The push/shuttle/rebalance order works when both heaps start empty. An insertion rule based on comparing heap tops also works if it handles empty heaps and rebalances afterward. `Median` returns `false` before the first value arrives."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Median of a stream = a max-heap of the low half + a min-heap of the high half.",
+            "Keep sizes within one; the median is one top (odd) or the average of both tops (even).",
+            "Reverse the min-heap ordering for the low half; negating signed integers can overflow.",
+            "Insert O(log n), query O(1) — versus O(n log n) to re-sort each time."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "heap-operations",
+          "note": "Every Add here is two pushes and a pop — master the single-heap operations first."
+        }
+      ]
+    },
+    {
+      "id": "linked-lists-save-next-first",
+      "title": "Rewire without losing the tail",
+      "summary": "Before you overwrite a node's Next, save it — or everything behind it vanishes.",
+      "estimatedMinutes": 6,
+      "tags": [
+        "linked-lists",
+        "pointers",
+        "reversal"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A singly linked list is a one-way chain: every node holds a value and a single `Next` pointer to its successor. That one-directionality is the whole game. The instant you overwrite a node's `Next`, the node it *used* to point at becomes unreachable — unless you stashed that pointer somewhere first."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Watch the tail disappear"
+        },
+        {
+          "kind": "code",
+          "id": "broken-lab",
+          "lang": "go",
+          "code": "type ListNode struct {\n\tVal  int\n\tNext *ListNode\n}\n\n// BUG: overwrites Next before stashing it.\nfunc reverseBroken(head *ListNode) *ListNode {\n\tvar prev *ListNode\n\tfor head != nil {\n\t\thead.Next = prev // orphans the rest of the list\n\t\tprev = head\n\t\thead = head.Next // reads the pointer we just overwrote — follows prev, not the successor\n\t}\n\treturn prev\n}",
+          "caption": "The bug: rewire before saving",
+          "run": {
+            "stdin": "{\"head\":[1,2,3]}",
+            "expectedStdout": "{\"Val\":1,\"Next\":null}",
+            "challenge": "Three nodes went in and one comes back. Explain where the other two went before re-running."
+          }
+        },
+        {
+          "kind": "prose",
+          "text": "On the first pass `prev` is still `nil`, so `head.Next = prev` sets `head.Next` to `nil` — and then `head = head.Next` reads that just-overwritten pointer and jumps straight to `nil`, ending the loop after a single step. The original head now points at `nil` and every node behind it is orphaned, unreachable from this list because nothing else references them."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The fix: save next first"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func reverse(head *ListNode) *ListNode {\n\tvar prev *ListNode\n\tcurr := head\n\tfor curr != nil {\n\t\tnext := curr.Next // 1. save the successor\n\t\tcurr.Next = prev  // 2. rewire this node backward\n\t\tprev = curr       // 3. advance prev\n\t\tcurr = next       // 4. advance curr via the saved pointer\n\t}\n\treturn prev\n}",
+          "caption": "Three pointers, correct order",
+          "run": {
+            "stdin": "{\"head\":[1,2,3]}",
+            "expectedStdout": "{\"Val\":3,\"Next\":{\"Val\":2,\"Next\":{\"Val\":1,\"Next\":null}}}",
+            "challenge": "Swap the save and the rewire lines, then predict the output before re-running."
+          }
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Save",
+              "caption": "Stash `curr.Next` in a local `next` before touching anything."
+            },
+            {
+              "title": "Rewire",
+              "caption": "Point `curr.Next` at `prev` — the reversal itself."
+            },
+            {
+              "title": "Advance prev",
+              "caption": "`prev = curr`: the node we just finished becomes the new back of the list."
+            },
+            {
+              "title": "Advance curr",
+              "caption": "`curr = next`: hop forward using the pointer we saved in step 1."
+            }
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Order is everything",
+          "text": "Steps 1 and 2 must not swap. Rewire before you save and the saved pointer already points the wrong way — the tail is gone, and no later code brings it back."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Overwriting `Next` destroys the only reference to the rest of the list — save it first.",
+            "`prev`, `curr`, `next`: three pointers reverse a list in one pass, O(n) time and O(1) space.",
+            "The pattern generalizes: any in-place rewiring (swap pairs, partition, merge) saves the next hop before cutting the current link."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "reverse-linked-list",
+          "note": "The canonical drill — implement it iteratively with three pointers before peeking at the solution."
+        }
+      ]
+    },
+    {
+      "id": "linked-lists-cycle-detection",
+      "title": "Fast and slow: detecting a cycle",
+      "summary": "Two pointers at different speeds must collide if the list loops — Floyd's tortoise and hare.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "linked-lists",
+        "two-pointers",
+        "cycle"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Reaching `nil` is how you know a list ends. But a list whose tail points back into itself never reaches `nil` — follow `Next` forever and you just spin. How do you detect that loop without a hash set of every node you've seen?"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Tortoise and hare"
+        },
+        {
+          "kind": "prose",
+          "text": "Run two pointers: `slow` advances one node per step, `fast` advances two. If the list has no cycle, `fast` falls off the end and hits `nil`. If it *does* cycle, `fast` re-enters the loop and closes on `slow` from behind until they land on the same node."
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func hasCycle(head *ListNode) bool {\n\tslow, fast := head, head\n\tfor fast != nil && fast.Next != nil {\n\t\tslow = slow.Next\n\t\tfast = fast.Next.Next\n\t\tif slow == fast {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false\n}",
+          "caption": "Floyd's cycle detection",
+          "run": {
+            "stdin": "{\"head\":[1,2,3]}",
+            "expectedStdout": "false",
+            "challenge": "A list built from a list of values never loops, so this prints false. Trace where `slow` and `fast` would meet if the tail pointed back at the head."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Guard both fast and fast.Next",
+          "text": "`fast.Next.Next` dereferences two links, so both `fast` and `fast.Next` must be non-nil first — otherwise you panic on the last node of a finite list."
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Why they must meet",
+          "text": "Once both pointers are inside a cycle of length L, fast gains one position on slow per step, modulo L. Their relative positions therefore pass through every residue and must match within L more steps — even though an ordinary linear distance between them does not shrink steadily."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "fast.Next.Next reads two links, so guard both: loop while fast != nil && fast.Next != nil. Checking only fast panics at the tail of a list without a cycle."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Fast/slow detects a cycle in O(n) time and O(1) space — no set of visited nodes required.",
+            "Loop while `fast != nil && fast.Next != nil`; `slow == fast` means a cycle exists.",
+            "Reaching `nil` means no cycle — a finite list always lets the fast pointer run off the end."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "linked-list-cycle",
+          "note": "Return true/false first; the same two-pointer setup later extends to finding where the cycle begins."
+        }
+      ]
+    },
+    {
+      "id": "linked-lists-find-middle",
+      "title": "Fast and slow: finding the middle",
+      "summary": "When fast reaches the end, slow sits at the midpoint — one pass, no length count.",
+      "estimatedMinutes": 6,
+      "tags": [
+        "linked-lists",
+        "two-pointers",
+        "midpoint"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "The obvious way to find the middle is two passes: count the length, then walk halfway in. The same fast/slow trick does it in a single pass — when `fast` (two steps at a time) reaches the end, `slow` (one step) has travelled exactly half as far."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "One pass to the middle"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func middleNode(head *ListNode) *ListNode {\n\tslow, fast := head, head\n\tfor fast != nil && fast.Next != nil {\n\t\tslow = slow.Next\n\t\tfast = fast.Next.Next\n\t}\n\treturn slow\n}",
+          "caption": "Middle node in a single pass",
+          "run": {
+            "stdin": "{\"head\":[1,2,3,4,5]}",
+            "expectedStdout": "{\"Val\":3,\"Next\":{\"Val\":4,\"Next\":{\"Val\":5,\"Next\":null}}}",
+            "challenge": "Drop a node so the list has an even length and predict which of the two middles comes back."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Which middle?",
+          "text": "Odd length: `slow` lands on the exact center. Even length: it lands on the **second** of the two middle nodes, because `fast` overshoots. Tighten the loop to `fast.Next != nil && fast.Next.Next != nil` to stop one step earlier and get the first middle instead (guard against an empty list first, since it dereferences `fast.Next`)."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Splitting a list in half"
+        },
+        {
+          "kind": "prose",
+          "text": "To cut a list into halves — for merge sort, or a palindrome check — you want the *tail of the first half* so you can sever the link there. Stopping one step earlier gives you exactly that node."
+        },
+        {
+          "kind": "code",
+          "id": "split-lab",
+          "lang": "go",
+          "code": "func firstHalfTail(head *ListNode) *ListNode {\n\tif head == nil || head.Next == nil {\n\t\treturn head\n\t}\n\tslow, fast := head, head\n\tfor fast.Next != nil && fast.Next.Next != nil {\n\t\tslow = slow.Next\n\t\tfast = fast.Next.Next\n\t}\n\treturn slow\n}",
+          "caption": "First-half tail (the split point)",
+          "run": {
+            "stdin": "{\"head\":[1,2,3,4]}",
+            "expectedStdout": "{\"Val\":2,\"Next\":{\"Val\":3,\"Next\":{\"Val\":4,\"Next\":null}}}",
+            "challenge": "Run the same four-node list through `middleNode` and compare: the split point stops one node earlier."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Sever cleanly",
+          "text": "For a nonempty list, split at the first-half tail with `second := tail.Next; tail.Next = nil`. Now you hold two independent lists you can recurse on or compare. For an empty list, `tail` is nil and there is nothing to split."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "Fast and slow pointers each move only forward, so finding the middle takes O(n) time and O(1) auxiliary space."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "On an even-length list the usual slow/fast loop returns the second middle. To split into equal halves, stop slow at the first-half tail and cut after it."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "When fast (2x) reaches the end, slow (1x) sits at the midpoint — one pass, no length count.",
+            "Even length has two middles: the standard loop returns the second, a one-step-earlier loop returns the first.",
+            "The first-half tail is the split point — cut its `Next` to divide a list for merge sort or a palindrome check."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "linked-list-cycle",
+          "note": "Reuse the same fast/slow movement and focus on why one pointer reaching nil rules out a cycle."
+        }
+      ]
+    },
+    {
+      "id": "strings-two-pointer-invariant",
+      "title": "String scans and two-pointer invariants",
+      "summary": "Normalize only what you compare, then shrink the unchecked range from both ends.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "strings",
+        "two-pointers",
+        "invariants"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "String problems become easier when you separate **representation rules** from the scan itself. For this ASCII palindrome exercise, punctuation and case do not matter, but character order does. Two pointers let you enforce that rule without allocating a second string."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Before each comparison, every relevant pair outside `[left, right]` already matches. Skipping a non-alphanumeric character preserves that fact because skipped characters are outside the problem’s comparison domain."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Skip",
+              "caption": "Advance each pointer past characters the comparison ignores."
+            },
+            {
+              "title": "Compare",
+              "caption": "Compare the normalized boundary characters and stop on the first mismatch."
+            },
+            {
+              "title": "Shrink",
+              "caption": "Move both pointers inward after a successful comparison."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "func isPalindrome(s string) bool {\n\tl, r := 0, len(s)-1\n\tfor l < r {\n\t\tfor l < r && !isAlphaNum(s[l]) { l++ }\n\t\tfor l < r && !isAlphaNum(s[r]) { r-- }\n\t\tif lower(s[l]) != lower(s[r]) { return false }\n\t\tl++\n\t\tr--\n\t}\n\treturn true\n}",
+          "caption": "Each pointer moves only inward, so the scan is linear."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "This byte-indexed Go sample assumes ASCII input. For Unicode text, define normalization and character boundaries first. Normalizing at comparison time preserves O(1) auxiliary space for this exercise."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Keep l < r inside the skip loops. Input made only of punctuation has no letter to stop on, and an unbounded skip runs off the end of the string."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Write the normalization rule before writing the pointer loop.",
+            "The unchecked region shrinks after every skip or comparison.",
+            "Two inward-only pointers give O(n) time and O(1) extra space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "valid-palindrome-core",
+          "note": "Apply the skip, compare, shrink sequence to a complete implementation."
+        }
+      ]
+    },
+    {
+      "id": "strings-frequency-signatures",
+      "title": "Frequency signatures for anagrams",
+      "summary": "Compare letter counts instead of letter order to recognize and group anagrams in linear time.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "strings",
+        "frequency-counting",
+        "anagrams"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Two words are anagrams when they use the same letters the same number of times; the order of those letters is irrelevant. A **frequency signature** keeps exactly that information and discards the rest. For lowercase English words a fixed `[26]int` array is the whole signature, and because Go arrays are comparable, the array itself can be a map key."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Two words share a group if and only if their 26-letter count arrays are equal. Counting is order-blind, so every rearrangement of a word produces the same key, while any difference in one letter’s count produces a different key."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Count",
+              "caption": "Build the 26-slot letter tally for the current word in one pass."
+            },
+            {
+              "title": "Look up",
+              "caption": "Use the tally as the key that finds this word’s group."
+            },
+            {
+              "title": "Append",
+              "caption": "Open a new group on the first sighting; otherwise join the existing one."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func groupAnagrams(words []string) [][]string {\n\tgroupOf := map[[26]int]int{} // signature -> index into groups\n\tvar groups [][]string\n\tfor _, w := range words {\n\t\tvar key [26]int\n\t\tfor i := 0; i < len(w); i++ {\n\t\t\tkey[w[i]-'a']++\n\t\t}\n\t\tg, ok := groupOf[key]\n\t\tif !ok {\n\t\t\tg = len(groups)\n\t\t\tgroupOf[key] = g\n\t\t\tgroups = append(groups, nil)\n\t\t}\n\t\tgroups[g] = append(groups[g], w)\n\t}\n\treturn groups\n}",
+          "caption": "Groups come out in first-seen order because the map stores a slice index, not the group itself.",
+          "run": {
+            "stdin": "{\"words\":[\"eat\",\"tea\",\"tan\",\"ate\",\"nat\",\"bat\"]}",
+            "expectedStdout": "[[\"eat\",\"tea\",\"ate\"],[\"tan\",\"nat\"],[\"bat\"]]",
+            "challenge": "Add \"tab\" to the end of `words` and predict which group it joins before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Sorting each word also gives a valid key, but it costs O(L log L) per word against O(L) for counting. To compare just two words, one tally is enough: increment for `s`, decrement for `t`, and require every slot to end at zero. Ransom Note spends the same tally, failing as soon as a count would drop below zero."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "An anagram key must record how often each letter appears, not just whether it appears. A seen-or-not key puts \"aab\" and \"abb\" in the same group."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A frequency signature keeps letter counts and deliberately forgets letter order.",
+            "A fixed `[26]int` array is a comparable Go map key, so no string encoding is needed.",
+            "Grouping n words of length at most L takes O(n·L) time."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-strings-group-anagrams",
+          "note": "Use the count array as the bucket key and keep groups in first-seen order."
+        }
+      ]
+    },
+    {
+      "id": "strings-expand-around-center",
+      "title": "Expand around every center",
+      "summary": "Grow palindromes outward from each of the 2n − 1 centers instead of testing every substring.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "strings",
+        "palindromes",
+        "two-pointers"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Every palindrome mirrors around a center. Odd-length palindromes such as `aba` center on a character; even-length ones such as `abba` center on the gap between two characters. A string of length n has n character centers and n − 1 gap centers. Expanding outward from each one extends a palindrome by one matching pair at a time and stops at the first mismatch, so no substring is ever rechecked from scratch."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Before each comparison, the characters strictly between `l` and `r` form a palindrome. That range starts empty, and every successful step wraps one matching pair `s[l] == s[r]` around it. When the loop stops, the palindrome is `s[l+1:r]`."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Pick a center",
+              "caption": "Start with `l = r = c` for odd lengths and `l = c, r = c + 1` for even lengths."
+            },
+            {
+              "title": "Expand",
+              "caption": "While both ends are in bounds and equal, move `l` left and `r` right."
+            },
+            {
+              "title": "Record",
+              "caption": "Keep `s[l+1:r]` if it is longer than the best palindrome so far."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func longestPalindrome(s string) string {\n\tstart, end := 0, 0 // best palindrome so far is s[start:end]\n\tfor c := 0; c < len(s); c++ {\n\t\tfor _, right := range [2]int{c, c + 1} { // odd center, then even center\n\t\t\tl, r := c, right\n\t\t\tfor l >= 0 && r < len(s) && s[l] == s[r] {\n\t\t\t\tl--\n\t\t\t\tr++\n\t\t\t}\n\t\t\tif r-l-1 > end-start {\n\t\t\t\tstart, end = l+1, r\n\t\t\t}\n\t\t}\n\t}\n\treturn s[start:end]\n}",
+          "caption": "Both pointers stop one step past the palindrome, so its length is r − l − 1.",
+          "run": {
+            "stdin": "{\"s\":\"babad\"}",
+            "expectedStdout": "\"bab\"",
+            "challenge": "Change `s` to \"cbbd\" and predict which kind of center finds the answer before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Skipping the gap centers is the classic bug: `abba` has no middle character, so an odd-only scan reports a single letter. A string of one repeated letter is the worst case, where each center expands almost to the ends, giving O(n²) time with O(1) extra space. Manacher’s algorithm reaches O(n) but is rarely expected in interviews."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Expand from both kinds of center: l = r = c for odd lengths and l = c, r = c + 1 for even lengths. Odd centers alone miss palindromes such as \"abba\"."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Every palindrome has one of 2n − 1 centers: a character or the gap between two.",
+            "Expansion keeps the range between the pointers a palindrome and stops at the first mismatch.",
+            "The scan takes O(n²) time in the worst case and O(1) extra space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-strings-longest-palindromic-substring",
+          "note": "Expand both center types at every index and keep the widest range."
+        }
+      ]
+    },
+    {
+      "id": "hash-maps-frequency-table",
+      "title": "Frequency tables and one-pass lookup",
+      "summary": "Trade memory for direct access when repeated search would dominate the work.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "hash-maps",
+        "frequency-counting",
+        "complexity"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A frequency table stores the question “how many times have I seen this value?” under the value itself. It replaces repeated linear searches with expected constant-time lookup and is the foundation of anagrams, modes, duplicate detection, and counting windows."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "After processing index `i`, `counts[x]` equals the number of occurrences of `x` in the prefix ending at `i`. One increment preserves that statement for every key."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Choose the key",
+              "caption": "Use the exact identity that makes two values equivalent."
+            },
+            {
+              "title": "Seed safely",
+              "caption": "Treat an absent key as count zero."
+            },
+            {
+              "title": "Increment once",
+              "caption": "Update only the current value for each input element."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func frequencies(values []string) map[string]int {\n\tcounts := make(map[string]int, len(values))\n\tfor _, value := range values {\n\t\tcounts[value]++\n\t}\n\treturn counts\n}",
+          "caption": "The map is the accumulated state of the prefix already scanned.",
+          "run": {
+            "stdin": "{\"values\":[\"a\",\"b\",\"a\"]}",
+            "expectedStdout": "{\"a\":2,\"b\":1}",
+            "challenge": "Add a third distinct value and predict the printed map before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Hash maps provide expected O(1) operations, not ordered iteration. If output order matters, sort the keys or preserve a separate encounter-order list."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Go randomizes map iteration order. When output order matters, collect the keys and sort them before printing."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A correct key encodes exactly the equivalence relation the problem needs.",
+            "Each element contributes one local update to a prefix-wide invariant.",
+            "Counting is O(n) expected time and O(k) space for k distinct keys."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "frequency-counts-core",
+          "note": "Build and inspect a complete frequency map from a single pass."
+        }
+      ]
+    },
+    {
+      "id": "hash-maps-complement-lookup",
+      "title": "Complement lookup in one pass",
+      "summary": "Ask the map for the partner you need before storing yourself, and a pair search drops from O(n²) to O(n).",
+      "estimatedMinutes": 7,
+      "tags": [
+        "hash-maps",
+        "complement-lookup",
+        "two-sum"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Many pair questions have the form “find `a` and `b` with `a + b = target`.” Once you fix `b`, its partner is no longer unknown: it must be `target - b`. A hash map from value to index turns the search for that partner into one expected O(1) lookup, so a single left-to-right pass replaces the nested loop."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "When index `i` is processed, `seen` maps each value in `nums[0..i-1]` to an index where it occurs. A hit on `target - nums[i]` therefore always names an earlier, different position."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Compute the complement",
+              "caption": "Derive the exact partner value the current element needs."
+            },
+            {
+              "title": "Check first",
+              "caption": "Look the complement up among earlier elements only."
+            },
+            {
+              "title": "Store second",
+              "caption": "Record the current value so later elements can pair with it."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func twoSum(nums []int, target int) []int {\n\tseen := make(map[int]int, len(nums)) // value -> index of an earlier element\n\tfor i, v := range nums {\n\t\tif j, ok := seen[target-v]; ok {\n\t\t\treturn []int{j, i}\n\t\t}\n\t\tseen[v] = i\n\t}\n\treturn nil\n}",
+          "caption": "The lookup runs before the store, so a value can never pair with itself.",
+          "run": {
+            "stdin": "{\"nums\":[3,2,4],\"target\":6}",
+            "expectedStdout": "[1,2]",
+            "challenge": "Move `seen[v] = i` above the lookup and predict the new output before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Storing before checking lets an element pair with itself whenever `target == 2*v`, which turns the sample answer into `[0,0]`. When only existence matters, a set such as `map[int]struct{}` is enough; when the question counts pairs, store how many earlier values match instead of one index."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "When the answer is original indices, do not sort. Sorting moves the values, so the indices you find belong to the sorted copy; store value → index in a map instead."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Fixing one element turns the unknown partner into a concrete key: `target - v`.",
+            "Check before you store, so every hit refers to an earlier position.",
+            "One pass costs O(n) expected time and O(n) space and keeps the original indices."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-arrays-two-sum",
+          "note": "Return both original indices with a single complement-checking pass."
+        }
+      ]
+    },
+    {
+      "id": "hash-maps-prefix-sum-counting",
+      "title": "Counting subarrays with prefix sums",
+      "summary": "Store how often each running total has appeared, and every subarray that sums to k becomes one map lookup.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "hash-maps",
+        "prefix-sums",
+        "counting"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A subarray sum is a difference of two running totals: with `prefix[0] = 0`, the sum of `nums[i..j]` is `prefix[j+1] - prefix[i]`. To count subarrays that end at `j` and sum to `k`, you need the number of earlier prefixes equal to `prefix[j+1] - k`. A map from prefix value to how often it has occurred answers that in one lookup, even when negative values make sliding windows unreliable."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "When index `j` does its lookup, `seen[p]` counts how many of `prefix[0]` through `prefix[j]` equal `p`, including the empty prefix `0`. Each one equal to `sum - k` marks the start of exactly one subarray that ends at `j` and sums to `k`."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Seed the empty prefix",
+              "caption": "Start with `seen[0] = 1` so subarrays that begin at index 0 are counted."
+            },
+            {
+              "title": "Extend and look up",
+              "caption": "Add the current value to `sum`, then add `seen[sum-k]` to the answer."
+            },
+            {
+              "title": "Record",
+              "caption": "Increment `seen[sum]` only after the lookup."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func subarraySum(nums []int, k int) int {\n\tseen := map[int]int{0: 1} // prefix value -> occurrences; the empty prefix is 0\n\tcount, sum := 0, 0\n\tfor _, v := range nums {\n\t\tsum += v\n\t\tcount += seen[sum-k] // earlier prefixes that leave exactly k\n\t\tseen[sum]++\n\t}\n\treturn count\n}",
+          "caption": "Each earlier prefix equal to sum − k starts one qualifying subarray that ends here.",
+          "run": {
+            "stdin": "{\"nums\":[1,2,3,-3,3],\"k\":3}",
+            "expectedStdout": "5",
+            "challenge": "Delete the `0: 1` seed and predict which subarrays stop being counted before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "A shrinking window assumes that adding an element never lowers the sum, which fails as soon as values can be negative; the prefix map makes no such assumption. Incrementing `seen[sum]` before the lookup is also wrong: when `k == 0` it counts the empty subarray at every index."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Look up seen[sum - k] before recording sum. Recording first lets the current prefix match itself, which counts an empty subarray when k = 0."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A subarray sum is the difference of two prefix sums.",
+            "Seed `seen[0] = 1`, and look up before recording the current prefix.",
+            "The pass runs in O(n) expected time and O(n) space, with or without negative values."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "subarray-sum-k-core",
+          "note": "Count every subarray that sums to k with one prefix-frequency map."
+        }
+      ]
+    },
+    {
+      "id": "stacks-queues-lifo-invariants",
+      "title": "LIFO matching and pending work",
+      "summary": "Use a stack when the most recently opened obligation must close first.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "stacks-queues",
+        "stack",
+        "parsing"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Nested delimiters impose a strict order: the newest unmatched opener must be the next one closed. A stack models that order directly. Its top is the only opener that a closing delimiter is allowed to match."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "The stack contains exactly the unmatched opening delimiters from the processed prefix, in encounter order. Its top is the innermost unfinished group."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Push openers",
+              "caption": "Record each new unfinished group on the stack."
+            },
+            {
+              "title": "Match closers",
+              "caption": "Reject an empty stack or a top element with the wrong delimiter type."
+            },
+            {
+              "title": "Finish empty",
+              "caption": "Accept only when no opening delimiter remains unmatched."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func valid(s string) bool {\n\tpairs := map[byte]byte{')': '(', ']': '[', '}': '{'}\n\tstack := make([]byte, 0, len(s))\n\tfor i := range s {\n\t\tif want, closing := pairs[s[i]]; closing {\n\t\t\tif len(stack) == 0 || stack[len(stack)-1] != want { return false }\n\t\t\tstack = stack[:len(stack)-1]\n\t\t} else {\n\t\t\tstack = append(stack, s[i])\n\t\t}\n\t}\n\treturn len(stack) == 0\n}",
+          "caption": "Every delimiter is pushed or popped at most once.",
+          "run": {
+            "stdin": "{\"s\":\"([])\"}",
+            "expectedStdout": "true",
+            "challenge": "Change `s` to \"([)]\" and predict which comparison fails first."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Check that the stack is non-empty before reading its top. An early closer is invalid input, not a special case to ignore."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "Each of n delimiters is pushed or popped at most once, so validation takes O(n) time and O(n) auxiliary space in the worst case when every character is an opener."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Input is balanced only if every closer matched and the stack is empty at the end. Return len(stack) == 0, not true, so leftover openers fail."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Nested matching is LIFO because the innermost group closes first.",
+            "A closer must match both the existence and type of the stack top.",
+            "An empty stack at the end proves every opener was closed."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "validate-parentheses-core",
+          "note": "Exercise all mismatch paths, including an early closer and a leftover opener."
+        }
+      ]
+    },
+    {
+      "id": "stacks-queues-monotonic-stack",
+      "title": "Monotonic stacks for next-greater questions",
+      "summary": "Keep unanswered indices on a stack in non-increasing value order, and each newcomer resolves every smaller one it beats.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "stacks-queues",
+        "monotonic-stack",
+        "next-greater"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "“What is the first value to my right that is larger than me?” Asked one element at a time, each element scans ahead, which is O(n²). A monotonic stack inverts the question: it holds the indices still waiting for an answer, and when a larger value arrives it answers every smaller waiting index at once. Ocean-view buildings, histogram rectangles, and the max-tracking deque behind a queue with max all reuse this move."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "From bottom to top, the stack holds indices whose values never increase, and none of them has met a strictly larger value yet. An index is popped exactly when that larger value arrives, so the pop itself records the answer."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Compare with the top",
+              "caption": "While the newcomer is strictly larger than the value at the stack top, pop that index."
+            },
+            {
+              "title": "Answer on pop",
+              "caption": "The newcomer is the next greater value for every index it pops."
+            },
+            {
+              "title": "Push and finish",
+              "caption": "Push the newcomer; indices still waiting at the end have no greater value."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func nextGreater(nums []int) []int {\n\tans := make([]int, len(nums))\n\tstack := []int{} // waiting indices; their values never increase upward\n\tfor i, v := range nums {\n\t\tfor len(stack) > 0 && nums[stack[len(stack)-1]] < v {\n\t\t\tans[stack[len(stack)-1]] = v // v is the first larger value to the right\n\t\t\tstack = stack[:len(stack)-1]\n\t\t}\n\t\tstack = append(stack, i)\n\t}\n\tfor _, i := range stack {\n\t\tans[i] = -1 // nothing larger ever arrived\n\t}\n\treturn ans\n}",
+          "caption": "Every index is pushed once and popped at most once.",
+          "run": {
+            "stdin": "{\"nums\":[2,1,2,4,3]}",
+            "expectedStdout": "[4,2,4,-1,-1]",
+            "challenge": "Change `<` to `<=` in the pop condition and predict the new answer for the first 2 before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Pop on strict `<` when the question asks for a strictly greater value; popping on `<=` lets an equal value answer its twin. The inner loop looks quadratic, but total pops can never exceed total pushes, so the whole scan is O(n) time with O(n) stack space."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Push indices, not values. The index says which answer slot to fill when an element is popped, and nums[i] still gives the value to compare."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "The stack stores indices that are still waiting, not answers.",
+            "A newcomer pops every smaller waiting value and becomes its answer.",
+            "Each index is pushed and popped at most once, so the scan is O(n)."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-stacks-queues-buildings-with-an-ocean-view",
+          "note": "Scan left to right, pop every building the newcomer is at least as tall as, and keep the survivors."
+        }
+      ]
+    },
+    {
+      "id": "stacks-queues-queue-bfs",
+      "title": "Queue-driven breadth-first search",
+      "summary": "A FIFO queue explores in rings of increasing distance, so the first time BFS reaches a node it has found a shortest path.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "stacks-queues",
+        "queue",
+        "bfs"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A queue serves work in arrival order. In breadth-first search that order becomes a distance guarantee: the source enters first, its neighbors next, and their unseen neighbors after that. Every node at distance `d` leaves the queue before any node at distance `d + 1`, so the first time BFS discovers a node, it has reached it along a path with the fewest possible edges."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "The queue holds discovered nodes that have not been expanded yet. Their distances never decrease from front to back and differ by at most one, and a node’s distance is final from the moment it is enqueued."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Seed",
+              "caption": "Give the source distance 0 and enqueue it."
+            },
+            {
+              "title": "Take the oldest",
+              "caption": "Expand the node at the front of the queue."
+            },
+            {
+              "title": "Discover once",
+              "caption": "Give each undiscovered neighbor its distance + 1 and enqueue it immediately."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func bfsDistances(adj [][]int, src int) []int {\n\tdist := make([]int, len(adj))\n\tfor i := range dist {\n\t\tdist[i] = -1 // not discovered yet\n\t}\n\tdist[src] = 0\n\tqueue := []int{src}\n\tfor head := 0; head < len(queue); head++ { // queue[head] is the oldest waiting node\n\t\tu := queue[head]\n\t\tfor _, v := range adj[u] {\n\t\t\tif dist[v] == -1 {\n\t\t\t\tdist[v] = dist[u] + 1 // record on enqueue, not on dequeue\n\t\t\t\tqueue = append(queue, v)\n\t\t\t}\n\t\t}\n\t}\n\treturn dist\n}",
+          "caption": "Node 5 has no incoming edge, so it stays at −1: unreachable.",
+          "run": {
+            "stdin": "{\"adj\":[[1,2],[3],[4],[],[3],[]],\"src\":0}",
+            "expectedStdout": "[0,1,1,2,2,-1]",
+            "challenge": "Add an edge from node 3 to node 5 and predict node 5’s distance before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Taking the newest node instead of the oldest turns the queue into a stack: in the sample, node 3 would first be reached through 2 and 4 and recorded at distance 3 instead of 2. Recording distance on dequeue instead of enqueue keeps the answers right but lets a node enter the queue once per incoming edge. Recording on enqueue gives O(V + E) time and O(V) space."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "BFS needs first-in, first-out order. Taking the newest node turns the queue into a stack, and distances stop being the fewest edges."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "FIFO order expands every distance-d node before any distance-(d + 1) node.",
+            "Record a node’s distance when it is enqueued so it enters the queue exactly once.",
+            "BFS over V nodes and E edges takes O(V + E) time and O(V) space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-trees-level-order",
+          "note": "Drain the queue one level at a time to group nodes by depth."
+        }
+      ]
+    },
+    {
+      "id": "tries-prefix-paths",
+      "title": "Prefix paths and terminal markers",
+      "summary": "Share character paths while keeping complete words distinct from prefixes.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "tries",
+        "prefix-search",
+        "trees"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A trie turns every word into a path of character edges from a root. Words with the same prefix share nodes, so insert and lookup depend on word length rather than the number of stored words."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "After consuming the first `i` characters, the current node represents exactly that prefix. A terminal marker answers whether the path is also a complete stored word."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Walk characters",
+              "caption": "Follow the child edge for each character in order."
+            },
+            {
+              "title": "Create on insert",
+              "caption": "Allocate a missing child only while inserting."
+            },
+            {
+              "title": "Check the right condition",
+              "caption": "Prefix lookup needs the path; exact lookup also needs the terminal marker."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "type node struct {\n\tchildren map[rune]*node\n\tterminal bool\n}\n\nfunc (n *node) insert(word string) {\n\tcur := n\n\tfor _, ch := range word {\n\t\tif cur.children[ch] == nil { cur.children[ch] = &node{children: map[rune]*node{}} }\n\t\tcur = cur.children[ch]\n\t}\n\tcur.terminal = true\n}",
+          "caption": "Insertion creates only the suffix not already shared."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "A path for `app` may exist because `apple` was inserted. Exact search is false until the node for `app` has its own terminal marker."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Create the children map when you create the node. The next character always writes into the node you just made, and writing into a nil map panics."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Trie paths encode prefixes; terminal markers encode complete words.",
+            "Insert creates missing edges, while lookup never mutates the trie.",
+            "Insert, exact search, and prefix search take O(L) expected time for L encoded input bytes with hash-map children."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "trie-methods-core",
+          "note": "Implement insert, exact search, and starts-with against one shared structure."
+        }
+      ]
+    },
+    {
+      "id": "tries-prefix-counts",
+      "title": "Prefix counts on trie nodes",
+      "summary": "Count the words that pass through each node, and every “how many words start with this?” question becomes one walk.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "tries",
+        "prefix-search",
+        "counting"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A terminal marker says whether one exact word ends at a node. Many trie problems ask a different question: how many stored words share this prefix? Keep that number on the node itself. Every insert increments a `pass` counter on each node it walks through, so the count for any prefix is the counter on the node where its path ends, with no subtree search."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "For every node except the root, `pass` equals the number of inserted words whose path runs through it, which is exactly the number of inserted words that start with the prefix the node represents."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Walk and create",
+              "caption": "Insert each word as usual, creating missing children."
+            },
+            {
+              "title": "Count on the way down",
+              "caption": "Increment `pass` on every node the word reaches, including the last one."
+            },
+            {
+              "title": "Read along the path",
+              "caption": "A word’s prefix score is the sum of `pass` over the nodes on its path."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "type countNode struct {\n\tchildren [26]*countNode\n\tpass     int // inserted words that run through this node\n}\n\nfunc prefixScores(words []string) []int {\n\troot := &countNode{}\n\tfor _, w := range words {\n\t\tn := root\n\t\tfor i := 0; i < len(w); i++ {\n\t\t\tc := w[i] - 'a'\n\t\t\tif n.children[c] == nil {\n\t\t\t\tn.children[c] = &countNode{}\n\t\t\t}\n\t\t\tn = n.children[c]\n\t\t\tn.pass++\n\t\t}\n\t}\n\tscores := make([]int, len(words))\n\tfor k, w := range words {\n\t\tn := root\n\t\tfor i := 0; i < len(w); i++ {\n\t\t\tn = n.children[w[i]-'a']\n\t\t\tscores[k] += n.pass // words that share w[:i+1]\n\t\t}\n\t}\n\treturn scores\n}",
+          "caption": "The scoring walk never meets a nil child: each word follows a path its own insert created.",
+          "run": {
+            "stdin": "{\"words\":[\"abc\",\"ab\",\"bc\",\"b\"]}",
+            "expectedStdout": "[5,4,3,2]",
+            "challenge": "Append \"abcd\" to `words` and predict the new score for \"abc\" before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Do not count the root: it represents the empty prefix that every word shares. Inserting the same word twice counts it twice, which is what prefix-score problems expect. Building the trie takes time and nodes proportional to the total number of characters, and each score walk costs O(L) for a word of length L."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "To count words with a prefix, increment pass on every node along the insert path. A count stored only at the last node counts exact words."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A pass counter turns “how many words start with p?” into one walk.",
+            "Increment counters on the way down during insert, never on the root.",
+            "Total work is linear in the number of characters inserted and queried."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-strings-sum-of-prefix-scores-of-strings",
+          "note": "Insert every word with pass counts, then sum the counts along each word’s path."
+        }
+      ]
+    },
+    {
+      "id": "tries-prefix-walk-collect",
+      "title": "Walk to the prefix, then collect",
+      "summary": "Autocomplete in two phases: walk the prefix and stop at the first missing edge, then collect every word below with a depth-first walk.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "tries",
+        "prefix-search",
+        "dfs"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Autocomplete asks for every stored word that starts with a prefix. A trie answers in two phases. First walk the prefix one edge at a time; a missing edge proves that no stored word has that prefix, so the search stops at once. Otherwise the node you reach is the root of a subtree that holds exactly the matching words, and a depth-first walk over that subtree collects them."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "During collection, `path` always spells the prefix that the current node represents. A node marked as a word contributes `path` before any of its descendants, and visiting children from `a` to `z` emits words in lexicographic order."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Walk the prefix",
+              "caption": "Follow one edge per prefix letter and return nothing at the first missing edge."
+            },
+            {
+              "title": "Collect below",
+              "caption": "Visit the reached subtree depth-first, emitting `path` at every word marker."
+            },
+            {
+              "title": "Order the children",
+              "caption": "Visit children alphabetically so the suggestions come out sorted."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "type node struct {\n\tchildren [26]*node\n\tword     bool\n}\n\nfunc suggest(words []string, prefix string) []string {\n\troot := &node{}\n\tfor _, w := range words {\n\t\tn := root\n\t\tfor i := 0; i < len(w); i++ {\n\t\t\tc := w[i] - 'a'\n\t\t\tif n.children[c] == nil {\n\t\t\t\tn.children[c] = &node{}\n\t\t\t}\n\t\t\tn = n.children[c]\n\t\t}\n\t\tn.word = true\n\t}\n\tn := root\n\tfor i := 0; i < len(prefix); i++ {\n\t\tn = n.children[prefix[i]-'a']\n\t\tif n == nil {\n\t\t\treturn []string{} // no stored word has this prefix\n\t\t}\n\t}\n\tout := []string{}\n\tvar collect func(n *node, path []byte)\n\tcollect = func(n *node, path []byte) {\n\t\tif n.word {\n\t\t\tout = append(out, string(path))\n\t\t}\n\t\tfor c, child := range n.children { // a to z\n\t\t\tif child != nil {\n\t\t\t\tcollect(child, append(path, byte('a'+c)))\n\t\t\t}\n\t\t}\n\t}\n\tcollect(n, []byte(prefix))\n\treturn out\n}",
+          "caption": "The prefix walk prunes in O(P); collection then costs time proportional to the subtree below the prefix.",
+          "run": {
+            "stdin": "{\"words\":[\"card\",\"care\",\"car\",\"cat\",\"dog\"],\"prefix\":\"car\"}",
+            "expectedStdout": "[\"car\",\"card\",\"care\"]",
+            "challenge": "Change `prefix` to \"ca\" and predict the order of the suggestions before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "`append(path, letter)` can reuse one backing array across siblings, which is safe here only because `string(path)` copies the bytes before a later sibling overwrites them. Collection is proportional to the size of the subtree under the prefix, which is why real autocomplete stops after a fixed number of suggestions."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Walk to the prefix node first, then collect its subtree. Collecting from the root visits every word and filters afterward, which is the work the trie exists to avoid."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A missing edge during the prefix walk proves there are no matches, so stop at once.",
+            "The prefix node’s subtree holds exactly the matching words.",
+            "Alphabetical child order gives sorted suggestions; the cost grows with the subtree size."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-dictionary-and-spell",
+          "note": "Walk to the prefix node, then collect the suggestions beneath it depth-first."
+        }
+      ]
+    },
+    {
+      "id": "matrices-staircase-elimination",
+      "title": "Staircase elimination in sorted matrices",
+      "summary": "Start where one comparison can discard an entire row or column.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "matrices",
+        "search",
+        "invariants"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "When every row and column is sorted ascending, a top-right value is special: everything left is smaller or equal, and everything below is larger or equal. One comparison therefore removes a whole dimension of candidates."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "If the target exists, it remains inside the rectangle from the current row down and from column zero through the current column. Each move removes a row or column that cannot contain it."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Start top-right",
+              "caption": "Choose the corner with two useful elimination directions."
+            },
+            {
+              "title": "Too large",
+              "caption": "Move left; the current column below is even larger."
+            },
+            {
+              "title": "Too small",
+              "caption": "Move down; the current row to the left is even smaller."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func contains(matrix [][]int, target int) bool {\n\tif len(matrix) == 0 || len(matrix[0]) == 0 { return false }\n\tr, c := 0, len(matrix[0])-1\n\tfor r < len(matrix) && c >= 0 {\n\t\tif matrix[r][c] == target { return true }\n\t\tif matrix[r][c] > target { c-- } else { r++ }\n\t}\n\treturn false\n}",
+          "caption": "At most rows + columns cells are inspected.",
+          "run": {
+            "stdin": "{\"matrix\":[[1,4,7],[2,5,8],[3,6,9]],\"target\":5}",
+            "expectedStdout": "true",
+            "challenge": "Search for 6 instead and count the cells the walk inspects before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Starting at the top-left does not help: both right and down are larger, so a comparison cannot tell you which direction is safe to discard."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Start at the top-right or bottom-left corner. From the top-left both neighbors are larger, so a comparison cannot rule out a row or a column."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Choose a corner whose row and column orders point in opposite useful directions.",
+            "Every comparison eliminates a full row or column.",
+            "The staircase walk is O(rows + columns) time and O(1) space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "sorted-matrix-search-core",
+          "note": "Trace the shrinking rectangle for present and absent targets."
+        }
+      ]
+    },
+    {
+      "id": "matrices-in-place-rotation",
+      "title": "Rotate a square matrix in place",
+      "summary": "A clockwise quarter turn is a transpose followed by reversing every row, and both steps only swap cells.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "matrices",
+        "in-place",
+        "rotation"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Rotating an n × n matrix 90° clockwise moves the cell at `(r, c)` to `(c, n-1-r)`. Writing that map directly needs a second matrix or a careful four-way cycle. Two simpler moves compose to the same result: a transpose sends `(r, c)` to `(c, r)`, and reversing each row then sends `(c, r)` to `(c, n-1-r)`."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "During the transpose, each pair `(i, j)` with `i < j` is swapped exactly once, so diagonal cells stay put and no swap is undone. During the reversal, each row is mirrored around its own middle, independently of every other row."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Transpose",
+              "caption": "Swap `m[i][j]` with `m[j][i]` for the upper triangle only, where `j > i`."
+            },
+            {
+              "title": "Reverse rows",
+              "caption": "Mirror each row with two pointers moving inward."
+            },
+            {
+              "title": "Check a corner",
+              "caption": "The old bottom-left value must now sit in the top-left corner."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func rotate(matrix [][]int) [][]int {\n\tn := len(matrix)\n\tfor i := 0; i < n; i++ {\n\t\tfor j := i + 1; j < n; j++ { // upper triangle only\n\t\t\tmatrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]\n\t\t}\n\t}\n\tfor _, row := range matrix {\n\t\tfor l, r := 0, n-1; l < r; l, r = l+1, r-1 {\n\t\t\trow[l], row[r] = row[r], row[l]\n\t\t}\n\t}\n\treturn matrix\n}",
+          "caption": "The matrix is rotated in place; returning it only makes the result printable.",
+          "run": {
+            "stdin": "{\"matrix\":[[1,2,3],[4,5,6],[7,8,9]]}",
+            "expectedStdout": "[[7,4,1],[8,5,2],[9,6,3]]",
+            "challenge": "Start the inner transpose loop at `j := 0` and predict the output before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Starting the transpose at `j = 0` swaps every off-diagonal pair twice, undoing it and leaving only a mirror image. For a counterclockwise turn, reverse each row first and then transpose. Both steps touch each cell a constant number of times, so the rotation takes O(n²) time and O(1) extra space."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Transpose only the cells with j > i. Swapping every (i, j) with (j, i) swaps each pair twice and leaves the matrix unchanged."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A clockwise quarter turn equals a transpose followed by reversing every row.",
+            "Transpose only the upper triangle, or every swap is undone.",
+            "The rotation runs in O(n²) time with O(1) extra space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-matrices-rotate-matrix-by-90-degrees",
+          "note": "Rotate in place, then compare transpose-and-reverse with the ring-by-ring swap."
+        }
+      ]
+    },
+    {
+      "id": "matrices-spiral-boundaries",
+      "title": "Spiral walks with four shrinking bounds",
+      "summary": "Walk each side of the outer ring, pull that side’s bound inward, and guard the return trip when one row or column remains.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "matrices",
+        "traversal",
+        "boundaries"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A spiral visits the outer ring of a matrix clockwise, then the next ring in, and so on. Instead of tracking a direction and turning when you hit a visited cell, keep four inclusive bounds: `top`, `bottom`, `left`, and `right`. Each side of a ring is a straight run between two bounds, and finishing a side pulls its bound one step inward."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "The unvisited cells are always exactly the rectangle of rows `top..bottom` and columns `left..right`. The loop runs only while that rectangle is non-empty, and each side consumes one boundary row or column of it."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Top, then right",
+              "caption": "Read the top row left to right and the right column top to bottom, shrinking each bound."
+            },
+            {
+              "title": "Guard the return",
+              "caption": "Read the bottom row and the left column only if a row and a column remain."
+            },
+            {
+              "title": "Repeat inward",
+              "caption": "Stop as soon as the bounds cross."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "func spiralOrder(matrix [][]int) []int {\n\tout := []int{}\n\tif len(matrix) == 0 {\n\t\treturn out\n\t}\n\ttop, bottom, left, right := 0, len(matrix)-1, 0, len(matrix[0])-1\n\tfor top <= bottom && left <= right {\n\t\tfor c := left; c <= right; c++ {\n\t\t\tout = append(out, matrix[top][c])\n\t\t}\n\t\ttop++\n\t\tfor r := top; r <= bottom; r++ {\n\t\t\tout = append(out, matrix[r][right])\n\t\t}\n\t\tright--\n\t\tif top <= bottom { // a row is still unread\n\t\t\tfor c := right; c >= left; c-- {\n\t\t\t\tout = append(out, matrix[bottom][c])\n\t\t\t}\n\t\t\tbottom--\n\t\t}\n\t\tif left <= right { // a column is still unread\n\t\t\tfor r := bottom; r >= top; r-- {\n\t\t\t\tout = append(out, matrix[r][left])\n\t\t\t}\n\t\t\tleft++\n\t\t}\n\t}\n\treturn out\n}",
+          "caption": "Each cell is appended exactly once, so the walk is O(rows × columns).",
+          "run": {
+            "stdin": "{\"matrix\":[[1,2,3,4],[5,6,7,8],[9,10,11,12]]}",
+            "expectedStdout": "[1,2,3,4,8,12,11,10,9,5,6,7]",
+            "challenge": "Change `matrix` to the single row [[1,2,3]] and predict the output with and without the two guards."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Without the two guards, a lone remaining row is read forward and then backward, and a lone remaining column is read down and then up, duplicating cells. With them, the walk takes O(rows × columns) time and O(1) extra space beyond the output."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Guard the return trips: walk the bottom row only while top <= bottom and the left column only while left <= right. A single row or column is otherwise read twice."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Four inclusive bounds describe the unvisited rectangle at every step.",
+            "Finishing a side moves exactly one bound inward.",
+            "Guard the bottom and left passes so a lone row or column is not read twice."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-matrices-spiral-matrix",
+          "note": "Walk the four sides with shrinking bounds, and test single-row and single-column inputs."
+        }
+      ]
+    },
+    {
+      "id": "database-ranking-within-groups",
+      "title": "Ranking within groups with window functions",
+      "summary": "Compute department-local ranks without collapsing employee rows.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "database",
+        "sql",
+        "window-functions"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Window functions compute values across related rows while keeping each source row visible. To find the top three distinct salaries per department, rank inside each department and then filter the calculated rank."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Every employee receives a salary rank relative only to employees in the same department. Equal salaries share a rank, and the next distinct salary advances by one."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Partition",
+              "caption": "Restart the ranking independently for each department."
+            },
+            {
+              "title": "Order",
+              "caption": "Rank salary from highest to lowest with `DENSE_RANK`."
+            },
+            {
+              "title": "Filter outside",
+              "caption": "Use a CTE because a window result is not available in `WHERE`."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "WITH ranked AS (\n  SELECT\n    e.department_id,\n    e.name,\n    e.salary,\n    DENSE_RANK() OVER (\n      PARTITION BY e.department_id\n      ORDER BY e.salary DESC\n    ) AS salary_rank\n  FROM employee AS e\n)\nSELECT department_id, name, salary\nFROM ranked\nWHERE salary_rank <= 3;",
+          "caption": "Dense rank keeps salary ties in the same top-three band."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "`ROW_NUMBER` ranks individual rows; `RANK` leaves gaps after ties; `DENSE_RANK` gives consecutive ranks to distinct salary values."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "Database cost depends on indexes, partition sizes, and the chosen execution plan. For n ranked rows, a sort-backed plan performs O(n log n) comparison work and can require O(n) working space; inspect EXPLAIN instead of assuming that bound for every engine and index layout."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Window functions run after WHERE, so a rank cannot be filtered in the same SELECT. Compute the rank in a CTE or subquery and filter it outside."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Partition defines the group within which the rank restarts.",
+            "Dense rank is the right contract when ties share a distinct-value rank.",
+            "Compute a window value first, then filter it in an outer query."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "department-salaries-core",
+          "note": "Rank employees by department and verify tie behavior explicitly."
+        }
+      ]
+    },
+    {
+      "id": "database-joins-and-anti-joins",
+      "title": "Inner joins, left joins, and anti-joins",
+      "summary": "Decide whether unmatched rows should disappear, survive with NULLs, or be the answer, then write the join that says so.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "database",
+        "sql",
+        "joins"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A join pairs rows from two tables on a key, and the decision that matters is what happens to rows without a partner. An inner join drops them. A left join keeps every row of the left table and fills the missing right side with `NULL`. An anti-join keeps only the left rows that have no partner at all, which is how you ask “which customers have never ordered?”"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "After `customers LEFT JOIN orders`, every customer appears at least once: once per matching order, or exactly once with every `orders` column set to `NULL`. Testing a column that is never `NULL` in a real order row, such as `o.id`, therefore isolates the customers without orders."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Choose the kept table",
+              "caption": "Put the table whose rows must all survive on the left of `LEFT JOIN`."
+            },
+            {
+              "title": "Match in ON",
+              "caption": "Keep the join condition in `ON` so unmatched rows survive the join."
+            },
+            {
+              "title": "Test for absence",
+              "caption": "Keep the rows where a never-null right-side column came back `NULL`."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "-- Anti-join: customers with no matching order.\nSELECT c.name AS customer\nFROM customers AS c\nLEFT JOIN orders AS o\n  ON o.customer_id = c.id\nWHERE o.id IS NULL;\n\n-- Left join plus count: every customer, including those with zero orders.\nSELECT c.name AS customer, COUNT(o.id) AS order_count\nFROM customers AS c\nLEFT JOIN orders AS o\n  ON o.customer_id = c.id\nGROUP BY c.id, c.name;",
+          "caption": "`COUNT(o.id)` ignores the NULL row of a customer without orders, so that customer counts 0."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Moving a right-table condition from `ON` into `WHERE` silently turns a left join back into an inner join, because unmatched rows carry `NULL` and fail the filter. `NOT EXISTS (SELECT 1 FROM orders AS o WHERE o.customer_id = c.id)` expresses the same anti-join and stays correct when keys can be `NULL`, unlike `NOT IN` over a column that contains `NULL`."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "In code",
+          "text": "The Go and Python practice problems build the same plans by hand. An anti-join is a set of every `customerId` that appears in orders, followed by a filter that keeps customers whose `id` is absent from the set; a left-join count starts every customer at zero before counting orders."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "After a LEFT JOIN, COUNT(*) counts the NULL-filled row of a customer with no orders as 1. Count a column from the right table, such as COUNT(o.id), which skips NULLs."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Inner joins drop unmatched rows; left joins keep them with NULLs.",
+            "An anti-join keeps exactly the left rows whose partner is missing.",
+            "Count a right-side column, not `*`, when unmatched rows must count as zero."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-database-customers-without-orders",
+          "note": "Keep exactly the customers for which no order row exists."
+        }
+      ]
+    },
+    {
+      "id": "database-where-vs-having",
+      "title": "Filter rows with WHERE, groups with HAVING",
+      "summary": "Remove ineligible rows before grouping, then keep or drop whole groups by their aggregates.",
+      "estimatedMinutes": 7,
+      "tags": [
+        "database",
+        "sql",
+        "aggregation"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "`GROUP BY` collapses the rows that share a key into one result row per group, and aggregates such as `COUNT` and `SUM` summarize each group. Two filters sit on either side of that step. `WHERE` decides which individual rows enter the groups; `HAVING` decides which finished groups reach the result. Putting a condition on the wrong side changes the answer, not just the speed."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Logical order is `FROM` and joins, then `WHERE` on single rows, then `GROUP BY`, then `HAVING` on groups, then `SELECT`. An aggregate cannot appear in `WHERE`, because no group exists yet when `WHERE` runs."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Filter rows",
+              "caption": "Use `WHERE` for single-row conditions such as an active flag or a missing email."
+            },
+            {
+              "title": "Group",
+              "caption": "Group by the key that defines one answer row."
+            },
+            {
+              "title": "Filter groups",
+              "caption": "Use `HAVING` for aggregate conditions such as `COUNT(*) > 1`."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "SELECT email, COUNT(*) AS user_count\nFROM users\nWHERE is_active\n  AND email IS NOT NULL\n  AND email <> ''\nGROUP BY email\nHAVING COUNT(*) > 1;",
+          "caption": "Inactive rows and blank emails never enter a group, so they cannot create a false duplicate."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Leaving out the `WHERE` clause is a correctness bug, not a style choice: inactive rows are then inside each count, so an email with one active and one inactive row looks duplicated. When one aggregate must ignore rows that another aggregate in the same group still needs, use conditional aggregation, such as `SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END)`."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "WHERE filters rows before grouping, so it cannot use aggregates. Group first, then keep groups with HAVING COUNT(*) > 1."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "`WHERE` filters rows before grouping; `HAVING` filters groups after aggregation.",
+            "An aggregate condition belongs in `HAVING`; a single-row condition belongs in `WHERE`.",
+            "Conditional aggregation filters inside one aggregate without removing the row from the group."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-database-duplicate-active-emails",
+          "note": "Filter to active rows with a real email, then keep the email groups with more than one row."
+        }
+      ]
+    }
+  ],
+  "order": {
+    "arrays-two-pointer-sorted": 13,
+    "arrays-sliding-window-invariant": 15,
+    "arrays-fixed-window": 14,
+    "trees-recursion-subtree": 17,
+    "trees-four-traversals": 18,
+    "trees-trie-tree-of-characters": 19,
+    "heaps-invariant-sift": 20,
+    "heaps-priority-queue-top-k": 21,
+    "heaps-streaming-median": 22,
+    "linked-lists-save-next-first": 23,
+    "linked-lists-cycle-detection": 24,
+    "linked-lists-find-middle": 25,
+    "strings-two-pointer-invariant": 177,
+    "strings-frequency-signatures": 190,
+    "strings-expand-around-center": 191,
+    "hash-maps-frequency-table": 178,
+    "hash-maps-complement-lookup": 192,
+    "hash-maps-prefix-sum-counting": 193,
+    "stacks-queues-lifo-invariants": 179,
+    "stacks-queues-monotonic-stack": 194,
+    "stacks-queues-queue-bfs": 195,
+    "tries-prefix-paths": 180,
+    "tries-prefix-counts": 196,
+    "tries-prefix-walk-collect": 197,
+    "matrices-staircase-elimination": 181,
+    "matrices-in-place-rotation": 198,
+    "matrices-spiral-boundaries": 199,
+    "database-ranking-within-groups": 182,
+    "database-joins-and-anti-joins": 200,
+    "database-where-vs-having": 201
+  },
+  "groups": {
+    "arraysLessons": [
+      "arrays-two-pointer-sorted",
+      "arrays-fixed-window",
+      "arrays-sliding-window-invariant"
+    ],
+    "foundationTopicLessons": [
+      "strings-two-pointer-invariant",
+      "strings-frequency-signatures",
+      "strings-expand-around-center",
+      "hash-maps-frequency-table",
+      "hash-maps-complement-lookup",
+      "hash-maps-prefix-sum-counting",
+      "stacks-queues-lifo-invariants",
+      "stacks-queues-monotonic-stack",
+      "stacks-queues-queue-bfs",
+      "tries-prefix-paths",
+      "tries-prefix-counts",
+      "tries-prefix-walk-collect",
+      "matrices-staircase-elimination",
+      "matrices-in-place-rotation",
+      "matrices-spiral-boundaries",
+      "database-ranking-within-groups",
+      "database-joins-and-anti-joins",
+      "database-where-vs-having"
+    ],
+    "heapsLessons": [
+      "heaps-invariant-sift",
+      "heaps-priority-queue-top-k",
+      "heaps-streaming-median"
+    ],
+    "linkedListsLessons": [
+      "linked-lists-save-next-first",
+      "linked-lists-cycle-detection",
+      "linked-lists-find-middle"
+    ],
+    "treesLessons": [
+      "trees-recursion-subtree",
+      "trees-four-traversals",
+      "trees-trie-tree-of-characters"
+    ]
+  }
+}

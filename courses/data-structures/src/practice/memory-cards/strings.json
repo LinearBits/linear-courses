@@ -1,0 +1,1028 @@
+{
+  "valid-palindrome-core": {
+    "recognitionCue": "Given a string, return true if it reads the same both ways once non-alphanumeric characters are dropped and letters are lowercased — a mirror check that must ignore junk signals two inward pointers.",
+    "invariant": "Every letter or digit outside s[l..r] has already been matched, case-folded, with its mirror partner; skipped junk never counts, so only the characters between l and r are still undecided.",
+    "anchor": "Skip the junk, fold the case, meet in the middle.",
+    "moves": [
+      "Set l = 0 and r = len(s) − 1, and loop while l < r.",
+      "Advance l past non-alphanumerics and retreat r past them, each skip loop also guarded by l < r.",
+      "Compare lowercase(s[l]) with lowercase(s[r]): return false on a mismatch, else step both inward; return true once they meet."
+    ],
+    "pitfall": "Filtering with a letters-only check (isalpha) drops digits: \"0P\" shrinks to \"p\" and returns true, but '0' is content and differs from 'p', so the answer is false.",
+    "edgeChecks": [
+      "\"0P\" → false: the digit 0 is compared with p, and they differ.",
+      "\".,,\" → true: no letters or digits, so nothing can mismatch.",
+      "\"Ab_a!\" → true: drop _ and !, lowercase, and \"aba\" mirrors.",
+      "\"race\" → false: r and e disagree on the very first comparison."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Two clerks start at opposite ends of a tile rail, slide past blank and punctuation tiles, and hold up letters to each other in lowercase; the first pair that differs ends the check with false."
+  },
+  "prep-strings-count-words-obtained-after-adding-a-letter": {
+    "recognitionCue": "Given startWords and targetWords whose words never repeat a letter, count the targets you can form by adding one new letter to a start word and rearranging — order-free, distinct letters signal 26-bit masks in a hash set.",
+    "invariant": "The hash set holds the mask of every start word, and a target is counted exactly when clearing one of its own letter bits leaves a mask that is in that set.",
+    "anchor": "One letter added means one bit dropped — then look it up.",
+    "moves": [
+      "Turn each start word into a 26-bit mask (bit c set when letter c appears) and store the masks in a hash set.",
+      "For each target, build its mask and clear each of its letter bits in turn, looking the reduced mask up in the set.",
+      "On the first hit count the target and break to the next one; return the count after the last target."
+    ],
+    "pitfall": "Not breaking after the first hit counts a target once per matching route: start [\"ab\",\"bc\"] with target [\"cab\"] returns 2 instead of 1.",
+    "edgeChecks": [
+      "A target equal to a start word (\"act\" and \"act\") never counts: no letter was added.",
+      "start [\"ab\",\"bc\"], target [\"cab\"] → 1: two routes, but the target counts once.",
+      "A one-letter target never counts, because every start word has at least one letter.",
+      "Duplicate targets count separately: start [\"ab\"], targets [\"abc\",\"abc\"] → 2."
+    ],
+    "complexity": "O(26·n) time · O(n) space",
+    "story": "Each start word hangs as a row of lit letter switches; a target flips off one of its own switches at a time, and the first time its panel matches a hanging row, it scores once and stops."
+  },
+  "prep-strings-custom-sort-string": {
+    "recognitionCue": "Given order (distinct letters) and s, return any rearrangement of s where letters named in order keep order's precedence and unnamed letters go anywhere — a custom ranking over 26 letters signals count, then emit.",
+    "invariant": "When order[j] is being emitted, every earlier letter of order has already been written as many times as it occurs in s, and no letter outside order has been written yet.",
+    "anchor": "Tally s, walk order, then pour out the leftovers.",
+    "moves": [
+      "Count every letter of s into a 26-slot tally.",
+      "Walk order and append each of its letters c exactly cnt[c] times, zeroing that count.",
+      "Append every letter whose count is still positive (those order never names), then return the string."
+    ],
+    "pitfall": "Emitting each letter of order once (a seen set) instead of cnt[c] times drops repeats: order \"cba\", s \"aabbcd\" returns \"cbad\" instead of six letters such as \"cbbaad\".",
+    "edgeChecks": [
+      "order \"cba\", s \"abcd\" → \"cbad\"; \"dcba\" is valid too, since d is not in order.",
+      "Letters of order missing from s (f and g in \"bcafg\") just emit nothing.",
+      "order \"cba\", s \"aabbcd\" → \"cbbaad\": every repeat is emitted.",
+      "If no letter of s is in order, any arrangement of s is correct."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A typesetter drops every letter of s into 26 cubbies, empties them in the sequence the order card dictates, then pours out whatever cubbies the card never named."
+  },
+  "prep-strings-find-all-subset-words": {
+    "recognitionCue": "Given text and a list of words, return every word whose letters, counted with repeats, all fit inside text's letters — a per-word multiset-containment check signals one shared tally of text.",
+    "invariant": "Text's tally is built once and never modified, so every word is judged against the full pile, and a word is kept only if none of its letter counts exceeds text's.",
+    "anchor": "Borrow from the pile, never spend it.",
+    "moves": [
+      "Count every letter of text once into a tally.",
+      "For each word, count its letters and reject it the moment some count exceeds text's count for that letter.",
+      "Append each word that finishes without exceeding any count, and return the list."
+    ],
+    "pitfall": "Checking only that each letter appears in text (a set test) ignores repeats: \"bbb\" is accepted against \"aabbc\", which has just two b's.",
+    "edgeChecks": [
+      "text \"aabbc\": \"aab\" fits (2 a's, 1 b), but \"bbb\" needs 3 b's and fails.",
+      "Words never share the pile: \"code\" and \"base\" both fit \"codebase\".",
+      "Duplicate words are judged separately: [\"ab\",\"ab\"] against \"ab\" returns both.",
+      "A word longer than text can never fit."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "One letter pile sits on the counter; each word walks up, borrows its letters one by one, and is turned away the moment the pile runs short — then every letter goes back for the next word."
+  },
+  "prep-strings-find-anagram-substring-indices": {
+    "recognitionCue": "Given strings s and p, return every start index where a |p|-long substring of s is a rearrangement of p — same letters with the same counts in a fixed-width window signals a sliding 26-count tally.",
+    "invariant": "Once r ≥ |p| − 1 the window is exactly s[r−|p|+1..r], and diff[c] equals p's count of c minus the window's; all 26 zeros means the window is an anagram.",
+    "anchor": "One letter in, one letter out, then check for all zeros.",
+    "moves": [
+      "Return [] if p is longer than s; otherwise add +1 to diff for each letter of p.",
+      "For each r, subtract s[r] from diff, and once r ≥ |p| add s[r − |p|] back so the window stays |p| wide.",
+      "Whenever r ≥ |p| − 1 and all 26 diff entries are zero, record r − |p| + 1; return the recorded indices."
+    ],
+    "pitfall": "Comparing letter sets instead of counts accepts wrong windows: s \"abbaab\", p \"aab\" gives [0, 1, 2, 3] instead of [2, 3], because \"abb\" and \"bba\" use the same letters.",
+    "edgeChecks": [
+      "p longer than s → []: no window of length |p| fits.",
+      "s \"abab\", p \"ab\" → [0, 1, 2]: matches may overlap.",
+      "s equal to p → [0]: the only full window matches.",
+      "No letter of p occurs in s (s \"abc\", p \"d\") → []."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A stencil as wide as p slides along a row of letter tiles, taking one tile in on the right and returning one on the left, and a start is noted whenever its counts cancel p's to zero."
+  },
+  "prep-strings-find-and-replace-in-string": {
+    "recognitionCue": "Given s and k edits (index, source, target), apply every edit whose source occurs at its index in the original s, all at once, and return the result — edits keyed to original positions signal validate, map, then rebuild.",
+    "invariant": "The map holds only operations whose source matches the original at their index, and the scan index i always points into the original, so output growth never shifts a check.",
+    "anchor": "Check against the original, file by index, rebuild in one pass.",
+    "moves": [
+      "For each operation, file index → (source, target) only if s starts with source at that index.",
+      "Scan i over s: if i is filed, append its target and jump i forward by the source length.",
+      "Otherwise append s[i] and step once; return the built string."
+    ],
+    "pitfall": "Splicing each replacement into s as you go shifts later positions: for \"abcd\" with a→eee at 0 and cd→ffff at 2, the second check reads \"eb\" and returns \"eeebcd\", not \"eeebffff\".",
+    "edgeChecks": [
+      "\"abcd\" with source \"ec\" at 2 → that edit is skipped and \"cd\" stays.",
+      "\"abcd\", indices [2,0,2], cd→xx, a→y, ce→zzz → \"ybxx\": ce fails, so it never displaces cd.",
+      "\"abcd\", a→eee at 0, cd→ffff at 2 → \"eeebffff\": the output grows while i still reads the original.",
+      "A source that runs past the end of s (\"cde\" at 2 in \"abcd\") never matches."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A clerk checks each replacement card against the untouched string, pins only the true ones by index, then walks the string once, laying down a pinned card's target or copying a letter."
+  },
+  "prep-strings-find-first-unique-character": {
+    "recognitionCue": "Given a string, return the index of the first character that occurs exactly once, or −1 — 'first' by position plus 'once' by total count signals: count everything, then rescan the string in order.",
+    "invariant": "After the counting pass, count[c] is c's total over the whole string, so the first index i in the second pass with count[s[i]] = 1 is the answer.",
+    "anchor": "Count everything, then read the string — never the table.",
+    "moves": [
+      "Pass 1: count every character of s.",
+      "Pass 2: walk s from index 0 and return the first i whose character has count 1.",
+      "If pass 2 ends without a hit, return −1."
+    ],
+    "pitfall": "Judging uniqueness only by later characters (s[i] not in s[i+1:]) ignores earlier copies: \"aabb\" returns 1, the second a, instead of −1.",
+    "edgeChecks": [
+      "\"aabb\" → −1: every character repeats.",
+      "\"swiss\" → 1: s repeats, and w is the first count-one letter.",
+      "A one-character string → 0.",
+      "\"loveleetcode\" → 2: l and o both recur later."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A census taker first tallies every letter on the street, then walks the houses in order and knocks on the first one whose letter was counted exactly once."
+  },
+  "prep-strings-find-repeated-substrings-size-k": {
+    "recognitionCue": "Given a string s and a length k, return each distinct length-k substring that occurs at least twice (overlaps count) — counting fixed-width windows signals a hash map of substrings that emits on the second sighting.",
+    "invariant": "After start i is processed, the map holds how many times each length-k substring starts at or before i, and the output holds exactly those whose count has reached 2.",
+    "anchor": "Second sighting reports; later sightings stay silent.",
+    "moves": [
+      "Return [] if k exceeds len(s); otherwise slide a start i from 0 to len(s) − k.",
+      "Take sub = s[i:i+k] and increment its count in a hash map.",
+      "Append sub only when its count becomes exactly 2; return the list after the last window."
+    ],
+    "pitfall": "Emitting whenever the count is ≥ 2 lists a substring once per extra copy: \"abababa\", k = 3 returns [aba, bab, aba] instead of [aba, bab].",
+    "edgeChecks": [
+      "\"abababa\", k = 3 → [aba, bab]: aba occurs 3 times but is listed once.",
+      "\"banana\", k = 3 → [ana]: overlapping copies at starts 1 and 3 count.",
+      "k > len(s) (\"ab\", k = 3) → []: no window fits.",
+      "k = len(s) → []: a single window can never repeat."
+    ],
+    "complexity": "O(n·k) time · O(n·k) space",
+    "story": "A clerk slides a k-slot frame along a shelf of letter tiles and hangs a tag for every word it frames; when a word's tag gets its second mark, that word goes onto the output bench."
+  },
+  "prep-strings-group-anagrams": {
+    "recognitionCue": "Given an array of lowercase words, return them grouped so each group holds exactly the words that are anagrams of each other (any order) — 'same letters, any order' signals keying a hash map on each word's letter counts.",
+    "invariant": "Two words land in the same group exactly when their 26 letter counts are equal; rearranging a word never changes its counts, so each group is one complete anagram family.",
+    "anchor": "Same letter counts, same hook.",
+    "moves": [
+      "For each word, count its letters into a fresh 26-slot array: cnt[c − 'a']++.",
+      "Use the whole count array as the key (string(cnt)) and append the word to groups[key], creating the list on first sight.",
+      "After the last word, return the map's value lists as the groups; their order does not matter."
+    ],
+    "pitfall": "Flattening the counts into digits with no separator: [11, 1, 0…] and [1, 11, 0…] both read \"1110…\", so 11 a's + 1 b and 1 a + 11 b's wrongly share a group.",
+    "edgeChecks": [
+      "[\"\"] → [[\"\"]]: the empty word gets the all-zeros key and still forms its own group.",
+      "[\"ad\",\"bc\"] → two groups: equal letter-code sums do not make anagrams.",
+      "[\"aab\",\"abb\"] → two groups: same letter set, different counts.",
+      "[\"ab\",\"ba\",\"ab\"] → one group of three: duplicate words are all kept."
+    ],
+    "complexity": "O(n·k) time · O(n·k) space",
+    "story": "Each word empties its letters into a 26-slot tally tray; words whose trays read the same hang on one hook, so every hook holds one anagram family."
+  },
+  "prep-strings-group-shifted-strings": {
+    "recognitionCue": "Given non-empty lowercase words, return groups of the words that are shifts of each other (every letter moved the same number of steps, z wrapping to a), in any order — 'same shape, any letters' signals a gap-sequence hash key.",
+    "invariant": "Shifting a word moves every letter by the same amount, so each gap (s[i] − s[i−1] + 26) % 26 is unchanged; two words share a group exactly when their gap sequences are equal.",
+    "anchor": "Same letter gaps, wrapped round.",
+    "moves": [
+      "For each word, compute gap = (s[i] − s[i−1] + 26) % 26 for every i ≥ 1; the list of gaps is its key.",
+      "Append the word to groups[key]; one-letter words all have the empty key, so they share one group.",
+      "Return the map's value lists as the groups, in any order."
+    ],
+    "pitfall": "Keeping the raw difference (no + 26 and % 26): \"ba\" gets −1 while \"az\" gets 25, so a word and its one-step shift land in different groups.",
+    "edgeChecks": [
+      "[\"a\",\"z\"] → [[\"a\",\"z\"]]: one-letter words all share the empty key.",
+      "[\"az\",\"ba\"] → one group: the step b→a is −1, which wraps to 25.",
+      "[\"ab\",\"abc\"] → two groups: words of different lengths never share a key.",
+      "[\"abc\",\"acb\"] → two groups: gap order matters, (1,1) vs (2,25)."
+    ],
+    "complexity": "O(n·L) time · O(n·L) space",
+    "story": "Each word chalks the steps between its neighboring letters onto a tag, wrapping past z; words whose step tags read the same hang on one hook, whatever their letters."
+  },
+  "prep-strings-is-anagram": {
+    "recognitionCue": "Given two strings s and t, return true if t uses exactly the same letters as s, each the same number of times (an anagram), else false — 'same multiset of letters' signals one shared frequency tally.",
+    "invariant": "After index i, each letter's counter equals its count in s[0..i] minus its count in t[0..i]; with equal lengths, s and t are anagrams exactly when every counter ends at 0.",
+    "anchor": "Adds and removes cancel out.",
+    "moves": [
+      "If len(s) ≠ len(t), return false at once — only equal lengths can cancel.",
+      "Walk both strings together: cnt[s[i]]++ and cnt[t[i]]-- at every index i.",
+      "Return false if any counter is not 0; otherwise return true."
+    ],
+    "pitfall": "Skipping the length check while walking only the indices of s: \"aab\" vs \"aabb\" then returns true, because every counter cancels and t's extra b is never read.",
+    "edgeChecks": [
+      "\"aab\" vs \"aabb\" → false: different lengths are rejected before any counting.",
+      "\"aab\" vs \"abb\" → false: same letter set, but the a and b counts differ.",
+      "\"rat\" vs \"car\" → false: equal length alone proves nothing.",
+      "\"a\" vs \"a\" → true: a string is an anagram of itself."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "One shared ledger: every letter of s drops a token into its slot and every letter of t takes one back out; the words are anagrams only if every slot ends empty."
+  },
+  "prep-strings-is-isomorphic": {
+    "recognitionCue": "Given two equal-length strings s and t, return true if the letters of s can be renamed one-to-one to spell t (no two letters may share a partner; a letter may keep itself), else false — consistent renaming signals a two-way map.",
+    "invariant": "The two maps always mirror each other (m1[a] = b exactly when m2[b] = a), so the pairs recorded so far form a one-to-one matching between the letters seen in s and in t.",
+    "anchor": "Each letter keeps one partner.",
+    "moves": [
+      "Walk both strings together, taking a = s[i] and b = t[i] at each index.",
+      "If m1[a] exists and is not b, or m2[b] exists and is not a, return false.",
+      "Otherwise set m1[a] = b and m2[b] = a; if the walk finishes, return true."
+    ],
+    "pitfall": "Keeping only the s→t map: \"badc\" vs \"baba\" then passes (b→b, a→a, d→b, c→a) although d and b would share the partner b, so the true answer is false.",
+    "edgeChecks": [
+      "\"egg\" vs \"add\" → true: the pair g→d repeats consistently.",
+      "\"foo\" vs \"bar\" → false: o would need two partners, a and r.",
+      "\"badc\" vs \"baba\" → false: d and b would share the partner b.",
+      "\"egg\" vs \"egg\" → true: a letter may map to itself."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Each letter of s shakes hands with the letter below it in t, and both write the handshake in their own book; a second, different partner in either book ends the walk with false."
+  },
+  "prep-strings-longest-common-prefix": {
+    "recognitionCue": "Given an array of strings, return the longest prefix that every string starts with, or \"\" if they share none — 'common to all, from the start' signals scanning the words column by column.",
+    "invariant": "Column i is examined only after every word has matched columns 0…i−1, so strs[0][:i] is always a prefix shared by all the words.",
+    "anchor": "Stop at the first column mismatch.",
+    "moves": [
+      "Take strs[0] as the yardstick and walk its columns i = 0, 1, 2, …",
+      "For every other word, if i ≥ len(word) or word[i] ≠ strs[0][i], return strs[0][:i] at once.",
+      "If every column of strs[0] survives, return strs[0] whole — it is a prefix of every word."
+    ],
+    "pitfall": "Reading word[i] before checking i < len(word): in [\"interview\",\"inter\",…] column 5 reads past the end of \"inter\" and crashes instead of returning \"inter\".",
+    "edgeChecks": [
+      "[\"dog\",\"racecar\",\"car\"] → \"\": the first column already disagrees.",
+      "[\"flower\",\"flow\"] → \"flow\": the shorter word ends the scan.",
+      "[\"abc\"] → \"abc\": a single word is its own prefix.",
+      "[\"\",\"a\"] → \"\": an empty word forces an empty answer."
+    ],
+    "complexity": "O(n·m) time · O(1) space",
+    "story": "The words stand as rows of letter tiles; a lamp slides down one column at a time and stops at the first column where a tile differs or a row has run out."
+  },
+  "prep-strings-longest-happy-string": {
+    "recognitionCue": "Given counts a, b, c, return the longest string using at most a 'a's, b 'b's and c 'c's with no three equal letters in a row (any longest one is accepted) — 'no triples, maximize length' signals greedy on the biggest pile.",
+    "invariant": "The result never holds three equal letters in a row, and each count is exactly the unused stock; every append takes the most plentiful letter that is not already doubled at the tail.",
+    "anchor": "Best unless it makes three.",
+    "moves": [
+      "Each round, re-sort the three (count, letter) piles from largest to smallest.",
+      "Append the first letter with stock left that does not already fill the last two slots, and decrement its count.",
+      "Stop when no letter qualifies (all counts 0, or only the doubled tail letter is left) and return the string."
+    ],
+    "pitfall": "Guarding only the last letter (never repeat it) forbids legal pairs: a=0, b=0, c=7 returns \"c\" instead of \"cc\", and a=1, b=1, c=7 returns \"cacbc\" instead of a length-8 string.",
+    "edgeChecks": [
+      "a=0, b=0, c=7 → \"cc\": a third c is never legal, so five c's go unused.",
+      "a=1, b=1, c=7 → length 8, e.g. \"ccaccbcc\": a and b split the c's into pairs.",
+      "a=4, b=4, c=0 → length 8, e.g. \"abbaabba\"; sorting only once stops at 7.",
+      "a=2, b=2, c=1 → length 5: every letter fits, e.g. \"abbac\"."
+    ],
+    "complexity": "O(a+b+c) time · O(1) space",
+    "story": "Three piles of letter blocks: the builder always grabs from the tallest pile, but when the last two blocks already match it, a block from the next pile goes down first."
+  },
+  "prep-strings-longest-palindromic-substring": {
+    "recognitionCue": "Given a string s, return its longest substring that reads the same forwards and backwards (any one if several tie) — 'longest mirror inside a string' signals expanding around every center.",
+    "invariant": "An expansion only widens while s[l] = s[r], so s[l+1..r−1] is always a palindrome; when it stops, the span found is r − l − 1 characters starting at l + 1.",
+    "anchor": "Grow outward from every center.",
+    "moves": [
+      "For every index i, call expand(i, i) for odd lengths and expand(i, i + 1) for even lengths.",
+      "Inside expand, step l left and r right while both are in range and s[l] = s[r].",
+      "On exit, if r − l − 1 beats the best length, store start = l + 1 and that length; finally return s[start : start + best]."
+    ],
+    "pitfall": "Expanding only odd centers (i, i) misses palindromes centered on a seam between two letters: \"cbbd\" then returns a single letter instead of \"bb\".",
+    "edgeChecks": [
+      "\"babad\" → \"bab\" or \"aba\": both are correct; strict > keeps the first.",
+      "\"cbbd\" → \"bb\": only the even center between the two b's finds it.",
+      "\"a\" → \"a\": a single character is always a palindrome.",
+      "\"abacdfgdcaba\" → \"aba\": its shared run \"abacd\" with the reverse is no palindrome."
+    ],
+    "complexity": "O(n²) time · O(1) space",
+    "story": "Two lanterns start back to back on every letter and on every gap between letters, walk outward while the letters under them match, and the widest lit stretch wins."
+  },
+  "prep-strings-longest-substring-with-unique": {
+    "recognitionCue": "Given a string s, return the length of its longest substring (contiguous) with no repeated character — 'longest run without repeats' signals a sliding window whose left edge jumps past the last copy.",
+    "invariant": "s[l..r] never holds a repeated character: whenever s[r] was last seen at an index ≥ l, l moves to just past that index, and l never moves backwards.",
+    "anchor": "Left edge jumps past the duplicate.",
+    "moves": [
+      "Scan r from left to right, keeping last[c], the most recent index of each character.",
+      "If last[s[r]] exists and is ≥ l, jump l to last[s[r]] + 1; otherwise leave l where it is.",
+      "Set last[s[r]] = r, update best with r − l + 1 at every step, and return best at the end."
+    ],
+    "pitfall": "Jumping l to last[c] + 1 without checking last[c] ≥ l: on \"abba\" the stale a at index 0 pulls l back to 1, and the answer comes out 3 instead of 2.",
+    "edgeChecks": [
+      "\"\" → 0: no characters, no window.",
+      "\"bbbb\" → 1: l jumps forward at every step.",
+      "\"pwwkew\" → 3 (\"wke\"): a substring is contiguous, so \"pwke\" does not count.",
+      "\"dvdf\" → 3 (\"vdf\"): jump just past the old d instead of restarting at the new one."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A glass carriage slides along the letters; when a letter boards that already rides inside, the rear door jumps to just past its old seat, and a meter keeps the longest ride."
+  },
+  "prep-strings-min-window-substring": {
+    "recognitionCue": "Given strings s and t, return the shortest substring of s holding every character of t with its repeats (leftmost on ties, \"\" if none) — cover-all-of-t plus shortest contiguous run signals a counting sliding window.",
+    "invariant": "formed counts the distinct letters c of t with have[c] ≥ need[c] inside s[l..r], so the window covers t exactly when formed equals the number of distinct letters in t.",
+    "anchor": "Stretch until covered, pinch while covered, bank before each pinch.",
+    "moves": [
+      "Count t into need; extend r across s, adding s[r] to have and raising formed when have[s[r]] first reaches need[s[r]].",
+      "While formed covers all of t, record s[l..r] if it is the shortest so far, then drop s[l] and advance l.",
+      "Lower formed only when a drop leaves have[c] below need[c]; after the scan return the best window, or \"\" if none."
+    ],
+    "pitfall": "Raising formed whenever have[c] ≥ need[c], not only when it first equals need[c], counts spare copies again: s=\"ADOBECODEBANC\", t=\"ABC\" then reports \"BA\" instead of \"BANC\".",
+    "edgeChecks": [
+      "s=\"a\", t=\"aa\" → \"\": s has one a but t needs two, so no window covers t.",
+      "s=\"aa\", t=\"aa\" → \"aa\": a repeated letter in t needs that many copies.",
+      "s=\"abba\", t=\"ab\" → \"ab\": \"ab\" and \"ba\" tie at length 2; the leftmost wins.",
+      "Letters of s outside t (D, O, E) ride inside the window but never change formed."
+    ],
+    "complexity": "O(|s| + |t|) time · O(1) space",
+    "story": "An accordion window stretches along ADOBECODEBANC until A, B and C are all inside, then folds in from the left until one slips out; its tightest fold, BANC, is the answer."
+  },
+  "prep-strings-minimum-add-to-make-parentheses-valid": {
+    "recognitionCue": "Given a string of '(' and ')', return the fewest parentheses to insert so it becomes valid — an insert-only repair of a single bracket type signals a running open count plus an orphan-close count.",
+    "invariant": "open = '(' read so far that no later ')' has matched yet; close = ')' that arrived while open was 0. A later ')' can still pay off an open, but nothing repairs a counted close.",
+    "anchor": "Orphan closers are billed on the spot; leftover openers at the end.",
+    "moves": [
+      "Scan s left to right; on '(' increment open.",
+      "On ')', decrement open if it is positive; otherwise increment close, since that ')' needs a '(' inserted before it.",
+      "After the scan, return open + close: each leftover '(' needs a ')' and each orphan ')' needs a '('."
+    ],
+    "pitfall": "Keeping one signed balance and returning |balance| lets a later '(' cancel an earlier orphan ')': \"())((\" then answers 1 instead of 3, and \"()))((\" answers 0 instead of 4.",
+    "edgeChecks": [
+      "\"()\" → 0: already valid, so both counters stay 0.",
+      "\")(\" → 2: the ')' is orphaned before the '(' arrives, and that '(' is never closed.",
+      "\")))\" → 3 from close alone; \"(((\" → 3 from open alone.",
+      "\"()))((\" → 4: close = 2 and open = 2, although a signed balance ends at 0."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A clerk keeps a pile of open forms: each ')' seals one; a ')' that finds the pile empty is billed a '(' on the spot, and every form still open at closing time is billed a ')'."
+  },
+  "prep-strings-min-insertions-to-form-palin": {
+    "recognitionCue": "Given a string s, return the fewest characters to insert anywhere so that s reads the same both ways — insert-anywhere palindrome repair signals n minus the longest palindromic subsequence, built by interval DP.",
+    "invariant": "dp[l][r] is the longest palindromic subsequence length of exactly s[l..r], written only after dp[l+1][r−1], dp[l+1][r] and dp[l][r−1] are final (an empty interval counts 0).",
+    "anchor": "Keep the longest mirror; every leftover letter gets one twin.",
+    "moves": [
+      "Set dp[i][i] = 1 for every i; an empty interval (l > r) is worth 0.",
+      "For l from n − 2 down and r from l + 1 up: equal ends give dp[l+1][r−1] + 2, else max(dp[l+1][r], dp[l][r−1]).",
+      "Return n − dp[0][n−1]: every character outside that subsequence needs one mirrored copy inserted."
+    ],
+    "pitfall": "Running l upward from 0 reads dp[l+1][…] before it is filled (still 0), so the palindrome looks too short: \"mbadm\" then answers 3 instead of 2, \"notebook\" 7 instead of 5.",
+    "edgeChecks": [
+      "\"zzazz\" → 0: it is already a palindrome, so the whole string is the subsequence.",
+      "\"mbadm\" → 2: keep a length-3 mirror such as \"mam\" and give b and d twins.",
+      "\"aabb\" → 2, not 0: order matters, only \"aa\" or \"bb\" survive (\"bbaabb\").",
+      "One character → 0; n all-distinct letters → n − 1."
+    ],
+    "complexity": "O(n²) time · O(n²) space",
+    "story": "Matching ends drop two marbles into the jar of their interior; mbadm's outer jar ends at 3, so the 5 − 3 = 2 letters left out, b and d, each get a mirrored twin."
+  },
+  "prep-strings-minimum-remove-to-make-valid-parentheses": {
+    "recognitionCue": "Given a string of letters and parentheses, delete the fewest parentheses so the rest is valid and return any such string — orphan ')' caught during the scan plus '(' still open at the end signal an index stack.",
+    "invariant": "The stack holds the indices of the '(' still unmatched, and every ')' that met an empty stack is already marked, so the marks plus the final stack are exactly the brackets to drop.",
+    "anchor": "Stack the openers' positions, mark orphan closers, sweep once.",
+    "moves": [
+      "Scan s: push the index of each '('; on ')' pop if the stack is non-empty, otherwise mark that index for removal.",
+      "When the scan ends, mark every index still on the stack — those '(' were never closed.",
+      "Rebuild the string in one pass, skipping every marked position; letters always survive."
+    ],
+    "pitfall": "Skipping the end-of-scan pass leaves unclosed openers in place: \"a)b(c\" would come back as \"ab(c\", which is still invalid, instead of \"abc\".",
+    "edgeChecks": [
+      "\"a)b(c)d\" → \"ab(c)d\": only the orphan ')' at index 1 is removed.",
+      "\"lee(t(c)o)\" → unchanged: it is already balanced, so nothing is marked.",
+      "\"))((\" → \"\": all four brackets are unmatched, so the result is empty.",
+      "\"(a()\" → \"a()\" or \"(a)\": any valid result with one removal is correct."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A clerk files the position of every '(' on a spike, stamps each ')' that finds the spike empty, stamps the positions still filed at closing time, then recopies the string skipping every stamp."
+  },
+  "prep-strings-minimum-time-difference": {
+    "recognitionCue": "Given two or more clock times as \"HH:MM\", return the smallest gap in minutes between any two, counting across midnight — a closest pair on a 1440-minute circle signals sort, adjacent gaps, plus the wrap gap.",
+    "invariant": "In sorted minute order the closest pair on the clock is either two neighbors or the last and first times, whose gap across midnight is 1440 − last + first.",
+    "anchor": "Sort the day; midnight makes the last time the first time's neighbor.",
+    "moves": [
+      "Convert every \"HH:MM\" to minutes (HH·60 + MM) and sort the values.",
+      "Start the answer at the wrap gap 1440 − mins[last] + mins[0].",
+      "Scan adjacent pairs and keep the smallest mins[i] − mins[i−1]; a repeated time gives 0."
+    ],
+    "pitfall": "Comparing only sorted neighbors and never the wrap gap: [\"23:59\",\"00:00\"] then answers 1439 instead of 1.",
+    "edgeChecks": [
+      "[\"23:59\",\"00:00\"] → 1: the gap across midnight, not 1439.",
+      "[\"00:00\",\"23:59\",\"00:00\"] → 0: a repeated time is 0 minutes from itself.",
+      "[\"12:00\",\"12:05\",\"23:00\"] → 5: an interior gap beats the wrap gap of 780.",
+      "[\"00:00\",\"12:00\"] → 720: both ways around the clock are equal."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "The turtle files each clock into a box in minute order and pegs the smallest gap; after the 23:59 box comes 00:00 again, so the midnight seam is measured like any other neighbor."
+  },
+  "prep-strings-minimum-time-to-make-rope-colorful": {
+    "recognitionCue": "Given balloon colors and removal times, return the least total time so no two neighbors share a color — every same-color run must shrink to one balloon, which signals greedy: keep each run's priciest.",
+    "invariant": "For the current run of one color, sum is its total removal time and max its priciest balloon; the run costs exactly sum − max because only that balloon survives.",
+    "anchor": "Each color run keeps its priciest balloon and pays for the rest.",
+    "moves": [
+      "Seed sum and max with neededTime[0], then walk i from 1 across colors.",
+      "If colors[i] equals colors[i−1], add neededTime[i] to sum and raise max; otherwise add sum − max to the answer and restart both at neededTime[i].",
+      "After the loop, add the last run's sum − max and return the total."
+    ],
+    "pitfall": "Charging min(neededTime[i], neededTime[i−1]) per equal pair compares against a balloon that may already be gone: \"aaa\" with [3,1,2] pays 1 + 1 = 2 instead of 3.",
+    "edgeChecks": [
+      "\"abc\" [1,2,3] → 0: every run is a single balloon.",
+      "\"aaa\" [3,1,2] → 3: keep the 3 and remove the 1 and the 2.",
+      "\"aabaa\" [1,2,3,4,1] → 2: each a-run pays 1 and the b run pays 0.",
+      "A run that reaches the end still owes its sum − max after the loop."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "In each block of same-colored balloons the priciest one is held up high and kept, while the turtle lets the air out of the others into the cost pot, one block at a time."
+  },
+  "prep-strings-number-of-matching-subsequences": {
+    "recognitionCue": "Given a string s and many words, return how many words are subsequences of s (duplicates count) — many words checked against one text signals parking each word on its next needed letter during one sweep of s.",
+    "invariant": "Each unfinished word sits in exactly one bucket, the one for its next needed letter, and the letters it has passed are its earliest match inside the part of s already read.",
+    "anchor": "Words wait on their next letter; each letter of s calls its whole shelf.",
+    "moves": [
+      "File every word in the bucket of its first letter with progress index 0.",
+      "For each character c of s, detach the whole bucket c and advance each of its words by one letter.",
+      "A word whose index reaches its length adds 1 to the count; otherwise re-file it under its next needed letter."
+    ],
+    "pitfall": "Re-filing words into the bucket you are still iterating lets one letter advance a word twice: \"bb\" then matches \"abcde\", so words [a,bb,acd,ace] count 4 instead of 3.",
+    "edgeChecks": [
+      "s=\"abc\", words=[ba] → 0: the letters must appear in order.",
+      "s=\"abc\", words=[c,c] → 2: duplicate words each count.",
+      "s=\"abcde\", words=[bb] → 0: bb re-files on b, which never comes again.",
+      "A word longer than s simply never finishes; no special case is needed."
+    ],
+    "complexity": "O(|s| + Σ|word|) time · O(words) space",
+    "story": "Words hang on the hook of the letter they still need; each letter read from s sends that hook's words on to their next hooks, and a word with no letters left drops into the finished tray."
+  },
+  "prep-strings-number-of-steps-to-reduce-a-number-in-binary-representation": {
+    "recognitionCue": "Given a binary string with no leading zeros, return how many steps reduce it to 1 when even numbers are halved and odd ones get +1 — a number too long for an int signals a right-to-left walk with a carry.",
+    "invariant": "At index i every bit to its right has already been reduced away, and carry is the 1 owed by earlier +1 steps, so the bit's effective value is s[i] + carry.",
+    "anchor": "Odd pays two, even pays one; the carry rides left to the leading 1.",
+    "moves": [
+      "Walk i from the last index down to 1 with steps = 0 and carry = 0; index 0 is the leading 1 and is never processed.",
+      "If s[i] + carry is 1 (odd), add 2 steps (+1, then halve) and set carry = 1; otherwise add 1 step (halve) and keep carry.",
+      "Return steps + carry: a carry that reaches the leading 1 makes it 10, which costs one final halving."
+    ],
+    "pitfall": "Checking the raw digit s[i] instead of s[i] + carry treats zeros under a carry as even: \"1001\" then answers 5 instead of 7.",
+    "edgeChecks": [
+      "\"1\" → 0: it is already 1, so the loop never runs.",
+      "\"10\" → 1: one halving, and no carry reaches the front.",
+      "\"111\" → 4: 7 → 8 → 4 → 2 → 1, and the carry reaches the front.",
+      "\"1001\" → 7: both zeros are odd once the carry arrives."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "The turtle walks the bit tiles from right to left, paying two coins for each odd tile and one for each even tile, while a carried 1 rides ahead to the leading tile and buys one last step."
+  },
+  "prep-strings-ransom-note": {
+    "recognitionCue": "Given strings note and magazine, return whether note can be spelled using each magazine letter at most once. Letters are a budget with copies, so tally the magazine and spend one copy per note letter.",
+    "invariant": "Each letter's count equals its copies in the magazine minus the copies the note has already used, so a count of 0 means the next copy is missing.",
+    "anchor": "Letters are spent, not merely seen.",
+    "moves": [
+      "Tally every magazine letter into a count map (26 slots cover a–z).",
+      "Walk the note; if the current letter's count is already 0, return false.",
+      "Otherwise decrement that count and continue; finishing the note returns true."
+    ],
+    "pitfall": "Testing membership instead of spending: a set built from magazine \"ab\" accepts the note \"aa\" because 'a' is present on both lookups, yet only one copy exists.",
+    "edgeChecks": [
+      "\"aa\" from \"ab\" → false: the only 'a' is spent on the first copy.",
+      "\"cat\" from \"attack\" → true: leftover magazine letters do not matter.",
+      "Direction matters: \"attack\" from \"cat\" → false (no k, one t).",
+      "A note longer than the magazine always fails; the spend loop catches it."
+    ],
+    "complexity": "O(|note| + |magazine|) time · O(1) space",
+    "story": "Every magazine letter drops a token into its drawer of the vault; each note letter must withdraw one, and the note fails the moment it pulls on an empty drawer."
+  },
+  "prep-strings-reverse-words": {
+    "recognitionCue": "Given a string of words separated by spaces, return the words in reverse order with the ends trimmed and every inner gap kept at its width. Reversing twice restores each word, so one buffer is enough.",
+    "invariant": "Once the trimmed buffer has been reversed, words and gaps already sit in their final order and only each word's letters run backwards, so flipping each word span fixes it.",
+    "anchor": "Flip the whole line, then flip each word back.",
+    "moves": [
+      "Copy s into a byte buffer and trim its leading and trailing spaces.",
+      "Reverse the whole buffer in place with two pointers swapping inward.",
+      "Scan each run of non-space bytes and reverse that span in place; the buffer's end closes the last word."
+    ],
+    "pitfall": "Reversing a word only when a space follows it: the last word ends at the buffer's end, so \"the sky is\" comes out \"is sky eht\".",
+    "edgeChecks": [
+      "\"a  good   day\" → \"day   good  a\": inner gaps keep their width.",
+      "\"  hi bob  \" → \"bob hi\": only the edge spaces are dropped.",
+      "A single word is flipped twice and comes back unchanged.",
+      "An all-space string trims to an empty buffer and returns \"\"."
+    ],
+    "complexity": "O(n) time · O(n) space (byte copy; the reversals add O(1))",
+    "story": "The whole line of type is turned end over end in one flip, so the words land in final order but read backwards, and a second flip of each word between its spacer blanks sets it right."
+  },
+  "prep-strings-reverse-words-in-a-string": {
+    "recognitionCue": "Given a string of words with messy spacing, return the words in reverse order joined by single spaces and nothing at the ends. The spacing is thrown away, so work on a list of words, not on characters.",
+    "invariant": "The word list holds exactly the non-empty words of s in input order and no spacing at all, so reversing it and joining with single spaces yields the whole answer.",
+    "anchor": "Tokens, not characters: split, flip, join with one space.",
+    "moves": [
+      "Split s on whitespace and drop every empty piece (strings.Fields, s.split(), or trim + split(\"\\\\s+\")).",
+      "Reverse the word list with two pointers swapping inward, or walk it from the back.",
+      "Join the words with exactly one space between neighbours and return the result."
+    ],
+    "pitfall": "Splitting on a single space keeps the empty pieces, so \"  hello   world  \" rejoins as \"  world   hello  \" instead of \"world hello\".",
+    "edgeChecks": [
+      "\"  hello   world  \" → \"world hello\": runs of spaces collapse to one.",
+      "A single word comes back unchanged.",
+      "An all-space string splits into no words and returns \"\".",
+      "Java: without trim(), split(\"\\\\s+\") keeps a leading empty piece and the answer ends in a space."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "The blank tiles are swept off the bench, the word tiles are laid on the tray from last to first, and exactly one blank goes between each pair."
+  },
+  "prep-strings-rotate-string": {
+    "recognitionCue": "Given strings s and goal, return whether goal is a rotation of s (leading letters moved to the end). Every rotation is a window of s + s, so check the lengths match, then search the doubled string.",
+    "invariant": "The length-n windows of s + s starting at 0…n−1 are exactly the n rotations of s, so each failed window rules out one rotation and any match proves goal is one.",
+    "anchor": "Every rotation hides inside s + s.",
+    "moves": [
+      "If len(s) ≠ len(goal), return false before any search.",
+      "Build double = s + s.",
+      "Slide a length-n window over double; return true at the first window equal to goal, false if none is."
+    ],
+    "pitfall": "Dropping the length check: \"cdea\" occurs inside \"abcdeabcde\", so the substring test alone calls it a rotation of \"abcde\" — the answer must be false.",
+    "edgeChecks": [
+      "goal equal to s is the zero-shift rotation → true.",
+      "\"abcde\" vs \"cdea\" → false: a substring of s + s, but the lengths differ.",
+      "\"abcde\" vs \"abced\" → false: same letters, yet no window matches.",
+      "\"abab\" vs \"baba\" → true: it matches at two offsets; the first is enough."
+    ],
+    "complexity": "O(n²) time · O(n) space",
+    "story": "Two copies of s laid end to end show every cut of the letter ring as a frame of n tiles, so a true rotation of s must turn up as one window of that strip."
+  },
+  "prep-strings-run-length-encoding": {
+    "recognitionCue": "Given a string, return its run-length encoding: each maximal block of equal adjacent characters becomes the character plus its count (\"aaabbc\" → \"a3b2c1\"). Only neighbours merge, so one scan with an open run is enough.",
+    "invariant": "c and run describe the one open run (its character and its length so far), and every run before it is already written to the output with its full count.",
+    "anchor": "A run closes when the next character disagrees, or the string ends.",
+    "moves": [
+      "Seed the open run with c = s[0] and run = 1 (an empty s returns \"\").",
+      "For each next character: if it equals c, run++; otherwise append c and run, then open a new run at it.",
+      "After the loop, append the last run's character and count."
+    ],
+    "pitfall": "Forgetting the flush after the loop: nothing follows the last run to close it, so \"aaabbc\" comes out \"a3b2\" without the trailing c1.",
+    "edgeChecks": [
+      "\"aaaaaaaaaaaab\" → \"a12b1\": counts are written in decimal, not as one byte past '9'.",
+      "\"abc\" → \"a1b1c1\": with no repeats the output doubles in length.",
+      "\"aabaa\" → \"a2b1a2\": equal characters merge only when adjacent.",
+      "A one-character string → that character followed by 1."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "The typesetter keeps one open block of matching tiles; the moment a different tile arrives the block is stamped with its letter and count, and the last block is stamped when the tray runs out."
+  },
+  "prep-strings-shortest-subarray-contains-all": {
+    "recognitionCue": "Given positive integers nums and a target, return the length of the shortest contiguous subarray with sum ≥ target, or 0. Positive values make a window's sum grow as it widens, so one window can grow right and squeeze left.",
+    "invariant": "sum always equals the total of nums[l..r], and l moves right only while that total still reaches target, so every recorded length belongs to a qualifying window.",
+    "anchor": "Add on the right, squeeze from the left while it still qualifies.",
+    "moves": [
+      "Extend r and add nums[r] to the running sum.",
+      "While sum ≥ target: record r − l + 1 if it is shorter, subtract nums[l], and advance l.",
+      "After the scan, return the best length, or 0 if no window ever reached target."
+    ],
+    "pitfall": "Shrinking with if instead of while: one big value makes several left elements redundant at once, so [1, 1, 1, 10] with target 10 answers 4 instead of 1.",
+    "edgeChecks": [
+      "[1, 1, 1, 1] with target 6 → 0: no window ever reaches it.",
+      "[1, 2, 3, 4, 5] with target 11 → 3: the sum may overshoot (3 + 4 + 5 = 12).",
+      "A single element ≥ target → 1; the shrink loop records it.",
+      "Negative values break the window logic; that variant needs a prefix-sum deque."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "An accordion stretches right until its pebbles weigh at least the target, then squeezes in from the left while the weight still holds, and a lantern keeps the narrowest fold seen."
+  },
+  "prep-strings-shortest-way-to-form-string": {
+    "recognitionCue": "Given strings source and target, return the fewest subsequences of source that concatenate to target, or -1. Each subsequence is one left-to-right sweep of source, so greedily match as much of target as each sweep allows.",
+    "invariant": "Before each sweep, target[0..j) is already formed by res subsequences, and one sweep of source extends that prefix as far as a single subsequence can.",
+    "anchor": "One sweep of source per copy; a sweep that moves nothing means −1.",
+    "moves": [
+      "Start with j = 0 and res = 0; while j < len(target), remember prev = j.",
+      "Sweep source once from its start, advancing j each time source[i] equals target[j].",
+      "If j == prev, return −1; otherwise res++ and sweep again. Return res once target is formed."
+    ],
+    "pitfall": "Dropping the no-progress check: for \"acdbc\" from \"abc\", the first sweep forms \"ac\", then j stalls at the d that source lacks, and every later sweep matches nothing, so the loop never ends instead of returning −1.",
+    "edgeChecks": [
+      "\"abcbc\" from \"abc\" → 2: the second b comes after c, so a new sweep starts.",
+      "\"acdbc\" from \"abc\" → −1: source has no d.",
+      "A target that is already a subsequence of source → 1.",
+      "\"ba\" from \"ab\" → 2: order, not presence, costs sweeps."
+    ],
+    "complexity": "O(|source| · |target|) time · O(1) space",
+    "story": "Each copy of source is one left-to-right sweep of the type tray, and the target cursor steps forward on every match; a sweep that sets no tile proves a letter is missing."
+  },
+  "prep-strings-strings-differ-by-one-character": {
+    "recognitionCue": "Given distinct equal-length words, return whether any two differ at exactly one index. Two words that differ only at column i become identical once column i is blanked, so blank each column and look for a repeat.",
+    "invariant": "While column i is swept, the set holds the earlier words with position i blanked, so a repeated pattern means two words agree everywhere except position i.",
+    "anchor": "Blank one column; a repeated silhouette is a one-letter difference.",
+    "moves": [
+      "For each column i from 0 to L − 1, start an empty set.",
+      "For each word, build w[:i] + \"*\" + w[i+1:] and return true if the set already holds it.",
+      "Otherwise add the pattern; after the last column, return false."
+    ],
+    "pitfall": "Stopping the column loop one early (i < L − 1): abcd and abce differ only in the last column, so [abcd, abdc, abce] wrongly answers false.",
+    "edgeChecks": [
+      "[abcd, abdc, bacd] → false: letter swaps differ in two positions, not one.",
+      "[abcd, abdc, abce] → true: the only pair differs in the last column.",
+      "Filing a pattern before looking it up makes even a single word answer true.",
+      "A single word, or an empty list, has no pair → false."
+    ],
+    "complexity": "O(n·L²) time · O(n·L) space",
+    "story": "Each column in turn gets a hole punched through every word; when two punched silhouettes match, the words differ only in the letter the hole hides."
+  },
+  "prep-strings-sum-of-prefix-scores-of-strings": {
+    "recognitionCue": "Given n lowercase words, return for each word the sum, over its non-empty prefixes, of how many words start with that prefix — counting the words that share each prefix signals a trie with a counter on every node.",
+    "invariant": "After all insertions, each trie node's count equals the number of words that start with the prefix its path spells, so a word's answer is the sum of the counts along its own path.",
+    "anchor": "Count the traffic per node; each word pays the tolls on its own path.",
+    "moves": [
+      "Insert every word into a trie, adding 1 to the count of each node you step into (the root stays uncounted).",
+      "Once every word is inserted, walk each word from the root again and add up the count of every node you enter.",
+      "Store each total as answer[i] in input order and return the array."
+    ],
+    "pitfall": "Scoring a word while inserting it only counts the words inserted so far: in [\"abc\",\"ab\",\"bc\",\"b\"] the result becomes [3,4,2,2] instead of [5,4,3,2].",
+    "edgeChecks": [
+      "A single word of length L → [L]: each of its prefixes is started only by itself.",
+      "Duplicate words score the same: [\"ab\",\"a\",\"ab\"] → [5, 3, 5].",
+      "A word that prefixes another: [\"a\",\"ab\"] → [2, 3].",
+      "Different first letters share nothing: [\"abc\",\"b\"] → [3, 1]."
+    ],
+    "complexity": "O(n·L) time · O(n·L) space",
+    "story": "Every trie drawer ticks up as each word passes through it; once all words are filed, each word walks its own drawers again and adds up their tallies."
+  },
+  "prep-strings-swap-adjacent-in-lr-string": {
+    "recognitionCue": "Given start and target over L, R and X, where a move turns XL into LX or RX into XR, return whether start can become target — X is a blank that L crosses leftward and R rightward, so pair up the non-X letters.",
+    "invariant": "Moves never add, remove or reorder L and R, and each shifts an L left or an R right; so the k-th non-X letters must match, with i ≥ j for an L and i ≤ j for an R.",
+    "anchor": "Delete the Xs: same letters in order, L only drifts left, R only right.",
+    "moves": [
+      "Advance i through start and j through target, each skipping its own X characters.",
+      "If exactly one pointer ran out, or start[i] ≠ target[j], return false; if both ran out, return true.",
+      "Return false when an L has i < j or an R has i > j; otherwise step both pointers past the pair and repeat."
+    ],
+    "pitfall": "Comparing only the strings with X removed accepts \"LX\" → \"XL\": both read \"L\", but that L would have to move right, which no move allows, so the answer is false.",
+    "edgeChecks": [
+      "\"XL\" → \"LX\" is true: an L may move left across a blank.",
+      "\"LX\" → \"XL\" is false: an L can never move right.",
+      "\"X\" → \"L\" is false: moves never create letters, so the two walks run out unevenly.",
+      "\"RL\" → \"LR\" is false: L and R can never pass each other."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Letter tiles slide over blank X tiles on a rack — L tiles only leftward, R tiles only rightward — so two cursors pair the k-th letters and check each one drifted the legal way."
+  },
+  "prep-strings-swap-even-odd": {
+    "recognitionCue": "Given a string, swap the characters at indices 0↔1, 2↔3 and so on, leaving a final unpaired character alone, and return the result — fixed, non-overlapping pairs signal one cursor that swaps and strides two.",
+    "invariant": "The cursor only lands on even indices, so every pair (i, i + 1) is swapped exactly once and everything before i is already final.",
+    "anchor": "Land on even, swap the pair, stride two.",
+    "moves": [
+      "Copy the string into a mutable buffer of characters.",
+      "From i = 0, while i + 1 < n, swap buffer[i] with buffer[i + 1] and advance i by 2.",
+      "Return the buffer as a string; an odd final character was never touched."
+    ],
+    "pitfall": "Advancing i by 1 instead of 2 carries the first character along to the end: \"abcd\" becomes \"bcda\" instead of \"badc\".",
+    "edgeChecks": [
+      "\"a\" → \"a\": a single character has no partner.",
+      "\"algorithm\" → \"laogirhtm\": odd length leaves the final m in place.",
+      "\"abcdef\" → \"badcfe\": every pair swaps exactly once.",
+      "Applying the swap twice restores the original string."
+    ],
+    "complexity": "O(n) time · O(1) extra space",
+    "story": "A clerk walks the shelf two slots at a time and flips each pair of letter blocks she lands on, leaving a lone last block standing where it is."
+  },
+  "prep-strings-text-justification": {
+    "recognitionCue": "Given words and maxWidth, return lines exactly maxWidth wide: each line takes as many words as fit, spaces spread evenly with extras in the left gaps, and the last line or a one-word line is left-justified — greedy line-by-line packing.",
+    "invariant": "Each line is the longest run of the remaining words that fits with single spaces; once it is fixed only its gap widths change, and every emitted line is exactly maxWidth long.",
+    "anchor": "Pack greedily, pour spare spaces into the left gaps — except on the last line.",
+    "moves": [
+      "From word i, add words while lineLen + 1 + len(next) ≤ maxWidth; words i..j−1 form the line.",
+      "If it is the last line or holds one word, join with single spaces and pad the right side to maxWidth.",
+      "Otherwise split maxWidth − letters over the gaps: each gets the quotient, the leftmost remainder gaps one more; then set i = j."
+    ],
+    "pitfall": "Justifying a one-word line divides its spare spaces by zero gaps and crashes; \"acknowledgment\" alone on a width-16 line must just be left-justified as \"acknowledgment  \".",
+    "edgeChecks": [
+      "\"example of text\" at width 16 → \"example  of text\": the extra space goes to the left gap.",
+      "A lone word on a middle line is left-justified: \"acknowledgment  \".",
+      "The last line keeps single spaces and pads right: \"shall be        \".",
+      "A word exactly maxWidth long fills its line with no padding."
+    ],
+    "complexity": "O(total characters) time · O(total characters) space",
+    "story": "A typesetter fills each galley line with as many word blocks as fit, wedges the spare spacers into the gaps from the left, and lets the last line trail its spacers at the end."
+  },
+  "prep-strings-valid-number": {
+    "recognitionCue": "Given a string, return whether it is a valid number: a signed integer or decimal, optionally followed by e/E and a signed integer — one left-to-right pass where each character must be legal given digit, dot and exponent flags.",
+    "invariant": "seenDigit says whether the part being read (before or after the e) has a digit yet; seenDot and seenExp record which one-time separators are used; every character so far was legal where it stood.",
+    "anchor": "One dot, one e — and the e wipes the digit flag.",
+    "moves": [
+      "Scan left to right: a digit sets seenDigit; a '+' or '-' is legal only at index 0 or right after 'e'/'E'.",
+      "Accept 'e'/'E' only after a digit and no earlier exponent, then set seenExp and reset seenDigit; accept '.' only before any dot or e.",
+      "Reject any other character at once; at the end return seenDigit, so the last part must hold a digit."
+    ],
+    "pitfall": "Forgetting to reset seenDigit at the e lets the mantissa's digit count for the exponent, so \"4e+\" and \"1e\" are wrongly accepted.",
+    "edgeChecks": [
+      "\".1\" and \"1.\" are valid, but \".\" alone is not: it has no digit.",
+      "\"e9\" is invalid: an exponent needs a digit before it.",
+      "\"1e2.5\" is invalid: the exponent must be an integer.",
+      "\"-.5E+3\" is valid: leading sign, leading dot, capital E and a signed exponent."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A clerk reads the number tile by tile beside three flags — digit, dot and e — and when the e tile passes, the digit flag drops, so the exponent must raise it again."
+  },
+  "prep-strings-word-wrap": {
+    "recognitionCue": "Given words and maxWidth, split them in order into lines of at most maxWidth that minimize the sum of squared trailing spaces over every line but the last (null if a word is too long) — optimal line breaks call for a suffix DP.",
+    "invariant": "dp[i] is the least cost to wrap words[i..], charging (maxWidth − length)² for every line except the last, and next[i] marks where the best first line of that suffix ends.",
+    "anchor": "Square the slack on every line but the last; fill from the right.",
+    "moves": [
+      "Return null if any word is longer than maxWidth; otherwise set dp[n] = 0 and fill dp[i] for i from n − 1 down to 0.",
+      "Grow the line i..j while it fits: it costs 0 if j is the last word, else (maxWidth − length)² + dp[j+1]; keep the minimum and next[i] = j + 1.",
+      "Walk next[] from word 0, joining each line's words with single spaces, and return the lines."
+    ],
+    "pitfall": "Charging the last line too: [\"a\",\"b\",\"c\",\"d\"] at width 5 then returns \"a b\" / \"c d\" (cost 8) instead of \"a b c\" / \"d\", whose free last line makes the total 0.",
+    "edgeChecks": [
+      "A word longer than maxWidth → null: no line can hold it.",
+      "[\"aaa\",\"bb\",\"cc\",\"ddddd\"], width 6 → [\"aaa\",\"bb cc\",\"ddddd\"] at cost 10; greedy costs 16.",
+      "A single word → one line at cost 0, because the last line is free.",
+      "If every word fits, a wrap always exists: each word can take a line of its own."
+    ],
+    "complexity": "O(n²) time · O(n) space",
+    "story": "Each tray of word tiles is priced by a square block of its empty slots — three empty slots cost a 3×3 block — except the last tray, which ships free, and the trays are priced from the back."
+  },
+  "minimum-window-substring-core": {
+    "recognitionCue": "Given strings s and t, return the shortest substring of s holding every character of t with its repeats (leftmost on ties, \"\" if none). Cover-all-of-t plus shortest contiguous run signals a counting sliding window.",
+    "invariant": "freq[c] is how many more copies of c the window s[l..r] needs (negative = spare), and need is the sum of the positive freq values, so the window covers t exactly when need == 0.",
+    "anchor": "Stretch until need hits 0; pinch until it doesn't.",
+    "moves": [
+      "Count t into freq[128] and set need = len(t); for each r, need-- if freq[s[r]] > 0, then freq[s[r]]--.",
+      "While need == 0: record s[l..r] if it is strictly shorter than the best, then freq[s[l]]++ (need++ if it turns positive) and l++.",
+      "After the scan return the best window, or \"\" if none was ever recorded."
+    ],
+    "pitfall": "Raising need whenever the dropped s[l] is a letter of t, not only when freq[s[l]] turns positive: shrinking stops while spare copies remain, so s=\"ADBECBANC\", t=\"ABC\" returns \"ADBEC\", not \"CBA\".",
+    "edgeChecks": [
+      "s=\"aab\", t=\"abb\" → \"\": s is as long as t but holds only one b.",
+      "s=\"aa\", t=\"aa\" → \"aa\": a repeated letter in t needs that many copies.",
+      "s=\"ACBDBA\", t=\"ABBC\" → \"ACBDB\": it ties \"CBDBA\" at length 5 and the leftmost wins.",
+      "s shorter than t (s=\"a\", t=\"aa\") → \"\" right away, before any scan."
+    ],
+    "complexity": "O(|s| + |t|) time · O(1) space",
+    "story": "An accordion frame slides along the letter tiles: it stretches right until need falls to 0, then folds in from the left, banking each tighter frame, until a needed letter slips out."
+  },
+  "two-sum-sorted": {
+    "recognitionCue": "Given nums sorted in non-decreasing order and a target, return the 1-based positions [i, j] with i < j of the pair summing to target, or null if none — sorted input plus a pair sum signals two pointers closing in from the ends.",
+    "invariant": "Any pair summing to target lies inside [left, right]: each value dropped on the left was short even beside the largest kept value, and each dropped on the right was too big beside the smallest.",
+    "anchor": "Short sum: left in. Long sum: right in.",
+    "moves": [
+      "Set left = 0 and right = len(nums) − 1, and loop while left < right.",
+      "Compute sum = nums[left] + nums[right]; when sum == target, return [left + 1, right + 1], the 1-based positions.",
+      "If sum < target do left++, otherwise right--; if the pointers meet without a hit, return nil."
+    ],
+    "pitfall": "Swapping the moves (a short sum steps right in): on [2, 7, 11, 15] with target 9 the first sum 17 pushes left up, the sums only grow, and it returns null instead of [1, 2].",
+    "edgeChecks": [
+      "[5] with target 10 → null: left = right = 0, so the loop never runs; a value cannot pair with itself.",
+      "[3, 3] with target 6 → [1, 2]: equal values in two different slots still form a pair.",
+      "[-3, -1, 0, 4] with target −4 → [1, 2]: sums 1 and −3 are too big, so right steps in twice.",
+      "[1, 2, 3, 9] with target 7 → null: the sums 10, 4 and 5 straddle 7 until the pointers meet."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Two clerks stand at opposite ends of a shelf of jars ordered by weight; if the pair on the scale is too light the left clerk steps inward, if too heavy the right one does, until it balances."
+  },
+  "max-subarray-sum-k": {
+    "recognitionCue": "Given an integer array values and k with 1 ≤ k ≤ len(values), return the largest sum of any k consecutive elements — a fixed width k sliding one slot at a time signals a running sum: add the entering value, drop the leaving one.",
+    "invariant": "Before each slide, sum is the total of values[right−k..right−1], the window that ends just left of right, and best is the largest window total seen so far, seeded from the first window.",
+    "anchor": "One in, one out, keep the best",
+    "moves": [
+      "Add values[0..k−1] into sum and seed best = sum, so best starts as a real window total, never a fake 0.",
+      "For right from k to n − 1, do sum += values[right] − values[right − k]: the entering value in, the leaving one out.",
+      "After each slide set best = sum when sum > best, and return best once right has passed the last index."
+    ],
+    "pitfall": "Seeding best = 0 instead of the first window's sum: on [-8, -3, -6] with k = 2 every window is negative, so it returns 0 instead of −9.",
+    "edgeChecks": [
+      "[5] with k = 1 → 5: the seed window is the whole array, so the slide loop never runs.",
+      "[4, 2, 1] with k = 3 → 7: k equals the length, so the first window is also the last.",
+      "[3, 1, 3, 1] with k = 2 → 4: all three windows tie at 4, and the strict > keeps the first.",
+      "[1, 4, 2, 10, 2, 3, 1, 0, 20] with k = 4 → 24: the best window is the very last slide, [3, 1, 0, 20]."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A wooden tray k slots wide slides along a row of weighted pebbles; each nudge lets one pebble roll in at the front and drops one out the back, and a chalk mark holds the heaviest load seen."
+  },
+  "longest-substring": {
+    "recognitionCue": "Given a string s, return the length of the longest contiguous substring in which no character appears twice (0 for \"\") — longest run with all-distinct characters signals a growing window whose left edge leaps via a last-seen index map.",
+    "invariant": "After each step s[left..right] holds no repeated byte and seen[c] is the latest index of every byte c read so far; a stored index below left is stale and never moves left.",
+    "anchor": "Seen inside? Snap left past it",
+    "moves": [
+      "Start with an empty seen map and best = left = 0, then read c = s[right] for right from 0 to len(s) − 1.",
+      "If seen[c] holds an index i with i ≥ left, set left = i + 1 so the earlier copy of c drops out of the window.",
+      "Record seen[c] = right, raise best to right − left + 1 whenever that is larger, and return best after the scan."
+    ],
+    "pitfall": "Dropping the i ≥ left test lets a stale index drag left backwards: on \"tmmzuxt\" the final t pulls left from 2 back to 1, and it returns 6 instead of 5 (\"mzuxt\").",
+    "edgeChecks": [
+      "\"\" → 0: the loop never runs, so best stays 0.",
+      "\"zzz\" → 1: each z sets left to its own index, so every window is one byte wide.",
+      "\"abcabcbb\" → 3: the windows \"abc\", \"bca\" and \"cab\" all reach 3, and none grows longer.",
+      "\"abba\" → 2: at the last a, seen[a] = 0 is below left = 2, so left stays put."
+    ],
+    "complexity": "O(n) time · O(min(n, σ)) space, σ = alphabet size",
+    "story": "A brass frame rides along letter tiles while a pegboard marks each letter's latest slot; when a letter already inside the frame arrives, the back edge snaps to the slot after its old peg."
+  },
+  "prep-arrays-max-profit-selling-stocks": {
+    "recognitionCue": "Given prices where prices[i] is the price on day i, return the largest profit from one buy followed by a later sell, or 0 if no trade gains — a sell that must come after its buy signals carrying the cheapest price seen so far.",
+    "invariant": "After reading prices[0..i], minP is the lowest of those prices and best is the largest prices[k] − prices[j] with j ≤ k ≤ i, which is never below 0, so no sell ever precedes its buy.",
+    "anchor": "Remember the cheapest day behind you",
+    "moves": [
+      "Start with minP = the largest int (no buy seen yet) and best = 0.",
+      "Walk each price p; if p < minP, set minP = p, making today the cheapest buy so far.",
+      "Then, if p − minP > best, set best = p − minP; after the last day return best, which stays 0 if prices only fell."
+    ],
+    "pitfall": "Subtracting the global minimum from the global maximum ignores that the buy must come first: [3,8,1,2] returns 8 − 1 = 7 instead of 5 (buy at 3, sell at 8).",
+    "edgeChecks": [
+      "[] or [5] → 0: there is no later day to sell on.",
+      "[7,6,4,3,1] → 0: prices only fall, so best never leaves 0.",
+      "[3,8,1,2] → 5: the new low 1 arrives too late to beat buy 3, sell 8.",
+      "[2,4,1,7] → 6: the later low 1 replaces minP and pays off when 7 arrives."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A trader walks a shelf of dated price tags with one clip holding the cheapest tag passed so far; at each tag she measures the gap above the clip and logs the widest gap in her ledger."
+  },
+  "prep-arrays-trap-most-water": {
+    "recognitionCue": "Given heights height[0..n−1] with n ≥ 2, return the most water two lines can hold, the max over i < j of (j − i) × min(height[i], height[j]) — width times the shorter wall signals two pointers that start widest and close in.",
+    "invariant": "Every pair outside [l, r] is already covered by best: a wall is retired only as the shorter side, and any narrower partner gives it less width at no more height.",
+    "anchor": "Start widest, retire the shorter wall",
+    "moves": [
+      "Set l = 0, r = len(height) − 1 and best = 0, and loop while l < r.",
+      "Measure w = r − l and h = min(height[l], height[r]), and raise best to w × h when it is larger.",
+      "Step the shorter wall inward: l++ if height[l] < height[r], else r-- (ties move r); return best when they meet."
+    ],
+    "pitfall": "Moving the taller wall instead of the shorter: on [1, 8, 6, 2, 5, 4, 8, 3] the height-1 wall is never retired, so it returns 7 instead of 40.",
+    "edgeChecks": [
+      "[1, 1] → 1: n = 2 gives exactly one pair, width 1 times height 1.",
+      "[5, 0, 5] → 10: these are lines, not bars, so the 0 between them does not block the width-2 container.",
+      "[2, 3, 2] → 4: on the tie at the ends r moves, and the outer pair 2 × 2 stays the best.",
+      "[1, 8, 6, 2, 5, 4, 8, 3] → 40: the two 8s, five apart, beat every wider but shorter pair."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Two brass gates start at the ends of a trough lined with uneven posts; the water line sits at the shorter gate, so that gate is pulled one post inward while a chalk tally keeps the biggest pour."
+  },
+  "prep-arrays-find-intersection-of-two-sorted": {
+    "recognitionCue": "Given arrays a and b, each sorted non-decreasing, return their common values in ascending order, each repeated min(count in a, count in b) times — two sorted inputs read head to head signal two pointers that advance the smaller.",
+    "invariant": "Every copy before i in a and before j in b is settled: it was either paired with an equal copy and appended to out, or is smaller than every value still ahead in the other array.",
+    "anchor": "Smaller steps forward; a tie clips both",
+    "moves": [
+      "Set i = j = 0 and out = [], and loop while i < len(a) and j < len(b).",
+      "If a[i] == b[j], append a[i] to out and step both i and j, pairing exactly one copy from each side.",
+      "Otherwise step the pointer at the smaller value (i if a[i] < b[j], else j); return out when either array runs out."
+    ],
+    "pitfall": "Stepping only i on a match lets one copy in b pair with several copies in a: a = [2, 2], b = [2] returns [2, 2] instead of [2], overcounting the shared 2.",
+    "edgeChecks": [
+      "a = [], b = [1, 2] → []: the loop guard fails at once.",
+      "a = [1, 2, 2, 3], b = [2, 2, 2] → [2, 2]: a holds only two 2s, so only two pairs form.",
+      "a = [1, 3, 5, 7], b = [2, 4, 6, 8] → []: the pointers leapfrog and never land on equal values.",
+      "a = [1, 2, 4, 5, 6], b = [2, 3, 5, 7] → [2, 5]: after 6 < 7 steps i off the end, nothing more can match."
+    ],
+    "complexity": "O(n + m) time · O(1) extra space beyond out, for lengths n and m",
+    "story": "Two ticker tapes of sorted numbers feed past a clerk; she pulls forward the tape showing the smaller number, and when both show the same one she clips a copy to the board and pulls both."
+  },
+  "prep-arrays-max-product-of-subarray": {
+    "recognitionCue": "Given a non-empty integer array, return the largest product of any non-empty contiguous subarray — negatives that turn the smallest product into the largest, and zeros that reset it, signal carrying a running max and min.",
+    "invariant": "Before nums[i] is read, curMax and curMin are the largest and smallest products of a subarray ending at i − 1, and best is the largest product of any subarray inside nums[0..i−1].",
+    "anchor": "Keep max and min; a negative swaps them",
+    "moves": [
+      "Seed best, curMax and curMin with nums[0], then walk i from 1 with v = nums[i].",
+      "If v < 0, swap curMax and curMin; with hi = curMax·v and lo = curMin·v, set curMax = max(v, hi, lo) and curMin = min(v, hi, lo).",
+      "Raise best to curMax whenever curMax is larger, and return best after the last index."
+    ],
+    "pitfall": "Tracking only the running max, as in Kadane's sum, throws away the most negative product that a later negative would flip: [-2,3,-4] returns 3 instead of 24.",
+    "edgeChecks": [
+      "[-3] → −3: a lone negative is its own best, so never seed best with 0.",
+      "[-2,0,-1] → 0: the zero resets curMax and curMin, and no subarray beats 0.",
+      "[-2,3,-4] → 24: curMin = −6 times −4 becomes the new curMax.",
+      "[-2,-3,-4] → 12: only an even count of negatives can win, here [-3,-4]."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A bead-stringer carries two jars, the biggest and smallest product of a strand ending here; a negative bead swaps their labels, a zero bead resets both, and a brass tag keeps the best jar."
+  },
+  "prep-arrays-merge-two-sorted-arrays": {
+    "recognitionCue": "Given sorted a of length m + n (m values, then n placeholders) and sorted b of n values, merge b into a in place in non-decreasing order, returning nothing — free slots at a's tail signal filling from the back.",
+    "invariant": "a[k+1..m+n−1] holds the largest values in final sorted order, and k = i + j + 1 at every step, so the write slot k never overtakes an unread value of a.",
+    "anchor": "Fill from the back, larger tail first",
+    "moves": [
+      "Point i = m − 1 at a's last value, j = n − 1 at b's last value, and k = m + n − 1 at the last slot.",
+      "While j ≥ 0, if i ≥ 0 and a[i] > b[j] write a[k] = a[i] and step i down; otherwise write a[k] = b[j], step j down.",
+      "Step k down after every write; once j drops below 0, a's untouched prefix is already in place, so stop."
+    ],
+    "pitfall": "Looping only while i ≥ 0 and j ≥ 0 strands b's small values: a = [4, 5, 6, 0, 0], b = [1, 2] ends as [4, 5, 4, 5, 6] instead of [1, 2, 4, 5, 6].",
+    "edgeChecks": [
+      "m = 0: a = [0], b = [1] → [1]: i starts at −1, so every write copies from b.",
+      "n = 0: a = [1, 2], b = [] → [1, 2]: j starts at −1, so the loop never runs.",
+      "a = [1, 2, 3, 0, 0, 0], b = [2, 5, 6] → [1, 2, 2, 3, 5, 6]: on the 2-vs-2 tie the else branch places b's 2 first.",
+      "a = [4, 5, 6, 0, 0], b = [1, 2] → [1, 2, 4, 5, 6]: all of a shifts right, then b fills the front."
+    ],
+    "complexity": "O(m + n) time · O(1) space",
+    "story": "A shelf has empty cubbies at its right end; a clerk compares the last jar of each sorted row, sets the heavier into the rightmost empty cubby, and works leftward until the second row is used up."
+  },
+  "prep-arrays-move-all-zeros-to-end": {
+    "recognitionCue": "Given an integer array nums, move every 0 to the end in place while the non-zero values keep their original order, returning nothing — a stable in-place compaction signals a write pointer w trailing the reading scan.",
+    "invariant": "nums[0..w−1] holds exactly the non-zero values read so far, in their original order; w never passes the read position, so no write lands on a value not yet read.",
+    "anchor": "Rake non-zeros forward, pad zeros behind",
+    "moves": [
+      "Start the write pointer w = 0 and read each value v of nums from left to right.",
+      "When v ≠ 0, copy it to nums[w] and advance w; a zero is simply passed over by the reader.",
+      "After the scan, overwrite nums[w..n−1] with 0, since those slots hold stale copies or zeros."
+    ],
+    "pitfall": "Skipping the zero-fill pass leaves stale copies in the tail: [0, 1, 0, 3, 12] ends as [1, 3, 12, 3, 12] instead of [1, 3, 12, 0, 0].",
+    "edgeChecks": [
+      "[] → []: neither loop runs.",
+      "[0, 0, 0] → [0, 0, 0]: w stays 0, and the fill rewrites every slot.",
+      "[1, 2, 3] → [1, 2, 3]: each value copies onto itself, and the fill loop is empty.",
+      "[4, 0, 0, 5, 0, 6] → [4, 5, 6, 0, 0, 0]: the non-zeros keep their order 4, 5, 6."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A rake sweeps along a row of marbles, pushing each colored marble up to the next open slot at the front in the order it meets them, then the slots behind are refilled with clear blank marbles."
+  },
+  "prep-arrays-next-permutation": {
+    "recognitionCue": "Given nums, rearrange it in place into the next lexicographically larger permutation, or into ascending order if it is already the largest (non-increasing) — the smallest possible bump signals a scan from the right for the first dip.",
+    "invariant": "When the dip scan stops, nums[i+1..n−1] is non-increasing; swapping nums[i] with the rightmost larger value keeps it non-increasing, so one reversal makes that suffix smallest.",
+    "anchor": "Find the dip, swap up, flip the tail",
+    "moves": [
+      "Start i = n − 2 and step it left while nums[i] ≥ nums[i + 1], stopping at the first dip from the right or at −1.",
+      "If i ≥ 0, step j left from n − 1 while nums[j] ≤ nums[i], then swap nums[i] and nums[j].",
+      "Reverse nums[i + 1..n − 1] with l and r swapping inward; when i = −1 this flips the whole array to ascending."
+    ],
+    "pitfall": "Skipping the final reversal leaves the suffix descending: [1, 3, 2] becomes [2, 3, 1] instead of [2, 1, 3], jumping past the true next permutation.",
+    "edgeChecks": [
+      "[1] → [1]: i starts at −1, and the reversal range is empty.",
+      "[3, 2, 1] → [1, 2, 3]: no dip, so i = −1 and the whole array is reversed.",
+      "[1, 5, 1] → [5, 1, 1]: the j scan steps past the equal 1 and swaps with the 5.",
+      "[1, 3, 5, 4, 2] → [1, 4, 2, 3, 5]: the dip is the 3, the rightmost larger value is the 4."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A row of number wheels is read from the right; at the first wheel lower than its right neighbour, the smallest larger wheel behind it trades in, and the wheels after it turn to lowest-first."
+  },
+  "prep-arrays-self-exclude-product": {
+    "recognitionCue": "Given nums with n ≥ 2, return out where out[i] is the product of every element except nums[i], in O(n) time without division — \"everything but me\" with division banned signals a left-products pass times a right-products pass.",
+    "invariant": "After the first pass out[i] is the product of nums[0..i−1]; in the second pass suffix is the product of nums[i+1..n−1] when out[i] is multiplied by it, so out[i] ends as left × right.",
+    "anchor": "Fill from the left, multiply from the right",
+    "moves": [
+      "Set out[0] = 1, then for i = 1..n − 1 store out[i] = out[i − 1] · nums[i − 1], the product left of i.",
+      "Set suffix = 1 and walk i from n − 1 down to 0: multiply out[i] by suffix, then multiply suffix by nums[i].",
+      "Return out: each slot holds (product left of i) × (product right of i), with no division and no second array."
+    ],
+    "pitfall": "Multiplying suffix by nums[i] before applying it folds nums[i] into its own slot: [1,2,3,4] returns [24,24,24,24] instead of [24,12,8,6].",
+    "edgeChecks": [
+      "[2,3] → [3,2]: with n = 2 each slot is just the other value.",
+      "[1,0,3] → [0,3,0]: only the zero's own slot escapes the zero.",
+      "[0,4,0] → [0,0,0]: two zeros leave every slot with a zero factor.",
+      "[-1,2,-3] → [−6,3,−2]: signs multiply like any other factor."
+    ],
+    "complexity": "O(n) time · O(1) extra space besides the O(n) output",
+    "story": "A clerk walks a shelf of dice left to right, writing on each tag the product of the dice before it; a second clerk walks back with a running product, stamping each tag before adding its die."
+  },
+  "prep-arrays-remove-duplicates-in-place": {
+    "recognitionCue": "Given nums sorted non-decreasing, keep each distinct value once in the first k slots, in order and in place, and return k — sorted order puts copies side by side, so a write pointer copies only where nums[i] ≠ nums[i − 1].",
+    "invariant": "Before step i, nums[0..w−1] holds each distinct value of nums[0..i−1] exactly once, in order; since w ≤ i, nums[i−1] still holds its original value for the comparison.",
+    "anchor": "Write only when the neighbour differs",
+    "moves": [
+      "Return 0 for an empty array; otherwise keep nums[0] as the first distinct value and set w = 1.",
+      "For i from 1 to n − 1, if nums[i] ≠ nums[i − 1], copy nums[i] to nums[w] and advance w.",
+      "Return w: slots 0..w−1 hold the distinct values, and whatever sits after them is ignored."
+    ],
+    "pitfall": "Comparing nums[i] with nums[w] instead of nums[i − 1]: on [1, 2, 2] the first new value 2 is compared with itself, so it returns 1 instead of 2.",
+    "edgeChecks": [
+      "[] → 0: the guard returns before w = 1 is set.",
+      "[7] → 1: the loop never runs, and nums[0] is the only value.",
+      "[2, 2, 2, 2] → 1: every comparison finds an equal neighbour, so w stays 1.",
+      "[0, 0, 1, 1, 1, 2, 3] → 4, nums starting [0, 1, 2, 3]: each first copy slides left."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Sorted beads pass a sorter one by one; she slides a bead forward onto the next open peg only when its color differs from the bead just before it, and the count of filled pegs is the answer."
+  },
+  "prep-arrays-reverse-array": {
+    "recognitionCue": "Given an integer array nums, reverse its elements in place with O(1) extra space and return nothing — in-place plus mirror order signals two pointers that swap from both ends until they meet.",
+    "invariant": "Every slot outside [i, j] already holds its mirror value, the original nums[n − 1 − index]; the slots from i to j are still in their original order.",
+    "anchor": "Swap the ends, step in, stop at middle",
+    "moves": [
+      "Set i = 0 at the first slot and j = len(nums) − 1 at the last; an empty array gives j = −1.",
+      "While i < j, swap nums[i] and nums[j], so the two ends trade places.",
+      "Step i up and j down after each swap; stop when they meet or cross, since a middle slot stays put."
+    ],
+    "pitfall": "Swapping nums[i] with nums[n − 1 − i] for every i up to n − 1 reverses twice: [1, 2, 3, 4] comes back as [1, 2, 3, 4] instead of [4, 3, 2, 1].",
+    "edgeChecks": [
+      "[] → []: j = −1, so i < j fails at once.",
+      "[5, 5, 1] → [1, 5, 5]: one swap; the middle 5 never moves.",
+      "[7, 3, 9, 2] → [2, 9, 3, 7]: even length, two swaps, then the pointers cross.",
+      "[1, 2, 3, 4, 5] → [5, 4, 3, 2, 1]: the middle 3 is never touched."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Two porters stand at opposite ends of a row of crates; they trade crates, each take one step inward, and trade again, until they meet at the middle crate that already sits where it belongs."
+  },
+  "prep-arrays-rotate-array": {
+    "recognitionCue": "Given nums and k ≥ 0, rotate nums right by k steps in place so the last k % n values move to the front in their order, returning nothing — an in-place rotation signals three reversals: the whole, then each piece.",
+    "invariant": "After reverse(0, n−1) the last k values sit in slots 0..k−1 and the rest in k..n−1, each block backwards; reversing each block fixes its order without moving it.",
+    "anchor": "Flip all, then flip each piece back",
+    "moves": [
+      "Return at once if n = 0, then reduce k %= n so whole laps of rotation drop out.",
+      "Call reverse(0, n − 1), swapping inward from both ends, which puts the last k values in front, backwards.",
+      "Call reverse(0, k − 1) and then reverse(k, n − 1), restoring each block's original order."
+    ],
+    "pitfall": "Reversing the two pieces before the whole: on [1, 2, 3, 4, 5, 6, 7] with k = 3 it rotates left and gives [4, 5, 6, 7, 1, 2, 3] instead of [5, 6, 7, 1, 2, 3, 4].",
+    "edgeChecks": [
+      "[] with k = 5 → []: the n = 0 guard returns before k %= n divides by zero.",
+      "[1, 2, 3] with k = 3 → [1, 2, 3]: k becomes 0, reverse(0, −1) does nothing, and the last flip undoes the first.",
+      "[1, 2, 3] with k = 4 → [3, 1, 2]: k % 3 = 1, a single step.",
+      "[2, 2, 9] with k = 1 → [9, 2, 2]: the equal 2s keep their places behind the 9."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A train of numbered blocks on a rail is flipped end over end so the last k blocks lead, then the front k and the rear group are each flipped again so their numbers read forward."
+  },
+  "prep-strings-word-break": {
+    "recognitionCue": "Given s and a dictionary wordDict (words reusable), return true if s splits into a sequence of dictionary words, else false (\"\" is true) — many overlapping ways to place the cuts signal a boolean DP over prefix lengths.",
+    "invariant": "dp[i] is true exactly when the prefix s[0:i] splits into dictionary words; dp[0] = true for the empty prefix, and dp[i] is set only from some true dp[j], j < i, plus s[j:i] in words.",
+    "anchor": "A reachable cut plus a word lights dp[i]",
+    "moves": [
+      "Put wordDict into a hash set words, make dp of length n + 1, and set dp[0] = true.",
+      "For each i from 1 to n, try cuts j = 0..i − 1: if dp[j] and s[j:i] is in words, set dp[i] = true and break.",
+      "Return dp[n]: it is true only if a chain of dictionary words reaches the end of s."
+    ],
+    "pitfall": "Greedily taking the longest dictionary word at each position never revisits a cut: \"cars\" with [\"car\",\"ca\",\"rs\"] takes \"car\", strands \"s\" and returns false instead of true.",
+    "edgeChecks": [
+      "\"\" → true: dp[0] covers the empty prefix, so no word is needed.",
+      "\"applepenapple\", [\"apple\",\"pen\"] → true: \"apple\" is reused, since words may repeat.",
+      "\"catsandog\", [\"cats\",\"dog\",\"sand\",\"and\",\"cat\"] → false: dp lights 3, 4 and 7, but no word bridges to 9.",
+      "\"aaaaaaa\", [\"aaaa\",\"aaa\"] → true: dp lights 3, 4, 6 and 7, so 3 + 4 reaches the end."
+    ],
+    "complexity": "O(n³) time · O(n + D) space, n = len(s), D = total dictionary length",
+    "story": "Pegs stand in every gap of a letter-tile rail; peg 0 glows, and a later peg lights only if a glowing peg behind it starts a tile run from the word box — the rail passes if the last peg glows."
+  }
+}

@@ -1,0 +1,696 @@
+{
+  "prep-design-guess-the-word": {
+    "roomId": "design-guess-the-word-depth-v3-2026-10-27",
+    "canonicalName": "Guess the Word",
+    "imagePath": "/assets/memory-scene-previews/design-guess-the-word-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Ness slides one word card into a family puzzle frame; only cards with the same lit positions survive on the far shelf.",
+    "performer": "ness",
+    "mode": "minimax candidate split by exact-position match count",
+    "action": "Ness pushes one six-slot candidate card into the brass comparison frame.",
+    "facts": [
+      {
+        "id": "compare",
+        "slot": "data",
+        "label": "Compare the same positions",
+        "value": "Only aligned letter slots light; sharing letters in different places does not count.",
+        "detail": "For acckzz against abcczz, exactly four positions match.",
+        "code": "match:=func(a,b string) int { c:=0; for i:=range a { if a[i]==b[i] { c++ } }; return c }"
+      },
+      {
+        "id": "split",
+        "slot": "anchor",
+        "label": "Choose a card that splits survivors",
+        "value": "The best next card leaves the smallest possible largest feedback group.",
+        "detail": "Count how many remaining words would produce each possible positional score; break ties by original candidate order.",
+        "code": "guess,fewest:=cands[0],len(cands)+1; for _,option:=range cands { groups:=make([]int,len(option)+1); largest:=0; for _,w:=range cands { g:=match(option,w); groups[g]++; if groups[g]>largest { largest=groups[g] } }; if largest<fewest { guess,fewest=option,largest } }"
+      },
+      {
+        "id": "filter",
+        "slot": "turn",
+        "label": "Keep only the matching reply group",
+        "value": "The master’s reply fixes one exact-position score, so every other card falls away.",
+        "detail": "If the reply is six, the secret is found; otherwise keep only candidates with the same score as the secret.",
+        "code": "m:=master.Guess(guess); if m==len(guess) { return }; var next []string; for _,w:=range cands { if w!=guess && match(w,guess)==m { next=append(next,w) } }; cands=next"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "compare",
+        "label": "The paired word slots",
+        "x": 38,
+        "y": 54,
+        "detail": "Ness checks which facing letter tiles occupy the same position.",
+        "characterId": "ness",
+        "factId": "compare",
+        "placement": "authored",
+        "code": "match:=func(a,b string) int { c:=0; for i:=range a { if a[i]==b[i] { c++ } }; return c }"
+      },
+      {
+        "id": "split",
+        "label": "The single card in the frame",
+        "x": 56,
+        "y": 53,
+        "detail": "The chosen card is the strongest splitter of the waiting word-card stacks.",
+        "characterId": "ness",
+        "factId": "split",
+        "placement": "authored",
+        "code": "guess,fewest:=cands[0],len(cands)+1; for _,option:=range cands { groups:=make([]int,len(option)+1); largest:=0; for _,w:=range cands { g:=match(option,w); groups[g]++; if groups[g]>largest { largest=groups[g] } }; if largest<fewest { guess,fewest=option,largest } }"
+      },
+      {
+        "id": "filter",
+        "label": "The small surviving shelf",
+        "x": 79,
+        "y": 43,
+        "detail": "Disagreeing word cards have been swept away; one reply-compatible card remains.",
+        "characterId": "ness",
+        "factId": "filter",
+        "placement": "authored",
+        "code": "m:=master.Guess(guess); if m==len(guess) { return }; var next []string; for _,w:=range cands { if w!=guess && match(w,guess)==m { next=append(next,w) } }; cands=next"
+      }
+    ],
+    "probe": {
+      "room": "the family word-game parlor with a six-slot comparison frame and a shrinking card shelf",
+      "who": "canonical teenage detective Ness in black outfit and gold badge",
+      "impossible": "cards with shared letters disappear while a card with fewer shared letters remains because only positions count",
+      "means": "choose a minimax splitter, read exact-position feedback, and retain only candidates with that score"
+    }
+  },
+  "prep-design-insert-delete-getrandom-o1": {
+    "roomId": "design-insert-delete-getrandom-o1-depth-v3-2026-10-27",
+    "canonicalName": "Insert Delete GetRandom O(1)",
+    "imagePath": "/assets/memory-scene-previews/design-insert-delete-getrandom-o1-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Link removes a toy from a middle cubby and immediately hauls the last toy into its empty place before the blind grab cup descends.",
+    "performer": "link",
+    "mode": "dense array with value-to-index hash map and swap deletion",
+    "action": "Link moves the final live toy into the vacated middle cubby and repairs its brass tag.",
+    "facts": [
+      {
+        "id": "insert",
+        "slot": "data",
+        "label": "Give each live toy a dense slot",
+        "value": "Every live value occupies one cubby and its tag records that cubby.",
+        "detail": "Reject duplicate insertions; append a new value only at the end.",
+        "code": "if _,ok:=s.idx[val];ok { return false }; s.idx[val]=len(s.nums); s.nums=append(s.nums,val); return true"
+      },
+      {
+        "id": "remove",
+        "slot": "anchor",
+        "label": "Fill the hole from the tail",
+        "value": "A removed middle toy leaves no lasting hole because the last toy takes its slot.",
+        "detail": "Repair the moved value’s map entry before popping the tail; self-copy is safe when removing the last value.",
+        "code": "i,ok:=s.idx[val]; if !ok { return false }; last:=s.nums[len(s.nums)-1]; s.nums[i]=last; s.idx[last]=i; s.nums=s.nums[:len(s.nums)-1]; delete(s.idx,val); return true"
+      },
+      {
+        "id": "draw",
+        "slot": "turn",
+        "label": "Draw a live slot uniformly",
+        "value": "Because the row remains dense, one uniformly chosen cubby selects one uniformly chosen live toy.",
+        "detail": "A random array index gives each current value equal probability.",
+        "code": "return s.nums[rand.Intn(len(s.nums))]"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "insert",
+        "label": "The dense row of cubbies",
+        "x": 20,
+        "y": 68,
+        "detail": "No cubby between the first and last live toy is empty.",
+        "characterId": "link",
+        "factId": "insert",
+        "placement": "authored",
+        "code": "if _,ok:=s.idx[val];ok { return false }; s.idx[val]=len(s.nums); s.nums=append(s.nums,val); return true"
+      },
+      {
+        "id": "remove",
+        "label": "The tail-to-hole move",
+        "x": 54,
+        "y": 60,
+        "detail": "Link moves the fox toy into the vacancy and re-pins its index tag.",
+        "characterId": "link",
+        "factId": "remove",
+        "placement": "authored",
+        "code": "i,ok:=s.idx[val]; if !ok { return false }; last:=s.nums[len(s.nums)-1]; s.nums[i]=last; s.idx[last]=i; s.nums=s.nums[:len(s.nums)-1]; delete(s.idx,val); return true"
+      },
+      {
+        "id": "draw",
+        "label": "The blind grab cup",
+        "x": 23,
+        "y": 22,
+        "detail": "The lowered blind cup cannot land on a deleted empty position.",
+        "characterId": "link",
+        "factId": "draw",
+        "placement": "authored",
+        "code": "return s.nums[rand.Intn(len(s.nums))]"
+      }
+    ],
+    "probe": {
+      "room": "the family toy workshop with a dense cubby row, brass index tags, and a blind grab cup",
+      "who": "canonical boy maker Link with goggles, green jacket, and belt chains",
+      "impossible": "removing a middle toy never leaves a gap for the blind grab",
+      "means": "store live values densely, swap the tail into a deleted slot, repair the map, and sample a uniform array index"
+    }
+  },
+  "prep-design-load-balancer": {
+    "roomId": "design-load-balancer-depth-v3-2026-10-27",
+    "canonicalName": "Load Balancer",
+    "imagePath": "/assets/memory-scene-previews/design-load-balancer-depth-v5-2026-10-29.png",
+    "imageWidth": 1671,
+    "plateApproved": true,
+    "turn": "H lifts one empty work tray from a family turntable; the next waiting tray still sits under the fixed serving pointer.",
+    "performer": "h",
+    "mode": "mutable round-robin list with cursor repair after removal",
+    "action": "H lifts one server tray just before the fixed brass pointer.",
+    "facts": [
+      {
+        "id": "serve",
+        "slot": "data",
+        "label": "Serve, then step",
+        "value": "The tray under the pointer answers before the pointer advances around the circle.",
+        "detail": "For A and B, three next calls return A, B, A.",
+        "code": "if len(lb.servers)==0 { return \"\",false }; server:=lb.servers[lb.index]; lb.index=(lb.index+1)%len(lb.servers); return server,true"
+      },
+      {
+        "id": "add",
+        "slot": "anchor",
+        "label": "Add at the end of this lap",
+        "value": "A new tray joins the rim without stealing the already waiting turn.",
+        "detail": "Ignore a name already in the list; append a distinct name without moving the cursor.",
+        "code": "for _,s:=range lb.servers { if s==server { return } }; lb.servers=append(lb.servers,server)"
+      },
+      {
+        "id": "remove",
+        "slot": "turn",
+        "label": "Close the gap without a skip",
+        "value": "Lifting a tray before the pointer shifts its index, so the same next tray remains due.",
+        "detail": "If a removed position precedes cursor, decrement cursor; wrap to zero after the last tray or an empty pool.",
+        "code": "lb.servers=append(lb.servers[:i],lb.servers[i+1:]...); if i<lb.index { lb.index-- }; if lb.index>=len(lb.servers) { lb.index=0 }"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "serve",
+        "label": "The fixed serving pointer",
+        "x": 59,
+        "y": 69,
+        "detail": "The pointer marks the next tray, rather than the tray just served.",
+        "characterId": "h",
+        "factId": "serve",
+        "placement": "authored",
+        "code": "if len(lb.servers)==0 { return \"\",false }; server:=lb.servers[lb.index]; lb.index=(lb.index+1)%len(lb.servers); return server,true"
+      },
+      {
+        "id": "add",
+        "label": "The outer tray rim",
+        "x": 78,
+        "y": 57,
+        "detail": "New work trays join behind the current turn rather than jumping ahead.",
+        "characterId": "h",
+        "factId": "add",
+        "placement": "authored",
+        "code": "for _,s:=range lb.servers { if s==server { return } }; lb.servers=append(lb.servers,server)"
+      },
+      {
+        "id": "remove",
+        "label": "The lifted empty tray",
+        "x": 51,
+        "y": 47,
+        "detail": "H removes a tray and the next surviving server stays under the pointer.",
+        "characterId": "h",
+        "factId": "remove",
+        "placement": "authored",
+        "code": "lb.servers=append(lb.servers[:i],lb.servers[i+1:]...); if i<lb.index { lb.index-- }; if lb.index>=len(lb.servers) { lb.index=0 }"
+      }
+    ],
+    "probe": {
+      "room": "the family serving turntable beside a skyway relay window",
+      "who": "canonical tall detective father H in navy shirt and gold badge",
+      "impossible": "one tray is removed yet the next waiting tray is served without being skipped",
+      "means": "read the current server before modulo advance, append new servers, and adjust the cursor when removal shifts earlier positions"
+    }
+  },
+  "prep-design-log-analyzer": {
+    "roomId": "design-log-analyzer-depth-v3-2026-10-27",
+    "canonicalName": "Log Analyzer",
+    "imagePath": "/assets/memory-scene-previews/design-log-analyzer-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Dex peels the first stamp from an incoming household note and drops it into a matching tally drawer while the whole-note clicker rings once.",
+    "performer": "dex",
+    "mode": "streaming total plus normalized first-token frequency map",
+    "action": "Dex separates one first stamp from its note and files the normalized stamp.",
+    "facts": [
+      {
+        "id": "total",
+        "slot": "data",
+        "label": "Count every incoming note",
+        "value": "Even an empty note turns the grand total clicker once.",
+        "detail": "TOTAL equals all ingested lines; blank lines add no level count.",
+        "code": "la.Total++; fields:=strings.Fields(line); if len(fields)==0 { return }"
+      },
+      {
+        "id": "normalize",
+        "slot": "anchor",
+        "label": "Read only the first stamp",
+        "value": "A trailing punctuation mark falls off and case stops dividing the same category.",
+        "detail": "Uppercase the first whitespace-separated token after removing one trailing colon.",
+        "code": "level:=strings.ToUpper(fields[0]); if strings.HasSuffix(level,\":\") { level=strings.TrimSuffix(level,\":\") }"
+      },
+      {
+        "id": "count",
+        "slot": "turn",
+        "label": "Tally a matching drawer",
+        "value": "The full notes need not remain; only each normalized category count does.",
+        "detail": "Report copies TOTAL and every level count without inventing unseen zero-level keys.",
+        "code": "la.ByLevel[level]++; out:=map[string]int{\"TOTAL\":la.Total}; for k,v:=range la.ByLevel { out[k]=v }; return out"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "total",
+        "label": "The grand total clicker",
+        "x": 85,
+        "y": 24,
+        "detail": "One arriving note has already rung the brass clicker.",
+        "characterId": "dex",
+        "factId": "total",
+        "placement": "authored",
+        "code": "la.Total++; fields:=strings.Fields(line); if len(fields)==0 { return }"
+      },
+      {
+        "id": "normalize",
+        "label": "The peeled first stamp",
+        "x": 55,
+        "y": 45,
+        "detail": "Dex handles only the note’s first stamp and the loose punctuation chip.",
+        "characterId": "dex",
+        "factId": "normalize",
+        "placement": "authored",
+        "code": "level:=strings.ToUpper(fields[0]); if strings.HasSuffix(level,\":\") { level=strings.TrimSuffix(level,\":\") }"
+      },
+      {
+        "id": "count",
+        "label": "The category tally drawers",
+        "x": 81,
+        "y": 62,
+        "detail": "Different-looking first stamps lead to the same category drawer after normalization.",
+        "characterId": "dex",
+        "factId": "count",
+        "placement": "authored",
+        "code": "la.ByLevel[level]++; out:=map[string]int{\"TOTAL\":la.Total}; for k,v:=range la.ByLevel { out[k]=v }; return out"
+      }
+    ],
+    "probe": {
+      "room": "the family mail-sorting nook with event slips, detachable first stamps, tally drawers, and one total clicker",
+      "who": "canonical Dex with short spiky dark-purple hair, round spectacles, and purple rune coat",
+      "impossible": "two differently formatted slips increase one drawer while a blank slip still increases only the grand total",
+      "means": "count every line, normalize its first token, and increment only that level in a map"
+    }
+  },
+  "prep-design-logger-rate-limiter": {
+    "roomId": "design-logger-rate-limiter-depth-v3-2026-10-27",
+    "canonicalName": "Logger Rate Limiter",
+    "imagePath": "/assets/memory-scene-previews/design-logger-rate-limiter-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Buffer holds a repeated family notice at a shut printer gate; its own hourglass is still draining, while another notice prints beside it.",
+    "performer": "buffer",
+    "mode": "per-message last-printed timestamp cooldown map",
+    "action": "Buffer holds one repeated notice against its closed spring gate without restamping the clock.",
+    "facts": [
+      {
+        "id": "lookup",
+        "slot": "data",
+        "label": "Find this message’s own clock",
+        "value": "Each distinct note pictogram has its own last-printed clock; neighbors never block it.",
+        "detail": "Look up the message key, not a global timestamp.",
+        "code": "t,ok:=l.logs[msg]"
+      },
+      {
+        "id": "block",
+        "slot": "anchor",
+        "label": "Refuse before the clock clears",
+        "value": "A repeated notice arriving too soon remains unstamped at the gate.",
+        "detail": "If last print was at one, the same message at five is refused; the inclusive release is eleven.",
+        "code": "if ok && ts<t+10 { return false }"
+      },
+      {
+        "id": "stamp",
+        "slot": "turn",
+        "label": "Stamp only a printed notice",
+        "value": "A refused notice never resets the hourglass; an allowed notice receives the new clock mark.",
+        "detail": "Only a successful print updates the per-message map, so a call at eleven can print after one at one.",
+        "code": "l.logs[msg]=ts; return true"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "lookup",
+        "label": "The message-specific hourglass",
+        "x": 59,
+        "y": 40,
+        "detail": "The flower notice faces only its own half-drained hourglass.",
+        "characterId": "buffer",
+        "factId": "lookup",
+        "placement": "authored",
+        "code": "t,ok:=l.logs[msg]"
+      },
+      {
+        "id": "block",
+        "label": "The shut spring printer gate",
+        "x": 54,
+        "y": 61,
+        "detail": "Buffer’s repeated flower slip cannot pass through the locked gate.",
+        "characterId": "buffer",
+        "factId": "block",
+        "placement": "authored",
+        "code": "if ok && ts<t+10 { return false }"
+      },
+      {
+        "id": "stamp",
+        "label": "The ready neighboring print lane",
+        "x": 81,
+        "y": 51,
+        "detail": "A different pictogram notice has passed its own gate and received a stamp.",
+        "characterId": "buffer",
+        "factId": "stamp",
+        "placement": "authored",
+        "code": "l.logs[msg]=ts; return true"
+      }
+    ],
+    "probe": {
+      "room": "the household notice printer with message pictograms, separate hourglasses, and spring gates",
+      "who": "canonical Buffer, the old green tortoise with round glasses and gray BUFFERING cap",
+      "impossible": "one repeated message is refused while another prints, and refusal does not restart the blocked message’s clock",
+      "means": "check the last printed timestamp per message, refuse early repeats, and update the timestamp only on a printed call"
+    }
+  },
+  "prep-design-lru-cache": {
+    "roomId": "design-lru-cache-depth-v3-2026-10-27",
+    "canonicalName": "LRU Cache",
+    "imagePath": "/assets/memory-scene-previews/design-lru-cache-depth-v6-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Link touches a jam jar and its clasp moves to the pantry chain’s front; the longest untouched jar waits at the tail beside the exit bin.",
+    "performer": "link",
+    "mode": "hash map plus doubly linked recency list",
+    "action": "Link moves one used jar-node directly behind the front clasp.",
+    "facts": [
+      {
+        "id": "find",
+        "slot": "data",
+        "label": "Use the key tag to find its jar",
+        "value": "Every key tag points directly to the same jar-node in the chain.",
+        "detail": "A get miss returns -1 and leaves both map and recency order unchanged.",
+        "code": "n,ok:=c.cache[key]; if !ok { return -1 }"
+      },
+      {
+        "id": "touch",
+        "slot": "anchor",
+        "label": "Move a touched jar to the front",
+        "value": "Using or updating a jar makes it the most recent one, without duplicating it.",
+        "detail": "Unlink the existing node and reinsert it immediately behind the head sentinel.",
+        "code": "c.moveHead(n); return n.val"
+      },
+      {
+        "id": "evict",
+        "slot": "turn",
+        "label": "Release the longest untouched tail",
+        "value": "A new jar entering a full pantry removes only the tail jar and its matching tag.",
+        "detail": "For capacity two, updating key one before inserting three preserves one and evicts two.",
+        "code": "if n,ok:=c.cache[key];ok { n.val=value; c.moveHead(n); return }; if len(c.cache)>=c.cap { lru:=c.tail.prev; c.remove(lru); delete(c.cache,lru.key) }; n:=&node{key:key,val:value}; c.cache[key]=n; c.addHead(n)"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "find",
+        "label": "The brass key-tag rack",
+        "x": 12,
+        "y": 38,
+        "detail": "Matching brass tags point straight to their jars without walking the chain.",
+        "characterId": "link",
+        "factId": "find",
+        "placement": "authored",
+        "code": "n,ok:=c.cache[key]; if !ok { return -1 }"
+      },
+      {
+        "id": "touch",
+        "label": "The moving jam-jar clasp",
+        "x": 42,
+        "y": 42,
+        "detail": "Link shifts the strawberry jar-node to the head of the recency chain.",
+        "characterId": "link",
+        "factId": "touch",
+        "placement": "authored",
+        "code": "c.moveHead(n); return n.val"
+      },
+      {
+        "id": "evict",
+        "label": "The tail exit bin",
+        "x": 85,
+        "y": 50,
+        "detail": "Only two jars occupy the capacity-two chain; the untouched blueberry tail waits by an empty exit bin while a pear jar queues outside.",
+        "characterId": "link",
+        "factId": "evict",
+        "placement": "authored",
+        "code": "if n,ok:=c.cache[key];ok { n.val=value; c.moveHead(n); return }; if len(c.cache)>=c.cap { lru:=c.tail.prev; c.remove(lru); delete(c.cache,lru.key) }; n:=&node{key:key,val:value}; c.cache[key]=n; c.addHead(n)"
+      }
+    ],
+    "probe": {
+      "room": "the family jam pantry with a direct key-tag rack, linked jars, front clasp, and tail bin",
+      "who": "canonical boy maker Link with goggles, green jacket, and belt chains",
+      "impossible": "one touch immediately relocates a jar to the front while a new arrival later ejects only the untouched tail jar",
+      "means": "map keys to nodes, move each hit or update to the list head, and evict tail.prev with its map entry at capacity"
+    }
+  },
+  "prep-design-my-calendar-i": {
+    "roomId": "design-my-calendar-i-depth-v3-2026-10-27",
+    "canonicalName": "My Calendar I",
+    "imagePath": "/assets/memory-scene-previews/design-my-calendar-i-depth-v5-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Bruno slides one booking strip toward the family hall board; a spring gate stops it where two strips share a sliver of time.",
+    "performer": "bruno",
+    "mode": "half-open interval insertion with pairwise overlap check",
+    "action": "Bruno pushes one new appointment strip against the overlap gate.",
+    "facts": [
+      {
+        "id": "stored",
+        "slot": "data",
+        "label": "Keep accepted strips on the board",
+        "value": "Only bookings that passed earlier checks remain pinned for later comparisons.",
+        "detail": "Accepted half-open intervals never share an interior point.",
+        "code": "func Constructor() MyCalendar { return MyCalendar{} }"
+      },
+      {
+        "id": "overlap",
+        "slot": "anchor",
+        "label": "Stop at a shared middle",
+        "value": "A new strip is refused as soon as it crosses the inside of a stored strip.",
+        "detail": "Touching endpoints are safe; the strict condition is start<old.end && old.start<end.",
+        "code": "for _,e:=range c.events { if start<e[1] && end>e[0] { return false } }"
+      },
+      {
+        "id": "accept",
+        "slot": "turn",
+        "label": "Pin only a legal strip",
+        "value": "When no stored strip overlaps, the new booking joins the board.",
+        "detail": "For [5,10), [10,15), [9,12), the results are true, true, false.",
+        "code": "c.events=append(c.events,[2]int{start,end}); return true"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "stored",
+        "label": "The pinned appointment rail",
+        "x": 76,
+        "y": 18,
+        "detail": "The accepted strips remain on their separate brass rails.",
+        "characterId": "bruno",
+        "factId": "stored",
+        "placement": "authored",
+        "code": "func Constructor() MyCalendar { return MyCalendar{} }"
+      },
+      {
+        "id": "overlap",
+        "label": "The spring overlap gate",
+        "x": 78,
+        "y": 53,
+        "detail": "The red strip overlaps the blue strip’s interior, so the brass gate stays shut.",
+        "characterId": "bruno",
+        "factId": "overlap",
+        "placement": "authored",
+        "code": "for _,e:=range c.events { if start<e[1] && end>e[0] { return false } }"
+      },
+      {
+        "id": "accept",
+        "label": "The safe edge-touch join",
+        "x": 69,
+        "y": 16,
+        "detail": "Two accepted strips touch ends exactly without sharing any middle.",
+        "characterId": "bruno",
+        "factId": "accept",
+        "placement": "authored",
+        "code": "c.events=append(c.events,[2]int{start,end}); return true"
+      }
+    ],
+    "probe": {
+      "room": "the neighborhood hall booking desk with paper appointment strips and strict spring overlap gate",
+      "who": "canonical bald, bearded Bruno in his black UNO tee",
+      "impossible": "two strips that kiss at an edge both stay pinned, while one that shares a hair-width of middle is refused",
+      "means": "reject when strict half-open overlap holds against any accepted interval, otherwise append the booking"
+    }
+  },
+  "prep-design-phone-directory": {
+    "roomId": "design-phone-directory-depth-v3-2026-10-27",
+    "canonicalName": "Phone Directory",
+    "imagePath": "/assets/memory-scene-previews/design-phone-directory-depth-v6-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Ben lifts the first name from the shared digit-door pocket; the second name is already waiting behind it.",
+    "performer": "ben",
+    "mode": "exact-number hash map beside insertion-ordered digit trie",
+    "action": "Ben lifts Alice from the shared 12 pocket while Bob remains behind it.",
+    "facts": [
+      {
+        "id": "exact",
+        "slot": "data",
+        "label": "Hang an exact-number key",
+        "value": "A brass exact key points straight to one stored contact without walking hallway doors.",
+        "detail": "Every number is added once; lookup reads the map directly.",
+        "code": "pd.contacts[number]=name; name,ok:=pd.contacts[number]"
+      },
+      {
+        "id": "prefix",
+        "slot": "anchor",
+        "label": "Pin the name along its whole route",
+        "value": "The new name appears at the root and at every digit-door pocket it passes.",
+        "detail": "Creating missing child nodes and appending in arrival order gives each prefix its complete ordered list.",
+        "code": "node:=pd.root; node.names=append(node.names,name); for i:=0;i<len(number);i++ { ch:=number[i]; if node.children[ch]==nil { node.children[ch]=&phoneNode{children:map[byte]*phoneNode{}} }; node=node.children[ch]; node.names=append(node.names,name) }"
+      },
+      {
+        "id": "suggest",
+        "slot": "turn",
+        "label": "Stop at a prefix to read all names",
+        "value": "The pocket on a shared early door holds every later contact under that branch, in arrival order.",
+        "detail": "A missing child returns an empty list; an empty prefix reads the root list.",
+        "code": "node:=pd.root; for i:=0;i<len(prefix);i++ { ch:=prefix[i]; if node.children[ch]==nil { return []string{} }; node=node.children[ch] }; return append([]string{},node.names...)"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "exact",
+        "label": "The exact-number key rack",
+        "x": 89,
+        "y": 58,
+        "detail": "A separate brass tag is ready for one-contact lookup.",
+        "characterId": "ben",
+        "factId": "exact",
+        "placement": "authored",
+        "code": "pd.contacts[number]=name; name,ok:=pd.contacts[number]"
+      },
+      {
+        "id": "prefix",
+        "label": "The shared prefix-door pocket",
+        "x": 44,
+        "y": 43,
+        "detail": "The shared 12 pocket holds Alice before Bob; both names were filed at this ancestor door.",
+        "characterId": "ben",
+        "factId": "prefix",
+        "placement": "authored",
+        "code": "node:=pd.root; node.names=append(node.names,name); for i:=0;i<len(number);i++ { ch:=number[i]; if node.children[ch]==nil { node.children[ch]=&phoneNode{children:map[byte]*phoneNode{}} }; node=node.children[ch]; node.names=append(node.names,name) }"
+      },
+      {
+        "id": "suggest",
+        "label": "The branching hallway doors",
+        "x": 79,
+        "y": 41,
+        "detail": "Ben lifts Alice from the 12 pocket while Bob remains; the 3 and 4 leaves each hold one name.",
+        "characterId": "ben",
+        "factId": "suggest",
+        "placement": "authored",
+        "code": "node:=pd.root; for i:=0;i<len(prefix);i++ { ch:=prefix[i]; if node.children[ch]==nil { return []string{} }; node=node.children[ch] }; return append([]string{},node.names...)"
+      }
+    ],
+    "probe": {
+      "room": "the family address-book nook with a brass exact-number rack and branching digit-door hallway",
+      "who": "canonical cheerful boy detective Ben in navy badge hoodie with his pink donut nearby",
+      "impossible": "stopping at an early door reveals all later contacts in their arrival order without searching every leaf",
+      "means": "map exact numbers to names, append each name along every trie-prefix node, and read suggestions from the prefix node"
+    }
+  },
+  "prep-design-random-pick-index": {
+    "roomId": "design-random-pick-index-depth-v3-2026-10-27",
+    "canonicalName": "Random Pick Index",
+    "imagePath": "/assets/memory-scene-previews/design-random-pick-index-depth-v6-2026-10-29.png",
+    "plateApproved": true,
+    "turn": "Ben gives one later matching raffle ticket a fair chance to take the single chair, even though earlier tickets have already gone.",
+    "performer": "ben",
+    "mode": "one-pass reservoir sampling across matching indices",
+    "action": "Ben holds one matching ticket over the only guest chair after the equal-sector spinner lands.",
+    "facts": [
+      {
+        "id": "scan",
+        "slot": "data",
+        "label": "Pass nonmatches without a draw",
+        "value": "Only tickets carrying the target emblem enter the chair lottery.",
+        "detail": "Each pick scans the array and skips values unequal to target.",
+        "code": "res,cnt:=-1,0; for i,v:=range s.nums { if v==target {"
+      },
+      {
+        "id": "replace",
+        "slot": "anchor",
+        "label": "Give the next match one fair wedge",
+        "value": "After another match arrives, one of the equal spinner outcomes replaces the held choice.",
+        "detail": "On the k-th match, replace the answer with probability 1/k.",
+        "code": "cnt++; if rand.Intn(cnt)==0 { res=i } } }"
+      },
+      {
+        "id": "return",
+        "slot": "turn",
+        "label": "Return the one remaining seat",
+        "value": "No candidate pile is stored, yet every matching index ends equally likely.",
+        "detail": "For [5,7,5,5], pick(5) may return 0, 2 or 3, each with probability one third.",
+        "code": "return res"
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "scan",
+        "label": "The inanimate ticket conveyor",
+        "x": 19,
+        "y": 69,
+        "detail": "Different-symbol tickets pass the chair untouched; matching tickets are eligible.",
+        "characterId": "ben",
+        "factId": "scan",
+        "placement": "authored",
+        "code": "res,cnt:=-1,0; for i,v:=range s.nums { if v==target {"
+      },
+      {
+        "id": "replace",
+        "label": "The one guest chair",
+        "x": 56,
+        "y": 65,
+        "detail": "Ben holds the later matching ticket at the single replacement seat.",
+        "characterId": "ben",
+        "factId": "replace",
+        "placement": "authored",
+        "code": "cnt++; if rand.Intn(cnt)==0 { res=i } } }"
+      },
+      {
+        "id": "return",
+        "label": "The equal-sector spinner",
+        "x": 83,
+        "y": 29,
+        "detail": "One heart wedge among three equal spinner wedges admits the third matching ticket to the chair.",
+        "characterId": "ben",
+        "factId": "return",
+        "placement": "authored",
+        "code": "return res"
+      }
+    ],
+    "probe": {
+      "room": "the family raffle corridor with flat target tickets, one chair, and a brass spinner",
+      "who": "canonical cheerful boy detective Ben in navy badge hoodie with his pink donut nearby",
+      "impossible": "only one ticket is retained while each matching ticket seen so far remains equally likely to finish in the chair",
+      "means": "scan matches, replace the single answer with probability 1/count, and return the retained index"
+    }
+  }
+}

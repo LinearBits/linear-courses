@@ -1,0 +1,230 @@
+{
+  "file-line-iterator-core": {
+    "recognitionCue": "Given a file path, build an iterator: hasNext() says whether another line remains and next() returns it without its newline. A hasNext/next pair over a file you must not load whole signals a one-line lookahead.",
+    "invariant": "At most one unread line is parked: hasNext() scans only when nothing is parked, and next() hands the parked line over and clears it, so each line is returned exactly once, in file order.",
+    "anchor": "hasNext does the reading; next only hands it over.",
+    "moves": [
+      "Open the file and wrap it in bufio.NewScanner, so the buffer decides how many bytes each read pulls.",
+      "hasNext(): if no line is parked, parked = scanner.Scan() and keep scanner.Err(); return parked.",
+      "next(): call hasNext() (fail if it is false), clear parked, return scanner.Text(); close() closes the file."
+    ],
+    "pitfall": "Letting hasNext() call Scan() on every call: a caller that asks twice skips a line — on alpha/beta/gamma, `for it.hasNext() && it.hasNext()` yields only beta.",
+    "edgeChecks": [
+      "\"hello\\nworld\" (no final newline) → [hello, world]: Scan() still returns the unterminated last line.",
+      "\"alpha\\n\\nbeta\\n\" → [alpha, \"\", beta]: the blank line counts; the final newline adds no line.",
+      "Empty file → no lines: the very first hasNext() is false.",
+      "A line over 64 KB stops Scan() with bufio.ErrTooLong — check Err(), or it looks like end of file."
+    ],
+    "complexity": "O(file size) time · O(longest line) space",
+    "story": "A clerk at a mail slot pulls one letter through the flap and holds it up; ask again and she shows the same letter, and only after handing it over does she pull the next one."
+  },
+  "prep-streams-io-add-spaces-around-parentheses-in": {
+    "recognitionCue": "Given a string, return it with every '(' and ')' set apart by exactly one space, space runs collapsed and no space at either end — padding whose one rule is 'never two spaces' signals a one-pass builder with a last-was-space flag.",
+    "invariant": "prevSpace is true exactly when the builder is empty or ends in a space, and a space is only ever written after a non-space byte, so the output never holds two spaces in a row or starts with one.",
+    "anchor": "Pad both sides, never twice, then trim the end.",
+    "moves": [
+      "Start with prevSpace = true. On '(' or ')', write a space first only if prevSpace is false, then the paren and a space; set prevSpace = true.",
+      "On an input space, write one space only if prevSpace is false, then set it true; copy any other character and set prevSpace = false.",
+      "After the scan, TrimSpace the builder: a paren or space at the end of s left one trailing space."
+    ],
+    "pitfall": "Padding every paren as \" ( \" and never collapsing: touching parens double the gap, so \"(())\" becomes \"(  (  )  )\" instead of \"( ( ) )\".",
+    "edgeChecks": [
+      "\"()\" → \"( )\": touching parens get one space between them, not two.",
+      "\"f((x))  (y) \" → \"f ( ( x ) ) ( y )\": the double space collapses, the trailing one is trimmed.",
+      "\"\" or \"   \" → \"\": a string of spaces leaves the builder empty.",
+      "\"a ( b\" → \"a ( b\": a space already beside a paren is not doubled."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A typesetter sets each bracket tile between blank spacers but glances at the last tile first and never lays two blanks side by side, then sweeps the one stray blank off the end of the line."
+  },
+  "prep-streams-io-binary-tree-in-order-iterator": {
+    "recognitionCue": "Given a binary tree's root, build an iterator: next() returns the values in in-order, one per call, and hasNext() says whether any remain. A lazy in-order walk with O(h) memory signals a stack of the left spine.",
+    "invariant": "The stack holds the next node to emit plus exactly its not-yet-emitted ancestors, deepest on top, so the top is always the next in-order value.",
+    "anchor": "Stack the left spine; pop, then dive right.",
+    "moves": [
+      "Constructor: push the root and every left child below it, down to nil.",
+      "next(): pop the top node; before returning its value, push the left spine of its right child.",
+      "hasNext(): return whether the stack is non-empty — no lookahead node, no precomputed list."
+    ],
+    "pitfall": "Pushing only the right child instead of its whole left spine: on [4,2,6,1,3,5,7] the walk returns 1, 2, 3, 4, 6, 7 and never emits 5.",
+    "edgeChecks": [
+      "[5,2,8,null,3,6] → 2, 3, 5, 6, 8: 2 has no left child, and popping 5 stacks 8, then 6.",
+      "Empty tree → hasNext() is false at once, and next() must not be called.",
+      "A right-leaning chain keeps at most one node stacked; a left-leaning chain stacks all n at once.",
+      "n calls to next() cost O(n) in total: every node is pushed once and popped once."
+    ],
+    "complexity": "O(1) amortized time · O(h) space",
+    "story": "A badger walks down the left-hand stairs leaving a plate on every landing; each call it lifts the top plate, then walks down the left stairs of that landing's right-hand flight, stacking plates again."
+  },
+  "prep-streams-io-check-palindrome-in-stream": {
+    "recognitionCue": "Given letters that arrive one at a time through letter(c), return whether the finished stream is a palindrome. The length is unknown until the end, so no letter's mirror partner is known yet: buffer everything, then sweep from both ends.",
+    "invariant": "Until isPalindrome() runs, letters are only stored; during its sweep every pair (i, n−1−i) with i < left has already matched.",
+    "anchor": "Buffer now, mirror later; the crossing is the yes.",
+    "moves": [
+      "letter(c): append c to the buffer and compare nothing — its partner depends on the final length.",
+      "isPalindrome(): set left = 0 and right = n − 1, and compare buffer[left] with buffer[right] while left < right.",
+      "Return false at the first mismatch; return true once left and right meet or cross."
+    ],
+    "pitfall": "Answering as soon as the letters so far are not a palindrome: \"abccba\" is rejected at its second letter because \"ab\" fails, though the finished stream is a palindrome.",
+    "edgeChecks": [
+      "\"racecar\" → true: the odd middle e is never compared.",
+      "\"neon\" → false: the ends match, but e and o do not.",
+      "Empty stream or a single letter → true: left < right never holds.",
+      "\"Aba\" → false: characters are compared exactly, so A ≠ a."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Two turtles at either end of a bench wait until the last tile has dropped from the slot, then lift the outer pair together and step inward, tile by tile, until they meet."
+  },
+  "prep-streams-io-clean-directories-recursively": {
+    "recognitionCue": "Given a root directory, delete every directory that is empty or becomes empty once its empty subdirectories are gone, the root included; files stay. Emptiness that only shows up after the children are handled signals a post-order walk.",
+    "invariant": "A directory is judged only after all its subdirectories have been cleaned, so its second ReadDir sees exactly the files and surviving subdirectories it will keep.",
+    "anchor": "Children first; emptiness is a fact you learn on the way out.",
+    "moves": [
+      "ReadDir(dir) and recurse into every subdirectory entry (a symlink is not followed); return any error at once.",
+      "When the children are done, ReadDir(dir) again — subdirectories removed below no longer appear.",
+      "If that second read is empty, os.Remove(dir); otherwise leave it. The root obeys the same rule."
+    ],
+    "pitfall": "Checking emptiness before recursing: in root/a/b with only b empty, a still holds b when it is checked, so a survives even though it is empty once b is removed.",
+    "edgeChecks": [
+      "root/a/b plus root/keep/data.txt → b, then a, are removed; root/keep/ and its file stay.",
+      "A directory holding only .keep is not empty; a listing that skips dotfiles makes Remove fail.",
+      "If every subtree is empty, the root is removed too and nothing is left.",
+      "root with x.txt and one empty child → only the child is removed."
+    ],
+    "complexity": "O(entries log entries) time · O(entries) space",
+    "story": "A badger pulls out the deepest drawer first, throws it away once it is bare, and only then looks into the drawer around it to see whether anything is still inside."
+  },
+  "prep-streams-io-count-words-in-file": {
+    "recognitionCue": "Given a text file's path, return how many words it holds, a word being a maximal run of non-whitespace characters. Counting over a file you should not load whole signals a word scanner: one tick per token.",
+    "invariant": "count equals the number of whitespace-separated tokens consumed so far; the blanks, tabs and newlines between words never change it.",
+    "anchor": "One Scan, one word; the blanks between are free.",
+    "moves": [
+      "Open the file, wrap it in bufio.NewScanner, and call scanner.Split(bufio.ScanWords).",
+      "Loop while scanner.Scan() returns true, adding 1 each time and never keeping the token.",
+      "Return count together with scanner.Err(), so a read error or an over-long token is not mistaken for end of file."
+    ],
+    "pitfall": "Counting len(strings.Split(text, \" \")): \"hello  world\" gives 3 because of the empty middle field, and \"one\\ttwo\" gives 1 because a tab is not a space.",
+    "edgeChecks": [
+      "\"  hello  world\\tfoo\\n\\nbar  \" → 4: any run of whitespace is a single gap.",
+      "An empty file, or one of only spaces, tabs and newlines → 0, not 1.",
+      "\"hello,world\" → 1: punctuation does not split words.",
+      "A word longer than 64 KB stops Scan() with bufio.ErrTooLong; return that error."
+    ],
+    "complexity": "O(file size) time · O(longest word) space",
+    "story": "A turtle at a typesetting bench drops one pebble into a jar each time a whole word of tiles has passed, and lets the blank spacers slide by without a pebble."
+  },
+  "prep-streams-io-find-files-size-larger-than-5m": {
+    "recognitionCue": "Given a directory tree, return the sorted paths of every file strictly larger than 5 MiB (5,242,880 bytes). 'Every file under a root' plus a per-file size test signals a filesystem walk with a filter.",
+    "invariant": "Every entry is visited once and directories are never weighed, so matches holds exactly the paths of the files walked so far whose size is strictly above 5,242,880 bytes.",
+    "anchor": "Walk it all, weigh only files, keep the paths, sort at the end.",
+    "moves": [
+      "Call filepath.Walk(root, fn); inside fn, return err at once when it is set, because info cannot be trusted then.",
+      "Return nil for a directory (Walk still descends into it); for a file, append its path when info.Size() > 5*1024*1024.",
+      "After the walk, sort.Strings(matches) and return it with Walk's error: an empty slice, not nil, when nothing qualifies."
+    ],
+    "pitfall": "Reading 'skip dirs' as returning filepath.SkipDir: on root that skips the whole tree, so the mixed-sizes sample answers [] instead of [root/big.bin, root/huge.zip].",
+    "edgeChecks": [
+      "A file of exactly 5,242,880 bytes is not larger than 5 MiB, so it is left out.",
+      "Files in subdirectories count: the nested sample answers [root/logs/app.log, root/video.mp4].",
+      "Nothing over the limit → [] (an empty slice, not nil).",
+      "A 5,200,000-byte file is under 5 MiB; a decimal 5_000_000 limit would wrongly keep it."
+    ],
+    "complexity": "O(entries log entries) time · O(entries) space",
+    "story": "A badger climbs every flight of the stairwell, steps past each landing, hefts every sack, and pins only the tags of sacks heavier than 5 MiB to the bench, in alphabetical order."
+  },
+  "prep-streams-io-find-kth-largest-in-stream": {
+    "recognitionCue": "Given k and a starting list, each add(val) must return the kth largest value seen so far; at least k values are guaranteed by then. An endless stream where only the k largest matter signals a size-k min-heap.",
+    "invariant": "The min-heap holds the k largest values seen so far (all of them while fewer than k have arrived), so after every add its root is exactly the kth largest.",
+    "anchor": "Keep k in a min-heap; the smallest keeper is the answer.",
+    "moves": [
+      "In the constructor, push each value of nums and pop the minimum whenever the heap grows past k.",
+      "In add(val), push val unconditionally, then pop the minimum if the heap now holds k+1 values.",
+      "Return heap[0], the smallest of the k largest values, which is the kth largest seen so far."
+    ],
+    "pitfall": "Skipping any value not above the root before the heap is full: with k=3 and init [4,5], add(2) must be pushed; skipping it returns 4, but the third largest of 4, 5 and 2 is 2.",
+    "edgeChecks": [
+      "k=3, init [4,5], adds 8, 2, 9 → 4, 4, 5.",
+      "An init longer than k is trimmed first: k=2, init [5,6,7], adds 1, 8 → 6, 7.",
+      "Duplicates count separately: k=2, init [5,5], add(1) → 5; counting only distinct values would answer 1.",
+      "k=1 returns the running maximum after every add."
+    ],
+    "complexity": "O(n log k) time · O(k) space",
+    "story": "A trophy shelf has room for exactly k cups: every new cup goes up, and whenever one too many stand there the smallest drops into the bin, so the smallest cup left is the kth best."
+  },
+  "prep-streams-io-find-median-in-stream": {
+    "recognitionCue": "Given integers arriving one at a time, return the median of everything seen after each arrival (the mean of the two middle values on an even count). A running median over a stream signals two balanced heaps.",
+    "invariant": "Every value in the low max-heap is ≤ every value in the high min-heap, and low holds as many values as high or one more, so the median always sits on the two tops.",
+    "anchor": "Low half in a max-heap, high half in a min-heap; the tops meet at the median.",
+    "moves": [
+      "Push the new value into the low max-heap, then pop low's top and push it into the high min-heap.",
+      "If high now holds more values than low, pop high's minimum (a real pop that sifts down) and push it into low.",
+      "Return low's top when low is larger, otherwise the mean of both tops as a float."
+    ],
+    "pitfall": "Pushing each value into whichever heap is smaller breaks the order between the halves: 1, 2, 3, 4, 5 leaves low = {1, 3, 5} and high = {2, 4}, so the median reads 5 instead of 3.",
+    "edgeChecks": [
+      "1, 2, 3, 4, 5 → 1, 1.5, 2, 2.5, 3.",
+      "5, 15, 1, 3 → 5, 10, 5, 4 (the last is (3 + 5) / 2).",
+      "-5, -3, 3, -3, 5, 7 → -5, -4, -3, -3, -3, 0.",
+      "A single value is its own median while high is still empty."
+    ],
+    "complexity": "O(log n) time per add · O(n) space",
+    "story": "Two trophy shelves face each other: the lower keeps the smaller half with its tallest cup in front, the upper the larger half with its shortest in front, and the median sits between those front cups."
+  },
+  "prep-streams-io-merge-k-sorted-streams-in-one": {
+    "recognitionCue": "Given k streams of integers, each sorted ascending, return one ascending list holding every value, duplicates kept. Only each stream's current head can be the next output, which signals a k-way merge with a min-heap.",
+    "invariant": "The heap holds exactly one item for each stream that still has values, its smallest unconsumed value, so the root is the smallest value not yet emitted.",
+    "anchor": "One head per stream in a min-heap; pop the smallest, refill from its stream.",
+    "moves": [
+      "Seed a min-heap with (value, stream, index) for the first item of every non-empty stream.",
+      "Pop the smallest item, append its value to the output, and push the next item of that same stream if it has one.",
+      "Repeat until the heap is empty, then return the output: an empty list when every stream was empty."
+    ],
+    "pitfall": "Popping without pushing the popped stream's next item: the heap empties after k pops, so [[1,4,7],[2,5,8],[3,6,9]] returns [1, 2, 3] instead of all nine values.",
+    "edgeChecks": [
+      "[[1,4,7],[2,5,8],[3,6,9]] → [1, 2, 3, 4, 5, 6, 7, 8, 9].",
+      "Empty streams are never seeded: [[-2,0,5],[],[0,0,3],[7]] → [-2, 0, 0, 0, 3, 5, 7].",
+      "Every stream empty, or no streams at all → [].",
+      "Uneven lengths: [[1,10],[2,3,4]] → [1, 2, 3, 4, 10]."
+    ],
+    "complexity": "O(N log k) time · O(k) space",
+    "story": "Three taps pour sorted cups toward one bench: only each tap's front cup waits on the table, the smallest moves to the bench, and the tap it came from slides its next cup forward."
+  },
+  "prep-streams-io-rate-limiter-iterator": {
+    "recognitionCue": "Given values, a rate and a burst size, build an iterator that returns the values in order but never faster than a token bucket allows, waiting when it runs dry. 'At most rate per second, with short bursts' signals a token bucket.",
+    "invariant": "The bucket never holds more than burst tokens and every returned value spends exactly one, so any stretch of t seconds releases at most burst + rate × t values.",
+    "anchor": "Refill by the clock, cap at burst, spend one per value.",
+    "moves": [
+      "Start the bucket full (tokens = burst) and record the current time.",
+      "In next(), refill tokens = min(burst, tokens + elapsed × rate) and move the stored time to now.",
+      "If tokens ≥ 1, spend one and return the next source value; otherwise sleep briefly and refill again."
+    ],
+    "pitfall": "Leaving out the min() cap: with burst 2 and rate 1, spending the burst and then idling 10 s banks 10 tokens, so the next five values leave at once instead of two.",
+    "edgeChecks": [
+      "burst=2, rate=1, five back-to-back calls → returned at about 0 s, 0 s, 1 s, 2 s, 3 s.",
+      "burst=1, rate=2 → values come out 0.5 s apart.",
+      "Exhausted source: hasNext() is false and next() reports no value without waiting.",
+      "rate=0: once the burst is spent, next() waits forever."
+    ],
+    "complexity": "O(1) time per value (plus the wait) · O(1) space",
+    "story": "A coin jar on the workbench fills as the wall clock ticks but never past its brim, and each item may leave the bench only by dropping one coin, so a full jar lets a short burst through."
+  },
+  "prep-streams-io-reverse-content-of-file-in-place": {
+    "recognitionCue": "Given a file path, rewrite that same file with its bytes in reverse order (\"hello\" becomes \"olleh\"). Mirroring a sequence end to end signals two indices swapping inward.",
+    "invariant": "After k swaps the first k and last k bytes are in their final places, and only the stretch between the two indices is still unreversed.",
+    "anchor": "Read it all, swap the ends inward, write it back.",
+    "moves": [
+      "Read the whole file into a byte slice with os.ReadFile(path).",
+      "Set i = 0 and j = n − 1; while i < j, swap data[i] and data[j], then move i forward and j back.",
+      "Write the slice back to the same path with os.WriteFile(path, data, 0644)."
+    ],
+    "pitfall": "Running the swap loop over the whole length instead of stopping once i reaches j: every pair is swapped twice, so \"abcd\" is written back unchanged.",
+    "edgeChecks": [
+      "\"hello\" → \"olleh\": the middle l has no partner and never moves.",
+      "\"abcd\" → \"dcba\".",
+      "An empty file stays empty: i = 0 already lies past j = −1.",
+      "A trailing newline moves to the front: \"ab\\ncd\\n\" → \"\\ndc\\nba\"."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Standing between two rows of bins, she stretches both arms to the outermost pair, swaps their contents, and steps inward pair by pair until her hands meet in the middle."
+  }
+}

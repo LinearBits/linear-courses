@@ -1,0 +1,78 @@
+{
+  "subarray-sum-k-core": {
+    "recognitionCue": "Given an integer array (negatives allowed) and k, return how many contiguous subarrays sum to exactly k. Counting exact-sum ranges when values can be negative signals prefix sums counted in a hash map.",
+    "invariant": "Before index j is filed, map[p] counts how many earlier prefix sums (starting with the empty prefix 0) equal p, so map[sum − k] is the number of subarrays ending at j that sum to k.",
+    "anchor": "Ask for prefix − k, then file prefix.",
+    "moves": [
+      "Seed map = {0: 1} for the empty prefix, then walk the array adding each value to a running sum.",
+      "Add map[sum − k] (0 if absent) to the count — each earlier equal prefix marks a different start.",
+      "Only then increment map[sum]; after the walk, return the count."
+    ],
+    "pitfall": "Starting with an empty map instead of {0: 1}: subarrays that begin at index 0 are never counted, so [1,1,1] with k = 2 returns 1 instead of 2.",
+    "edgeChecks": [
+      "[1,-1,1,-1], k = 0 → 4: repeated prefix sums must be counted; a seen-set gives 3.",
+      "[7], k = 7 → 1: the seeded 0 pairs with the first prefix sum.",
+      "[1,2,3], k = 0 → 0: filing sum before the lookup would count 3 empty subarrays.",
+      "[3,4,7,2,-3,1,4,2], k = 7 → 4: the negative breaks a shrinking window, which finds only 2."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "With her magnifier, Tya counts every tag on the key cabinet that reads total − k, and only then hangs a new tag for the running total she just reached."
+  },
+  "prep-prefix-sum-array-manipulation": {
+    "recognitionCue": "Given n zeros (1-indexed) and queries [a, b, k] that add k to every position a..b, return the largest value after all queries. Many range additions with a single read at the end signal a difference array.",
+    "invariant": "Once the queries are folded in, diff[i] is the net change at i, so the running total of diff[1..i] equals the value position i would hold if every query were applied cell by cell.",
+    "anchor": "Add at a, cancel just past b, then sweep.",
+    "moves": [
+      "Make diff with n + 2 zeros; for each query [a, b, k] do diff[a] += k and diff[b+1] -= k.",
+      "Sweep i = 1..n, adding diff[i] to a 64-bit running total cur.",
+      "Keep the largest cur seen during the sweep and return it."
+    ],
+    "pitfall": "Returning max(diff) instead of the peak running total: for n = 5 with [1,2,100], [2,5,100], [3,4,100] the largest diff cell is 100, but position 2 holds 200.",
+    "edgeChecks": [
+      "A query ending at n writes diff[n+1], so diff needs n + 2 slots (indices 0..n+1).",
+      "Three k = 10⁹ queries over one position give 3·10⁹: the running total must be 64-bit.",
+      "A single-cell query [3,3,5] writes diff[3] += 5 and diff[4] -= 5 and lifts only position 3.",
+      "The answer is the peak, not the last value: the n = 5 example ends at 100 but peaks at 200."
+    ],
+    "complexity": "O(n + m) time · O(n) space",
+    "story": "Link chalks +k on the bin where each pantry order starts and −k on the bin just past where it ends, then walks the row once with a running tally, pegging its high-water mark."
+  },
+  "prep-prefix-sum-continuous-subarray-sum": {
+    "recognitionCue": "Given an integer array and k ≥ 1, return whether some contiguous subarray of length at least 2 sums to a multiple of k (0 counts). A range sum tested for divisibility signals prefix remainders mod k.",
+    "invariant": "map[r] holds the first index whose prefix sum leaves remainder r (the empty prefix sits at −1), so a later index j with remainder r and j − map[r] ≥ 2 closes a span whose sum is a multiple of k.",
+    "anchor": "File each remainder once, at its first index.",
+    "moves": [
+      "Seed map = {0: −1}; walk the array keeping prefix = (prefix + num) mod k, lifted into 0..k−1.",
+      "If prefix is already filed, return true when i − map[prefix] ≥ 2; otherwise leave the stored index alone.",
+      "If prefix is new, file map[prefix] = i; after the walk return false."
+    ],
+    "pitfall": "Overwriting the stored index on every repeat: on [5,0,0] with k = 3, remainder 2 is refiled at index 1, so index 2 sees a gap of 1 and the valid [0,0] is missed (false instead of true).",
+    "edgeChecks": [
+      "[6,6,1], k = 6 → true: [6,6] matches the seeded remainder 0 at index −1.",
+      "[2,6,3], k = 6 → false: the lone 6 is a length-1 subarray, which does not count.",
+      "[0,0] → true for every k: a sum of 0 is a multiple of k.",
+      "[-4,3,3], k = 6 → true: −4 must be lifted to remainder 2 before the lookup."
+    ],
+    "complexity": "O(n) time · O(min(n, k)) space",
+    "story": "Dex hangs one tag per remainder of the running total, on the hook of its first index, and never moves it; a remainder that returns two or more steps later closes a span worth whole laps of k."
+  },
+  "imp-81-range-sum-query-2d-immutable": {
+    "recognitionCue": "Given a fixed m × n integer matrix and many queries (row1, col1, row2, col2), return each inclusive rectangle's sum in O(1) — a matrix that never changes with repeated rectangle sums signals a padded 2-D prefix table.",
+    "invariant": "prefix[r+1][c+1] is the sum of matrix[0..r][0..c], and row 0 and column 0 of prefix are all zeros, so any rectangle's sum is four corner reads.",
+    "anchor": "Big corner, minus two strips, plus overlap.",
+    "moves": [
+      "Allocate prefix as (m + 1) × (n + 1) zeros so row 0 and column 0 need no bounds checks.",
+      "Fill prefix[r+1][c+1] = matrix[r][c] + prefix[r][c+1] + prefix[r+1][c] − prefix[r][c].",
+      "Answer with prefix[row2+1][col2+1] − prefix[row1][col2+1] − prefix[row2+1][col1] + prefix[row1][col1]."
+    ],
+    "pitfall": "Forgetting to add back prefix[row1][col1] subtracts the top-left corner twice: sumRegion(1, 1, 2, 2) on the example returns 21 − 4 − 9 = 8 instead of 11.",
+    "edgeChecks": [
+      "Example (1, 1, 2, 2) → 11: 21 − 4 − 9 + 3.",
+      "(0, 0, 1, 1) → 14: the three subtracted corners are padding zeros.",
+      "Single cell (2, 3, 2, 3) → 1: the cell's own value.",
+      "[[-1, 2], [3, -4]], whole matrix → 0: negatives cancel."
+    ],
+    "complexity": "O(m · n) build + O(1) per query time · O(m · n) space",
+    "story": "A surveyor pins a running-total card at every fence corner; to price a plot he reads the far corner's card, subtracts the strips above and to the left, and adds back the corner cut twice."
+  }
+}
