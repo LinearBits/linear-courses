@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MONOREPO_ROOT, discoverCourses } from './lib/cli-helpers.mjs';
+import { MONOREPO_ROOT, discoverCourses } from './lib/courses.mjs';
 
 const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const courses = discoverCourses(MONOREPO_ROOT);

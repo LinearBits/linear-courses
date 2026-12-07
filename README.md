@@ -58,7 +58,8 @@ Run commands across the whole monorepo from the root, or scope any command to on
 | `npm run typecheck` | Runs `tsc --noEmit` on all TypeScript courses (`go`, `java`, `math`, `python`). |
 | `npm run build` | Builds all TypeScript courses and compiles JSON study exports (`toolkit`, `cheatsheet`, `flashcards`, `glossary`). |
 | `npm run docs:build` | Rebuilds generated README syllabus tables for TypeScript courses. |
-| `npm test` | Runs every course's test suite, including Go, Java (`--release 15`), and Python runnable lab verification. |
+| `npm run test:monorepo` | Runs root monorepo tooling & architecture unit tests (`test/monorepo.test.mjs`). |
+| `npm test` | Runs `test:monorepo` plus every course's test suite, including Go, Java (`--release 15`), and Python runnable lab verification. |
 | `npm run pages:build` | Builds every course's standalone `preview/` site plus the unified hub at `preview/index.html`. |
 | `npm run preview` | Builds and serves the unified preview hub locally. |
 | `npm run audit` | Runs `cli -- audit` for every course pack. |
@@ -88,11 +89,19 @@ linear-courses/
 │   └── python/           # @linearbits/course-python (TypeScript Plugin SDK)
 ├── dev-packs/            # Vendored @linearbits/plugin-sdk & @linearbits/runtime tarballs
 ├── scripts/
-│   ├── lib/cli-helpers.mjs
+│   ├── lib/
+│   │   ├── arch-checks.mjs
+│   │   ├── cli-helpers.mjs
+│   │   ├── course-runners.mjs
+│   │   ├── courses.mjs
+│   │   ├── import-graph.mjs
+│   │   └── preview-html.mjs
 │   ├── check-arch.mjs
 │   ├── pack-tarballs.mjs
 │   ├── preview-hub.mjs
 │   └── run-audit.mjs
+├── test/
+│   └── monorepo.test.mjs
 └── tsconfig.base.json
 ```
 
