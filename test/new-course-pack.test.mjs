@@ -180,7 +180,9 @@ test('course-pack CLI defaults to courses/<id> when --out is omitted', (t) => {
     join(repoRoot, 'scripts/lib/course-pack-templates.mjs'),
     join(fixture, 'linear-courses/scripts/lib/course-pack-templates.mjs'),
   );
-  copyFileSync(join(repoRoot, 'scripts/lib/courses.mjs'), join(fixture, 'linear-courses/scripts/lib/courses.mjs'));
+  for (const file of ['courses.mjs', 'course-inventory.mjs']) {
+    copyFileSync(join(repoRoot, 'scripts/lib', file), join(fixture, 'linear-courses/scripts/lib', file));
+  }
   const result = spawnSync(process.execPath, [script, 'rust-basics', 'Rust Basics', '--dry-run'], {
     cwd: join(fixture, 'linear-courses'),
     encoding: 'utf8',

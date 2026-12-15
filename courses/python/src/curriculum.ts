@@ -1,8 +1,4 @@
-import {
-  buildAuthoredCourseCurriculum,
-  withChapterCheckpoints,
-} from '@linearbits/sdk/course-authoring';
-import { withCourseLessonStudy, withCoursePractice } from '@linearbits/sdk/course-practice';
+import { buildLanguageCurriculum } from '@linearbits/sdk/plugin';
 import { chapterCheckpoints } from './chapterCheckpoints.js';
 import { courseSource } from './courseSource.js';
 import { lessonStudy } from './lessonStudy.js';
@@ -11,22 +7,14 @@ import { practice } from './practice.js';
 import { practiceReferences } from './practiceReferences.js';
 import { PACK_ID, PACK_VERSION } from './version.js';
 
-const curriculum = withChapterCheckpoints(
-  buildAuthoredCourseCurriculum({
-    packId: PACK_ID,
-    version: PACK_VERSION,
-    ...courseSource,
-  }),
+export default buildLanguageCurriculum({
+  packId: PACK_ID,
+  version: PACK_VERSION,
+  source: courseSource,
+  language: 'python',
+  migrations: [adoptBuiltInCourse],
   chapterCheckpoints,
-);
-
-export default withCourseLessonStudy(
-  withCoursePractice(
-    { ...curriculum, migrations: [adoptBuiltInCourse] },
-    practice,
-    practiceReferences,
-    'python',
-    courseSource.notebooks,
-  ),
+  practice,
+  practiceReferences,
   lessonStudy,
-);
+});
