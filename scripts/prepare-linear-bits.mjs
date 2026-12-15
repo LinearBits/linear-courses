@@ -1,25 +1,24 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from 'node:child_process';
+import { installPinnedSource } from './vendor/pinned-source.mjs';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
-  rmSync,
   statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { buildPluginSdk } from './vendor/sdk-build.mjs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  checkHostCheckout, gitEnv, installBundle, readLinearBitsSource, sourceDrift, verifySourceObjects,
+  checkHostCheckout, readLinearBitsSource, sourceDrift, verifySourceObjects,
 } from './lib/linear-bits-source.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,53 +42,6 @@ function ensureSymlink(linkPath, targetDir) {
     unlinkSync(linkPath);
   }
   symlinkSync(desired, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
-}
-
-function fetchSparseLinearBits(source, target, environment) {
-  const remote = environment[source.remoteEnv] || source.remote;
-  const { LINEARBITS_SOURCE_TOKEN: token, ...env } = gitEnv(environment);
-  env.GIT_TERMINAL_PROMPT = '0';
-  const gitOptions = [];
-  if (token && remote === source.remote) {
-    env.LINEARBITS_SOURCE_AUTH_HEADER = `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`;
-    gitOptions.push(`--config-env=http.${source.remote}.extraheader=LINEARBITS_SOURCE_AUTH_HEADER`);
-  }
-  mkdirSync(dirname(target), { recursive: true });
-  const stage = mkdtempSync(join(dirname(target), `.${source.name}-build-`));
-  const git = (...args) => {
-    const res = spawnSync('git', [...gitOptions, ...args], { cwd: stage, env, stdio: 'inherit' });
-    if (res.error) throw res.error;
-    if (res.status !== 0) throw new Error(`git ${args[0]} failed while preparing ${source.name}.`);
-  };
-  try {
-    git('init', '--quiet');
-    if (source.bundle && !environment[source.remoteEnv]) {
-      installBundle(source, stage, git, environment);
-    } else {
-      git('remote', 'add', 'origin', remote);
-      git('config', 'remote.origin.promisor', 'true');
-      git('config', 'remote.origin.partialclonefilter', 'blob:none');
-      git('sparse-checkout', 'set', ...source.sparse);
-      git('fetch', '--quiet', '--no-tags', '--depth=1', '--filter=blob:none', 'origin', source.revision);
-      git('checkout', '--quiet', '--detach', 'FETCH_HEAD');
-    }
-    verifySourceObjects(stage, source);
-    if (!hasRequired(stage, source.required)) {
-      throw new Error(`Pinned ${source.name} revision is missing required packages.`);
-    }
-    // A cache fetched for an earlier pin is replaced, not reused.
-    const previous = existsSync(target) ? `${target}.previous-${process.pid}` : null;
-    if (previous) renameSync(target, previous);
-    try {
-      renameSync(stage, target);
-    } catch (error) {
-      if (previous && !existsSync(target)) renameSync(previous, target);
-      if (!hasRequired(target, source.required)) throw error;
-    }
-    if (previous) rmSync(previous, { recursive: true, force: true });
-  } finally {
-    rmSync(stage, { recursive: true, force: true });
-  }
 }
 
 export function resolveLinearBitsRoot(root = REPO_ROOT, environment = process.env) {
@@ -128,40 +80,11 @@ export function resolveLinearBitsRoot(root = REPO_ROOT, environment = process.en
   } else if (lstatSync(cached, { throwIfNoEntry: false })) {
     throw new Error(`Incomplete LinearBits checkout at ${cached}. Move it aside or set LINEAR_BITS_ROOT before retrying.`);
   }
-  fetchSparseLinearBits(source, cached, environment);
+  installPinnedSource(source, cached, environment, { hasRequired, verify: verifySourceObjects, replace: true });
   return cached;
 }
 
-function compileTypes(tscBin, cwd, { stub, include, exclude = [], options = {} }) {
-  const project = mkdtempSync(join(tmpdir(), 'linear-courses-types-'));
-  try {
-    const config = join(project, 'tsconfig.json');
-    writeFileSync(join(project, 'stubs.d.ts'), stub);
-    writeFileSync(config, JSON.stringify({
-      compilerOptions: {
-        target: 'ES2023',
-        lib: ['ES2023', 'DOM', 'DOM.Iterable'],
-        module: 'ESNext',
-        moduleResolution: 'bundler',
-        strict: true,
-        declaration: true,
-        declarationMap: true,
-        sourceMap: true,
-        skipLibCheck: true,
-        rootDir: join(cwd, 'src'),
-        outDir: join(cwd, 'dist'),
-        ...options,
-      },
-      include: ['stubs.d.ts', join(cwd, include)],
-      exclude: exclude.map((pattern) => join(cwd, pattern)),
-    }));
-    execFileSync(process.execPath, [tscBin, '-p', config], { cwd, stdio: 'inherit' });
-  } finally {
-    rmSync(project, { recursive: true, force: true });
-  }
-}
-
-const SDK_OUTPUTS = ['index', 'courseAuthoring', 'courseToolkit', 'course-practice', 'microCodingAuthoring']
+const SDK_OUTPUTS = ['index', 'courseAuthoring', 'courseToolkit', 'course-practice', 'microCodingAuthoring', 'languageCurriculum']
   .flatMap((name) => [`dist/plugin/${name}.js`, `dist/plugin/${name}.d.ts`]);
 const RUNTIME_OUTPUTS = ['dist/core/types.d.ts', 'dist/core/types.js'];
 
@@ -208,9 +131,14 @@ export function buildHostWorkspaces(linearBitsRoot) {
 
 function buildCachedSdk(linearBitsRoot, root, source) {
   const sdkDir = join(linearBitsRoot, 'packages/sdk');
-  const runtimeDir = join(linearBitsRoot, 'packages/anim-runtime');
   const stampPath = join(linearBitsRoot, BUILD_STAMP);
-  const stamp = `${JSON.stringify({ revision: source.revision, objects: source.objects })}\n`;
+  // The published bundle predates this SDK entry. Compile it in isolation without editing pinned sources.
+  const pluginExtension = existsSync(join(sdkDir, 'src/plugin/languageCurriculum.ts')) ? undefined : {
+    name: 'languageCurriculum',
+    source: readFileSync(new URL('./vendor/languageCurriculum.ts', import.meta.url)),
+  };
+  const extensionHash = pluginExtension && createHash('sha256').update(pluginExtension.source).digest('hex');
+  const stamp = `${JSON.stringify({ revision: source.revision, objects: source.objects, extensionHash })}\n`;
   if (
     [...SDK_OUTPUTS, 'course/course-review-client.js'].every((rel) => existsSync(join(sdkDir, rel))) &&
     existsSync(stampPath) &&
@@ -219,44 +147,7 @@ function buildCachedSdk(linearBitsRoot, root, source) {
     return;
   }
   const tscBin = join(root, 'node_modules/typescript/bin/tsc');
-  if (!existsSync(tscBin)) {
-    throw new Error(`Missing typescript compiler at ${tscBin}; run npm ci first.`);
-  }
-  rmSync(join(sdkDir, 'dist'), { recursive: true, force: true });
-  rmSync(join(runtimeDir, 'dist'), { recursive: true, force: true });
-  compileTypes(tscBin, runtimeDir, {
-    stub: "declare module 'react' {\n  export type ComponentType<P = Record<string, unknown>> = (props: P) => unknown;\n}\n",
-    include: 'src/core/types.ts',
-  });
-  execFileSync(process.execPath, [join(sdkDir, 'scripts/build-course-client.mjs')], {
-    cwd: sdkDir,
-    stdio: 'inherit',
-  });
-  compileTypes(tscBin, sdkDir, {
-    stub: [
-      "declare module 'react' {",
-      '  export function createElement(...args: unknown[]): unknown;',
-      '}',
-      "declare module '@linear-anim/runtime/board' {",
-      '  export const ArrayRow: unknown;',
-      '}',
-      '',
-    ].join('\n'),
-    include: 'src/plugin/**/*.ts',
-    exclude: ['src/plugin/**/*.test.ts'],
-    options: {
-      exactOptionalPropertyTypes: true,
-      noImplicitOverride: true,
-      noUncheckedIndexedAccess: true,
-      noUnusedLocals: true,
-      noUnusedParameters: true,
-      noImplicitReturns: true,
-      noFallthroughCasesInSwitch: true,
-      paths: {
-        '@linear-anim/runtime/core/types': [join(runtimeDir, 'dist/core/types.d.ts')],
-      },
-    },
-  });
+  buildPluginSdk(linearBitsRoot, tscBin, 'courses', pluginExtension);
   writeFileSync(stampPath, stamp);
 }
 

@@ -135,7 +135,7 @@ test('a developer checkout builds its own SDK; no stub-typed output is written i
   const old = new Date(Date.now() - 60_000);
   for (const [dir, outputs] of [
     ['packages/anim-runtime', ['dist/core/types.d.ts', 'dist/core/types.js']],
-    ['packages/sdk', ['index', 'courseAuthoring', 'courseToolkit', 'course-practice', 'microCodingAuthoring']
+    ['packages/sdk', ['index', 'courseAuthoring', 'courseToolkit', 'course-practice', 'microCodingAuthoring', 'languageCurriculum']
       .flatMap((name) => [`dist/plugin/${name}.js`, `dist/plugin/${name}.d.ts`])],
   ]) {
     for (const rel of ['package.json', 'src/index.ts']) {
@@ -166,7 +166,7 @@ for (const fail of [false, true]) {
       fs.writeFileSync('compiler-record.json', JSON.stringify({ project, config, stub }));
       if (path.basename(process.cwd()) === 'sdk') {
         if (${fail}) process.exitCode = 1;
-        for (const name of ['index', 'courseAuthoring', 'courseToolkit', 'course-practice', 'microCodingAuthoring']) {
+        for (const name of ['index', 'courseAuthoring', 'courseToolkit', 'course-practice', 'microCodingAuthoring', 'languageCurriculum']) {
           for (const ext of ['.js', '.d.ts']) {
             fs.mkdirSync('dist/plugin', { recursive: true });
             fs.writeFileSync('dist/plugin/' + name + ext, '');
@@ -184,16 +184,32 @@ for (const fail of [false, true]) {
       assert.ok(!project.startsWith(cache));
       assert.ok(!existsSync(project));
       assert.match(stub, /declare module 'react'/);
-      assert.equal(config.include[1], join(dir, input));
-      assert.equal(config.compilerOptions.rootDir, join(dir, 'src'));
+      const sourceRoot = name === 'sdk' ? project : dir;
+      assert.equal(config.include[1], join(sourceRoot, input));
+      assert.equal(config.compilerOptions.rootDir, join(sourceRoot, 'src'));
       assert.equal(config.compilerOptions.outDir, join(dir, 'dist'));
+      if (input.includes('plugin')) {
+        assert.equal(config.compilerOptions.strict, true);
+        assert.equal(config.compilerOptions.exactOptionalPropertyTypes, true);
+        assert.equal(config.compilerOptions.noUncheckedIndexedAccess, true);
+        assert.deepEqual(config.compilerOptions.paths['@linear-anim/runtime/core/types'], [
+          join(dir, '../anim-runtime/dist/core/types.d.ts'),
+        ]);
+        assert.match(stub, /declare module '@linear-anim\/runtime\/board'/);
+      } else {
+        assert.match(stub, /ComponentType/);
+      }
     }
     const stamp = join(cache, 'packages/sdk/dist/.linear-courses-build.json');
     if (fail) {
       assert.equal(existsSync(stamp), false);
       return;
     }
-    assert.deepEqual(JSON.parse(readFileSync(stamp, 'utf8')), { revision: source.revision, objects: source.objects });
+    const { extensionHash, ...pin } = JSON.parse(readFileSync(stamp, 'utf8'));
+    assert.deepEqual(pin, { revision: source.revision, objects: source.objects });
+    assert.match(extensionHash, /^[a-f0-9]{64}$/);
+    assert.equal(existsSync(join(cache, 'packages/sdk/src/plugin/languageCurriculum.ts')), false);
+    assert.equal(readFileSync(join(cache, 'packages/sdk/src/plugin/index.ts'), 'utf8'), '');
     const record = join(cache, 'packages/sdk/compiler-record.json');
     rmSync(record);
     build();

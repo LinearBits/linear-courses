@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { gitEnv } from '../vendor/pinned-source.mjs';
+export { gitEnv, installBundle } from '../vendor/pinned-source.mjs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const SOURCE_REVISIONS = new URL('../source-revisions.json', import.meta.url);
@@ -19,17 +20,6 @@ export function readLinearBitsSource(file = SOURCE_REVISIONS) {
     }
   }
   return source;
-}
-
-/** Process environment for Git, without variables that would redirect it to another repository. */
-export function gitEnv(environment = process.env) {
-  const env = { ...environment };
-  for (const key of Object.keys(env)) {
-    if (/^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|SHALLOW_FILE|QUARANTINE_PATH|CONFIG)$/.test(key)) {
-      delete env[key];
-    }
-  }
-  return env;
 }
 
 export function git(cwd, args) {
@@ -101,22 +91,4 @@ export function checkHostCheckout(directory, source, environment = process.env, 
     return;
   }
   throw new Error(message);
-}
-
-export function installBundle(source, stage, git, environment) {
-  const { url, sha256, commit } = source.bundle;
-  const local = environment.LINEARBITS_SOURCE_BUNDLE;
-  const bytes = local ? readFileSync(local) : execFileSync('curl', [
-    '--disable', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
-    '--retry', '2', '--max-time', '90', url,
-  ], { maxBuffer: 8 * 1024 * 1024 });
-  if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
-    throw new Error('Unexpected LinearBits SDK bundle checksum.');
-  }
-  const file = join(stage, '.git', 'sdk.bundle');
-  writeFileSync(file, bytes);
-  git('bundle', 'unbundle', file);
-  writeFileSync(join(stage, '.git', 'info', 'exclude'), '/packages/*/dist/\n');
-  git('checkout', '--quiet', '--detach', commit);
-  rmSync(file);
 }
