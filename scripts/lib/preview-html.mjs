@@ -60,6 +60,7 @@ export function renderHubHtml(courses, {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
   <title>LinearBits Courses — Preview Hub</title>
   <style>
     :root {
@@ -67,16 +68,17 @@ export function renderHubHtml(courses, {
       --bg: light-dark(#fcfcfc, #171717);
       --surface: light-dark(#ffffff, #1f1f1f);
       --border: light-dark(#e6e6e6, #2e2e2e);
-      --text: light-dark(#171717, #ededed);
-      --muted: light-dark(#5c5c5c, #a8a8a8);
-      --accent: light-dark(#087852, #3ecf8e);
-      --accent-ink: light-dark(#ffffff, #14231c);
+      --text: light-dark(#171717, #f2f2f2);
+      --muted: light-dark(#525252, #b4b4b4);
+      --accent: light-dark(#06734d, #3ecf8e);
+      --accent-ink: light-dark(#ffffff, #09271a);
       --accent-hover: light-dark(#066746, #6cdda8);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-wrap: anywhere;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -103,7 +105,7 @@ export function renderHubHtml(courses, {
     .card-head h2 { margin: 0; font-size: 1.2rem; }
     .card-head h2 a { color: inherit; text-decoration: none; }
     .card-head h2 a:hover { color: var(--accent); }
-    .meta { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+    .meta { font-size: 0.78rem; color: var(--muted); white-space: normal; }
     .pkg { margin: 0; font-size: 0.82rem; color: var(--muted); }
     .desc { margin: 0; font-size: 0.92rem; color: var(--text); flex: 1; }
     .pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -121,6 +123,9 @@ export function renderHubHtml(courses, {
     .primary:hover { background: var(--accent-hover); }
     .secondary { color: var(--muted); text-decoration: underline; text-underline-offset: 0.18em; }
     .secondary:hover { color: var(--accent); }
+    @media (pointer: coarse) {
+      .pill, .primary, .secondary { display: inline-flex; align-items: center; min-height: 44px; }
+    }
     a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   </style>
 </head>

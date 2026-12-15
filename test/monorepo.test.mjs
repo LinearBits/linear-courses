@@ -58,6 +58,8 @@ test('renderHubHtml escapes untrusted characters and renders course cards', () =
     { hasPreviewPage: (_course, file) => file === 'index.html' || file === 'workbench.html' },
   );
   assert.match(html, /Demo &lt;Course&gt;/);
+  assert.match(html, /name="color-scheme" content="light dark"/);
+  assert.match(html, /--accent: light-dark\(#06734d, #3ecf8e\)/);
   assert.match(html, /A &amp; B/);
   assert.match(html, /href="\.\/demo\/workbench\.html"/);
   assert.doesNotMatch(html, /href="\.\/demo\/bugs\.html"/);
