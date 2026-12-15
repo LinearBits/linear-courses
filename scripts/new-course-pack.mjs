@@ -8,6 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { USAGE, planCoursePack } from './lib/course-pack-plan.mjs';
+import { PACK_LEGAL_FILES } from './lib/courses.mjs';
 
 export { USAGE, planCoursePack };
 
@@ -72,7 +73,7 @@ function main() {
   }
 
   if (!dryRun) {
-    for (const name of ['LICENSE', 'NOTICE']) files[name] = readFileSync(join(repoRoot, name));
+    for (const name of ['LICENSE', ...PACK_LEGAL_FILES]) files[name] = readFileSync(join(repoRoot, name));
     mkdirSync(dirname(outDir), { recursive: true });
     mkdirSync(outDir);
   }

@@ -13,7 +13,7 @@ import {
   checkRootScriptLoc,
   isProhibitedHostImport,
 } from '@linearbits/arch-tools/monorepo';
-import { discoverCourses } from './courses.mjs';
+import { PACK_LEGAL_FILES, discoverCourses } from './courses.mjs';
 
 export { extractSpecifiers, findImportCycles };
 
@@ -111,9 +111,13 @@ export function checkMonorepoArchitecture(rootDir) {
 
   const rootLicensePath = join(rootDir, 'LICENSE');
   const rootLicense = existsSync(rootLicensePath) ? readFileSync(rootLicensePath) : null;
-  const noticePath = join(rootDir, 'NOTICE');
-  const notice = existsSync(noticePath) ? readFileSync(noticePath) : null;
-  if (!notice?.length) violations.push('[license] missing root NOTICE');
+  const legal = new Map();
+  for (const name of PACK_LEGAL_FILES) {
+    const path = join(rootDir, name);
+    const text = existsSync(path) ? readFileSync(path) : null;
+    if (!text?.length) violations.push(`[license] missing root ${name}`);
+    legal.set(name, text);
+  }
   if (!rootLicense?.length) {
     violations.push('[license] missing root LICENSE');
   }
@@ -129,14 +133,17 @@ export function checkMonorepoArchitecture(rootDir) {
   let totalSourceFiles = 0;
   for (const course of courses) {
     checkCourseMetadata(course, { rootLicense, lockfile, violations });
-    const copy = join(course.dir, 'NOTICE');
-    if (!notice || !existsSync(copy) || !notice.equals(readFileSync(copy))) {
-      violations.push(`[license] ${course.relDir}/NOTICE must match the root NOTICE`);
-    }
-    if (!course.pkg.files?.includes('NOTICE')) {
-      violations.push(`[license] ${course.relDir}/package.json must ship NOTICE`);
+    for (const [name, text] of legal) {
+      const copy = join(course.dir, name);
+      if (!text || !existsSync(copy) || !text.equals(readFileSync(copy))) {
+        violations.push(`[license] ${course.relDir}/${name} must match the root ${name}`);
+      }
+      if (!course.pkg.files?.includes(name)) {
+        violations.push(`[license] ${course.relDir}/package.json must ship ${name}`);
+      }
     }
     checkMarkdownLinks(rootDir, `${course.relDir}/README.md`, violations);
+    checkMarkdownLinks(rootDir, `${course.relDir}/LICENSE-MAP.md`, violations);
     totalSourceFiles += checkCourseImports(rootDir, course, violations);
   }
 

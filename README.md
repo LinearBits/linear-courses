@@ -36,14 +36,9 @@ cd linear-courses-oss
 npm ci
 ```
 
-`postinstall` automatically runs `npm run prepare:sources`, which links `@linearbits/sdk`, `@linearbits/runtime`, and `@linearbits/arch-tools` from a sibling `../linear-bits-oss` checkout if present, or sparse-fetches the pinned `LinearBits/linear-bits-oss` packages into `.sources/linear-bits/`.
+`npm ci` runs `prepare:sources`. Without a sibling host, it downloads the [MIT SDK bundle](https://github.com/LinearBits/linear-courses-oss/releases/download/release%2F2026-12-15-oss/linearbits-course-sdk.bundle) with curl, verifies SHA-256 and the pinned package trees, then builds locally. Node 24.19+, Git and curl are required. No GitHub credentials are needed. For offline source setup, set `LINEARBITS_SOURCE_BUNDLE` to the downloaded file before installing.
 
-For standalone installs, the setup script fetches the host's `main` branch
-and checks each required file or directory against the Git object IDs in
-`scripts/source-revisions.json`. This lets the host pin this repository's
-commit without a circular commit reference. A local sibling checkout takes
-precedence for development.
-
+An existing `../linear-bits-oss` checkout takes precedence. Its SDK, animation runtime and architecture tools must match the pinned paths and be built. See [Contributing](CONTRIBUTING.md) for updating the pin and testing local changes.
 
 Run the full verification suite (architecture boundaries, TypeScript checks, unit + runnable-lab tests, static preview hub, and course audits):
 

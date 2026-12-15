@@ -136,6 +136,10 @@ export function renderHubHtml(courses, { hasPreviewPage = (course, file) => exis
     <section class="grid">
 ${cards}
     </section>
+    <footer>
+      <a class="secondary" href="https://github.com/LinearBits/linear-courses-oss">LinearBits Courses source</a>
+      · <a class="secondary" href="https://github.com/LinearBits/linear-courses-oss/blob/main/LICENSE-MAP.md">Code, lesson and artwork licenses</a>
+    </footer>
   </main>
 </body>
 </html>

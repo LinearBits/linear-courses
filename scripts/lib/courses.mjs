@@ -4,6 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 export const MONOREPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
+/** Root legal files every pack carries as byte-identical copies and ships in `files`. */
+export const PACK_LEGAL_FILES = Object.freeze([
+  'NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md',
+]);
+
 export const DISPLAY_TITLES = Object.freeze({
   algorithms: 'Algorithms',
   'data-structures': 'Data Structures',

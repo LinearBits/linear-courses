@@ -36,10 +36,62 @@ jobs:
           LINEARBITS_SKIP_PREPARE_SOURCES: '1'
         run: npm ci --no-audit --no-fund
       - name: Prepare LinearBits SDK and runtime sources
-        env:
-          LINEARBITS_SOURCE_TOKEN: ${{ secrets.LINEARBITS_SOURCE_TOKEN }}
         run: npm run prepare:sources
       - name: Run full verification suite
         run: npm run check
       - name: Verify tarball packaging
         run: npm run pack:tarballs
+
+  # The packs as the host consumes them: LinearBits at the commit pinned in
+  # scripts/source-revisions.json, this checkout as its sibling, and the
+  # encyclopedia at the host's pin. build-pack-catalog runs in write mode into
+  # the throwaway host checkout, so a content change that moves catalog.json
+  # passes while a pack the host cannot build, a released item ID removed
+  # without a migration, or an edited released migration fails.
+  host-consumer-checks:
+    if: github.event_name == 'push' && vars.LINEARBITS_HOST_CHECKS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # This checkout is the pull request, not the host's courses pin.
+      LINEARBITS_ALLOW_UNPINNED_SIBLINGS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: linear-courses-oss
+          persist-credentials: false
+      - name: Read the pinned LinearBits commit
+        id: host
+        run: echo "revision=$(jq -er '.[0].revision' linear-courses-oss/scripts/source-revisions.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: LinearBits/linear-bits-oss
+          ref: ${{ steps.host.outputs.revision }}
+          path: linear-bits-oss
+          token: ${{ secrets.LINEARBITS_SOURCE_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Read the host's encyclopedia pin
+        id: pins
+        run: echo "encyclopedia=$(jq -er '."linear-encyclopedia-oss"' linear-bits-oss/.github/workspace-revisions.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: LinearBits/linear-encyclopedia-oss
+          ref: ${{ steps.pins.outputs.encyclopedia }}
+          path: linear-encyclopedia-oss
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: linear-bits-oss/.nvmrc
+          cache: npm
+          cache-dependency-path: linear-bits-oss/package-lock.json
+      - name: Install LinearBits and build its packages and these packs
+        working-directory: linear-bits-oss
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:workspaces
+      - name: Build the pack catalog and review the courses as LinearBits
+        working-directory: linear-bits-oss
+        run: |
+          npm --prefix web run build-pack-catalog
+          git diff --stat -- backend/packs/catalog.json
+          npm --prefix web run check:course-review

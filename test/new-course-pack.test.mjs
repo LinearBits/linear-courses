@@ -180,6 +180,7 @@ test('course-pack CLI defaults to courses/<id> when --out is omitted', (t) => {
     join(repoRoot, 'scripts/lib/course-pack-templates.mjs'),
     join(fixture, 'linear-courses/scripts/lib/course-pack-templates.mjs'),
   );
+  copyFileSync(join(repoRoot, 'scripts/lib/courses.mjs'), join(fixture, 'linear-courses/scripts/lib/courses.mjs'));
   const result = spawnSync(process.execPath, [script, 'rust-basics', 'Rust Basics', '--dry-run'], {
     cwd: join(fixture, 'linear-courses'),
     encoding: 'utf8',
@@ -189,7 +190,8 @@ test('course-pack CLI defaults to courses/<id> when --out is omitted', (t) => {
   assert.match(result.stdout, /"extends": "\.\.\/\.\.\/tsconfig\.base\.json"/);
   assert.doesNotMatch(result.stdout, /"devDependencies":/);
   assert.equal(existsSync(join(fixture, 'linear-courses/courses')), false);
-  for (const name of ['LICENSE', 'NOTICE']) {
+  const legal = ['LICENSE', 'NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md'];
+  for (const name of legal) {
     copyFileSync(join(repoRoot, name), join(fixture, 'linear-courses', name));
   }
   const generated = spawnSync(process.execPath, [script, 'rust-basics', 'Rust Basics'], {
@@ -198,8 +200,9 @@ test('course-pack CLI defaults to courses/<id> when --out is omitted', (t) => {
   });
   assert.equal(generated.status, 0, generated.stderr);
   const output = join(fixture, 'linear-courses/courses/rust-basics');
-  assert.ok(JSON.parse(readFileSync(join(output, 'package.json'), 'utf8')).files.includes('NOTICE'));
-  for (const name of ['LICENSE', 'NOTICE']) {
+  const { files } = JSON.parse(readFileSync(join(output, 'package.json'), 'utf8'));
+  for (const name of legal) {
+    if (name !== 'LICENSE') assert.ok(files.includes(name), name);
     assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(repoRoot, name)));
   }
 });

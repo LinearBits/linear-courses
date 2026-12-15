@@ -23,7 +23,9 @@ test('validate scaffold metadata before writing a pack', () => {
   for (const args of [[123], ['a'.repeat(201)], ['go', '   '], ['go', 'Hi', { section: ' ' }], ['go', 'Hi', { version: '1' }]]) {
     assert.throws(() => planCoursePack(...args));
   }
-  assert.ok(JSON.parse(planCoursePack('test')['package.json']).files.includes('NOTICE'));
+  const pkg = JSON.parse(planCoursePack('test')['package.json']);
+  for (const name of ['NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md']) assert.ok(pkg.files.includes(name));
+  assert.equal(pkg.peerDependencies['@linearbits/sdk'], '>=1.1.0 <2');
 });
 
 test('preview serves nested links and recovers from malformed paths', async (t) => {
@@ -49,7 +51,7 @@ test('external packs carry the legal files and scaffolding rejects mismatched wo
   const run = (...args) => spawnSync(process.execPath, ['scripts/new-course-pack.mjs', 'example', '--out', ...args]);
   const out = join(root, 'example');
   assert.equal(run(out).status, 0);
-  assert.ok(existsSync(join(out, 'NOTICE')) && existsSync(join(out, 'LICENSE')));
+  for (const name of ['LICENSE', 'NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md']) assert.ok(existsSync(join(out, name)));
   assert.notEqual(run(out).status, 0);
   for (const bad of ['  ', 'courses/wrong', 'courses/group/example']) {
     assert.notEqual(run(bad, '--dry-run').status, 0);

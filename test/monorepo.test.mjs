@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -79,6 +79,22 @@ test('findImportCycles detects directed cycles and ignores acyclic graphs', () =
   assert.equal(findImportCycles(['a', 'b', 'c'], cyclic).length, 1);
 });
 
+test('every pack ships byte-identical copies of the root legal files', () => {
+  for (const course of discoverCourses(MONOREPO_ROOT)) {
+    for (const name of ['NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md']) {
+      assert.ok(course.pkg.files.includes(name), `${course.relDir} files must include ${name}`);
+      assert.equal(
+        readFileSync(join(course.dir, name), 'utf8'),
+        readFileSync(join(MONOREPO_ROOT, name), 'utf8'),
+        `${course.relDir}/${name}`,
+      );
+    }
+    assert.equal(course.pkg.publishConfig, undefined, `${course.relDir} is distributed by sibling pin, not npm`);
+    const sdkPeer = course.pkg.peerDependencies?.['@linearbits/sdk'];
+    if (sdkPeer) assert.equal(sdkPeer, '>=1.1.0 <2', `${course.relDir} bounds the SDK peer to its major`);
+  }
+});
+
 test('checkMonorepoArchitecture passes cleanly on linear-courses root', () => {
   const result = checkMonorepoArchitecture(MONOREPO_ROOT);
   assert.equal(result.courses.length, 7);
@@ -117,8 +133,10 @@ test('checkMonorepoArchitecture detects boundary, cycle, metadata, license, vers
     const { violations } = checkMonorepoArchitecture(fixture);
     assert.ok(violations.some((v) => v.includes('[deps]')), 'expected local file dep violation');
     assert.ok(violations.some((v) => v.includes('[license]')), 'expected missing LICENSE violation');
-    assert.ok(violations.some((v) => v.includes('/NOTICE must match')));
-    assert.ok(violations.some((v) => v.includes('must ship NOTICE')));
+    for (const name of ['NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md']) {
+      assert.ok(violations.some((v) => v.includes(`alpha/${name} must match`)), `expected ${name} copy violation`);
+      assert.ok(violations.some((v) => v.includes(`must ship ${name}`)), `expected ${name} files violation`);
+    }
     assert.ok(violations.some((v) => v.includes('[version]')), 'expected version mismatch violation');
     assert.ok(violations.some((v) => v.includes('[docs]')), 'expected broken doc link violation');
     assert.ok(violations.some((v) => v.includes('[cross-course]')), 'expected cross-course violation');

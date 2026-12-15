@@ -4,6 +4,7 @@ import {
   starterCodeForLanguage,
 } from './course-pack-templates.mjs';
 import { renderIntroBook, renderPractice } from './course-pack-books.mjs';
+import { PACK_LEGAL_FILES } from './courses.mjs';
 import { renderCurriculum } from './course-pack-curriculum.mjs';
 
 export const USAGE =
@@ -61,7 +62,7 @@ export function planCoursePack(
         type: 'module',
         linearbits: { kind: 'plugin', pack: true },
         linearPad: { pack: true },
-        files: ['NOTICE', 'dist'],
+        files: [...PACK_LEGAL_FILES, 'dist'],
         exports: {
           '.': { types: './dist/index.d.ts', import: './dist/index.js' },
           './curriculum': { types: './dist/curriculum.d.ts', import: './dist/curriculum.js' },
@@ -77,7 +78,7 @@ export function planCoursePack(
           test: 'npm run build && node --test test/*.test.mjs && node scripts/course-pages.mjs check',
           prepack: 'npm run build',
         },
-        peerDependencies: { '@linearbits/sdk': '>=1.1.0' },
+        peerDependencies: { '@linearbits/sdk': '>=1.1.0 <2' },
         peerDependenciesMeta: { '@linearbits/sdk': { optional: true } },
         ...(inMonorepo
           ? {}
