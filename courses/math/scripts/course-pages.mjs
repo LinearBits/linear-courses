@@ -12,7 +12,10 @@ function loadMathAssets() {
   const require = createRequire(import.meta.url);
   const stylesheet = require.resolve('katex/dist/katex.min.css');
   const fontDir = join(dirname(stylesheet), 'fonts');
-  const assets = { 'assets/katex.min.css': readFileSync(stylesheet) };
+  const assets = {
+    'assets/katex.min.css': readFileSync(stylesheet),
+    'assets/KaTeX-LICENSE.txt': readFileSync(join(dirname(stylesheet), '..', 'LICENSE')),
+  };
   for (const font of readdirSync(fontDir)) {
     assets[`assets/fonts/${font}`] = readFileSync(join(fontDir, font));
   }
