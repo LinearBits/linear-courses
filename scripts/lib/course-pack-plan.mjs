@@ -62,7 +62,7 @@ export function planCoursePack(
         type: 'module',
         linearbits: { kind: 'plugin', pack: true },
         linearPad: { pack: true },
-        files: [...PACK_LEGAL_FILES, 'dist'],
+        files: [...PACK_LEGAL_FILES, 'src', 'dist'],
         exports: {
           '.': { types: './dist/index.d.ts', import: './dist/index.js' },
           './curriculum': { types: './dist/curriculum.d.ts', import: './dist/curriculum.js' },

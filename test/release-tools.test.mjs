@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,7 @@ test('validate scaffold metadata before writing a pack', () => {
   }
   const pkg = JSON.parse(planCoursePack('test')['package.json']);
   for (const name of ['NOTICE', 'LICENSE-CONTENT.md', 'LICENSE-MAP.md', 'CLA.md', 'COMMERCIAL-LICENSE.md', 'TRADEMARKS.md']) assert.ok(pkg.files.includes(name));
+  assert.ok(pkg.files.includes('src'));
   assert.equal(pkg.peerDependencies['@linearbits/sdk'], '>=1.1.0 <2');
 });
 
@@ -73,7 +75,21 @@ test('a failed course build preserves the previous preview and replaces stale fi
   writeFileSync(join(source, 'index.html'), 'replacement');
   assert.throws(() => installPreviewHub([entry, entry], destination), /Duplicate/);
   assert.equal(readFileSync(join(destination, 'stale'), 'utf8'), 'original');
+  assert.throws(() => installPreviewHub([entry], destination), /KaTeX-LICENSE/);
+  mkdirSync(join(source, 'assets'));
+  writeFileSync(join(source, 'assets/KaTeX-LICENSE.txt'), 'Math license');
   installPreviewHub([entry], destination);
+  const manifest = JSON.parse(readFileSync(join(destination, 'notices.json')));
+  assert.equal(manifest.additionalNotices['math/assets/KaTeX-LICENSE.txt'].sha256,
+    createHash('sha256').update('Math license').digest('hex'));
+  for (const name of ['LICENSE', 'NOTICE', 'LICENSE-MAP.md', 'LICENSE-CONTENT.md', 'CLA.md', 'TRADEMARKS.md', 'COMMERCIAL-LICENSE.md']) {
+    const bytes = readFileSync(new URL(`../${name}`, import.meta.url));
+    assert.deepEqual(readFileSync(join(destination, name)), bytes);
+    assert.equal(manifest.sha256[name], createHash('sha256').update(bytes).digest('hex'));
+  }
+  const html = readFileSync(join(destination, 'index.html'), 'utf8');
+  assert.ok(html.includes(`href="${manifest.source}"`));
+  assert.ok(html.includes('href="LICENSE-MAP.md"'));
   assert.equal(readFileSync(join(destination, 'math/index.html'), 'utf8'), 'replacement');
   assert.equal(existsSync(join(destination, 'stale')), false);
 });
