@@ -1,6 +1,121 @@
 {
   "entries": [
     {
+      "id": "arrays-dynamic-arrays-amortized",
+      "title": "Dynamic arrays and amortized append",
+      "summary": "A slice grows by copying into a bigger backing array; growing by a constant factor keeps n appends at O(n) total work.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "arrays",
+        "slices",
+        "amortized-analysis"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A fixed array has its length in its type: Go’s `[4]int` holds exactly four ints and can never grow. A **dynamic array** keeps the same contiguous layout but can grow by moving to a bigger block. A Go slice is that idea: a small header holding a pointer into a backing array, a length `len` (elements in use) and a capacity `cap` (slots from the slice’s start to the end of the backing array). Indexing is _O(1)_ in both, because element `i` sits at a fixed offset from the start."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "len, cap and the backing array"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "`0 <= len(s) <= cap(s)`. Elements `s[0:len(s)]` are live; the slots after them, up to `cap(s)`, are spare room in the same backing array. `append` writes into spare room while `len < cap`; only when `len == cap` does it allocate a bigger array and copy every live element across."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Check for room",
+              "caption": "If `len < cap`, the new element goes into the next spare slot in _O(1)_."
+            },
+            {
+              "title": "Grow when full",
+              "caption": "Otherwise allocate an array a constant factor larger and copy the `len` live elements: _O(len)_."
+            },
+            {
+              "title": "Write and extend",
+              "caption": "Store the element and add one to `len`. The old array can be garbage-collected once no slice refers to it."
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Why doubling is amortized O(1)"
+        },
+        {
+          "kind": "prose",
+          "text": "Count copies over the whole run instead of per append. Starting empty and doubling when full, the copies happen at sizes 1, 2, 4, …, 2^k with 2^k < n, and 1 + 2 + 4 + … + 2^k = 2^(k+1) − 1 < 2n. So n appends copy fewer than 2n elements in total: _O(1)_ amortized per append, even though the one append that triggers a grow costs _O(n)_. Any constant factor above 1 keeps the total _O(n)_; a factor of 1.5 copies up to about 3n elements but leaves less unused room."
+        },
+        {
+          "kind": "prose",
+          "text": "Growing by a constant amount c breaks this. A grow then happens every c appends and copies everything so far: c + 2c + 3c + … is about n²/(2c) copies, so n appends cost _O(n²)_ and each append is _O(n)_ amortized. A bigger constant only divides the quadratic by c."
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\n// appendCost simulates n appends to an empty dynamic array. Whenever the array\n// is full, grow picks the new capacity and every live element is copied over.\nfunc appendCost(n int, grow func(capacity int) int) (grows, copies int) {\n\tlength, capacity := 0, 0\n\tfor i := 0; i < n; i++ {\n\t\tif length == capacity {\n\t\t\tcapacity = grow(capacity)\n\t\t\tcopies += length // every live element moves to the new array\n\t\t\tgrows++\n\t\t}\n\t\tlength++ // the write itself is O(1)\n\t}\n\treturn grows, copies\n}\n\nfunc main() {\n\tdouble := func(c int) int {\n\t\tif c == 0 {\n\t\t\treturn 1\n\t\t}\n\t\treturn 2 * c\n\t}\n\tplusFour := func(c int) int { return c + 4 }\n\n\tfmt.Printf(\"%-7s %-6s  %5s  %8s  %8s\\n\", \"n\", \"policy\", \"grows\", \"copies\", \"copies/n\")\n\tfor _, n := range []int{10, 100, 1000, 10000} {\n\t\tg, c := appendCost(n, double)\n\t\tfmt.Printf(\"%-7d double  %5d  %8d  %8.2f\\n\", n, g, c, float64(c)/float64(n))\n\t\tg, c = appendCost(n, plusFour)\n\t\tfmt.Printf(\"%-7d +4      %5d  %8d  %8.2f\\n\", n, g, c, float64(c)/float64(n))\n\t}\n}",
+          "caption": "The program simulates both policies and counts their copies. It never prints the Go runtime’s own capacities, whose growth rule differs between Go versions.",
+          "run": {
+            "expectedStdout": "n       policy  grows    copies  copies/n\n10      double      5        15      1.50\n10      +4          3        12      1.20\n100     double      8       127      1.27\n100     +4         25      1200     12.00\n1000    double     11      1023      1.02\n1000    +4        250    124500    124.50\n10000   double     15     16383      1.64\n10000   +4       2500  12495000   1249.50\n",
+            "challenge": "Change `plusFour` to grow by 1000 and predict whether n = 10000 still copies more than doubling before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Amortized is not average-case: the bound holds for every sequence of n appends, with no randomness involved. A single append can still take _O(n)_, which matters in latency-sensitive loops. When n is known, `make([]T, 0, n)` allocates once and the appends copy nothing."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The aliasing trap"
+        },
+        {
+          "kind": "prose",
+          "text": "Slicing and `append` reuse the backing array whenever it has spare room. Two slices appended from the same base can then write the same slot, and each sees the other’s write. The sharing ends silently the moment an append has to reallocate, so whether two slices alias depends on capacity, not on anything visible in the code."
+        },
+        {
+          "kind": "code",
+          "id": "aliasing-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tbase := make([]int, 3, 4) // len 3, cap 4: one spare slot\n\tcopy(base, []int{1, 2, 3})\n\n\ta := append(base, 10) // fits in the spare slot: no new array\n\tb := append(base, 20) // same slot again: overwrites a[3]\n\tfmt.Println(\"a:\", a, \"b:\", b)\n\n\tc := append(a, 30) // a is full (len 4 == cap 4): append must move to a new array\n\tc[0] = 99\n\tfmt.Println(\"a:\", a, \"c:\", c)\n\n\tsafe := base[:3:3] // cap trimmed to len: the next append has to copy\n\td := append(safe, 40)\n\td[1] = 77\n\tfmt.Println(\"base:\", base, \"d:\", d)\n\n\tout := make([]int, 0, 5) // reserve room once: five appends, no regrowth\n\tfor i := 1; i <= 5; i++ {\n\t\tout = append(out, i*i)\n\t}\n\tfmt.Println(\"out:\", out, \"len\", len(out), \"cap\", cap(out))\n}",
+          "caption": "`make` fixes every capacity here, so each line is deterministic. The full slice expression `base[:3:3]` caps capacity at the length, forcing the next append to copy.",
+          "run": {
+            "expectedStdout": "a: [1 2 3 20] b: [1 2 3 20]\na: [1 2 3 20] c: [99 2 3 20 30]\nbase: [1 2 3] d: [1 77 3 40]\nout: [1 4 9 16 25] len 5 cap 5\n",
+            "challenge": "Change `make([]int, 3, 4)` to `make([]int, 3, 3)` and predict the first printed line before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "After `b := append(a, x)`, assume nothing about whether `a` and `b` share memory. When both must stay independent, copy into a new slice or append to `a[:len(a):len(a)]`, which has no spare room and so must allocate."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A slice is a pointer, a length and a capacity over a backing array; `append` reallocates only when `len == cap`.",
+            "Doubling copies fewer than 2n elements over n appends, so append is amortized _O(1)_; any constant factor above 1 keeps the total _O(n)_.",
+            "Growing by a constant amount copies about n²/(2c) elements: _O(n²)_ in total.",
+            "Slices sharing a backing array see each other’s writes until one append reallocates; preallocate with `make([]T, 0, n)` and copy when independence matters."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-arrays-merge-two-sorted-arrays",
+          "note": "The first array already reserves room for the result: fill it from the back so no write lands on an unread value, with no append and no reallocation."
+        }
+      ]
+    },
+    {
       "id": "arrays-two-pointer-sorted",
       "title": "Two pointers on sorted data",
       "summary": "When the array is sorted, one pass from both ends beats checking every pair.",
@@ -422,6 +537,156 @@
       ]
     },
     {
+      "id": "trees-bst-operations",
+      "title": "Binary search trees: search, insert, delete, validate",
+      "summary": "One ordering rule over whole subtrees turns every operation into a single root-to-leaf walk, and decides how a tree must be validated.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "trees",
+        "bst",
+        "binary-search",
+        "invariants"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A **binary search tree** (BST) is a binary tree with one ordering rule: every key in a node’s left subtree is smaller than the node’s key, and every key in its right subtree is larger. The rule is about _whole subtrees_, not just the two children. Because of it, one comparison rules out an entire subtree, which is binary search on a linked structure."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant covers whole subtrees"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "For every node x, all keys in x.Left are less than x.Val and all keys in x.Right are greater. The trees in this lesson hold distinct keys, so inserting a key that is already present changes nothing."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Search and insert walk one path"
+        },
+        {
+          "kind": "prose",
+          "text": "To search, compare the key with the current node: equal means found, smaller means go left, larger means go right, and reaching `nil` means the key is absent. Insert runs the same walk and hangs a new leaf at the `nil` where the search failed, so no existing node moves. Each step goes one level down, so both cost O(h) for tree height h."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Delete has three cases"
+        },
+        {
+          "kind": "list",
+          "ordered": true,
+          "items": [
+            "**Leaf**: return `nil` to the parent, and the node is gone.",
+            "**One child**: return that child so it takes the node’s place. Its whole subtree already sat on the correct side of every ancestor.",
+            "**Two children**: copy in the **in-order successor**, the smallest key in the right subtree (step right once, then left until `Left` is `nil`), then delete the successor from the right subtree. The successor has no left child, so that second delete is case 1 or 2."
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "bst-ops-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype TreeNode struct {\n\tVal   int\n\tLeft  *TreeNode\n\tRight *TreeNode\n}\n\nfunc insert(root *TreeNode, key int) *TreeNode {\n\tif root == nil {\n\t\treturn &TreeNode{Val: key}\n\t}\n\tif key < root.Val {\n\t\troot.Left = insert(root.Left, key)\n\t} else if key > root.Val {\n\t\troot.Right = insert(root.Right, key)\n\t}\n\treturn root // an equal key is already stored\n}\n\nfunc search(root *TreeNode, key int) bool {\n\tfor root != nil && root.Val != key {\n\t\tif key < root.Val {\n\t\t\troot = root.Left\n\t\t} else {\n\t\t\troot = root.Right\n\t\t}\n\t}\n\treturn root != nil\n}\n\nfunc remove(root *TreeNode, key int) *TreeNode {\n\tif root == nil {\n\t\treturn nil\n\t}\n\tif key < root.Val {\n\t\troot.Left = remove(root.Left, key)\n\t\treturn root\n\t}\n\tif key > root.Val {\n\t\troot.Right = remove(root.Right, key)\n\t\treturn root\n\t}\n\tif root.Left == nil { // leaf, or right child only\n\t\treturn root.Right\n\t}\n\tif root.Right == nil { // left child only\n\t\treturn root.Left\n\t}\n\tsucc := root.Right // two children: smallest key on the right\n\tfor succ.Left != nil {\n\t\tsucc = succ.Left\n\t}\n\troot.Val = succ.Val\n\troot.Right = remove(root.Right, succ.Val)\n\treturn root\n}\n\nfunc inorder(root *TreeNode, out *[]int) {\n\tif root == nil {\n\t\treturn\n\t}\n\tinorder(root.Left, out)\n\t*out = append(*out, root.Val)\n\tinorder(root.Right, out)\n}\n\nfunc height(root *TreeNode) int {\n\tif root == nil {\n\t\treturn 0\n\t}\n\tl, r := height(root.Left), height(root.Right)\n\tif l > r {\n\t\treturn l + 1\n\t}\n\treturn r + 1\n}\n\nfunc build(keys []int) *TreeNode {\n\tvar root *TreeNode\n\tfor _, k := range keys {\n\t\troot = insert(root, k)\n\t}\n\treturn root\n}\n\nfunc main() {\n\troot := build([]int{50, 30, 70, 20, 40, 60, 80, 65})\n\tvar keys []int\n\tinorder(root, &keys)\n\tfmt.Println(\"inorder:\", keys)\n\tfmt.Println(\"search 65:\", search(root, 65), \"search 55:\", search(root, 55))\n\n\troot = remove(root, 50) // two children: successor 60 moves up\n\tkeys = nil\n\tinorder(root, &keys)\n\tfmt.Println(\"delete 50:\", keys, \"root\", root.Val)\n\n\tsorted := build([]int{1, 2, 3, 4, 5, 6, 7})\n\tmixed := build([]int{4, 2, 6, 1, 3, 5, 7})\n\tfmt.Println(\"height sorted:\", height(sorted), \"mixed:\", height(mixed))\n}",
+          "caption": "Insert, search, delete a two-child node, and compare heights for two insertion orders",
+          "run": {
+            "expectedStdout": "inorder: [20 30 40 50 60 65 70 80]\nsearch 65: true search 55: false\ndelete 50: [20 30 40 60 65 70 80] root 60\nheight sorted: 7 mixed: 3",
+            "challenge": "Delete 30 instead of 50 and predict the new inorder line and the root before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Why the successor fits",
+          "text": "The successor is the smallest key larger than the deleted one: larger than everything in the left subtree and smaller than every other key in the right subtree. An in-order walk of a BST visits keys in ascending order, which is why the lab’s first line is sorted although the keys were inserted as 50, 30, 70, 20, 40, 60, 80, 65."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Validate with bounds, not with children"
+        },
+        {
+          "kind": "prose",
+          "text": "Checking `Left.Val < Val < Right.Val` at every node is not enough. In the tree 5 → left 3 → right 6, each parent-child pair passes: 3 < 5, and 6 > 3. But 6 sits in the **left subtree of 5**, so the rule requires 6 < 5, which fails. A search for 6 would turn right at 5 and never find it."
+        },
+        {
+          "kind": "prose",
+          "text": "The fix is to pass down the open window `(low, high)` that the ancestors allow. Going left from a node sets `high` to that node’s key; going right sets `low` to it. A node is valid only if `low < Val < high`, and the root starts with both bounds open. An equivalent test: the in-order sequence must be strictly increasing."
+        },
+        {
+          "kind": "code",
+          "id": "bst-validate-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype TreeNode struct {\n\tVal   int\n\tLeft  *TreeNode\n\tRight *TreeNode\n}\n\n// childOnly compares each node with its own children. It is not enough.\nfunc childOnly(root *TreeNode) bool {\n\tif root == nil {\n\t\treturn true\n\t}\n\tif root.Left != nil && root.Left.Val >= root.Val {\n\t\treturn false\n\t}\n\tif root.Right != nil && root.Right.Val <= root.Val {\n\t\treturn false\n\t}\n\treturn childOnly(root.Left) && childOnly(root.Right)\n}\n\n// inBounds requires low.Val < root.Val < high.Val; a nil bound is open.\nfunc inBounds(root, low, high *TreeNode) bool {\n\tif root == nil {\n\t\treturn true\n\t}\n\tif low != nil && root.Val <= low.Val {\n\t\treturn false\n\t}\n\tif high != nil && root.Val >= high.Val {\n\t\treturn false\n\t}\n\treturn inBounds(root.Left, low, root) && inBounds(root.Right, root, high)\n}\n\nfunc main() {\n\t// 6 sits in the left subtree of 5, yet 6 > 5.\n\tbad := &TreeNode{Val: 5, Left: &TreeNode{Val: 3, Right: &TreeNode{Val: 6}}}\n\tgood := &TreeNode{Val: 5, Left: &TreeNode{Val: 3, Right: &TreeNode{Val: 4}}}\n\tfmt.Println(\"childOnly(bad):\", childOnly(bad))\n\tfmt.Println(\"inBounds(bad): \", inBounds(bad, nil, nil))\n\tfmt.Println(\"inBounds(good):\", inBounds(good, nil, nil))\n}",
+          "caption": "The child-only check accepts 5 → 3 → 6; the bounds check rejects it",
+          "run": {
+            "expectedStdout": "childOnly(bad): true\ninBounds(bad):  false\ninBounds(good): true",
+            "challenge": "Change the 4 in good to 5 and predict all three lines; an equal key breaks the strict bound."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Comparing each node only with its own children misses a node that breaks a deeper ancestor’s bound. Pass the (low, high) window down the recursion, or check that the in-order sequence is strictly increasing."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Height decides the cost"
+        },
+        {
+          "kind": "prose",
+          "text": "Every operation above costs O(h). A tree of n nodes has height at least log2(n + 1), rounded up, which it reaches when every level but the last is full, and at most n, when it is a single chain. Sorted inserts build the chain: each new key is the largest so far and becomes the right child of the previous one. In the lab, keys 1 to 7 in increasing order give height 7, and the order 4, 2, 6, 1, 3, 5, 7 gives height 3."
+        },
+        {
+          "kind": "prose",
+          "text": "**Balanced BSTs** keep h = O(log n) for any insertion order. An **AVL tree** keeps the heights of every node’s two subtrees within 1 of each other; a **red-black tree** colours nodes so that no root-to-leaf path is more than twice as long as another. After an insert or delete, both restore their rule with **rotations**: constant-time re-links that move one node up and another down without changing the in-order sequence."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "code": "// rotateRight lifts x = y.Left above y. In-order stays: x.Left, x, x.Right, y, y.Right.\nfunc rotateRight(y *TreeNode) *TreeNode {\n\tx := y.Left\n\ty.Left = x.Right\n\tx.Right = y\n\treturn x\n}",
+          "caption": "A right rotation: x moves up, y moves down, and the sorted order is unchanged"
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "In Go",
+          "text": "Go’s standard library has no balanced search tree or sorted map. For a set that does not change, sort a slice and search it with `sort.Search`; for an ordered set that changes, use a third-party B-tree or balanced-tree package, or write one. Java’s `TreeMap` and C++’s `std::map` are typically red-black trees."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "Search, insert, and delete take O(h) time: O(log n) on a balanced tree and O(n) on a chain. The recursive insert and delete also use O(h) stack space; the iterative search uses O(1). Validation and in-order traversal visit every node: O(n) time and O(h) space."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "The BST rule bounds every key in a subtree, not just the two children.",
+            "Search, insert, and delete each walk one root-to-leaf path: O(h).",
+            "Delete a two-child node by copying in its in-order successor, then deleting the successor.",
+            "Validate with (low, high) bounds passed down, or a strictly increasing in-order sequence.",
+            "Height ranges from about log2 n to n; AVL and red-black trees rotate to keep it O(log n)."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-trees-is-bst",
+          "note": "Pass an open (low, high) window down the recursion; a child-only check accepts trees this problem rejects."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-trees-inorder-successor-in-bst",
+          "note": "Find the next larger key in one O(h) walk from the root, remembering the last node where you turned left."
+        }
+      ]
+    },
+    {
       "id": "trees-trie-tree-of-characters",
       "title": "A trie is a tree of characters",
       "summary": "Store words by their letters along the path, and prefix search becomes a walk.",
@@ -579,6 +844,22 @@
           "text": "In a min-heap, sift down by swapping with the smaller child. Swapping with the larger child puts it above its smaller sibling and breaks parent ≤ children."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Trace every swap"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype MinHeap struct{ data []int }\n\nfunc (h *MinHeap) Push(x int) {\n\th.data = append(h.data, x) // add at the end...\n\ti := len(h.data) - 1\n\tfmt.Printf(\"Push(%d): append at %d -> %v\\n\", x, i, h.data)\n\tfor i > 0 { // ...then sift it up\n\t\tparent := (i - 1) / 2\n\t\tif h.data[parent] <= h.data[i] {\n\t\t\tbreak\n\t\t}\n\t\th.data[parent], h.data[i] = h.data[i], h.data[parent]\n\t\tfmt.Printf(\"  sift-up: swap %d <-> %d -> %v\\n\", i, parent, h.data)\n\t\ti = parent\n\t}\n}\n\nfunc (h *MinHeap) Pop() int {\n\ttop := h.data[0]\n\tn := len(h.data) - 1\n\th.data[0] = h.data[n] // move the last leaf to the root...\n\th.data = h.data[:n]\n\tfmt.Printf(\"Pop(): last leaf to the root -> %v\\n\", h.data)\n\ti := 0\n\tfor { // ...then sift it down\n\t\tl, r, small := 2*i+1, 2*i+2, i\n\t\tif l < n && h.data[l] < h.data[small] {\n\t\t\tsmall = l\n\t\t}\n\t\tif r < n && h.data[r] < h.data[small] {\n\t\t\tsmall = r\n\t\t}\n\t\tif small == i {\n\t\t\tbreak\n\t\t}\n\t\th.data[i], h.data[small] = h.data[small], h.data[i]\n\t\tfmt.Printf(\"  sift-down: swap %d <-> %d -> %v\\n\", i, small, h.data)\n\t\ti = small\n\t}\n\treturn top\n}\n\nfunc main() {\n\th := &MinHeap{data: []int{2, 5, 4, 9, 7}} // already a valid min-heap\n\th.Push(1)\n\tfmt.Println(\"popped\", h.Pop())\n\tfmt.Println(\"popped\", h.Pop())\n\tfmt.Println(\"min is data[0] =\", h.data[0])\n}",
+          "caption": "Each swap moves one level along a single root-to-leaf path, so no sift takes more swaps than the tree is tall.",
+          "run": {
+            "expectedStdout": "Push(1): append at 5 -> [2 5 4 9 7 1]\n  sift-up: swap 5 <-> 2 -> [2 5 1 9 7 4]\n  sift-up: swap 2 <-> 0 -> [1 5 2 9 7 4]\nPop(): last leaf to the root -> [4 5 2 9 7]\n  sift-down: swap 0 <-> 2 -> [2 5 4 9 7]\npopped 1\nPop(): last leaf to the root -> [7 5 4 9]\n  sift-down: swap 0 <-> 2 -> [4 5 7 9]\npopped 2\nmin is data[0] = 4\n",
+            "challenge": "Push 3 instead of 1 and predict how many sift-up swaps happen before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "A heap is a complete tree stored in an array — indices replace pointers.",
@@ -650,6 +931,22 @@
           "tone": "note",
           "title": "Which heap for which K?",
           "text": "K _largest_ → min-heap of size K (evict the smallest). K _smallest_ → max-heap of size K (evict the largest). It feels backwards until you say it out loud: the top is the element on the chopping block."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Watch the root get evicted"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"container/heap\"\n\t\"fmt\"\n)\n\n// IntHeap is a min-heap of ints implementing heap.Interface.\ntype IntHeap []int\n\nfunc (h IntHeap) Len() int           { return len(h) }\nfunc (h IntHeap) Less(i, j int) bool { return h[i] < h[j] }\nfunc (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }\n\n// interface{} is the pre-Go 1.18 spelling of any.\nfunc (h *IntHeap) Push(x interface{}) { *h = append(*h, x.(int)) }\n\nfunc (h *IntHeap) Pop() interface{} {\n\told := *h\n\tn := len(old)\n\tx := old[n-1]\n\t*h = old[:n-1]\n\treturn x\n}\n\n// topK returns the k largest values (heap order, not sorted).\nfunc topK(nums []int, k int) []int {\n\tif k <= 0 {\n\t\treturn nil\n\t}\n\tif k > len(nums) {\n\t\tk = len(nums)\n\t}\n\th := &IntHeap{}\n\tfor _, x := range nums {\n\t\theap.Push(h, x)\n\t\tif h.Len() > k {\n\t\t\tout := heap.Pop(h).(int) // drop the current smallest\n\t\t\tfmt.Printf(\"push %d, evict %d -> %v\\n\", x, out, *h)\n\t\t} else {\n\t\t\tfmt.Printf(\"push %d -> %v\\n\", x, *h)\n\t\t}\n\t}\n\treturn *h\n}\n\nfunc main() {\n\tnums, k := []int{4, 1, 9, 3, 7}, 2\n\tfmt.Printf(\"top %d: %v\\n\", k, topK(nums, k))\n}",
+          "caption": "Every eviction pops the root, the weakest value still kept; a newcomer below it is evicted at once.",
+          "run": {
+            "expectedStdout": "push 4 -> [4]\npush 1 -> [1 4]\npush 9, evict 1 -> [4 9]\npush 3, evict 3 -> [4 9]\npush 7, evict 4 -> [7 9]\ntop 2: [7 9]\n",
+            "challenge": "Change `k` to 3 and predict each eviction before re-running."
+          }
         },
         {
           "kind": "keyPoints",
@@ -727,6 +1024,22 @@
           "tone": "warn",
           "title": "Handle the first value",
           "text": "The push/shuttle/rebalance order works when both heaps start empty. An insertion rule based on comparing heap tops also works if it handles empty heaps and rebalances afterward. `Median` returns `false` before the first value arrives."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Watch the seam move"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"container/heap\"\n\t\"fmt\"\n)\n\n// IntHeap is the min-heap adapter from the top-K lesson.\ntype IntHeap []int\n\nfunc (h IntHeap) Len() int           { return len(h) }\nfunc (h IntHeap) Less(i, j int) bool { return h[i] < h[j] }\nfunc (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }\n\n// interface{} is the pre-Go 1.18 spelling of any.\nfunc (h *IntHeap) Push(x interface{}) { *h = append(*h, x.(int)) }\n\nfunc (h *IntHeap) Pop() interface{} {\n\told := *h\n\tn := len(old)\n\tx := old[n-1]\n\t*h = old[:n-1]\n\treturn x\n}\n\n// MaxIntHeap reuses the slice operations and reverses the ordering.\ntype MaxIntHeap struct{ IntHeap }\n\nfunc (h MaxIntHeap) Less(i, j int) bool { return h.IntHeap[i] > h.IntHeap[j] }\n\ntype MedianFinder struct {\n\tlo *MaxIntHeap\n\thi *IntHeap\n}\n\nfunc NewMedianFinder() *MedianFinder {\n\treturn &MedianFinder{lo: &MaxIntHeap{}, hi: &IntHeap{}}\n}\n\nfunc (m *MedianFinder) Add(x int) {\n\theap.Push(m.lo, x)                    // tentatively into the low half\n\theap.Push(m.hi, heap.Pop(m.lo).(int)) // shuttle its max up to hi\n\tif m.hi.Len() > m.lo.Len() {          // keep lo >= hi in size\n\t\theap.Push(m.lo, heap.Pop(m.hi).(int))\n\t}\n}\n\nfunc (m *MedianFinder) Median() (float64, bool) {\n\tif m.lo.Len() == 0 {\n\t\treturn 0, false // no median before the first insert\n\t}\n\tif m.lo.Len() > m.hi.Len() {\n\t\treturn float64(m.lo.IntHeap[0]), true\n\t}\n\tlow, high := m.lo.IntHeap[0], (*m.hi)[0]\n\twhole := low/2 + high/2\n\treturn float64(whole) + float64(low%2+high%2)/2, true\n}\n\nfunc main() {\n\tm := NewMedianFinder()\n\t_, ok := m.Median()\n\tfmt.Println(\"before any Add: ok =\", ok)\n\tstream := []int{5, 1, 9, 3}\n\tfor _, x := range stream {\n\t\tm.Add(x)\n\t\tmed, _ := m.Median()\n\t\tfmt.Printf(\"Add(%d): lo=%v hi=%v median=%v\\n\", x, m.lo.IntHeap, *m.hi, med)\n\t}\n}",
+          "caption": "After every Add, lo's top stays at or below hi's top and lo holds at most one extra value.",
+          "run": {
+            "expectedStdout": "before any Add: ok = false\nAdd(5): lo=[5] hi=[] median=5\nAdd(1): lo=[1] hi=[5] median=3\nAdd(9): lo=[5 1] hi=[9] median=5\nAdd(3): lo=[3 1] hi=[5 9] median=4\n",
+            "challenge": "Append 6 and 10 to `stream` and predict the last two medians before re-running."
+          }
         },
         {
           "kind": "keyPoints",
@@ -1237,6 +1550,231 @@
           "kind": "problemRef",
           "itemId": "prep-strings-longest-palindromic-substring",
           "note": "Expand both center types at every index and keep the widest range."
+        }
+      ]
+    },
+    {
+      "id": "strings-kmp-rolling-hash",
+      "title": "Pattern matching with KMP and rolling hashes",
+      "summary": "Find a pattern in O(n + m) by reusing what a mismatch already proved (KMP) or by updating a window hash in O(1) (Rabin-Karp).",
+      "estimatedMinutes": 9,
+      "tags": [
+        "strings",
+        "pattern-matching",
+        "hashing"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "The naive search tries each of the n − m + 1 starting positions and compares up to m characters at each, so it is _O(nm)_ in the worst case: searching for `aaaaaaab` in a long run of `a`s matches seven characters at every start before failing. After each failure it also moves back to the next start, rereading text it has already matched. Both algorithms below avoid that rework."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The prefix function"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "`pi[i]` is the length of the longest proper prefix of `p[0..i]` that is also a suffix of it (its longest border). During the scan, `j` counts matched pattern characters, so `p[0:j]` equals the last `j` text characters read. On a mismatch the longest shorter alignment still consistent with that text is `p[0:pi[j-1]]`, so only `j` falls back; the text index never moves back."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Build pi",
+              "caption": "Run the same fallback loop on the pattern against itself. `k` rises at most once per character and every fallback lowers it, so this is _O(m)_."
+            },
+            {
+              "title": "Scan the text",
+              "caption": "Advance `i` through the text once: extend `j` on a match, fall back through `pi` on a mismatch. Total work is _O(n)_ by the same argument."
+            },
+            {
+              "title": "Report and continue",
+              "caption": "When `j == m`, record `i - m + 1` and set `j = pi[m-1]`, so overlapping matches are still found."
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Rabin-Karp: compare fingerprints"
+        },
+        {
+          "kind": "prose",
+          "text": "Read a window as a number in base B and keep it modulo M: `h = (s[0]·B^(m−1) + … + s[m−1]) mod M`. Sliding one step subtracts the leaving byte’s term `s[i]·B^(m−1)`, multiplies by B and adds the entering byte, all in _O(1)_. Go’s `%` keeps the sign of the dividend, so add M before taking the remainder of a difference; otherwise the hash can go negative and miss real matches."
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\n// prefixFunction returns pi, where pi[i] is the length of the longest proper\n// prefix of p[:i+1] that is also a suffix of it.\nfunc prefixFunction(p string) []int {\n\tpi := make([]int, len(p))\n\tk := 0 // length of the current border\n\tfor i := 1; i < len(p); i++ {\n\t\tfor k > 0 && p[i] != p[k] {\n\t\t\tk = pi[k-1] // fall back to the next shorter border\n\t\t}\n\t\tif p[i] == p[k] {\n\t\t\tk++\n\t\t}\n\t\tpi[i] = k\n\t}\n\treturn pi\n}\n\n// kmpSearch reports every start of p in t. i only moves forward.\nfunc kmpSearch(t, p string) []int {\n\tpi := prefixFunction(p)\n\tvar starts []int\n\tj := 0 // characters of p matched so far\n\tfor i := 0; i < len(t); i++ {\n\t\tfor j > 0 && t[i] != p[j] {\n\t\t\tj = pi[j-1]\n\t\t}\n\t\tif t[i] == p[j] {\n\t\t\tj++\n\t\t}\n\t\tif j == len(p) {\n\t\t\tstarts = append(starts, i-len(p)+1)\n\t\t\tj = pi[j-1] // keep the border so overlapping matches are found\n\t\t}\n\t}\n\treturn starts\n}\n\n// rabinKarp compares window hashes and verifies every hash hit.\nfunc rabinKarp(t, p string, mod int) (starts []int, hits int) {\n\tconst base = 256\n\tm := len(p)\n\tif m == 0 || m > len(t) {\n\t\treturn nil, 0\n\t}\n\thigh := 1 // base^(m-1) % mod, the weight of a window's first byte\n\tfor i := 1; i < m; i++ {\n\t\thigh = high * base % mod\n\t}\n\thp, hw := 0, 0\n\tfor i := 0; i < m; i++ {\n\t\thp = (hp*base + int(p[i])) % mod\n\t\thw = (hw*base + int(t[i])) % mod\n\t}\n\tfor i := 0; ; i++ {\n\t\tif hw == hp {\n\t\t\thits++\n\t\t\tif t[i:i+m] == p { // equal hashes can still be different strings\n\t\t\t\tstarts = append(starts, i)\n\t\t\t}\n\t\t}\n\t\tif i+m == len(t) {\n\t\t\treturn starts, hits\n\t\t}\n\t\thw = (hw - int(t[i])*high%mod + mod) % mod // drop t[i]; + mod keeps it non-negative\n\t\thw = (hw*base + int(t[i+m])) % mod         // shift left, add t[i+m]\n\t}\n}\n\nfunc main() {\n\tt, p := \"aabaaabaaabaab\", \"aabaaab\"\n\tfmt.Println(\"pi:\", prefixFunction(p))\n\tfmt.Println(\"KMP:\", kmpSearch(t, p))\n\tfor _, mod := range []int{1000000007, 5} {\n\t\tstarts, hits := rabinKarp(t, p, mod)\n\t\tfmt.Printf(\"Rabin-Karp mod %d: %d hash hits, matches %v\\n\", mod, hits, starts)\n\t}\n}",
+          "caption": "Both searches agree. With a modulus of 5 most windows collide, and the string comparison throws every false hit away.",
+          "run": {
+            "expectedStdout": "pi: [0 1 0 1 2 2 3]\nKMP: [0 4]\nRabin-Karp mod 1000000007: 2 hash hits, matches [0 4]\nRabin-Karp mod 5: 7 hash hits, matches [0 4]\n",
+            "challenge": "Change `p` to \"abab\" and `t` to \"abababab\", then predict `pi` and every match start before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Two different windows can share a hash, so verify every hit with a direct comparison. A large prime modulus makes hits on non-matching windows rare and the expected time _O(n + m)_; if every window collided, the verifications would cost _O(nm)_. KMP’s _O(n + m)_ bound holds for every input. Rotation checks reduce to matching: `goal` is a rotation of `s` exactly when the lengths are equal and `goal` occurs in `s + s`."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "In KMP, never move the text index back on a mismatch: only `j` falls back, through `pi[j-1]`. In Rabin-Karp, never report a hash hit without comparing the actual characters."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Naive matching rereads text after each partial match and costs _O(nm)_ in the worst case.",
+            "The prefix function stores each prefix’s longest proper border; KMP falls back through it and runs in _O(n + m)_ without moving the text index back.",
+            "Rabin-Karp updates a polynomial window hash in _O(1)_, keeps remainders non-negative, and verifies every hash hit."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-strings-rotate-string",
+          "note": "Check the lengths, then search for goal in s + s; KMP makes that search O(n)."
+        }
+      ]
+    },
+    {
+      "id": "hash-maps-hash-table-internals",
+      "title": "Inside a hash table",
+      "summary": "A hash picks a bucket, colliding keys share it, and resizing past a load factor keeps lookups expected O(1).",
+      "estimatedMinutes": 9,
+      "tags": [
+        "hash-maps",
+        "hashing",
+        "amortized-analysis"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A hash table stores keys in an array of **buckets**. A hash function turns a key into a large integer, and `hash(key) % len(buckets)` picks its bucket. A lookup recomputes the same index and searches only that bucket, so its cost depends on how many keys share the bucket, not on how many keys the table holds. Two different keys in the same bucket are a **collision**; once there are more keys than buckets, collisions are certain."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Two ways to resolve collisions"
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Aspect",
+              "Separate chaining",
+              "Open addressing (linear probing)"
+            ],
+            [
+              "Where a key lives",
+              "In a list hanging off its bucket",
+              "In the array itself: its home slot or the next free slot after it"
+            ],
+            [
+              "Lookup",
+              "Hash, then walk one chain",
+              "Hash, then step right until the key or an empty slot"
+            ],
+            [
+              "Delete",
+              "Unlink the node",
+              "Leave a tombstone so later probes keep walking"
+            ],
+            [
+              "Load factor",
+              "Can exceed 1; chains just get longer",
+              "Must stay below 1; probe runs grow sharply as the array fills"
+            ]
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Chaining: every key sits in the chain of bucket `hash(key) % len(buckets)`. Linear probing: no slot between a key’s home slot and the slot holding it is empty. Emptying a slot on delete would cut that path and hide the keys after it, so delete marks the slot with a tombstone instead: lookups step over it and inserts may reuse it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Load factor and resizing"
+        },
+        {
+          "kind": "prose",
+          "text": "The **load factor** is `count / len(buckets)`. With a hash that spreads keys evenly, a chain holds about load-factor keys on average, so keeping it under a constant such as 0.75 keeps lookups expected _O(1)_. When an insert pushes the load past the limit, the table doubles its buckets and **rehashes** every key, because `hash % len(buckets)` changes with the length. That insert costs _O(n)_, but doubling makes resizes rare enough that n inserts do _O(n)_ work in total: amortized _O(1)_, by the same argument as a doubling dynamic array. A single lookup is still _O(n)_ in the worst case, when a weak hash or adversarial keys pile many keys into one bucket."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Hash",
+              "caption": "Compute `hash(key)` and reduce it to a bucket index with `% len(buckets)`."
+            },
+            {
+              "title": "Search one bucket",
+              "caption": "Walk the chain comparing keys with `==`; equal bucket indexes do not mean equal keys."
+            },
+            {
+              "title": "Insert or update",
+              "caption": "Update the value if the key is present; otherwise add it and increase the count."
+            },
+            {
+              "title": "Resize past the limit",
+              "caption": "If `count / len(buckets)` exceeds 0.75, allocate twice the buckets and reinsert every key."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"hash/fnv\"\n)\n\ntype entry struct {\n\tkey   string\n\tvalue int\n\tnext  *entry\n}\n\n// table is a separate-chaining hash table: each bucket holds a linked chain.\ntype table struct {\n\tbuckets []*entry\n\tcount   int\n}\n\nfunc bucketOf(key string, n int) int {\n\th := fnv.New32a()\n\th.Write([]byte(key))\n\treturn int(h.Sum32() % uint32(n))\n}\n\nfunc (t *table) load() float64 { return float64(t.count) / float64(len(t.buckets)) }\n\nfunc (t *table) chains() []int {\n\tsizes := make([]int, len(t.buckets))\n\tfor i, e := range t.buckets {\n\t\tfor ; e != nil; e = e.next {\n\t\t\tsizes[i]++\n\t\t}\n\t}\n\treturn sizes\n}\n\nfunc (t *table) get(key string) (int, bool) {\n\tfor e := t.buckets[bucketOf(key, len(t.buckets))]; e != nil; e = e.next {\n\t\tif e.key == key {\n\t\t\treturn e.value, true\n\t\t}\n\t}\n\treturn 0, false\n}\n\nfunc (t *table) put(key string, value int) {\n\ti := bucketOf(key, len(t.buckets))\n\tfor e := t.buckets[i]; e != nil; e = e.next {\n\t\tif e.key == key {\n\t\t\te.value = value // existing key: update in place\n\t\t\treturn\n\t\t}\n\t}\n\tt.buckets[i] = &entry{key: key, value: value, next: t.buckets[i]}\n\tt.count++\n\tif t.load() > 0.75 {\n\t\tfmt.Printf(\"before: %2d buckets, load %.2f, chains %v\\n\", len(t.buckets), t.load(), t.chains())\n\t\tt.resize(2 * len(t.buckets))\n\t\tfmt.Printf(\"after:  %2d buckets, load %.2f, chains %v\\n\", len(t.buckets), t.load(), t.chains())\n\t}\n}\n\n// resize rehashes every entry: a key's bucket depends on the bucket count.\nfunc (t *table) resize(n int) {\n\told := t.buckets\n\tt.buckets = make([]*entry, n)\n\tfor _, e := range old {\n\t\tfor e != nil {\n\t\t\tnext := e.next\n\t\t\ti := bucketOf(e.key, n)\n\t\t\te.next = t.buckets[i]\n\t\t\tt.buckets[i] = e\n\t\t\te = next\n\t\t}\n\t}\n}\n\nfunc main() {\n\tt := &table{buckets: make([]*entry, 4)}\n\tfor i, key := range []string{\"ant\", \"bee\", \"cat\", \"dog\", \"eel\", \"fox\", \"gnu\"} {\n\t\tfmt.Printf(\"put %s -> bucket %d of %d\\n\", key, bucketOf(key, len(t.buckets)), len(t.buckets))\n\t\tt.put(key, i)\n\t}\n\tv, ok := t.get(\"eel\")\n\tfmt.Println(\"get eel:\", v, ok)\n\tv, ok = t.get(\"yak\")\n\tfmt.Println(\"get yak:\", v, ok)\n}",
+          "caption": "FNV-1a is deterministic, so the bucket indexes and chain lengths are the same on every run. Watch keys change buckets when the count doubles.",
+          "run": {
+            "expectedStdout": "put ant -> bucket 2 of 4\nput bee -> bucket 3 of 4\nput cat -> bucket 3 of 4\nput dog -> bucket 1 of 4\nbefore:  4 buckets, load 1.00, chains [0 1 1 2]\nafter:   8 buckets, load 0.50, chains [0 1 0 0 0 0 1 2]\nput eel -> bucket 1 of 8\nput fox -> bucket 6 of 8\nput gnu -> bucket 7 of 8\nbefore:  8 buckets, load 0.88, chains [0 2 0 0 0 0 2 3]\nafter:  16 buckets, load 0.44, chains [0 0 0 0 0 0 1 2 0 2 0 0 0 0 1 1]\nget eel: 4 true\nget yak: 0 false\n",
+            "challenge": "Change the limit from 0.75 to 1.5 and predict after which put the first resize happens before re-running."
+          }
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "What Go’s map gives you"
+        },
+        {
+          "kind": "prose",
+          "text": "Go’s built-in map is a hash table with expected _O(1)_ operations. Its key type must be **comparable** with `==`: strings, numbers, booleans, pointers, arrays and structs of comparable fields all work, while slices, maps and functions do not compile as keys. To key by several values, use a struct such as `struct{ id int; name string }`, a fixed-size array, or a string joined with a separator that cannot appear in the parts."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Go deliberately randomizes map iteration order, so two loops over the same map can visit keys in different orders. Never let output or logic depend on it: collect the keys, sort them, then iterate. The runtime’s bucket layout and growth rule are internal and have changed between Go releases; only the contract stays fixed."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "A key’s bucket depends on the bucket count, so a resize must rehash every key; moving each chain to the same index of the bigger array strands keys where lookups no longer look. With linear probing, delete with a tombstone, never by emptying the slot."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "`hash(key) % len(buckets)` picks a bucket; keys that share one are collisions, told apart with `==`.",
+            "Chaining hangs a list off each bucket; linear probing steps to the next slot and needs tombstones on delete.",
+            "A load factor kept under a constant plus doubling with a full rehash gives expected, amortized _O(1)_ operations; one crowded bucket still makes a lookup _O(n)_.",
+            "Go map keys must be comparable (no slices, maps or functions), and iteration order is random."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-hash-maps-object-as-key",
+          "note": "Identity spans two fields, so key the map by the whole struct; Go compares every field with ==."
         }
       ]
     },
@@ -2225,6 +2763,327 @@
       ]
     },
     {
+      "id": "database-select-basics",
+      "title": "SELECT basics: clause order, grouping, and NULL",
+      "summary": "Read a query in the order the database evaluates it, group rows with aggregates, and test missing values with IS NULL.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "database",
+        "sql",
+        "select",
+        "aggregation",
+        "null"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A `SELECT` query describes the rows you want and leaves the database to decide how to fetch them. It still pays to read it in its **logical order**, the order in which each clause sees the data, which is not the order you write it in. Every example below runs on this five-row `employee` table, where Eve’s `dept` is `NULL`."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "id",
+              "name",
+              "dept",
+              "salary"
+            ],
+            [
+              "1",
+              "Ada",
+              "eng",
+              "120"
+            ],
+            [
+              "2",
+              "Ben",
+              "eng",
+              "120"
+            ],
+            [
+              "3",
+              "Cy",
+              "ops",
+              "100"
+            ],
+            [
+              "4",
+              "Dee",
+              "ops",
+              "90"
+            ],
+            [
+              "5",
+              "Eve",
+              "NULL",
+              "90"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Filter, sort, and cut"
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "SELECT name, salary\nFROM employee\nWHERE salary < 120\nORDER BY salary DESC, name\nLIMIT 2;",
+          "caption": "Salaries below 120, highest first, ties broken by name, first two rows only."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "name",
+              "salary"
+            ],
+            [
+              "Cy",
+              "100"
+            ],
+            [
+              "Dee",
+              "90"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "`WHERE` keeps the rows whose condition is true, `ORDER BY` sorts them, and a second sort key breaks ties: Dee and Eve both earn 90, `name` puts Dee first, and `LIMIT 2` keeps Dee and drops Eve. Without `ORDER BY` the row order is not guaranteed, so `LIMIT` alone returns whichever rows come out first. `LIMIT n OFFSET k` skips k rows, then keeps n."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Logical order is `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`, `LIMIT`. Each clause sees only what earlier clauses produced, so a column alias defined in `SELECT` is visible to `ORDER BY` but not to `WHERE`."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Rows",
+              "caption": "`FROM` reads the table, then `WHERE` keeps the rows whose condition is TRUE."
+            },
+            {
+              "title": "Groups",
+              "caption": "`GROUP BY` collapses rows into one row per key, then `HAVING` keeps whole groups."
+            },
+            {
+              "title": "Output",
+              "caption": "`SELECT` computes the columns and aliases; `DISTINCT` then removes duplicate rows."
+            },
+            {
+              "title": "Present",
+              "caption": "`ORDER BY` sorts and may use aliases; `LIMIT` and `OFFSET` cut the sorted rows."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "-- Fails: WHERE runs before SELECT defines yearly.\nSELECT name, salary * 12 AS yearly\nFROM employee\nWHERE yearly >= 1200;\n\n-- Works: repeat the expression in WHERE; ORDER BY may use the alias.\nSELECT name, salary * 12 AS yearly\nFROM employee\nWHERE salary * 12 >= 1200\nORDER BY yearly DESC, name;",
+          "caption": "PostgreSQL rejects the first query with `column \"yearly\" does not exist`; the second returns the table below."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "name",
+              "yearly"
+            ],
+            [
+              "Ada",
+              "1440"
+            ],
+            [
+              "Ben",
+              "1440"
+            ],
+            [
+              "Cy",
+              "1200"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Aggregates and GROUP BY"
+        },
+        {
+          "kind": "prose",
+          "text": "An aggregate such as `COUNT`, `SUM`, `MIN`, `MAX`, or `AVG` folds many rows into one value. With `GROUP BY` it folds each group separately, and the query returns one row per group. Rows whose key is `NULL` fall into one group of their own."
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "SELECT dept, COUNT(*) AS staff, MAX(salary) AS top\nFROM employee\nGROUP BY dept\nORDER BY top DESC;",
+          "caption": "One row per department; the NULL department is a group too, and ORDER BY can use the alias top."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "dept",
+              "staff",
+              "top"
+            ],
+            [
+              "eng",
+              "2",
+              "120"
+            ],
+            [
+              "ops",
+              "2",
+              "100"
+            ],
+            [
+              "NULL",
+              "1",
+              "90"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "The portable rule: every column in `SELECT` that is not inside an aggregate must also appear in `GROUP BY`. `SELECT dept, name, COUNT(*) FROM employee GROUP BY dept` asks for one `name` per department when each department has several. PostgreSQL rejects it; SQLite accepts it and returns a name from an arbitrary row of each group, so the query is wrong even where it runs."
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "SELECT COUNT(*) AS all_rows,\n       COUNT(dept) AS with_dept,\n       COUNT(DISTINCT dept) AS depts\nFROM employee;",
+          "caption": "`COUNT(*)` counts rows, `COUNT(dept)` counts non-NULL values, and `COUNT(DISTINCT dept)` counts each value once."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "all_rows",
+              "with_dept",
+              "depts"
+            ],
+            [
+              "5",
+              "4",
+              "2"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "`SELECT DISTINCT` removes duplicate output rows after `SELECT` and before `ORDER BY`. It matters whenever values tie: the two highest salaries are both 120, so the second row by salary is still 120, while the second distinct salary is 100."
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "-- Second row by salary: Ben’s 120 ties Ada’s.\nSELECT salary FROM employee\nORDER BY salary DESC\nLIMIT 1 OFFSET 1;\n\n-- Second distinct salary.\nSELECT DISTINCT salary FROM employee\nORDER BY salary DESC\nLIMIT 1 OFFSET 1;",
+          "caption": "The same ORDER BY and LIMIT, with and without DISTINCT."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "query",
+              "salary"
+            ],
+            [
+              "without `DISTINCT`",
+              "120"
+            ],
+            [
+              "with `DISTINCT`",
+              "100"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "NULL means unknown"
+        },
+        {
+          "kind": "prose",
+          "text": "`NULL` marks a missing value, and any comparison with it, even `NULL = NULL`, yields **UNKNOWN** rather than TRUE or FALSE. `WHERE` keeps only rows whose condition is TRUE, so UNKNOWN rows silently disappear. `IS NULL` and `IS NOT NULL` are the tests that always answer TRUE or FALSE."
+        },
+        {
+          "kind": "code",
+          "lang": "sql",
+          "code": "SELECT name FROM employee WHERE dept = NULL;\nSELECT name FROM employee WHERE dept IS NULL;\nSELECT name FROM employee WHERE dept <> 'eng';\nSELECT name FROM employee WHERE dept NOT IN ('eng', NULL);",
+          "caption": "Four filters on the dept column; only IS NULL finds Eve."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "WHERE clause",
+              "rows returned"
+            ],
+            [
+              "`dept = NULL`",
+              "none"
+            ],
+            [
+              "`dept IS NULL`",
+              "Eve"
+            ],
+            [
+              "`dept <> 'eng'`",
+              "Cy, Dee"
+            ],
+            [
+              "`dept NOT IN ('eng', NULL)`",
+              "none"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "`dept <> 'eng'` skips Eve too, because `NULL <> 'eng'` is UNKNOWN; add `OR dept IS NULL` to keep her. `x NOT IN (a, b)` means `x <> a AND x <> b`, and with a `NULL` in the list the second test is never TRUE, so no row qualifies. When a list or subquery can contain `NULL`, use `NOT EXISTS` or filter the `NULL`s out first."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "`COUNT(column)`, `SUM`, `AVG`, `MIN`, and `MAX` all skip NULL inputs. Over zero rows, `COUNT` returns 0 while the others return NULL, so a query for a maximum that does not exist yields one NULL row unless you filter it out."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "A comparison with NULL, such as dept = NULL, is never TRUE, so WHERE drops every row. Test missing values with IS NULL, and do not use NOT IN over a list that can contain NULL."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Clauses run `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`, `LIMIT`; a `SELECT` alias is visible only from `ORDER BY` on.",
+            "Break `ORDER BY` ties explicitly before `LIMIT`, or the cut is arbitrary.",
+            "Every non-aggregated column in `SELECT` must appear in `GROUP BY`.",
+            "`COUNT(*)` counts rows, `COUNT(column)` counts non-NULL values, and `DISTINCT` removes duplicate rows before `ORDER BY`.",
+            "Comparisons with `NULL` are UNKNOWN: test with `IS NULL`, and beware `NOT IN` when the list holds a `NULL`."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-database-second-highest-distinct-salary",
+          "note": "Ties at the top count once: use DISTINCT, or take the largest salary below the maximum, and return no rows when there is no second value."
+        }
+      ]
+    },
+    {
       "id": "database-ranking-within-groups",
       "title": "Ranking within groups with window functions",
       "summary": "Compute department-local ranks without collapsing employee rows.",
@@ -2466,11 +3325,13 @@
     }
   ],
   "order": {
+    "arrays-dynamic-arrays-amortized": 13,
     "arrays-two-pointer-sorted": 13,
     "arrays-sliding-window-invariant": 15,
     "arrays-fixed-window": 14,
     "trees-recursion-subtree": 17,
     "trees-four-traversals": 18,
+    "trees-bst-operations": 18,
     "trees-trie-tree-of-characters": 19,
     "heaps-invariant-sift": 20,
     "heaps-priority-queue-top-k": 21,
@@ -2481,6 +3342,8 @@
     "strings-two-pointer-invariant": 177,
     "strings-frequency-signatures": 190,
     "strings-expand-around-center": 191,
+    "strings-kmp-rolling-hash": 191,
+    "hash-maps-hash-table-internals": 191,
     "hash-maps-frequency-table": 178,
     "hash-maps-complement-lookup": 192,
     "hash-maps-prefix-sum-counting": 193,
@@ -2493,12 +3356,14 @@
     "matrices-staircase-elimination": 181,
     "matrices-in-place-rotation": 198,
     "matrices-spiral-boundaries": 199,
+    "database-select-basics": 199,
     "database-ranking-within-groups": 182,
     "database-joins-and-anti-joins": 200,
     "database-where-vs-having": 201
   },
   "groups": {
     "arraysLessons": [
+      "arrays-dynamic-arrays-amortized",
       "arrays-two-pointer-sorted",
       "arrays-fixed-window",
       "arrays-sliding-window-invariant"
@@ -2507,6 +3372,8 @@
       "strings-two-pointer-invariant",
       "strings-frequency-signatures",
       "strings-expand-around-center",
+      "strings-kmp-rolling-hash",
+      "hash-maps-hash-table-internals",
       "hash-maps-frequency-table",
       "hash-maps-complement-lookup",
       "hash-maps-prefix-sum-counting",
@@ -2519,6 +3386,7 @@
       "matrices-staircase-elimination",
       "matrices-in-place-rotation",
       "matrices-spiral-boundaries",
+      "database-select-basics",
       "database-ranking-within-groups",
       "database-joins-and-anti-joins",
       "database-where-vs-having"
@@ -2536,6 +3404,7 @@
     "treesLessons": [
       "trees-recursion-subtree",
       "trees-four-traversals",
+      "trees-bst-operations",
       "trees-trie-tree-of-characters"
     ]
   }

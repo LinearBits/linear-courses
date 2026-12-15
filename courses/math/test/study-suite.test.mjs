@@ -99,7 +99,7 @@ test('calculus workbench toolkit validates and meets all completeness targets', 
 
 test('generated JSON study exports (cheatsheet, flashcards, glossary) are populated and consistent', () => {
   assert.equal(cheatsheet.courseId, 'ext-math-calculus');
-  assert.equal(cheatsheet.sections.length, 4, 'one cheatsheet section per teaching chapter');
+  assert.equal(cheatsheet.sections.length, 5, 'one cheatsheet section per teaching chapter');
   assert.ok(cheatsheet.referenceDecks.length >= 1);
 
   assert.ok(Array.isArray(flashcards) && flashcards.length >= 40, 'expected 40+ active-recall flashcards');
@@ -138,7 +138,7 @@ test('companion HTML study pages build cleanly with live workbench, labs, flashc
     practice,
     references: practiceReferences,
     toolkit,
-    stats: '16 lessons · 16 runnable labs · 16 practice problems · 5 graded checkpoints',
+    stats: '20 lessons · 20 runnable labs · 26 practice problems · 6 graded checkpoints',
     math: (source, displayMode) => katex.renderToString(source, { displayMode, throwOnError: false }),
     mathAssets: { 'assets/katex.min.css': Buffer.from('/* katex */') },
   });
@@ -221,10 +221,10 @@ function runCli(args) {
 test('course CLI subcommands execute and pass audit', () => {
   const stats = JSON.parse(runCli(['stats', '--json']));
   assert.equal(stats.courseId, 'ext-math-calculus');
-  assert.equal(stats.lessons, 16);
-  assert.equal(stats.labs, 16);
-  assert.equal(stats.problems, 16);
-  assert.equal(stats.checkpoints, 5);
+  assert.equal(stats.lessons, 20);
+  assert.equal(stats.labs, 20);
+  assert.equal(stats.problems, 26);
+  assert.equal(stats.checkpoints, 6);
   assert.equal(stats.toolkitTools, 8);
 
   const hits = JSON.parse(runCli(['search', 'squeeze', '--json']));

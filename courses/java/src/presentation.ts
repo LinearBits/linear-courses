@@ -54,6 +54,10 @@ export const presentation = {
     "java-bits-math-strings": {
       "description": "Use Java bit operators and long arithmetic without allowing an intermediate int to overflow first. Choose characters, code points, strings, or encoded bytes deliberately, then parse input and handle exceptional cases explicitly.",
       "icon": "Sigma"
+    },
+    "java-streams-generics-concurrency": {
+      "description": "Write generic classes and bounded methods that the compiler checks for every type, then turn loops into stream pipelines with collectors that fix their output order. Finish by running tasks on a thread pool, reading futures in order, and guarding shared state with synchronized, atomics, or ConcurrentHashMap.merge.",
+      "icon": "Cpu"
     }
   }
 } satisfies AuthoredCourseNavigation;

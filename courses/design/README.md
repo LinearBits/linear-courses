@@ -6,7 +6,7 @@
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-0f766e)](package.json)
-![18 lessons](https://img.shields.io/badge/lessons-18-f59e0b)
+![25 lessons](https://img.shields.io/badge/lessons-25-f59e0b)
 ![30 Atlas problems](https://img.shields.io/badge/Design%20Atlas-30%20problems-7c3aed)
 ![2 checkpoints, 24 questions](https://img.shields.io/badge/checkpoints-2%20%C2%B7%2024%20questions-16a34a)
 ![System Design Workbench](https://img.shields.io/badge/Workbench-8%20interactive%20tools-0284c7)
@@ -57,20 +57,27 @@ Design problems such as "implement an LRU cache" or "build a rate limiter" are n
 | **Retries, queues, and idempotency keys** | Expect messages to arrive at least once, claim each idempotency key before the effect, and acknowledge only after its result is recorded. |
 | **Token buckets and distributed rate limits** | Refill tokens from elapsed time, cap the bucket at its burst size, and spend each token with one atomic check. |
 | **Metrics, percentiles, and error budgets** | Count good and total events, read latency from percentiles instead of the mean, and spend an error budget instead of chasing 100%. |
+| **Queues, workers, and back-pressure** | Put a queue between producers and workers, lease each message until it is acknowledged, and push back before a backlog grows without bound. |
+| **Sharding data by key range or hash** | Choose the shard key from the queries you must serve, and know what hot keys, secondary indexes and resharding cost. |
+| **Consistency models and the CAP trade-off** | Name the guarantee a read gets, from linearizable down to eventual, and state CAP precisely: during a partition, choose consistency or availability. |
+| **Leader election, terms, and fencing tokens** | Elect one leader per term with majority votes, commit once a majority stores an entry, and fence off a deposed leader. |
+| **B-trees, LSM trees, and the write-ahead log** | Rewrite pages in place or append and merge, and pick the engine whose write, read and space costs the workload can afford. |
+| **Blob storage, CDNs, and versioned URLs** | Keep large files in object storage and metadata in a database, hand out presigned URLs, and let a CDN cache bytes that never change under their key. |
+| **A URL shortener from requirements to monitoring** | One design interview end to end, with each part justified by a number. |
 
-The first ten lessons end in the 12-question Design checkpoint; the eight lessons on concurrency and scale end in the 12-question Design at scale checkpoint.
+The first ten lessons end in the 12-question Design checkpoint; the next eight, on concurrency and scale, end in the 12-question Design at scale checkpoint. The seven distributed-systems lessons that follow (queues through the end-to-end walkthrough) each carry a runnable Go lab and are not graded by a checkpoint yet.
 
 ## What's inside
 
 | | |
 | --- | --- |
-| **18 lessons** | Nearly three hours of reading. Each opens as a two-page notebook with pseudocode, callouts and comparison tables. |
-| **A study set per lesson** | A definition card, annotated Go anatomy, a two-panel comic, a 3-question quiz, a 4-frame animation, a 5-step doodle explainer and a Dojo game. |
+| **25 lessons** | About four hours of reading. Each opens as a two-page notebook with pseudocode, callouts and comparison tables, with 13 runnable Go labs. |
+| **A study set per lesson** | A definition card, annotated Go anatomy, a two-panel comic, a 3-question quiz, an animation, a doodle explainer and a Dojo game (75 questions in all, 104 animation frames, 125 doodle steps). |
 | **The Design Atlas** | 30 problems with full study assets: 24 in this course and 6 shared with other courses (4 Easy, 17 Medium, 9 Hard). |
 | **Per Atlas problem** | An animated replay, three pages of design diagrams, three Mermaid blueprints, an insight jigsaw, a Memory Card, an illustrated Memory Room and a practice quiz (129 questions in all). |
-| **2 graded checkpoints** | 24 questions covering every lesson, each with exactly one correct choice. |
+| **2 graded checkpoints** | 24 questions covering the first 18 lessons, each with exactly one correct choice. |
 | **System Design Workbench** | 8 bespoke interactive architecture simulators, tradeoff matrices, resilience blueprints, state tracers and SPOF triage drills. |
-| **Companion Study Suite** | 98 active-recall flashcards (with Anki TSV export), 78-item timed mock exam, 32-term A–Z glossary, 18-case bug clinic and printable cheat sheet. |
+| **Companion Study Suite** | 119 active-recall flashcards (with Anki TSV export), 99-item timed mock exam, 39-term A–Z glossary, 25-case bug clinic and printable cheat sheet. |
 
 ## Interactive Study Suite & System Design Workbench
 
@@ -79,12 +86,12 @@ Building `preview/` (`npm run pages:build`) compiles 21+ interactive study featu
 ### Companion Study Pages & Shell Tools
 1. **Study Roadmap & Daily Pace Calculator (`roadmap.html`)** — Estimate completion sessions and weeks from minutes/day and days/week sliders with per-topic mastery meters.
 2. **Local Progress Export & Restore** — Export or reset completion, bookmarks, notes and spaced-repetition state as portable JSON.
-3. **Spaced-Repetition Flashcards (`flashcards.html`)** — 98 active-recall cards across *Definition*, *Code Anatomy*, *Mistake & Fix*, *Pattern Recall* and *Domain Reference*, with keyboard flip (`Space`) and `1`–`4` recall scheduling.
+3. **Spaced-Repetition Flashcards (`flashcards.html`)** — 119 active-recall cards across *Definition*, *Code Anatomy*, *Mistake & Fix*, *Pattern Recall* and *Domain Reference*, with keyboard flip (`Space`) and `1`–`4` recall scheduling.
 4. **One-Click Anki Deck Export** — Download tab-separated Anki `.tsv` decks from the browser or CLI.
-5. **Timed Mock Assessment Simulator (`exam.html`)** — Randomized 10/20/30-question exams drawn from the 78-question bank with countdown timer, per-topic score diagnostics and **Retry missed questions**.
+5. **Timed Mock Assessment Simulator (`exam.html`)** — Randomized 10/20/30-question exams drawn from the 99-question bank with countdown timer, per-topic score diagnostics and **Retry missed questions**.
 6. **Master Printable Cheat Sheet (`cheatsheet.html`)** — Print-ready invariants, signatures and reference decks with one-click Markdown (`.md`) download.
-7. **Searchable A–Z Concept Glossary (`glossary.html`)** — Instant filtering across 32 core OOD invariants and distributed systems terms.
-8. **Mistake Clinic & Bug Hunt (`bugs.html`)** — Diagnose 18 classic state-synchronization, concurrency and boundary bugs before revealing the invariant fix.
+7. **Searchable A–Z Concept Glossary (`glossary.html`)** — Instant filtering across 39 core OOD invariants and distributed systems terms.
+8. **Mistake Clinic & Bug Hunt (`bugs.html`)** — Diagnose 25 classic state-synchronization, concurrency and boundary bugs before revealing the invariant fix.
 9. **Global Command Palette (`⌘K` / `/`) & Shortcuts Overlay (`?`)** — Instant fuzzy navigation across lessons, Atlas problems, glossary terms and Workbench tools.
 10. **Multi-Theme Reader (`Auto` / `Light` / `Dark` / `Calm`)** — Persistent theme switcher that live-repaints canvas state diagrams.
 11. **Per-Item Mastery Controls & Personal Notes** — Mark items completed, star bookmarks, save local browser notes and step sequentially (`←` / `→`).

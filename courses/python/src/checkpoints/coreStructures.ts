@@ -6,7 +6,6 @@ export const coreStructuresCheckpoints = [
     id: "python-stacks-queues-checkpoint",
     title: "Stacks & Queues checkpoint",
     summary: "Check stack underflow, deque ends, multi-source distances, and monotonic window minimums.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -76,7 +75,6 @@ export const coreStructuresCheckpoints = [
     id: "python-sorting-searching-checkpoint",
     title: "Sorting & Searching checkpoint",
     summary: "Check stable sorting, tuple keys, insertion points, and half-open binary search.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -146,7 +144,6 @@ export const coreStructuresCheckpoints = [
     id: "python-heaps-union-find-checkpoint",
     title: "Heaps & Union-Find checkpoint",
     summary: "Check heap tie-breakers, bounded heaps, negated priorities, and union-find roots.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [

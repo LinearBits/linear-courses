@@ -16,6 +16,8 @@ import { heapsUnionFindLessons, heapsUnionFindTopic } from './lessons/heapsUnion
 import { graphsTraversalLessons, graphsTraversalTopic } from './lessons/graphsTraversal.js';
 import { dpBacktrackingLessons, dpBacktrackingTopic } from './lessons/dpBacktracking.js';
 import { bitsMathStringsLessons, bitsMathStringsTopic } from './lessons/bitsMathStrings.js';
+import { iteratorsResourcesLessons, iteratorsResourcesTopic } from './lessons/iteratorsResources.js';
+import { asyncTypingPackagingLessons, asyncTypingPackagingTopic } from './lessons/asyncTypingPackaging.js';
 
 const chapters = [
   { topic: valuesTypesTopic, lessons: valuesTypesLessons },
@@ -30,6 +32,8 @@ const chapters = [
   { topic: graphsTraversalTopic, lessons: graphsTraversalLessons },
   { topic: dpBacktrackingTopic, lessons: dpBacktrackingLessons },
   { topic: bitsMathStringsTopic, lessons: bitsMathStringsLessons },
+  { topic: iteratorsResourcesTopic, lessons: iteratorsResourcesLessons },
+  { topic: asyncTypingPackagingTopic, lessons: asyncTypingPackagingLessons },
 ] satisfies readonly {
   topic: MicroCodingTopicSpec;
   lessons: readonly MicroCodingLessonSpec[];

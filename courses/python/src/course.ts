@@ -36,6 +36,12 @@ const lessonContentVersions: Readonly<Record<string, string>> = {
   'python-micro-bits-xor-carry': '1.0.1',
   'python-micro-strings-bytes-parsing': '1.0.1',
   'python-micro-io-exceptions-assertions': '1.0.1',
+  'python-micro-generators-iterators': '1.0.0',
+  'python-micro-context-managers': '1.0.0',
+  'python-micro-decorators': '1.0.0',
+  'python-micro-async-await': '1.0.0',
+  'python-micro-typing-generics': '1.0.0',
+  'python-micro-packaging-venv': '1.0.0',
 };
 
 const pythonMicroCodingCourseBase = buildMicroCodingCourse({

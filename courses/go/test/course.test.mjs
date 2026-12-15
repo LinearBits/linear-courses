@@ -44,7 +44,7 @@ test('ships one complete Go course under its published identity', () => {
 });
 
 test('closes every lesson chapter with its own graded checkpoint', () => {
-  assert.equal(lessonTopics.length, 12);
+  assert.equal(lessonTopics.length, 13);
   assert.equal(chapterCheckpoints.length, lessonTopics.length);
   for (const topic of lessonTopics) {
     assert.equal(topic.checkpoints.length, 1, topic.id);
@@ -57,9 +57,8 @@ test('closes every lesson chapter with its own graded checkpoint', () => {
     assert.ok(checkpoint.learningObjectives.length >= 2, checkpoint.id);
     assert.ok(checkpoint.skillIds.includes(topic.id), checkpoint.id);
   }
-  for (const { id, passPct } of [courseSource.checkpoint, ...chapterCheckpoints]) {
-    assert.ok(Number.isInteger(passPct) && passPct > 0 && passPct <= 100, id);
-  }
+  // Linear Pad passes every checkpoint at 100% on the server, so chapter checkpoints author no passPct.
+  for (const checkpoint of chapterCheckpoints) assert.equal('passPct' in checkpoint, false, checkpoint.id);
 });
 
 test('ends with the course checkpoint spanning every chapter', () => {
@@ -70,7 +69,7 @@ test('ends with the course checkpoint spanning every chapter', () => {
   const [checkpoint] = finalTopic.checkpoints;
   assert.equal(checkpoint.id, 'go-micro-checkpoint');
   assert.equal(checkpoint.contentVersion, courseSource.checkpoint.contentVersion);
-  assert.equal(courseSource.checkpoint.passPct, 80);
+  assert.equal(courseSource.checkpoint.passPct, 100);
   assert.ok(checkpoint.questions.length >= 15);
   const questionIds = checkpoint.questions.map(({ id }) => id);
   for (const id of ['go-micro-entrypoint', 'go-micro-map-lookup', 'go-micro-slice-append']) {

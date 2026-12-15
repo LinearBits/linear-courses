@@ -540,6 +540,216 @@
     "href": "items/design-slos-and-percentiles.html"
   },
   {
+    "id": "fc-def-design-queues-async-work",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"ACK AFTER THE WORK\" in the context of System Design and give an example.",
+    "back": "Put a queue between producers and workers so each runs at its own rate, lease each message until it is acknowledged, and push back before a backlog grows without bound.\nExamples: m := q.Receive(now) // leased, not deleted · process(m); q.Ack(m) · if m.Receives == max { q.DeadLetter(m) }",
+    "hint": "Queues, workers, and back-pressure",
+    "href": "items/design-queues-async-work.html"
+  },
+  {
+    "id": "fc-anat-design-queues-async-work",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `m := q.oldestVisible(now)` play in \"Queues, workers, and back-pressure\"?",
+    "back": "skips messages still leased — A receive only hides a message for a while; the ack is the only delete, so a crash means redelivery, not loss.",
+    "hint": "Anatomy of a leased receive",
+    "href": "items/design-queues-async-work.html"
+  },
+  {
+    "id": "fc-bug-design-queues-async-work",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The early ack):\nm := q.Receive(now); q.Ack(m); process(m)\nOutput: worker crash: pay-1 deleted, never applied",
+    "back": "An early ack deletes the only copy. Do the work, then ack, and dedupe the repeats!\nFix:\nm := q.Receive(now); process(m); q.Ack(m)\nOutput: worker crash: pay-1 redelivered at t=3",
+    "hint": "Ack right away, so the queue never sends it twice!",
+    "href": "items/design-queues-async-work.html"
+  },
+  {
+    "id": "fc-def-design-sharding-partitioning",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"ONE KEY, ONE SHARD\" in the context of System Design and give an example.",
+    "back": "Split rows across shards by key range or by hash, choose the shard key from the queries you must serve, and know what hot keys, secondary indexes, and resharding cost.\nExamples: shard := sort.SearchInts(splits, id+1) · shard := owner[hash(key)%numSlots] · for _, s := range shards { s.Query(q) } // no key: ask all",
+    "hint": "Sharding data by key range or hash",
+    "href": "items/design-sharding-partitioning.html"
+  },
+  {
+    "id": "fc-anat-design-sharding-partitioning",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `return sort.SearchInts(splits, id+1)` play in \"Sharding data by key range or hash\"?",
+    "back": "count of split points <= id — Both routers are one lookup per key; resharding a hash scheme rewrites a few owner entries, never the hash.",
+    "hint": "Anatomy of a shard router",
+    "href": "items/design-sharding-partitioning.html"
+  },
+  {
+    "id": "fc-bug-design-sharding-partitioning",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The busiest shard):\nshard := rangeShard(orderID) // ids only grow\nOutput: newest 100 ids: range load [0 0 0 100]",
+    "back": "Ids that only grow all land in the last range. Hash them so the writes spread!\nFix:\nshard := hash(orderID) % 4\nOutput: newest 100 ids: hash load [26 22 29 23]",
+    "hint": "Range shards keep ids in order, so scans stay cheap!",
+    "href": "items/design-sharding-partitioning.html"
+  },
+  {
+    "id": "fc-def-design-consistency-cap",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"CONSISTENT OR AVAILABLE\" in the context of System Design and give an example.",
+    "back": "Name the guarantee a read gets, from linearizable down to eventual, and state CAP precisely: during a network partition, a replicated system chooses consistency or availability.\nExamples: if !reachMajority() { return ErrUnavailable } // CP · return local.Get(key) // AP: maybe stale · if v > s.Seen { s.Seen = v } // monotonic",
+    "hint": "Consistency models and the CAP trade-off",
+    "href": "items/design-consistency-cap.html"
+  },
+  {
+    "id": "fc-anat-design-consistency-cap",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `r := pick(func(r *Replica) bool {` play in \"Consistency models and the CAP trade-off\"?",
+    "back": "nearest replica that qualifies — One version number per session buys read-your-writes and monotonic reads without sending every read to the leader.",
+    "hint": "Anatomy of a session-consistent read",
+    "href": "items/design-consistency-cap.html"
+  },
+  {
+    "id": "fc-bug-design-consistency-cap",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (Pick two of three):\n// CA: consistent and available, no partitions\nOutput: link down: both sides accept x, two values",
+    "back": "Partitions happen anyway. Decide what to give up while one lasts!\nFix:\nif !reachMajority() { return ErrUnavailable }\nOutput: minority side: 503; majority side: x = 9",
+    "hint": "We picked C and A, so partitions are not our problem!",
+    "href": "items/design-consistency-cap.html"
+  },
+  {
+    "id": "fc-def-design-consensus-leader-election",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"HIGHEST TERM WINS\" in the context of System Design and give an example.",
+    "back": "Elect one leader per term with majority votes, commit log entries once a majority stores them, and fence off a deposed leader with tokens that only grow.\nExamples: if term < n.Term { return false } // stale candidate · if votes >= len(nodes)/2+1 { lead(term) } · if token < s.highest { return ErrFenced }",
+    "hint": "Leader election, terms, and fencing tokens",
+    "href": "items/design-consensus-leader-election.html"
+  },
+  {
+    "id": "fc-anat-design-consensus-leader-election",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `if token < s.highest {` play in \"Leader election, terms, and fencing tokens\"?",
+    "back": "a newer leader already wrote — Storage does not trust a node's belief that it leads; it trusts the largest token it has accepted.",
+    "hint": "Anatomy of a fenced write",
+    "href": "items/design-consensus-leader-election.html"
+  },
+  {
+    "id": "fc-bug-design-consensus-leader-election",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The paused leader):\nif lease.Valid() { store.Write(\"x=7\") }\nOutput: paused 20 s after the check; x=9 overwritten",
+    "back": "You were paused past your lease. Send your term as a token and let storage say no!\nFix:\nstore.Write(token, \"x=7\") // token 1 < 3\nOutput: rejected: storage keeps x=9",
+    "hint": "My lease was valid when I checked, so my write is safe!",
+    "href": "items/design-consensus-leader-election.html"
+  },
+  {
+    "id": "fc-def-design-storage-engines",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"APPEND, FLUSH, COMPACT\" in the context of System Design and give an example.",
+    "back": "Rewrite pages in place with a B-tree or append and merge with an LSM tree, and pick the engine whose write, read, and space costs the workload can afford.\nExamples: wal.Append(rec); wal.Sync() · mem[key] = val · tables = append(tables, sst)",
+    "hint": "B-trees, LSM trees, and the write-ahead log",
+    "href": "items/design-storage-engines.html"
+  },
+  {
+    "id": "fc-anat-design-storage-engines",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `if v, ok := mem[key]; ok {` play in \"B-trees, LSM trees, and the write-ahead log\"?",
+    "back": "newest data first — Newer data shadows older data, so the first hit is the answer and bloom filters skip files that cannot hold the key.",
+    "hint": "Anatomy of an LSM read",
+    "href": "items/design-storage-engines.html"
+  },
+  {
+    "id": "fc-bug-design-storage-engines",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The stale first hit):\nfor i := 0; i < len(tables); i++\nOutput: get(cat) = 1, get(dog) = 2",
+    "back": "Table 0 is the oldest! You returned a stale cat and brought a deleted dog back.\nFix:\nfor i := len(tables) - 1; i >= 0; i--\nOutput: get(cat) = 4, get(dog) = deleted",
+    "hint": "Tables in the order I wrote them. First match wins, nice and simple!",
+    "href": "items/design-storage-engines.html"
+  },
+  {
+    "id": "fc-def-design-cdn-blob-storage",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"NEW BYTES, NEW KEY\" in the context of System Design and give an example.",
+    "back": "Keep large files in object storage and their metadata in a database, hand clients presigned URLs, and let a CDN cache bytes that never change under their key.\nExamples: key := \"photos/\" + newID() · presign(\"PUT\", key, 15*min) · Cache-Control: max-age=31536000",
+    "hint": "Blob storage, CDNs, and versioned URLs",
+    "href": "items/design-cdn-blob-storage.html"
+  },
+  {
+    "id": "fc-anat-design-cdn-blob-storage",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `key := \"photos/\" + newID()` play in \"Blob storage, CDNs, and versioned URLs\"?",
+    "back": "a fresh key, never reused — The API moves only metadata; the bytes travel from the client to object storage, and from there through the CDN.",
+    "hint": "Anatomy of a direct upload",
+    "href": "items/design-cdn-blob-storage.html"
+  },
+  {
+    "id": "fc-bug-design-cdn-blob-storage",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (The overwrite):\nstore.Put(\"logo.png\", newBytes)\nOutput: edges: logo.png = old bytes until the TTL",
+    "back": "The edges cached the old one for a day. New bytes need a new key!\nFix:\nstore.Put(\"logo.3f9a.png\", newBytes)\nOutput: page links logo.3f9a.png: new bytes now",
+    "hint": "Same name, new picture. The CDN will pick it up!",
+    "href": "items/design-cdn-blob-storage.html"
+  },
+  {
+    "id": "fc-def-design-end-to-end-walkthrough",
+    "category": "Definition",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Define \"NUMBERS PICK THE PARTS\" in the context of System Design and give an example.",
+    "back": "Walk one design interview end to end: requirements, numbers, API, data model, read and write paths, partitioning, failures, and monitoring, with each part justified by a number.\nExamples: reads := 1e9 / 86400 · shards := ceil(9.1e12 / 1e12) · code := base62(nextID())",
+    "hint": "A URL shortener from requirements to monitoring",
+    "href": "items/design-end-to-end-walkthrough.html"
+  },
+  {
+    "id": "fc-anat-design-end-to-end-walkthrough",
+    "category": "Code Anatomy",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "What role does `url, ok := cache.Get(code)` play in \"A URL shortener from requirements to monitoring\"?",
+    "back": "hit: most redirects end here — Every line on the read path traces back to a number: the 90 percent hit rate, the 10 shards, and the 99.99 percent target.",
+    "hint": "Anatomy of a redirect",
+    "href": "items/design-end-to-end-walkthrough.html"
+  },
+  {
+    "id": "fc-bug-design-end-to-end-walkthrough",
+    "category": "Mistake & Fix",
+    "topicId": "design",
+    "topicTitle": "System Design",
+    "front": "Spot the pitfall (Boxes before numbers):\nshards := 64 // to be safe\nOutput: 64 shards x 3 replicas = 192 nodes",
+    "back": "The numbers say 9.1 TB. Ten shards carry it, and each one is justified!\nFix:\nshards := math.Ceil(9.1e12 / 1e12)\nOutput: 10 shards x 3 replicas = 30 nodes",
+    "hint": "Sharded from day one. Scale is never a problem if you start big!",
+    "href": "items/design-end-to-end-walkthrough.html"
+  },
+  {
     "id": "fc-mc-lru-cache-core",
     "category": "Pattern Recall",
     "topicId": "design",

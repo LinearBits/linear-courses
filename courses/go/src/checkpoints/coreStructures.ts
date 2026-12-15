@@ -6,7 +6,6 @@ export const coreStructuresCheckpoints: ChapterCheckpoint[] = [
     id: "go-stacks-queues-checkpoint",
     title: "Stacks & Queues checkpoint",
     summary: "Push and pop slice stacks, guard empty access, and keep BFS and deque invariants.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Trace stack and head-index queue operations on a slice.",
@@ -72,7 +71,6 @@ export const coreStructuresCheckpoints: ChapterCheckpoint[] = [
     id: "go-sorting-searching-checkpoint",
     title: "Sorting & Searching checkpoint",
     summary: "Write consistent comparators and read sort.Search results as boundaries.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Write sort.Slice comparators with a strict order and explicit tie-breakers.",
@@ -141,7 +139,6 @@ export const coreStructuresCheckpoints: ChapterCheckpoint[] = [
     id: "go-heaps-union-find-checkpoint",
     title: "Heaps & Union-Find checkpoint",
     summary: "Use container/heap correctly and trace union-find with path compression and union by size.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict container/heap order from Less and always call heap.Push and heap.Pop.",

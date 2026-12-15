@@ -12,6 +12,7 @@ import { loadTrackReview } from '../scripts/course-pages.mjs';
 import cheatsheet from '../src/cheatsheet.json' with { type: 'json' };
 import flashcards from '../src/flashcards.json' with { type: 'json' };
 import glossary from '../src/glossary.json' with { type: 'json' };
+import lessons from '../src/lessons.json' with { type: 'json' };
 import toolkit from '../src/toolkit.json' with { type: 'json' };
 import pkg from '../package.json' with { type: 'json' };
 import lockfile from '../../../package-lock.json' with { type: 'json' };
@@ -216,7 +217,7 @@ const run = (...args) =>
 test('scripts/cli.mjs executes stats, search, flashcards, anki, cheatsheet, glossary, quiz, and audit', () => {
   const stats = JSON.parse(run('stats', '--json'));
   assert.equal(stats.courseId, 'design');
-  assert.equal(stats.lessons, 18);
+  assert.equal(stats.lessons, lessons.entries.length);
   assert.equal(stats.problems, 30);
   assert.equal(stats.flashcards, flashcards.length);
   assert.equal(stats.glossaryTerms, glossary.length);

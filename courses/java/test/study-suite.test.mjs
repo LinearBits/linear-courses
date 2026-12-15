@@ -138,8 +138,8 @@ public class Workbench {
 
 test('every lesson lab and practice reference compiles cleanly under javac --release 15', () => {
   const lessons = course.topics.flatMap((topic) => topic.lessons);
-  assert.equal(lessons.length, 44);
-  assert.equal(practice.length, 40);
+  assert.equal(lessons.length, 48);
+  assert.equal(practice.length, 43);
 
   const dir = mkdtempSync(join(tmpdir(), 'linear-java15-'));
   try {
@@ -180,6 +180,9 @@ test('every lesson lab and practice reference compiles cleanly under javac --rel
       'ext-java-snowed-in-courier',
       'ext-java-greenhouse-modes',
       'ext-java-drone-zones',
+      'ext-java-length-buckets',
+      'ext-java-shard-sums',
+      'ext-java-tag-tally',
     ]);
 
     for (const exercise of practice) {
@@ -234,8 +237,8 @@ test('generates all interactive study-suite and Java workbench companion HTML pa
   assert.equal(siteBuild.status, 0, siteBuild.stderr);
 
   const navigation = buildCoursePackNavigation(courseSource.course, presentation);
-  assert.equal(navigation.chapters.length, 12);
-  assert.equal(pack.problems.length, 40);
+  assert.equal(navigation.chapters.length, 13);
+  assert.equal(pack.problems.length, 43);
 
   for (const requiredPage of [
     'index.html',
@@ -269,10 +272,10 @@ test('course CLI executes stats, search, flashcards, cheatsheet, glossary, quiz,
   const statsRes = runCli(['stats', '--json']);
   assert.equal(statsRes.status, 0, statsRes.stderr);
   const stats = JSON.parse(statsRes.stdout);
-  assert.equal(stats.lessons, 44);
-  assert.equal(stats.labs, 44);
-  assert.equal(stats.problems, 40);
-  assert.equal(stats.checkpoints, 13);
+  assert.equal(stats.lessons, 48);
+  assert.equal(stats.labs, 48);
+  assert.equal(stats.problems, 43);
+  assert.equal(stats.checkpoints, 14);
   assert.ok(stats.toolkitTools >= 8);
 
   const searchRes = runCli(['search', 'TreeMap', '--json']);

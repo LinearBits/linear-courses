@@ -66,6 +66,11 @@ export const presentation = {
       "summary": "Bit operations, numeric helpers, byte and rune handling, and parsing.",
       "description": "Combine Go’s bit operators and numeric helpers with careful overflow and sign reasoning. For text, choose byte indexing for encoded bytes or rune iteration for Unicode characters, then parse with explicit error handling.",
       "icon": "Sigma"
+    },
+    "go-concurrency-testing": {
+      "summary": "Channels, select, mutexes, context cancellation, and table-driven tests.",
+      "description": "Hand values between goroutines with channels, wait on several at once with select, and guard shared maps with a mutex. Stop work cleanly with context cancellation and deadlines, then prove behavior with table-driven tests from the testing package, all on Go 1.16.",
+      "icon": "Cpu"
     }
   }
 } satisfies AuthoredCourseNavigation;

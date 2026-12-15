@@ -54,6 +54,14 @@ export const presentation = {
     "python-bits-math-strings": {
       "description": "Combine Python masks, XOR, digit carry, and arbitrary-precision integers with explicit invariants. Distinguish Unicode text from encoded bytes, parse inputs deliberately, and use exceptions or assertions for truly exceptional states.",
       "icon": "Sigma"
+    },
+    "python-iterators-resources": {
+      "description": "Produce values lazily with generators and the iterator protocol, release resources reliably with with-statements and contextlib, and wrap functions with decorators that keep their metadata through functools.wraps.",
+      "icon": "Waves"
+    },
+    "python-async-typing-packaging": {
+      "description": "Run cooperative asyncio tasks that switch only at await, describe reusable code with TypeVar generics that checkers verify, and isolate each project in a virtual environment declared by pyproject.toml.",
+      "icon": "Blocks"
     }
   }
 } satisfies AuthoredCourseNavigation;

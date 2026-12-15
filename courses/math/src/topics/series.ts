@@ -1,10 +1,8 @@
-import type { PackCurriculum } from '@linearbits/sdk/plugin';
+import type { MathTopic } from './types.js';
 import * as seriesAlternating from '../books/seriesAlternating.js';
 import * as seriesApproximation from '../books/seriesApproximation.js';
 import * as seriesConvergence from '../books/seriesConvergence.js';
 import * as seriesTaylor from '../books/seriesTaylor.js';
-
-type MathTopic = PackCurriculum['courses'][number]['topics'][number];
 
 export const seriesTopic: MathTopic = {
           "id": "ext-math-series",
@@ -17,6 +15,7 @@ export const seriesTopic: MathTopic = {
               "title": "Sequences, Series & Convergence",
               "summary": "Add infinitely many terms: geometric series, the divergent harmonic series, and the ratio test, with the sums behind amortized array growth and harmonic-number running times.",
               "estimatedMinutes": 16,
+              "tags": ["calculus", "series", "convergence-tests", "geometric-series"],
               "contentVersion": "1.0.1",
               "learningObjectives": [
                 "Define a series' value as the limit of its partial sums.",
@@ -130,6 +129,7 @@ export const seriesTopic: MathTopic = {
               "title": "Taylor & Maclaurin Polynomials",
               "summary": "Approximate a smooth function near a point with the polynomial that matches its derivatives, and learn where that approximation can be trusted.",
               "estimatedMinutes": 16,
+              "tags": ["calculus", "taylor-polynomials", "maclaurin-series"],
               "contentVersion": "1.0.1",
               "learningObjectives": [
                 "Build the degree-n Taylor polynomial of a function from its derivatives at a center.",
@@ -253,6 +253,7 @@ export const seriesTopic: MathTopic = {
               "title": "Approximation in Practice: Error Bounds & Newton's Method",
               "summary": "Bound the error of a Taylor approximation, choose how many terms you need, and solve equations with Newton's method: the tangent line put to work.",
               "estimatedMinutes": 17,
+              "tags": ["calculus", "error-bounds", "newtons-method", "numerical-methods"],
               "contentVersion": "1.0.1",
               "learningObjectives": [
                 "Bound a Taylor approximation's error with the Lagrange remainder or the alternating series bound.",
@@ -355,6 +356,7 @@ export const seriesTopic: MathTopic = {
               "title": "Alternating Series & the Leibniz Error Bound",
               "summary": "Test signed series whose terms flip + and −, distinguish absolute from conditional convergence, and bound truncation error using just the next omitted term.",
               "estimatedMinutes": 15,
+              "tags": ["calculus", "alternating-series", "error-bounds"],
               "contentVersion": "1.0.0",
               "learningObjectives": [
                 "Verify the two hypotheses of the Alternating Series (Leibniz) Test: monotone decreasing bₖ and lim bₖ = 0.",
@@ -463,6 +465,11 @@ export const seriesTopic: MathTopic = {
             {
               "id": "ext-math-series-checkpoint",
               "title": "Series & Approximation Checkpoint",
+              "summary": "Test series for convergence, build Taylor polynomials, bound their error, and step Newton's method.",
+              "learningObjectives": [
+                "Choose a convergence test and sum geometric series exactly.",
+                "Build Taylor polynomials, size them with an error bound, and run Newton's method."
+              ],
               "contentVersion": "1.0.0",
               "prereqs": [
                 "ext-math-series-alternating"

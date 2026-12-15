@@ -6,10 +6,10 @@
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 2.3.2](https://img.shields.io/badge/version-2.3.2-0f766e)](package.json)
-![44 lessons](https://img.shields.io/badge/lessons-44-f59e0b)
-![44 Go labs](https://img.shields.io/badge/Go%20labs-44-00ADD8?logo=go&logoColor=white)
-![40 practice problems](https://img.shields.io/badge/practice%20problems-40-7c3aed)
-![13 checkpoints](https://img.shields.io/badge/checkpoints-13-16a34a)
+![48 lessons](https://img.shields.io/badge/lessons-48-f59e0b)
+![48 Go labs](https://img.shields.io/badge/Go%20labs-48-00ADD8?logo=go&logoColor=white)
+![44 practice problems](https://img.shields.io/badge/practice%20problems-44-7c3aed)
+![14 checkpoints](https://img.shields.io/badge/checkpoints-14-16a34a)
 ![8 workbench tools](https://img.shields.io/badge/Go%20workbench-8%20tools-ec4899)
 
 [**Start the course on LinearBits →**](https://linearbits.com/learn/map/golang-tiny)
@@ -33,7 +33,7 @@ Solving algorithm problems in Go comes down to a handful of small code shapes us
 
 - **Small on purpose.** Each lesson isolates one shape and shows it in a complete, runnable Go program.
 - **Run it, then change it.** Every lab has its exact expected output and a challenge: predict what your change prints, then run it.
-- **Prove it stuck.** Every chapter ends in a graded checkpoint and three or four practice problems, and a final checkpoint spans the whole course.
+- **Prove it stuck.** Every chapter ends in a graded checkpoint and three or four practice problems, and a final checkpoint reviews the twelve core chapters.
 
 ## What you'll learn
 
@@ -51,17 +51,18 @@ Solving algorithm problems in Go comes down to a handful of small code shapes us
 | **Graphs & Traversal** | Adjacency lists, BFS families, recursive DFS, and topological order. | 4 |
 | **DP & Backtracking** | Tables, rolling states, memoized recursion, safe snapshots, and undo steps. | 3 |
 | **Bits, Math & Strings** | Masks, wide arithmetic, bytes, runes, `strings.Builder`, parsing, I/O, errors, and tests. | 4 |
-| **Course checkpoint** | Verify the small Go code shapes from every chapter that combine into complete algorithm implementations. | — |
+| **Concurrency & Testing** | Channels and `select`, `sync.Mutex`-guarded state, `context` cancellation and deadlines, and table-driven tests with the `testing` package. | 4 |
+| **Course checkpoint** | Verify the small Go code shapes from the twelve core chapters that combine into complete algorithm implementations. | — |
 
 ## What's inside
 
 | | |
 | --- | --- |
-| **44 lessons** | About 5.5 hours of reading in 12 chapters. Each is a two-page notebook: the shape and its anatomy on the left, a runnable program on the right. |
-| **44 Go labs** | One complete program per lesson, with its exact expected output and a change to try. |
-| **40 practice problems** | Three or four per chapter (22 Easy, 17 Medium, 1 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra test cases. |
-| **13 graded checkpoints** | 75 questions: one checkpoint per chapter and a 15-question final. |
-| **Go Workbench & Study Suite** | 8 bespoke interactive Go runtime tools, 146 spaced-repetition flashcards, a 207-question mock exam simulator, 44 bug-hunt drills, a 58-term glossary, a printable cheat sheet, and a terminal study CLI. |
+| **48 lessons** | About 6.5 hours of reading in 13 chapters. Each is a two-page notebook: the shape and its anatomy on the left, a runnable program on the right. |
+| **48 Go labs** | One complete program per lesson, with its exact expected output and a change to try. |
+| **44 practice problems** | Three or four per chapter (24 Easy, 19 Medium, 1 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra test cases. |
+| **14 graded checkpoints** | 83 questions: one checkpoint per chapter and a 15-question final. |
+| **Go Workbench & Study Suite** | 8 bespoke interactive Go runtime tools, 158 spaced-repetition flashcards, a 229-question mock exam simulator, 48 bug-hunt drills, a 62-term glossary, a printable cheat sheet, and a terminal study CLI. |
 | **Lesson extras** | A definition card, annotated code, a two-panel mistake-and-fix comic, a quiz, an animated scene, a doodle walkthrough and a Dojo mini-game for every lesson. |
 
 ## A tour of the course
@@ -89,7 +90,7 @@ Solving algorithm problems in Go comes down to a handful of small code shapes us
   </tr>
   <tr>
     <td><b>Lesson quiz.</b> Three quick questions check the idea before you move on.</td>
-    <td><b>Graded checkpoints.</b> Every chapter ends in a checkpoint; the final one spans the whole course.</td>
+    <td><b>Graded checkpoints.</b> Every chapter ends in a checkpoint; the final one reviews the twelve core chapters.</td>
   </tr>
 </table>
 
@@ -97,7 +98,7 @@ Solving algorithm problems in Go comes down to a handful of small code shapes us
 
 ## Syllabus
 
-v2.3.2 · 44 lessons · 44 runnable labs · 40 practice problems · 13 graded checkpoints
+v2.3.2 · 48 lessons · 48 runnable labs · 44 practice problems · 14 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |
@@ -113,6 +114,7 @@ v2.3.2 · 44 lessons · 44 runnable labs · 40 practice problems · 13 graded ch
 | [Graphs & Traversal](https://linearbits.com/learn/map/golang-tiny?chapter=go-graphs-traversal) | 4 | 4 | 4 | 1 |
 | [DP & Backtracking](https://linearbits.com/learn/map/golang-tiny?chapter=go-dp-backtracking) | 3 | 3 | 3 | 1 |
 | [Bits, Math & Strings](https://linearbits.com/learn/map/golang-tiny?chapter=go-bits-math-strings) | 4 | 4 | 4 | 1 |
+| [Concurrency & Testing](https://linearbits.com/learn/map/golang-tiny?chapter=go-concurrency-testing) | 4 | 4 | 4 | 1 |
 | [Course checkpoint](https://linearbits.com/learn/map/golang-tiny?chapter=golang-tiny-checkpoint-topic) | 0 | 0 | 0 | 1 |
 
 <!-- generated-syllabus:end -->
@@ -188,6 +190,8 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 - Every lab is `gofmt`-clean and prints byte-for-byte its `expectedStdout`. Copy the output from a real run.
 - Edit practice prompts, example replays and related problems in `src/practice/`; the reference programs and their test cases live in `src/practiceReferences/`.
 - Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. Linear Pad shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
+- **Checkpoint pass policy.** Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
+- **Runtime.** Linear Pad builds and runs every lab and practice solution with Go 1.16.2. Keep runnable code on Go 1.16: no generics or `any`, no `slices` or `maps` packages, and no `min`, `max` or `clear` builtins. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Go 1.16 runner)" and show the Go 1.16 spelling beside it.
 - Keep published IDs stable: learner progress is stored against them.
 - Patch-bump a lesson's content version in `src/course.ts` when you correct its text. Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
 - Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); Linear Pad rejects a pack that breaks them when it builds its catalog.
@@ -198,7 +202,7 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 `npm test` fails when any of these break:
 
 - The pack ships one complete Go (Micro) course under its published identity and version.
-- Every chapter ends in its own graded checkpoint and offers at least three practice problems; the final checkpoint spans every chapter.
+- Every chapter ends in its own graded checkpoint and offers at least three practice problems; the final checkpoint reviews the twelve core chapters, and Concurrency & Testing is assessed by its own checkpoint.
 - Every checkpoint question is plain text with exactly one correct choice and an explanation.
 - Practice replays fit the Doodles layout, and every reference solution passes its test cases.
 - The review index (`./review`) lists every checkpoint, the preview links resolve, and this README's syllabus is current.

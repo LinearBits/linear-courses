@@ -6,10 +6,10 @@
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 2.3.2](https://img.shields.io/badge/version-2.3.2-0f766e)](package.json)
-![44 lessons](https://img.shields.io/badge/lessons-44-f59e0b)
-![44 Java labs](https://img.shields.io/badge/Java%20labs-44-ED8B00?logo=openjdk&logoColor=white)
-![40 practice problems](https://img.shields.io/badge/practice%20problems-40-7c3aed)
-![13 checkpoints](https://img.shields.io/badge/checkpoints-13-16a34a)
+![48 lessons](https://img.shields.io/badge/lessons-48-f59e0b)
+![48 Java labs](https://img.shields.io/badge/Java%20labs-48-ED8B00?logo=openjdk&logoColor=white)
+![43 practice problems](https://img.shields.io/badge/practice%20problems-43-7c3aed)
+![14 checkpoints](https://img.shields.io/badge/checkpoints-14-16a34a)
 ![8 workbench tools](https://img.shields.io/badge/Java%20workbench-8%20tools-0284c7)
 
 [**Start the course on LinearBits →**](https://linearbits.com/learn/map/java-micro-coding)
@@ -33,7 +33,7 @@ Solving algorithm problems in Java comes down to a handful of small code shapes 
 
 - **Small on purpose.** Each lesson isolates one shape and shows it in a complete, runnable Java program.
 - **Run it, then change it.** Every lab has its exact expected output and a challenge: predict what your change prints, then run it.
-- **Prove it stuck.** Every chapter ends in a graded checkpoint and at least three practice problems, and a final checkpoint spans the whole course.
+- **Prove it stuck.** Every chapter ends in a graded checkpoint and at least three practice problems, and a final checkpoint reviews the twelve core chapters.
 
 ## What you'll learn
 
@@ -51,18 +51,19 @@ Solving algorithm problems in Java comes down to a handful of small code shapes 
 | **Graphs & Traversal** | Adjacency lists, BFS families, grid flood fill, DFS, and topological order. | 4 |
 | **DP & Backtracking** | Rolling states, memoized grids, snapshots, pruning, and undo steps. | 3 |
 | **Bits, Math & Strings** | Bit operations, `BitSet` word sets, wide arithmetic, Unicode text, parsing, and I/O. | 4 |
+| **Streams, Generics & Concurrency** | Generic classes and bounded methods, stream pipelines and collectors, thread pools with futures, `synchronized`, atomics, and `ConcurrentHashMap`. | 4 |
 | **Course checkpoint** | Verify the compact Java syntax used by algorithm and data-structure solutions. | — |
 
 ## What's inside
 
 | | |
 | --- | --- |
-| **44 lessons** | About 6 hours of reading in 12 chapters. Each is a two-page notebook: the shape and its anatomy on the left, a runnable program on the right. |
-| **44 Java labs** | One complete Java 15 program per lesson, with its exact expected output and a change to try. |
-| **40 practice problems** | At least three per chapter (18 Easy, 20 Medium, 2 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra test cases. |
-| **13 graded checkpoints** | 75 questions: one checkpoint per chapter and a 15-question final. |
+| **48 lessons** | About 6½ hours of reading in 13 chapters. Each is a two-page notebook: the shape and its anatomy on the left, a runnable program on the right. |
+| **48 Java labs** | One complete Java 15 program per lesson, with its exact expected output and a change to try. |
+| **43 practice problems** | At least three per chapter (19 Easy, 22 Medium, 2 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra test cases. |
+| **14 graded checkpoints** | 83 questions: one checkpoint per chapter and a 15-question final. |
 | **Lesson extras** | A definition card, annotated code, a two-panel mistake-and-fix comic, a quiz, an animated scene, a doodle walkthrough and a Dojo mini-game for every lesson. |
-| **Study Suite & Workbench** | 144 spaced-repetition flashcards, a 207-question mock exam simulator, a 56-term searchable glossary, 44 bug-hunt drills, 8 bespoke Java & JVM Workbench simulators, and a study CLI. |
+| **Study Suite & Workbench** | 156 spaced-repetition flashcards, a 227-question mock exam simulator, a 60-term searchable glossary, 48 bug-hunt drills, 8 bespoke Java & JVM Workbench simulators, and a study CLI. |
 
 ## A tour of the course
 
@@ -89,7 +90,7 @@ Solving algorithm problems in Java comes down to a handful of small code shapes 
   </tr>
   <tr>
     <td><b>Lesson quiz.</b> Three quick questions check the idea before you move on.</td>
-    <td><b>Graded checkpoints.</b> Every chapter ends in a checkpoint; the final one spans the whole course.</td>
+    <td><b>Graded checkpoints.</b> Every chapter ends in a checkpoint; the final one reviews the twelve core chapters.</td>
   </tr>
 </table>
 
@@ -97,7 +98,7 @@ Solving algorithm problems in Java comes down to a handful of small code shapes 
 
 ## Syllabus
 
-v2.3.2 · 44 lessons · 44 runnable labs · 40 practice problems · 13 graded checkpoints
+v2.3.2 · 48 lessons · 48 runnable labs · 43 practice problems · 14 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |
@@ -113,6 +114,7 @@ v2.3.2 · 44 lessons · 44 runnable labs · 40 practice problems · 13 graded ch
 | [Graphs & Traversal](https://linearbits.com/learn/map/java-micro-coding?chapter=java-graphs-traversal) | 4 | 4 | 4 | 1 |
 | [DP & Backtracking](https://linearbits.com/learn/map/java-micro-coding?chapter=java-dp-backtracking) | 3 | 3 | 3 | 1 |
 | [Bits, Math & Strings](https://linearbits.com/learn/map/java-micro-coding?chapter=java-bits-math-strings) | 4 | 4 | 4 | 1 |
+| [Streams, Generics & Concurrency](https://linearbits.com/learn/map/java-micro-coding?chapter=java-streams-generics-concurrency) | 4 | 4 | 3 | 1 |
 | [Course checkpoint](https://linearbits.com/learn/map/java-micro-coding?chapter=java-micro-coding-checkpoint-topic) | 0 | 0 | 0 | 1 |
 
 <!-- generated-syllabus:end -->
@@ -124,10 +126,10 @@ Running `npm run preview` (or `npm run pages:build`) generates a full offline-ca
 | Companion Tool | What it provides |
 | --- | --- |
 | **Java & JVM Workbench** (`workbench.html`) | 8 interactive JVM & collections tools: an 11-node **Collection & Primitive Decision Wizard**, a **HotSpot Heap & Boxing Footprint Simulator** (`int[]` vs `ArrayList<Integer>` vs `ArrayDeque` vs `LinkedList`), a 13-row **JDK Collections Tradeoff Matrix**, 8 **Bug-Prone vs. Idiomatic Java 15 Translators**, a 4-scenario **JVM Stack & Heap Memory Tracer** (`IntegerCache`, `ArrayDeque` wrap-around, `HashMap` collision bins, `int[][]` shallow `.clone()`), 8 **Refactoring Clinic Drills**, a 12-card **Algorithms Reference Deck**, and 6 **Production JVM Case Studies** (Kafka, Netty, Lucene/Cassandra, `ConcurrentHashMap`, Spring/Jackson, LMAX Disruptor). |
-| **Active-Recall Flashcards** (`flashcards.html`) | 144 spaced-repetition cards synthesized from definitions, code anatomy, mistake-and-fix comics, and collection reference cards, with keyboard ratings (`1`–`4`) and one-click Anki `.tsv` export. |
-| **Mock Exam Simulator** (`exam.html`) | Timed or untimed randomized assessments drawn from 207 checkpoint and lesson questions with instant grading and missed-question retry. |
-| **Master Cheat Sheet & Glossary** (`cheatsheet.html`, `glossary.html`) | Print-ready chapter invariants, Markdown download, and a live-filtered 56-term A–Z Java glossary. |
-| **Mistake Clinic & Lab Predictor** (`bugs.html`, `labs.html`, `roadmap.html`) | 44 interactive bug-diagnosis cards, 44 line-by-line stdout prediction workbenches with type-along trainers, a daily pace planner, and `⌘K` / `/` quick-jump search. |
+| **Active-Recall Flashcards** (`flashcards.html`) | 156 spaced-repetition cards synthesized from definitions, code anatomy, mistake-and-fix comics, and collection reference cards, with keyboard ratings (`1`–`4`) and one-click Anki `.tsv` export. |
+| **Mock Exam Simulator** (`exam.html`) | Timed or untimed randomized assessments drawn from 227 checkpoint and lesson questions with instant grading and missed-question retry. |
+| **Master Cheat Sheet & Glossary** (`cheatsheet.html`, `glossary.html`) | Print-ready chapter invariants, Markdown download, and a live-filtered 60-term A–Z Java glossary. |
+| **Mistake Clinic & Lab Predictor** (`bugs.html`, `labs.html`, `roadmap.html`) | 48 interactive bug-diagnosis cards, 48 line-by-line stdout prediction workbenches with type-along trainers, a daily pace planner, and `⌘K` / `/` quick-jump search. |
 
 You can also query study artifacts from the terminal or import them as JSON subpaths (`./toolkit`, `./cheatsheet`, `./flashcards`, `./glossary`):
 
@@ -198,6 +200,8 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 - Every lab compiles and prints exactly its `expectedStdout`; the tests compile and run all of them. Copy the output from a real run.
 - Edit practice prompts, example replays and related problems in `src/practice/`; the reference programs and their test cases live in `src/practiceReferences/`.
 - Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. Linear Pad shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
+- **Checkpoint pass policy.** Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
+- **Runtime.** Linear Pad compiles and runs every lab and practice solution on Java 15. Keep runnable code within Java 15 (`javac --release 15`): no records, no pattern matching for `instanceof` or `switch`, no sealed types and no `Stream.toList()`. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Java 15 runner)" and show the Java 15 spelling beside it.
 - Keep published IDs stable: learner progress is stored against them.
 - Patch-bump a lesson's content version in `src/course.ts` when you correct its text. Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
 - Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); Linear Pad rejects a pack that breaks them when it builds its catalog.
@@ -208,11 +212,11 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 `npm test` fails when any of these break:
 
 - The pack ships one complete Java (Micro) course under its published identity and version.
-- Every chapter ends in its own graded checkpoint and offers at least three practice problems; the final checkpoint spans every chapter.
+- Every chapter ends in its own graded checkpoint and offers at least three practice problems; the final checkpoint reviews the twelve core chapters, and Streams, Generics & Concurrency is assessed by its own checkpoint.
 - Every checkpoint question is plain text with exactly one correct choice and an explanation.
 - Practice replays fit the Doodles layout, and every reference solution passes its test cases.
 - The review index (`./review`), synthesized study JSONs (`./cheatsheet`, `./flashcards`, `./glossary`), and the Java & JVM Workbench (`./toolkit`) are valid, preview links resolve, and this README's syllabus is current.
-- The tests compile and run all 44 lesson labs and all 40 practice reference solutions against Java 15 (`javac --release 15`).
+- The tests compile and run all 48 lesson labs and all 43 practice reference solutions against Java 15 (`javac --release 15`).
 
 ## Contributing
 

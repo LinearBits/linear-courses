@@ -106,7 +106,7 @@ func main() {
     variations: [
       'Use `append([]int(nil), values...)` as a compact independent copy.',
       'Preallocate `make([]T, 0, expected)` when elements will be appended rather than assigned by index.',
-      'Use `slices.Clone` (Go 1.21+) when the standard-library helper makes the intent clearer.',
+      'Go 1.21+ adds `slices.Clone`, which is not runnable in Linear Pad (Go 1.16 runner); `append([]int(nil), values...)` or `make` plus `copy` does the same job on Go 1.16.',
     ],
     warning:
       'Appending may allocate a new backing array. Always use the slice returned by append, and never depend on an unspecified capacity-growth factor.',

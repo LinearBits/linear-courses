@@ -84,9 +84,9 @@ test('every refactor clinic drill compiles on the course runner and is gofmt-cle
   }
 });
 
-test('all 44 runnable Go labs pass formatting, vet, and course runner execution', () => {
+test('all 48 runnable Go labs pass formatting, vet, and course runner execution', () => {
   const lessons = curriculum.courses[0].topics.flatMap((topic) => topic.lessons ?? []);
-  assert.equal(lessons.length, 44);
+  assert.equal(lessons.length, 48);
   const dir = mkdtempSync(join(tmpdir(), 'go-labs-116-'));
   try {
     for (const lesson of lessons) {
@@ -105,8 +105,8 @@ test('all 44 runnable Go labs pass formatting, vet, and course runner execution'
   }
 });
 
-test('all 40 practice references match the installed solutions and pass the runner checks', () => {
-  assert.equal(practice.length, 40);
+test('all 44 practice references match the installed solutions and pass the runner checks', () => {
+  assert.equal(practice.length, 44);
   const installed = new Map(curriculum.courses[0].topics.flatMap(({ problems }) => problems.map(({ id, solutions }) => [id, solutions[0]?.code])));
   const newIds = new Set([
     'ext-go-forked-timeline',
@@ -125,6 +125,10 @@ test('all 40 practice references match the installed solutions and pass the runn
     'ext-go-deployment-waves',
     'ext-go-orchard-path',
     'ext-go-feature-flags',
+    'ext-go-bounded-mailbox',
+    'ext-go-word-tally-workers',
+    'ext-go-cancel-cascade',
+    'ext-go-subtest-names',
   ]);
   const dir = mkdtempSync(join(tmpdir(), 'go-practice-116-'));
   try {
@@ -162,7 +166,7 @@ test('all 40 practice references match the installed solutions and pass the runn
 
 test('ships compiled cheatsheet, flashcards, and glossary JSON exports', () => {
   assert.equal(cheatsheet.courseId, 'golang-tiny');
-  assert.equal(cheatsheet.sections.length, 12);
+  assert.equal(cheatsheet.sections.length, 13);
   assert.ok(cheatsheet.referenceDecks.length >= 1);
   assert.ok(Array.isArray(flashcards) && flashcards.length >= 140);
   assert.ok(Array.isArray(glossary) && glossary.length >= 50);
@@ -193,10 +197,10 @@ test('generates interactive study suite preview pages and runs CLI commands', ()
 
   const statsJson = JSON.parse(runCmd(process.execPath, ['scripts/cli.mjs', 'stats', '--json']));
   assert.equal(statsJson.courseId, 'golang-tiny');
-  assert.equal(statsJson.lessons, 44);
-  assert.equal(statsJson.labs, 44);
-  assert.equal(statsJson.problems, 40);
-  assert.equal(statsJson.checkpoints, 13);
+  assert.equal(statsJson.lessons, 48);
+  assert.equal(statsJson.labs, 48);
+  assert.equal(statsJson.problems, 44);
+  assert.equal(statsJson.checkpoints, 14);
   assert.ok(statsJson.toolkitTools >= 8);
 
   const searchHits = JSON.parse(

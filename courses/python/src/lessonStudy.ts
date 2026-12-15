@@ -13,6 +13,7 @@ import { heapsUnionFindLessonStudy } from './lessonStudy/heapsUnionFind.js';
 import { graphsTraversalLessonStudy } from './lessonStudy/graphsTraversal.js';
 import { dpBacktrackingLessonStudy } from './lessonStudy/dpBacktracking.js';
 import { bitsMathStringsLessonStudy } from './lessonStudy/bitsMathStrings.js';
+import { modernPythonLessonStudy } from './lessonStudy/modernPython.js';
 
 export const lessonStudy: Readonly<Record<string, CourseLessonStudy>> = {
   ...valuesTypesLessonStudy,
@@ -27,4 +28,5 @@ export const lessonStudy: Readonly<Record<string, CourseLessonStudy>> = {
   ...graphsTraversalLessonStudy,
   ...dpBacktrackingLessonStudy,
   ...bitsMathStringsLessonStudy,
+  ...modernPythonLessonStudy,
 };

@@ -25,6 +25,8 @@ import { isMainModule } from '@linearbits/sdk/course-cli';
  * @property {string} warning The classic trap — also becomes the notebook comic's moral.
  * @property {string} interviewTip
  * @property {string[]} keyPoints
+ * @property {string} [taughtIn] Where the topic courses teach this pattern step by step (E19 cross-link).
+ * @property {{ itemId: string, note: string }} [practice] One existing library problem to practise on (E5).
  */
 
 /**
@@ -65,7 +67,13 @@ function blocksFor(spec) {
       title: 'Say it in the interview',
       text: spec.interviewTip,
     },
+    ...(spec.taughtIn
+      ? [{ kind: 'callout', tone: 'note', title: 'Taught step by step', text: spec.taughtIn }]
+      : []),
     { kind: 'keyPoints', points: [...spec.keyPoints] },
+    ...(spec.practice
+      ? [{ kind: 'problemRef', itemId: spec.practice.itemId, note: spec.practice.note }]
+      : []),
   ];
 }
 

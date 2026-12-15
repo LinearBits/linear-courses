@@ -50,7 +50,7 @@ func main() {
     variations: [
       'Use a map literal when initial key-value pairs are already known.',
       'Update counters directly with `counts[key]++` because a missing integer value reads as zero.',
-      'Use `clear(ages)` (Go 1.21+) to remove every entry while keeping the initialized map available.',
+      'Go 1.21+ adds `clear(ages)` to empty a map in place, which is not runnable in Linear Pad (Go 1.16 runner); on Go 1.16, `for key := range ages { delete(ages, key) }` does the same.',
     ],
     warning:
       'Writing to a nil map panics. A nil map is safe to read, but initialize it with make or a literal before inserting.',

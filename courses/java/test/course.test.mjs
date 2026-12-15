@@ -26,7 +26,7 @@ test('ships one complete Java course under its published identity', () => {
   assert.equal(course.id, 'java-micro-coding');
   const lessons = course.topics.flatMap((topic) => topic.lessons);
   assert.equal(lessons.length, courseSource.lessons.length);
-  assert.equal(chapters.length, 12);
+  assert.equal(chapters.length, 13);
   assert.equal(checkpoints.length, chapters.length + 1);
   const itemIds = new Set([...lessons, ...checkpoints].map((item) => item.id));
   assert.equal(itemIds.size, lessons.length + checkpoints.length);
@@ -77,6 +77,8 @@ for (const lesson of course.topics.flatMap((topic) => topic.lessons)) {
 
 test('every chapter ends with its own checkpoint and offers three practice problems', () => {
   assert.equal(chapterCheckpoints.length, chapters.length);
+  // Linear Pad passes every checkpoint at 100% on the server, so chapter checkpoints author no passPct.
+  for (const checkpoint of chapterCheckpoints) assert.equal('passPct' in checkpoint, false, checkpoint.id);
   for (const chapter of chapters) {
     assert.equal(chapter.checkpoints.length, 1, chapter.id);
     const [checkpoint] = chapter.checkpoints;
@@ -103,7 +105,8 @@ test('the final checkpoint keeps its identity and spans the course', () => {
   assert.deepEqual(finalTopic.checkpoints.map(({ id }) => id), ['java-micro-checkpoint']);
   const [final] = finalTopic.checkpoints;
   assert.equal(final.contentVersion, '1.1.0');
-  assert.equal(courseSource.checkpoint.passPct, 80);
+  // Linear Pad passes every checkpoint at 100% on the server; the authored value must agree.
+  assert.equal(courseSource.checkpoint.passPct, 100);
   assert.equal(final.questions.length, 15);
   const ids = final.questions.map(({ id }) => id);
   for (const kept of ['java-micro-entrypoint', 'java-micro-map-count', 'java-micro-queue']) {
@@ -111,7 +114,7 @@ test('the final checkpoint keeps its identity and spans the course', () => {
   }
   const item = courseSource.course.topics.at(-1).items[0];
   assert.equal(item.id, final.id);
-  assert.equal(item.passPct, 80);
+  assert.equal(item.passPct, 100);
   assert.equal(item.estimatedMinutes, final.questions.length);
 });
 

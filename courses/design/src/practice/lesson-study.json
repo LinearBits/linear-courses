@@ -9651,5 +9651,3723 @@
         }
       ]
     }
+  },
+  "design-queues-async-work": {
+    "animation": {
+      "id": "animate",
+      "label": "Lease and redeliver",
+      "title": "A crash costs a redelivery, not a message",
+      "tone": "orange",
+      "body": [
+        "Three messages wait. The worker receives `pay-1`, which leases it for `3` ticks, applies `+50` with its idempotency record, then [[red|crashes before the ack]].",
+        "At `t=3` the lease expires and `pay-1` arrives again; the record says it is done, so the worker only acks. `bad-3` fails twice and moves to the dead-letter queue."
+      ],
+      "note": "Invariant: only an ack deletes a message, so every message is delivered at least once.",
+      "scene": {
+        "kind": "array",
+        "headline": "Queue with visibility timeout 3 and at most 2 receives",
+        "rows": [
+          {
+            "label": "message",
+            "values": [
+              "pay-1",
+              "pay-2",
+              "bad-3"
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "receives",
+            "values": [
+              0,
+              0,
+              0
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "state",
+            "values": [
+              "ready",
+              "ready",
+              "ready"
+            ],
+            "showIndex": false
+          }
+        ],
+        "frames": [
+          {
+            "hint": "t=0: the worker leases pay-1, applies +50, and crashes before acking",
+            "values": [
+              [
+                "pay-1",
+                "pay-2",
+                "bad-3"
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                "leased",
+                "ready",
+                "ready"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 0,
+                "tone": "red",
+                "style": "ring"
+              }
+            ],
+            "board": [
+              {
+                "label": "balance",
+                "value": "50",
+                "tone": "green"
+              },
+              {
+                "label": "ack",
+                "value": "never sent",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "Leased and applied, but never acked",
+              "tone": "red"
+            }
+          },
+          {
+            "hint": "t=1: pay-2 succeeds and is acked; t=2: bad-3 fails with no ack",
+            "values": [
+              [
+                "pay-1",
+                "pay-2",
+                "bad-3"
+              ],
+              [
+                1,
+                1,
+                1
+              ],
+              [
+                "leased",
+                "acked",
+                "leased"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 1,
+                "tone": "green",
+                "style": "done"
+              },
+              {
+                "row": 2,
+                "from": 2,
+                "tone": "red",
+                "style": "ring"
+              }
+            ],
+            "board": [
+              {
+                "label": "balance",
+                "value": "80",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Only an ack deletes a message",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "t=3: pay-1's lease expires; receive 2 finds it applied, so the worker only acks",
+            "values": [
+              [
+                "pay-1",
+                "pay-2",
+                "bad-3"
+              ],
+              [
+                2,
+                1,
+                1
+              ],
+              [
+                "acked",
+                "acked",
+                "leased"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 0,
+                "tone": "green",
+                "style": "done"
+              }
+            ],
+            "board": [
+              {
+                "label": "balance",
+                "value": "still 80",
+                "tone": "green"
+              },
+              {
+                "label": "pay-1",
+                "value": "repeat skipped",
+                "tone": "blue"
+              }
+            ],
+            "say": {
+              "text": "The idempotency record absorbs the repeat",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "t=5: bad-3 fails again; at t=8 it has 2 receives and moves to the DLQ",
+            "values": [
+              [
+                "pay-1",
+                "pay-2",
+                "bad-3"
+              ],
+              [
+                2,
+                1,
+                2
+              ],
+              [
+                "acked",
+                "acked",
+                "dead"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 2,
+                "tone": "orange",
+                "style": "cross"
+              }
+            ],
+            "board": [
+              {
+                "label": "depth",
+                "value": "0",
+                "tone": "green"
+              },
+              {
+                "label": "DLQ",
+                "value": "bad-3",
+                "tone": "orange"
+              }
+            ],
+            "say": {
+              "text": "A poison message parks instead of looping",
+              "tone": "orange"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "Queues and Asynchronous Work",
+      "kicker": "Buffer the burst, ack after the work, and push back when the backlog only grows.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "Ack after the work",
+          "title": "Why a queue sits between two rates",
+          "tone": "pink",
+          "body": [
+            "A producer returns as soon as the queue stores its message, and workers drain it at their own pace. **ACK AFTER THE WORK**: a receive only leases the message, and the ack that deletes it comes last."
+          ],
+          "note": "A crash before the ack costs a redelivery, so consumers must be idempotent.",
+          "scene": {
+            "kind": "cards",
+            "headline": "ACK AFTER THE WORK",
+            "cards": [
+              {
+                "title": "Ack on receive",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "receive, ack, then work",
+                  "crash mid-way",
+                  "the message is gone"
+                ]
+              },
+              {
+                "title": "Ack after work",
+                "icon": "envelope",
+                "tone": "pink",
+                "wins": true,
+                "lines": [
+                  "receive leases it",
+                  "work, record, then ack",
+                  "crash: it comes back"
+                ]
+              }
+            ],
+            "footer": "Delivery is at least once; the consumer makes the effect happen once."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "Lease and expire",
+          "title": "Anatomy of a leased receive",
+          "tone": "blue",
+          "body": [
+            "A receive hides the message until `now + timeout` and counts the delivery. Once the count reaches the limit, the next receive moves it to the dead-letter queue instead of delivering it again."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Lease, then ack or expire",
+            "cards": [
+              {
+                "title": "Receive",
+                "icon": "clock",
+                "tone": "blue",
+                "lines": [
+                  "oldest visible message",
+                  "visibleAt = now + timeout",
+                  "receives += 1"
+                ]
+              },
+              {
+                "title": "Finish",
+                "icon": "box",
+                "tone": "green",
+                "lines": [
+                  "ack: delete it",
+                  "timeout: visible again",
+                  "too many tries: DLQ"
+                ]
+              }
+            ],
+            "footer": "Set the timeout above the slowest normal run."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Depth math",
+          "title": "Backlog grows by arrivals minus drain",
+          "tone": "orange",
+          "body": [
+            "Producers send `500` messages per second and workers finish `400`, so depth grows by `100` per second. A new message waits about depth divided by drain rate, so the wait climbs for as long as the gap lasts."
+          ],
+          "scene": {
+            "kind": "array",
+            "headline": "Queue depth each minute at 500 in, 400 out",
+            "rows": [
+              {
+                "label": "minute",
+                "values": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "depth",
+                "values": [
+                  0,
+                  6000,
+                  12000,
+                  18000
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "wait s",
+                "values": [
+                  0,
+                  15,
+                  30,
+                  45
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "500 in, 400 out: depth grows by 100 per second, 6,000 per minute",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "to": 3,
+                    "tone": "red",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "gap",
+                    "value": "100/s",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "No queue size absorbs a lasting gap",
+                  "tone": "red"
+                }
+              },
+              {
+                "hint": "Wait is depth / drain rate: 18,000 / 400 = 45 s at minute 3",
+                "marks": [
+                  {
+                    "row": 2,
+                    "from": 3,
+                    "tone": "orange",
+                    "style": "ring"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "wait",
+                    "value": "45 s",
+                    "tone": "orange"
+                  }
+                ],
+                "say": {
+                  "text": "The oldest message age tells the same story",
+                  "tone": "orange"
+                }
+              },
+              {
+                "hint": "Scale to 600 per second: the 18,000 backlog drains in 18,000 / 100 = 180 s",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 3,
+                    "tone": "green",
+                    "style": "done"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "drain",
+                    "value": "600/s",
+                    "tone": "green"
+                  },
+                  {
+                    "label": "clears in",
+                    "value": "180 s",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "Drain faster than arrivals to shrink it",
+                  "tone": "green"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Unbounded queue trap",
+          "title": "A queue with no limit hides overload",
+          "tone": "red",
+          "body": [
+            "An unbounded queue accepts every message, so producers see success while the backlog grows by the hour and the work goes stale. A bounded queue pushes back: producers wait, get a retryable 429 or 503, or shed low-priority work."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Unbounded vs bounded",
+            "cards": [
+              {
+                "title": "Unbounded",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "every send succeeds",
+                  "depth grows all day",
+                  "work done hours late"
+                ]
+              },
+              {
+                "title": "Bounded + alerts",
+                "icon": "chart",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "full: push back",
+                  "alert on depth and age",
+                  "scale or shed early"
+                ]
+              }
+            ],
+            "footer": "Back-pressure turns a hidden backlog into a visible signal."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "A leased receive and a worker loop",
+          "tone": "green",
+          "body": [
+            "Lease the oldest visible message, count the receive, dead-letter repeated failures, and ack only after the work."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "receive(now):\n  m = oldest message with m.visibleAt <= now\n  if m.receives == maxReceives:\n    move m to the dead-letter queue; return receive(now)\n  m.receives += 1\n  m.visibleAt = now + visibilityTimeout   // leased: hidden from other consumers\n  return m\n\nworker loop:\n  m = receive(now)\n  process(m)                              // idempotent: m can arrive again\n  ack(m)                                  // delete only after the work is done",
+            "notes": [
+              {
+                "match": "m = oldest message with m.visibleAt <= now",
+                "note": "skip messages still leased",
+                "tone": "blue"
+              },
+              {
+                "match": "move m to the dead-letter queue",
+                "note": "poison messages stop here",
+                "tone": "orange"
+              },
+              {
+                "match": "m.visibleAt = now + visibilityTimeout",
+                "note": "a lease, not a delete",
+                "tone": "purple"
+              },
+              {
+                "match": "ack(m)",
+                "note": "the only delete, after the work",
+                "tone": "green"
+              }
+            ],
+            "cost": {
+              "time": "One lease per delivery and one ack per finished message",
+              "space": "O(depth) stored messages, plus the dead-letter queue"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "design-sharding-partitioning": {
+    "animation": {
+      "id": "animate",
+      "label": "Range vs hash",
+      "title": "Neighbors together, or spread out",
+      "tone": "blue",
+      "body": [
+        "Range shards split ids at `250`, `500` and `750`, so a scan of ids `[400, 450)` reads one shard. Hash shards scatter the same 50 ids over all four.",
+        "The 100 newest ids, `900` to `999`, [[red|all land on range shard 3]]; hashing spreads them `26, 22, 29, 23`. Growing to 5 shards, `% N` moves `806` of 1,000 keys and 20 fixed slots move `194`."
+      ],
+      "note": "Invariant: each key lives on exactly one shard, computed the same way by every router.",
+      "scene": {
+        "kind": "array",
+        "headline": "1,000 order ids on 4 shards, by range and by hash",
+        "rows": [
+          {
+            "label": "shard",
+            "values": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "range",
+            "values": [
+              "0-249",
+              "250-499",
+              "500-749",
+              "750-999"
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "hash",
+            "values": [
+              "h%4=0",
+              "h%4=1",
+              "h%4=2",
+              "h%4=3"
+            ],
+            "showIndex": false
+          }
+        ],
+        "frames": [
+          {
+            "hint": "Range shards hold [0, 250), [250, 500), [500, 750), [750, 1000)",
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "to": 3,
+                "tone": "blue",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "splits",
+                "value": "250 500 750",
+                "tone": "blue"
+              }
+            ],
+            "say": {
+              "text": "Sorted split points, one binary search",
+              "tone": "blue"
+            }
+          },
+          {
+            "hint": "Scan ids [400, 450): range reads shard 1 only; hash reads all four",
+            "values": [
+              [
+                0,
+                1,
+                2,
+                3
+              ],
+              [
+                "-",
+                50,
+                "-",
+                "-"
+              ],
+              [
+                12,
+                12,
+                12,
+                14
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 1,
+                "tone": "green",
+                "style": "ring"
+              },
+              {
+                "row": 2,
+                "from": 0,
+                "to": 3,
+                "tone": "red",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "range",
+                "value": "1 shard",
+                "tone": "green"
+              },
+              {
+                "label": "hash",
+                "value": "4 shards",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "Scans love range partitioning",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "The 100 newest ids, 900 to 999: range puts all on shard 3, hash spreads them",
+            "values": [
+              [
+                0,
+                1,
+                2,
+                3
+              ],
+              [
+                0,
+                0,
+                0,
+                100
+              ],
+              [
+                26,
+                22,
+                29,
+                23
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 3,
+                "tone": "red",
+                "style": "ring"
+              },
+              {
+                "row": 2,
+                "from": 0,
+                "to": 3,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "range",
+                "value": "one hot shard",
+                "tone": "red"
+              },
+              {
+                "label": "hash",
+                "value": "even",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Growing keys pile onto the last range",
+              "tone": "red"
+            }
+          },
+          {
+            "hint": "Grow to 5 shards: % N moves 806 of 1,000 keys; 20 fixed slots move 194",
+            "marks": [
+              {
+                "row": 0,
+                "from": 0,
+                "to": 3,
+                "tone": "orange",
+                "style": "bracket"
+              }
+            ],
+            "board": [
+              {
+                "label": "hash % N",
+                "value": "806 move",
+                "tone": "red"
+              },
+              {
+                "label": "20 slots",
+                "value": "194 move",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Move slots, not most of the keys",
+              "tone": "orange"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "Sharding by Key",
+      "kicker": "The shard key decides which queries touch one shard and which ask them all.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "One key, one shard",
+          "title": "Why the shard key decides the cost",
+          "tone": "blue",
+          "body": [
+            "Every row lives on the shard its key maps to. **ONE KEY, ONE SHARD**: a query that names the shard key goes to one shard; any other query asks all of them and merges the answers."
+          ],
+          "note": "Choose the key that the most frequent queries and writes already carry.",
+          "scene": {
+            "kind": "cards",
+            "headline": "ONE KEY, ONE SHARD",
+            "cards": [
+              {
+                "title": "Key missing",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "orders with product 7",
+                  "ask every shard",
+                  "wait for the slowest"
+                ]
+              },
+              {
+                "title": "Key in the query",
+                "icon": "key",
+                "tone": "blue",
+                "wins": true,
+                "lines": [
+                  "orders of customer 42",
+                  "route to one shard",
+                  "one round trip"
+                ]
+              }
+            ],
+            "footer": "Shard by what you look up most."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "Range or hash",
+          "title": "Two ways to map a key to a shard",
+          "tone": "purple",
+          "body": [
+            "Range keeps sorted split points and binary-searches them, so neighbors share a shard. Hash maps `hash(key)` to one of many fixed slots and reads the slot's owner, so neighbors scatter."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Split points or slots",
+            "cards": [
+              {
+                "title": "Range",
+                "icon": "stairs",
+                "tone": "blue",
+                "lines": [
+                  "splits 250, 500, 750",
+                  "scan: one shard",
+                  "new ids: last shard"
+                ]
+              },
+              {
+                "title": "Hash",
+                "icon": "dice",
+                "tone": "green",
+                "lines": [
+                  "slot = hash % 20",
+                  "scan: every shard",
+                  "new ids: spread out"
+                ]
+              }
+            ],
+            "footer": "Both cost one lookup per key."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Resharding",
+          "title": "Moving slots instead of most keys",
+          "tone": "orange",
+          "body": [
+            "Grow from 4 to 5 shards over 1,000 ids. `hash % N` changes the owner of `806` keys. With 20 fixed slots, the new shard takes one slot from each old shard, and only the `194` keys in those 4 slots move."
+          ],
+          "scene": {
+            "kind": "array",
+            "headline": "Owner of the first 8 of 20 slots",
+            "rows": [
+              {
+                "label": "slot",
+                "values": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "owner",
+                "values": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "Owner = slot % 4, so each of the 4 shards holds 5 of the 20 slots",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "to": 7,
+                    "tone": "blue",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "slots",
+                    "value": "5 per shard",
+                    "tone": "blue"
+                  }
+                ],
+                "say": {
+                  "text": "Keys map to slots, and slots never change",
+                  "tone": "blue"
+                }
+              },
+              {
+                "hint": "Shard 4 joins and takes slots 0, 1, 2 and 3, one from each old shard",
+                "values": [
+                  [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7
+                  ],
+                  [
+                    4,
+                    4,
+                    4,
+                    4,
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "to": 3,
+                    "tone": "orange",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "moved",
+                    "value": "194 of 1,000",
+                    "tone": "orange"
+                  }
+                ],
+                "say": {
+                  "text": "Only 4 of 20 slots change owner",
+                  "tone": "orange"
+                }
+              },
+              {
+                "hint": "Switching from hash % 4 to hash % 5 would move 806 of 1,000 keys",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 4,
+                    "to": 7,
+                    "tone": "green",
+                    "style": "done"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "hash % N",
+                    "value": "806 move",
+                    "tone": "red"
+                  },
+                  {
+                    "label": "slots",
+                    "value": "194 move",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "Remainders change for about 4 in 5 keys",
+                  "tone": "red"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Growing-key trap",
+          "title": "Keys that only grow pile onto one shard",
+          "tone": "red",
+          "body": [
+            "Range-partition orders by an auto-increment id, and each new order has the largest id so far, so the last shard takes all 100 new writes. Hash the id, or lead the key with a well-spread column, and the writes split about evenly."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Range by id vs hash by id",
+            "cards": [
+              {
+                "title": "Range by id",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "ids 900-999",
+                  "shard 3: 100 writes",
+                  "shards 0-2: idle"
+                ]
+              },
+              {
+                "title": "Hash by id",
+                "icon": "dice",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "same 100 ids",
+                  "26, 22, 29, 23",
+                  "no hot tail shard"
+                ]
+              }
+            ],
+            "footer": "Range suits scans; keys that only grow need hashing."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "Range and hash shard routers",
+          "tone": "green",
+          "body": [
+            "Range: count the split points at or below the key. Hash: map the key to a fixed slot and read the slot's owner."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "rangeShard(key):                        // shard i holds [splits[i-1], splits[i])\n  return number of split points <= key  // binary search\n\nhashShard(key):\n  slot = hash(key) % S                  // S fixed slots, many more than shards\n  return owner[slot]                    // resharding moves slots, not the hash",
+            "notes": [
+              {
+                "match": "return number of split points <= key",
+                "note": "half-open ranges, one binary search",
+                "tone": "blue"
+              },
+              {
+                "match": "slot = hash(key) % S",
+                "note": "a key never changes slot",
+                "tone": "orange"
+              },
+              {
+                "match": "return owner[slot]",
+                "note": "resharding edits this table",
+                "tone": "green"
+              }
+            ],
+            "cost": {
+              "time": "O(log s) for s split points; O(1) per hash lookup",
+              "space": "O(s) split points, or one owner entry per slot"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "design-consistency-cap": {
+    "animation": {
+      "id": "animate",
+      "label": "New, then old",
+      "title": "Quorum reads with a write still in flight",
+      "tone": "purple",
+      "body": [
+        "`N = 3`, `W = 2`, `R = 2`. A write of `v2` has reached only replica `0`. Reader A asks replicas `0` and `1` and gets `new`.",
+        "Reader B starts later, asks `1` and `2`, and [[red|gets old]]. If A first writes `v2` back to replica `1`, two replicas hold it and every later read set finds it."
+      ],
+      "note": "W + R > N covers completed writes; a write in flight needs readers to write back what they return.",
+      "scene": {
+        "kind": "array",
+        "headline": "N = 3, W = 2, R = 2: the replicas of key x",
+        "rows": [
+          {
+            "label": "replica",
+            "values": [
+              0,
+              1,
+              2
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "version",
+            "values": [
+              1,
+              1,
+              1
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "value",
+            "values": [
+              "old",
+              "old",
+              "old"
+            ],
+            "showIndex": false
+          }
+        ],
+        "frames": [
+          {
+            "hint": "All three replicas hold x = old at version 1",
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "to": 2,
+                "tone": "blue",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "N, W, R",
+                "value": "3, 2, 2",
+                "tone": "purple"
+              }
+            ],
+            "say": {
+              "text": "Two plus two beats three",
+              "tone": "purple"
+            }
+          },
+          {
+            "hint": "A write of v2 reaches replica 0; it needs one more ack to complete",
+            "values": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                2,
+                1,
+                1
+              ],
+              [
+                "new",
+                "old",
+                "old"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "acks",
+                "value": "1 of 2",
+                "tone": "orange"
+              }
+            ],
+            "say": {
+              "text": "The write is still in flight",
+              "tone": "orange"
+            }
+          },
+          {
+            "hint": "Reader A asks replicas 0 and 1 and keeps the higher version: new",
+            "marks": [
+              {
+                "row": 0,
+                "from": 0,
+                "to": 1,
+                "tone": "blue",
+                "style": "bracket"
+              },
+              {
+                "row": 2,
+                "from": 0,
+                "tone": "green",
+                "style": "ring"
+              }
+            ],
+            "board": [
+              {
+                "label": "reader A",
+                "value": "new",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "A sees the new value",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "Reader B starts after A returns and asks replicas 1 and 2: old",
+            "marks": [
+              {
+                "row": 0,
+                "from": 1,
+                "to": 2,
+                "tone": "red",
+                "style": "bracket"
+              },
+              {
+                "row": 2,
+                "from": 1,
+                "to": 2,
+                "tone": "red",
+                "style": "cross"
+              }
+            ],
+            "board": [
+              {
+                "label": "reader B",
+                "value": "old",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "A later read, an older value",
+              "tone": "red"
+            }
+          },
+          {
+            "hint": "Fix: A writes v2 back to replica 1 before returning, so B gets new",
+            "values": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                2,
+                2,
+                1
+              ],
+              [
+                "new",
+                "new",
+                "old"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "to": 1,
+                "tone": "green",
+                "style": "done"
+              }
+            ],
+            "board": [
+              {
+                "label": "reader B",
+                "value": "new",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Write back, then return",
+              "tone": "green"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "Consistency and CAP",
+      "kicker": "Name the guarantee each read gets, and what a partition takes away.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "C or A in a partition",
+          "title": "What CAP actually asks",
+          "tone": "purple",
+          "body": [
+            "During a network partition, a replica that cannot reach the others must refuse what it cannot confirm, or answer from its own possibly stale copy. **CONSISTENT OR AVAILABLE**: it cannot be both until the partition heals."
+          ],
+          "note": "Without a partition, PACELC's trade is latency against consistency.",
+          "scene": {
+            "kind": "cards",
+            "headline": "CONSISTENT OR AVAILABLE",
+            "cards": [
+              {
+                "title": "Pick 2 of 3",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "\"we chose C and A\"",
+                  "then a link fails",
+                  "both sides diverge"
+                ]
+              },
+              {
+                "title": "Choose per partition",
+                "icon": "scale",
+                "tone": "purple",
+                "wins": true,
+                "lines": [
+                  "minority side: refuse",
+                  "or answer, merge later",
+                  "decided per operation"
+                ]
+              }
+            ],
+            "footer": "Partitions are not optional; the choice is what to give up."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "The model ladder",
+          "title": "Four guarantees, strongest first",
+          "tone": "blue",
+          "body": [
+            "Linearizable acts like one copy in real time. Sequential keeps one agreed order without real time. Causal keeps cause before effect. Eventual only promises that replicas converge once writes stop."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Stronger costs waiting",
+            "cards": [
+              {
+                "title": "Strong",
+                "icon": "lock",
+                "tone": "blue",
+                "lines": [
+                  "linearizable: real time",
+                  "sequential: one order",
+                  "costs waiting"
+                ]
+              },
+              {
+                "title": "Weak",
+                "icon": "map",
+                "tone": "green",
+                "lines": [
+                  "causal: cause first",
+                  "eventual: converge later",
+                  "answers locally"
+                ]
+              }
+            ],
+            "footer": "Pick the weakest model the feature can live with."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Session version",
+          "title": "Monotonic reads with one number",
+          "tone": "orange",
+          "body": [
+            "The session keeps `seen`, the highest version it has read or written. Read 1 hits F1 at version `8`, so `seen = 8`. A read routed to F2 at version `6` would go back in time, so the session skips F2 until it catches up."
+          ],
+          "scene": {
+            "kind": "array",
+            "headline": "Leader L and followers: last version applied",
+            "rows": [
+              {
+                "label": "replica",
+                "values": [
+                  "L",
+                  "F1",
+                  "F2"
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "applied",
+                "values": [
+                  8,
+                  8,
+                  6
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "Read 1 goes to F1, which has applied version 8, and seen becomes 8",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 1,
+                    "tone": "green",
+                    "style": "done"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "seen",
+                    "value": "8",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "Remember the newest version read",
+                  "tone": "green"
+                }
+              },
+              {
+                "hint": "Read 2 is routed to F2, which has applied only version 6",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 2,
+                    "tone": "red",
+                    "style": "cross"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "F2",
+                    "value": "6 < 8: skip",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "F2 would move the client back in time",
+                  "tone": "red"
+                }
+              },
+              {
+                "hint": "F2 catches up to version 8 and can serve the client again",
+                "values": [
+                  [
+                    "L",
+                    "F1",
+                    "F2"
+                  ],
+                  [
+                    8,
+                    8,
+                    8
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 2,
+                    "tone": "green",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "F2",
+                    "value": "8 >= 8: ok",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "Never older than what the client saw",
+                  "tone": "green"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Quorum overlap trap",
+          "title": "W + R > N with a write in flight",
+          "tone": "red",
+          "body": [
+            "With the write on replica `0` only, reader A asks `0` and `1` and gets new; reader B, starting later, asks `1` and `2` and gets old. Overlap covers completed writes only; readers must write back to act like one copy."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Read and return vs write back first",
+            "cards": [
+              {
+                "title": "Read and return",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "A: replicas 0, 1 -> new",
+                  "B: replicas 1, 2 -> old",
+                  "later read, older value"
+                ]
+              },
+              {
+                "title": "Write back first",
+                "icon": "scale",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "A copies v2 to replica 1",
+                  "then returns new",
+                  "B: replicas 1, 2 -> new"
+                ]
+              }
+            ],
+            "footer": "Overlap is necessary, not sufficient."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "Session-consistent writes and reads",
+          "tone": "green",
+          "body": [
+            "Keep the highest version the session has written or read, and serve each read from a replica that has applied at least that version."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "// The session keeps the highest version it has written or read.\nwrite(key, value):\n  v = leader.put(key, value)              // the leader assigns growing versions\n  session.seen = max(session.seen, v)     // read-your-writes\n\nread(key):\n  r = a replica with r.applied >= session.seen   // else wait, or ask the leader\n  (v, value) = r.get(key)\n  session.seen = max(session.seen, v)     // monotonic reads\n  return value",
+            "notes": [
+              {
+                "match": "v = leader.put(key, value)",
+                "note": "versions only grow",
+                "tone": "pink"
+              },
+              {
+                "match": "r = a replica with r.applied >= session.seen",
+                "note": "caught up to the session",
+                "tone": "blue"
+              },
+              {
+                "match": "// read-your-writes",
+                "note": "my writes raise seen",
+                "tone": "orange"
+              },
+              {
+                "match": "// monotonic reads",
+                "note": "my reads raise seen too",
+                "tone": "green"
+              }
+            ],
+            "cost": {
+              "time": "One replica read; a wait only if no replica has caught up",
+              "space": "One version number per session"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "design-consensus-leader-election": {
+    "animation": {
+      "id": "animate",
+      "label": "Majority election",
+      "title": "One leader per term, fenced by its term",
+      "tone": "purple",
+      "body": [
+        "Five nodes need `3` votes. A partition cuts leader **A** off with **B**; A's `x=7` reaches only 2 nodes and [[red|never commits]].",
+        "C and D campaign in term `2` and split the vote. C wins term `3` with C, D and E, commits `x=9`, and storage rejects A's late write with token `1`."
+      ],
+      "note": "Invariant: a majority vote per term, one vote per node per term, and tokens that only grow.",
+      "scene": {
+        "kind": "array",
+        "headline": "Five nodes: current term and role",
+        "rows": [
+          {
+            "label": "node",
+            "values": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E"
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "term",
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "role",
+            "values": [
+              "lead",
+              "fol",
+              "fol",
+              "fol",
+              "fol"
+            ],
+            "showIndex": false
+          }
+        ],
+        "frames": [
+          {
+            "hint": "Term 1: A has all 5 votes and leads; a majority is 3",
+            "marks": [
+              {
+                "row": 2,
+                "from": 0,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "majority",
+                "value": "3 of 5",
+                "tone": "purple"
+              }
+            ],
+            "say": {
+              "text": "Any two majorities share a node",
+              "tone": "purple"
+            }
+          },
+          {
+            "hint": "Partition [A B] | [C D E]: A's x=7 reaches 2 of 5 nodes, not committed",
+            "marks": [
+              {
+                "row": 0,
+                "from": 0,
+                "to": 1,
+                "tone": "red",
+                "style": "bracket"
+              }
+            ],
+            "board": [
+              {
+                "label": "x=7",
+                "value": "2 of 5",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "The minority side cannot commit",
+              "tone": "red"
+            }
+          },
+          {
+            "hint": "Term 2: C and D both campaign; C gets 2 votes, D gets 1, so no leader",
+            "values": [
+              [
+                "A",
+                "B",
+                "C",
+                "D",
+                "E"
+              ],
+              [
+                1,
+                1,
+                2,
+                2,
+                2
+              ],
+              [
+                "lead",
+                "fol",
+                "cand",
+                "cand",
+                "fol"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 2,
+                "to": 3,
+                "tone": "orange",
+                "style": "ring"
+              }
+            ],
+            "board": [
+              {
+                "label": "C",
+                "value": "2 votes",
+                "tone": "orange"
+              },
+              {
+                "label": "D",
+                "value": "1 vote",
+                "tone": "orange"
+              }
+            ],
+            "say": {
+              "text": "Split vote: time out and try again",
+              "tone": "orange"
+            }
+          },
+          {
+            "hint": "Term 3: C gets 3 votes and leads; x=9 is stored on 3 of 5 and commits",
+            "values": [
+              [
+                "A",
+                "B",
+                "C",
+                "D",
+                "E"
+              ],
+              [
+                1,
+                1,
+                3,
+                3,
+                3
+              ],
+              [
+                "lead",
+                "fol",
+                "lead",
+                "fol",
+                "fol"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 2,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "x=9",
+                "value": "3 of 5: committed",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "A still thinks it leads term 1",
+              "tone": "orange"
+            }
+          },
+          {
+            "hint": "Storage has accepted token 3, so A's write with token 1 is rejected",
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "tone": "red",
+                "style": "cross"
+              }
+            ],
+            "board": [
+              {
+                "label": "storage",
+                "value": "x=9, token 3",
+                "tone": "green"
+              },
+              {
+                "label": "A, token 1",
+                "value": "rejected",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "The fencing token stops the old leader",
+              "tone": "green"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "Leader Election and Fencing",
+      "kicker": "Majorities pick one leader per term; tokens stop the one that has not heard.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "Highest term wins",
+          "title": "Why a majority vote prevents two leaders",
+          "tone": "purple",
+          "body": [
+            "Each node votes once per term, and a candidate needs a majority. Two majorities of one group always share a node, so a term has at most one leader. **HIGHEST TERM WINS**: a node that sees a higher term steps down."
+          ],
+          "note": "A leader from an older term can still act until it hears of the new one; fencing tokens cover that gap.",
+          "scene": {
+            "kind": "cards",
+            "headline": "HIGHEST TERM WINS",
+            "cards": [
+              {
+                "title": "First to claim",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "\"I timed out, I lead\"",
+                  "two nodes claim at once",
+                  "split brain"
+                ]
+              },
+              {
+                "title": "Majority vote",
+                "icon": "trophy",
+                "tone": "purple",
+                "wins": true,
+                "lines": [
+                  "one vote per node per term",
+                  "need 3 of 5",
+                  "one leader per term"
+                ]
+              }
+            ],
+            "footer": "Overlapping majorities make the term name one leader."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "Votes and commits",
+          "title": "Anatomy of a Raft term",
+          "tone": "blue",
+          "body": [
+            "A follower that hears no heartbeat in time becomes a candidate, raises its term, and asks for votes. With a majority it leads, appends commands to its log, and commits an entry once a majority stores it."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Elect, then replicate",
+            "cards": [
+              {
+                "title": "Elect",
+                "icon": "flag",
+                "tone": "blue",
+                "lines": [
+                  "timeout: term += 1",
+                  "vote for self, ask all",
+                  "majority: leader"
+                ]
+              },
+              {
+                "title": "Replicate",
+                "icon": "scroll",
+                "tone": "green",
+                "lines": [
+                  "append to the log",
+                  "send to followers",
+                  "majority stored: commit"
+                ]
+              }
+            ],
+            "footer": "Every node applies committed entries in log order."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Quorum sizes",
+          "title": "2f + 1 nodes survive f failures",
+          "tone": "orange",
+          "body": [
+            "A majority of `n` nodes is `n/2 + 1` with integer division. Five nodes need `3`, so two can fail. A fourth node raises the majority to `3` without tolerating a second failure."
+          ],
+          "scene": {
+            "kind": "array",
+            "headline": "Group size, majority, and failures tolerated",
+            "rows": [
+              {
+                "label": "nodes",
+                "values": [
+                  1,
+                  3,
+                  4,
+                  5,
+                  7
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "majority",
+                "values": [
+                  1,
+                  2,
+                  3,
+                  3,
+                  4
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "can fail",
+                "values": [
+                  0,
+                  1,
+                  1,
+                  2,
+                  3
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "Majority = n/2 + 1: 3 nodes need 2 votes, 5 nodes need 3",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "to": 4,
+                    "tone": "blue",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "rule",
+                    "value": "n/2 + 1",
+                    "tone": "blue"
+                  }
+                ],
+                "say": {
+                  "text": "Any two majorities overlap",
+                  "tone": "blue"
+                }
+              },
+              {
+                "hint": "Failures tolerated = n - majority: 3 nodes survive 1, 5 survive 2",
+                "marks": [
+                  {
+                    "row": 2,
+                    "from": 0,
+                    "to": 4,
+                    "tone": "green",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "2f + 1",
+                    "value": "tolerates f",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "Odd sizes get the most from each node",
+                  "tone": "green"
+                }
+              },
+              {
+                "hint": "4 nodes need 3 votes and still survive only 1 failure",
+                "marks": [
+                  {
+                    "row": 2,
+                    "from": 2,
+                    "tone": "red",
+                    "style": "ring"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "4 nodes",
+                    "value": "same as 3",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "An even node adds cost, not tolerance",
+                  "tone": "red"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Paused-leader trap",
+          "title": "A lease cannot stop a paused leader",
+          "tone": "red",
+          "body": [
+            "Leader A checks its lease, then pauses for `20 s`. C is elected in term `3` and writes `x=9`. A wakes and writes `x=7`, trusting its old check. Storage that checks tokens rejects A's token `1`."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Lease only vs fencing token",
+            "cards": [
+              {
+                "title": "Lease only",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "A checks the lease",
+                  "pause, C takes over",
+                  "A overwrites x=9"
+                ]
+              },
+              {
+                "title": "Fencing token",
+                "icon": "lock",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "writes carry the term",
+                  "storage has seen 3",
+                  "token 1: rejected"
+                ]
+              }
+            ],
+            "footer": "Storage trusts the token, not the node's belief."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "Granting votes and fencing writes",
+          "tone": "green",
+          "body": [
+            "Refuse stale terms, step down on newer ones, vote once per term for an up-to-date log, and make storage reject tokens lower than the highest it has accepted."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "onRequestVote(term, candidate, candidateLog):\n  if term < currentTerm: refuse                 // a stale candidate\n  if term > currentTerm:\n    currentTerm = term; votedFor = none         // newer term: become a follower\n  if votedFor in (none, candidate) and candidateLog is at least as up to date as mine:\n    votedFor = candidate; grant                 // one vote per term, saved to disk\n  else: refuse\n\nstorageWrite(token, data):                      // outside the group: fence old leaders\n  if token < highestToken: reject\n  highestToken = token; apply(data)",
+            "notes": [
+              {
+                "match": "if term < currentTerm: refuse",
+                "note": "an older term never wins",
+                "tone": "pink"
+              },
+              {
+                "match": "currentTerm = term; votedFor = none",
+                "note": "a newer term resets the vote",
+                "tone": "blue"
+              },
+              {
+                "match": "votedFor = candidate; grant",
+                "note": "one vote per term",
+                "tone": "purple"
+              },
+              {
+                "match": "if token < highestToken: reject",
+                "note": "fence the deposed leader",
+                "tone": "green"
+              }
+            ],
+            "cost": {
+              "time": "O(1) per vote request or fenced write",
+              "space": "currentTerm and votedFor per node, kept on disk; one token in storage"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "design-storage-engines": {
+    "animation": {
+      "id": "animate",
+      "label": "LSM write and read",
+      "title": "Writes append, reads check newest first",
+      "tone": "blue",
+      "body": [
+        "Each `put` appends to the **WAL**, then inserts into the memtable. A full memtable is flushed as a sorted, immutable SSTable and its log is truncated. A delete writes a tombstone, shown as `d:X`.",
+        "Reads check the memtable, then SSTables [[red|newest to oldest]]: the tombstone in SSTable 1 hides the older `d:2`. Compaction later merges the files and drops whatever is shadowed."
+      ],
+      "note": "Invariant: the newest structure holding a key has its current value, so a read stops at the first hit.",
+      "scene": {
+        "kind": "array",
+        "headline": "Memtable of 3 entries over two SSTables",
+        "rows": [
+          {
+            "label": "memtable",
+            "values": [
+              "-",
+              "-",
+              "-"
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "sst 0",
+            "values": [
+              "-",
+              "-",
+              "-"
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "sst 1",
+            "values": [
+              "-",
+              "-",
+              "-"
+            ],
+            "showIndex": false
+          }
+        ],
+        "frames": [
+          {
+            "hint": "put cat, dog, emu: each write is logged in the WAL, then inserted into the memtable",
+            "values": [
+              [
+                "c:1",
+                "d:2",
+                "e:3"
+              ],
+              [
+                "-",
+                "-",
+                "-"
+              ],
+              [
+                "-",
+                "-",
+                "-"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 0,
+                "from": 0,
+                "to": 2,
+                "tone": "orange",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "wal",
+                "value": "3 records",
+                "tone": "orange"
+              },
+              {
+                "label": "memtable",
+                "value": "full",
+                "tone": "orange"
+              }
+            ],
+            "say": {
+              "text": "Log first, then memory",
+              "tone": "orange"
+            }
+          },
+          {
+            "hint": "The memtable is full: flush it as sorted, immutable SSTable 0 and truncate the WAL",
+            "values": [
+              [
+                "-",
+                "-",
+                "-"
+              ],
+              [
+                "c:1",
+                "d:2",
+                "e:3"
+              ],
+              [
+                "-",
+                "-",
+                "-"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "to": 2,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "wal",
+                "value": "empty",
+                "tone": "green"
+              },
+              {
+                "label": "sst 0",
+                "value": "cat dog emu",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "A flushed file never changes",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "put cat 4, delete dog, put fox: flush SSTable 1; the delete is the tombstone d:X",
+            "values": [
+              [
+                "-",
+                "-",
+                "-"
+              ],
+              [
+                "c:1",
+                "d:2",
+                "e:3"
+              ],
+              [
+                "c:4",
+                "d:X",
+                "f:5"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 2,
+                "from": 0,
+                "to": 2,
+                "tone": "blue",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "sst 1",
+                "value": "cat dog fox",
+                "tone": "blue"
+              },
+              {
+                "label": "d:X",
+                "value": "tombstone",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "A delete is a write too",
+              "tone": "blue"
+            }
+          },
+          {
+            "hint": "get(dog): the memtable misses, and SSTable 1 holds the tombstone, so dog is deleted",
+            "marks": [
+              {
+                "row": 2,
+                "from": 1,
+                "tone": "red",
+                "style": "ring"
+              },
+              {
+                "row": 1,
+                "from": 1,
+                "tone": "faint",
+                "style": "cross"
+              }
+            ],
+            "board": [
+              {
+                "label": "get",
+                "value": "dog",
+                "tone": "blue"
+              },
+              {
+                "label": "answer",
+                "value": "deleted",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "The newest version wins, even a tombstone",
+              "tone": "red"
+            }
+          },
+          {
+            "hint": "get(emu): SSTable 1's bloom filter rules emu out, so only SSTable 0 is searched",
+            "marks": [
+              {
+                "row": 2,
+                "from": 0,
+                "to": 2,
+                "tone": "faint",
+                "style": "cross"
+              },
+              {
+                "row": 1,
+                "from": 2,
+                "tone": "green",
+                "style": "done"
+              }
+            ],
+            "board": [
+              {
+                "label": "bloom",
+                "value": "skips sst 1",
+                "tone": "purple"
+              },
+              {
+                "label": "answer",
+                "value": "3",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "A certain no costs no disk read",
+              "tone": "purple"
+            }
+          },
+          {
+            "hint": "Compaction merges both tables: newest versions kept, the tombstoned dog dropped",
+            "values": [
+              [
+                "-",
+                "-",
+                "-"
+              ],
+              [
+                "c:4",
+                "e:3",
+                "f:5"
+              ],
+              [
+                "-",
+                "-",
+                "-"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "to": 2,
+                "tone": "green",
+                "style": "done"
+              }
+            ],
+            "board": [
+              {
+                "label": "files",
+                "value": "2 -> 1",
+                "tone": "green"
+              },
+              {
+                "label": "rows",
+                "value": "6 -> 3",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "One file to read, no dead keys",
+              "tone": "green"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "B-Trees and LSM Trees",
+      "kicker": "Rewrite a page in place, or append now and merge later.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "Two engines",
+          "title": "Update in place, or append and merge",
+          "tone": "pink",
+          "body": [
+            "A **B-tree** keeps each key in one page and rewrites that page on every update. An **LSM tree** appends to a log and a memtable, flushes sorted immutable files, and merges them later. Both log a write before acknowledging it."
+          ],
+          "note": "Write amplification: bytes written to disk for each byte the user wrote.",
+          "scene": {
+            "kind": "cards",
+            "headline": "APPEND, FLUSH, COMPACT",
+            "cards": [
+              {
+                "title": "B-tree",
+                "icon": "tree",
+                "tone": "blue",
+                "lines": [
+                  "one page per key",
+                  "rewrite the page in place",
+                  "reads: 3 or 4 pages"
+                ]
+              },
+              {
+                "title": "LSM tree",
+                "icon": "stairs",
+                "tone": "orange",
+                "lines": [
+                  "log + memtable",
+                  "immutable SSTables",
+                  "compaction merges"
+                ]
+              }
+            ],
+            "footer": "Both append to a write-ahead log first."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "Read path",
+          "title": "Anatomy of an LSM read",
+          "tone": "blue",
+          "body": [
+            "Check the memtable first, then each SSTable from newest to oldest. A bloom filter answers **definitely not here** or **maybe**; only a maybe pays for a sparse-index lookup and one block read."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Per SSTable, cheapest check first",
+            "cards": [
+              {
+                "title": "Bloom filter",
+                "icon": "magnifier",
+                "tone": "green",
+                "lines": [
+                  "a few bits per key",
+                  "no: skip the file",
+                  "maybe: search it"
+                ]
+              },
+              {
+                "title": "Sparse index",
+                "icon": "book",
+                "tone": "purple",
+                "lines": [
+                  "first key per block",
+                  "binary search it",
+                  "read one block"
+                ]
+              }
+            ],
+            "footer": "Stop at the first hit, tombstone included."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Compaction",
+          "title": "Merging SSTables, newest version wins",
+          "tone": "orange",
+          "body": [
+            "Compaction walks two SSTables in key order like the merge step of merge sort. For each key it keeps the **newest** version, and it drops a tombstone only when no older file could still hold the key."
+          ],
+          "note": "Compaction spends write amplification to win back read and space amplification.",
+          "scene": {
+            "kind": "array",
+            "headline": "Merge SSTable 1 (newer) with SSTable 0 (older)",
+            "rows": [
+              {
+                "label": "newer",
+                "values": [
+                  "c:4",
+                  "d:X",
+                  "f:5"
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "older",
+                "values": [
+                  "c:1",
+                  "d:2",
+                  "e:3"
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "output",
+                "values": [
+                  "-",
+                  "-",
+                  "-"
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "Compare the smallest keys of both runs: each starts with cat",
+                "marks": [
+                  {
+                    "row": 0,
+                    "from": 0,
+                    "tone": "orange",
+                    "style": "ring"
+                  },
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "tone": "orange",
+                    "style": "ring"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "key",
+                    "value": "cat",
+                    "tone": "orange"
+                  }
+                ],
+                "say": {
+                  "text": "The same key in both files",
+                  "tone": "orange"
+                }
+              },
+              {
+                "hint": "cat: the newer table wins, so c:4 is kept and c:1 is dropped",
+                "values": [
+                  [
+                    "c:4",
+                    "d:X",
+                    "f:5"
+                  ],
+                  [
+                    "c:1",
+                    "d:2",
+                    "e:3"
+                  ],
+                  [
+                    "c:4",
+                    "-",
+                    "-"
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 0,
+                    "from": 0,
+                    "tone": "green",
+                    "style": "done"
+                  },
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "tone": "red",
+                    "style": "cross"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "kept",
+                    "value": "c:4",
+                    "tone": "green"
+                  },
+                  {
+                    "label": "dropped",
+                    "value": "c:1",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "Newest version wins",
+                  "tone": "green"
+                }
+              },
+              {
+                "hint": "dog: the newer version is a tombstone and no older file remains, so drop both",
+                "marks": [
+                  {
+                    "row": 0,
+                    "from": 1,
+                    "tone": "red",
+                    "style": "cross"
+                  },
+                  {
+                    "row": 1,
+                    "from": 1,
+                    "tone": "red",
+                    "style": "cross"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "dropped",
+                    "value": "d:X and d:2",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "A tombstone goes when nothing older is left",
+                  "tone": "red"
+                }
+              },
+              {
+                "hint": "emu and fox appear once each: copy them, and the output is one sorted SSTable",
+                "values": [
+                  [
+                    "c:4",
+                    "d:X",
+                    "f:5"
+                  ],
+                  [
+                    "c:1",
+                    "d:2",
+                    "e:3"
+                  ],
+                  [
+                    "c:4",
+                    "e:3",
+                    "f:5"
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 2,
+                    "from": 0,
+                    "to": 2,
+                    "tone": "green",
+                    "style": "done"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "reads",
+                    "value": "1 file, not 2",
+                    "tone": "green"
+                  },
+                  {
+                    "label": "rows",
+                    "value": "6 -> 3",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "Fewer files to read, less space",
+                  "tone": "green"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Oldest-first trap",
+          "title": "Searching old tables first revives data",
+          "tone": "red",
+          "body": [
+            "Searching SSTables in creation order finds `cat = 1` in SSTable 0 before the newer `cat = 4`, and `dog = 2` before its tombstone. Search newest to oldest and stop at the first hit."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Oldest first vs newest first",
+            "cards": [
+              {
+                "title": "Oldest first",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "i := 0; i < n; i++",
+                  "get(cat) = 1, stale",
+                  "get(dog) = 2, revived"
+                ]
+              },
+              {
+                "title": "Newest first",
+                "icon": "lock",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "i := n - 1; i >= 0; i--",
+                  "get(cat) = 4",
+                  "get(dog) = deleted"
+                ]
+              }
+            ],
+            "footer": "The newest structure decides."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "LSM put and get",
+          "tone": "green",
+          "body": [
+            "`put` logs the write, inserts it into the memtable, and flushes a full memtable to a sorted SSTable. `get` checks newer data first and lets bloom filters skip files that cannot hold the key."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "put(key, value):                         // delete(key) puts a tombstone\n  wal.append(key, value)\n  wal.sync()                             // durable before the ack\n  memtable[key] = value\n  if memtable.size() >= limit:\n    tables.push(writeSSTable(memtable))  // sorted, never modified\n    memtable = {}\n    wal.truncate()\n\nget(key):                                // a tombstone hit means deleted\n  if key in memtable: return memtable[key]\n  for t in tables from newest to oldest:\n    if not t.bloom.mayHave(key): continue   // a certain \"no\"\n    block = t.index.lastBlockAtOrBefore(key) // binary search\n    if key in block: return block[key]\n  return missing",
+            "notes": [
+              {
+                "match": "wal.sync()",
+                "note": "durable before the ack",
+                "tone": "pink",
+                "role": "store"
+              },
+              {
+                "match": "tables.push(writeSSTable(memtable))",
+                "note": "flush: a new immutable file",
+                "tone": "orange",
+                "role": "push"
+              },
+              {
+                "match": "for t in tables from newest to oldest:",
+                "note": "newer data shadows older",
+                "tone": "blue",
+                "role": "loop"
+              },
+              {
+                "match": "if not t.bloom.mayHave(key): continue",
+                "note": "skip files without the key",
+                "tone": "green",
+                "role": "guard"
+              },
+              {
+                "match": "return missing",
+                "note": "no structure holds the key",
+                "tone": "purple",
+                "role": "result"
+              }
+            ],
+            "cost": {
+              "time": "put: a log append plus O(log m) in the memtable; get: one search per SSTable the bloom filter cannot rule out",
+              "space": "O(keys), plus old versions and tombstones until compaction"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "design-cdn-blob-storage": {
+    "animation": {
+      "id": "animate",
+      "label": "Versioned vs TTL",
+      "title": "A deploy behind a cached URL",
+      "tone": "orange",
+      "body": [
+        "One edge cache, two schemes. `/app.js` is cached for `60` s; the hashed scheme names each file by a hash of its bytes and caches it for a year. Version v2 is deployed at `t=30`.",
+        "At `t=40` the mutable URL still serves [[red|stale v1]], while the page already links the new hashed URL, so that edge misses once and serves v2. Both schemes fetch from the origin twice."
+      ],
+      "note": "A versioned URL never needs a purge: new bytes get a new URL, and old URLs simply age out.",
+      "scene": {
+        "kind": "array",
+        "headline": "Requests at t = 0, 20, 40, 70; v2 deployed at t = 30",
+        "rows": [
+          {
+            "label": "t",
+            "values": [
+              0,
+              20,
+              40,
+              70
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "/app.js",
+            "values": [
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            "showIndex": false
+          },
+          {
+            "label": "hashed",
+            "values": [
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            "showIndex": false
+          }
+        ],
+        "frames": [
+          {
+            "hint": "t=0: both edges are cold, so both miss and fetch v1 from the origin",
+            "values": [
+              [
+                0,
+                20,
+                40,
+                70
+              ],
+              [
+                "v1",
+                "-",
+                "-",
+                "-"
+              ],
+              [
+                "v1",
+                "-",
+                "-",
+                "-"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 0,
+                "tone": "orange",
+                "style": "fill"
+              },
+              {
+                "row": 2,
+                "from": 0,
+                "tone": "orange",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "/app.js",
+                "value": "miss, ttl 60 s",
+                "tone": "orange"
+              },
+              {
+                "label": "hashed",
+                "value": "miss, ttl 1 year",
+                "tone": "orange"
+              }
+            ],
+            "say": {
+              "text": "Both edges start cold",
+              "tone": "orange"
+            }
+          },
+          {
+            "hint": "t=20: both serve v1 from the edge without touching the origin",
+            "values": [
+              [
+                0,
+                20,
+                40,
+                70
+              ],
+              [
+                "v1",
+                "v1",
+                "-",
+                "-"
+              ],
+              [
+                "v1",
+                "v1",
+                "-",
+                "-"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 1,
+                "tone": "green",
+                "style": "fill"
+              },
+              {
+                "row": 2,
+                "from": 1,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "both",
+                "value": "hit",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Hits cost the origin nothing",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "t=40: /app.js still hits stale v1; the page links a new hashed URL, which misses",
+            "values": [
+              [
+                0,
+                20,
+                40,
+                70
+              ],
+              [
+                "v1",
+                "v1",
+                "v1",
+                "-"
+              ],
+              [
+                "v1",
+                "v1",
+                "v2",
+                "-"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 2,
+                "tone": "red",
+                "style": "ring"
+              },
+              {
+                "row": 2,
+                "from": 2,
+                "tone": "blue",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "/app.js",
+                "value": "hit, STALE",
+                "tone": "red"
+              },
+              {
+                "label": "hashed",
+                "value": "new URL, miss",
+                "tone": "blue"
+              }
+            ],
+            "say": {
+              "text": "Same URL: stale until the TTL ends",
+              "tone": "red"
+            }
+          },
+          {
+            "hint": "t=70: the /app.js copy expired, so it refetches v2; the hashed URL hits v2",
+            "values": [
+              [
+                0,
+                20,
+                40,
+                70
+              ],
+              [
+                "v1",
+                "v1",
+                "v1",
+                "v2"
+              ],
+              [
+                "v1",
+                "v1",
+                "v2",
+                "v2"
+              ]
+            ],
+            "marks": [
+              {
+                "row": 1,
+                "from": 3,
+                "tone": "orange",
+                "style": "fill"
+              },
+              {
+                "row": 2,
+                "from": 3,
+                "tone": "green",
+                "style": "done"
+              }
+            ],
+            "board": [
+              {
+                "label": "fetches",
+                "value": "2 and 2",
+                "tone": "blue"
+              },
+              {
+                "label": "stale",
+                "value": "1 and 0",
+                "tone": "red"
+              }
+            ],
+            "say": {
+              "text": "Same origin cost, no stale reads",
+              "tone": "green"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "Blob Storage and CDNs",
+      "kicker": "Bytes in object storage, rows in the database, copies at the edge.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "New bytes, new key",
+          "title": "Rows point at keys; keys never change",
+          "tone": "pink",
+          "body": [
+            "**NEW BYTES, NEW KEY**: object storage holds the bytes, the database row holds the metadata and the current key, and a CDN caches each key's bytes close to users."
+          ],
+          "note": "Changing a file means writing a new key and updating one row.",
+          "scene": {
+            "kind": "cards",
+            "headline": "NEW BYTES, NEW KEY",
+            "cards": [
+              {
+                "title": "Database",
+                "icon": "building",
+                "tone": "blue",
+                "lines": [
+                  "owner, size, type",
+                  "pending or ready",
+                  "the current key"
+                ]
+              },
+              {
+                "title": "Object store",
+                "icon": "box",
+                "tone": "orange",
+                "lines": [
+                  "flat key space",
+                  "whole objects",
+                  "durable and cheap"
+                ]
+              },
+              {
+                "title": "CDN edge",
+                "icon": "server",
+                "tone": "green",
+                "lines": [
+                  "cached copies",
+                  "near users",
+                  "a TTL per copy"
+                ]
+              }
+            ],
+            "footer": "The row decides which key is current."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "Direct upload",
+          "title": "Presigned URLs keep bytes off your API",
+          "tone": "blue",
+          "body": [
+            "The API writes a pending row and signs a URL for one key, one method, and a short expiry. The client uploads straight to storage, then the API checks the object and marks the row ready."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Who carries what",
+            "cards": [
+              {
+                "title": "API",
+                "icon": "server",
+                "tone": "blue",
+                "lines": [
+                  "insert a pending row",
+                  "presign PUT, 15 min",
+                  "check, then ready"
+                ]
+              },
+              {
+                "title": "Client",
+                "icon": "phone",
+                "tone": "orange",
+                "lines": [
+                  "PUT bytes to storage",
+                  "holds no credentials",
+                  "reports when done"
+                ]
+              }
+            ],
+            "footer": "The API never carries the bytes."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Origin shield",
+          "title": "One origin fetch instead of one per edge",
+          "tone": "orange",
+          "body": [
+            "Each CDN location has its own cache. An **origin shield** is one more cache layer that every edge misses into, so a new object costs the origin one fetch, not one per location."
+          ],
+          "scene": {
+            "kind": "array",
+            "headline": "A new video is requested at 4 edge locations",
+            "rows": [
+              {
+                "label": "edge",
+                "values": [
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "origin",
+                "values": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "The video is new, so all 4 edges miss at about the same moment",
+                "marks": [
+                  {
+                    "row": 0,
+                    "from": 0,
+                    "to": 3,
+                    "tone": "orange",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "misses",
+                    "value": "4",
+                    "tone": "orange"
+                  }
+                ],
+                "say": {
+                  "text": "Every edge is cold",
+                  "tone": "orange"
+                }
+              },
+              {
+                "hint": "Without a shield, each edge fetches from the origin: 4 identical reads",
+                "values": [
+                  [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                  ],
+                  [
+                    1,
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "to": 3,
+                    "tone": "red",
+                    "style": "ring"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "origin reads",
+                    "value": "4",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "Origin load grows with the edge count",
+                  "tone": "red"
+                }
+              },
+              {
+                "hint": "With a shield, the edges miss into one mid-tier cache, which fetches once",
+                "values": [
+                  [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ],
+                "fresh": true,
+                "hops": [
+                  {
+                    "row": 0,
+                    "from": 1,
+                    "to": 0,
+                    "tone": "blue",
+                    "label": "shield"
+                  },
+                  {
+                    "row": 0,
+                    "from": 2,
+                    "to": 0,
+                    "tone": "blue"
+                  },
+                  {
+                    "row": 0,
+                    "from": 3,
+                    "to": 0,
+                    "tone": "blue"
+                  }
+                ],
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "tone": "green",
+                    "style": "done"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "origin reads",
+                    "value": "1",
+                    "tone": "green"
+                  },
+                  {
+                    "label": "shield",
+                    "value": "serves 3",
+                    "tone": "blue"
+                  }
+                ],
+                "say": {
+                  "text": "One fetch per object, however many edges",
+                  "tone": "green"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Overwrite trap",
+          "title": "Overwriting a cached key serves old bytes",
+          "tone": "red",
+          "body": [
+            "Writing new bytes under the same key leaves every edge serving its cached copy until the TTL ends, and different edges can disagree. Write a new key and update the row instead."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Overwrite vs new key",
+            "cards": [
+              {
+                "title": "Overwrite",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "PUT logo.png again",
+                  "edges keep old copies",
+                  "purge every edge?"
+                ]
+              },
+              {
+                "title": "New key",
+                "icon": "lock",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "PUT logo.3f9a.png",
+                  "row -> new key",
+                  "old key ages out"
+                ]
+              }
+            ],
+            "footer": "Never change the bytes behind a key."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "Upload, finish, and serve",
+          "tone": "green",
+          "body": [
+            "`startUpload` writes a pending row and presigns one fresh key; `finishUpload` checks the object before marking it ready; `photoUrl` returns a CDN URL for the row's current key."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "startUpload(user, type, size):\n  key = \"photos/\" + newId()                  // fresh key, never reused\n  db.insert(photo{key, user, type, size, status: \"pending\"})\n  return presign(\"PUT\", key, expires: 15m)   // the client holds no credentials\n\nfinishUpload(key):\n  check the stored object's size and type\n  db.update(key, status: \"ready\")\n\nphotoUrl(id):\n  row = db.get(id)                           // the row names the current key\n  return cdnHost + \"/\" + row.key             // safe to cache for a year",
+            "notes": [
+              {
+                "match": "key = \"photos/\" + newId()",
+                "note": "a fresh key per upload",
+                "tone": "pink",
+                "role": "setup"
+              },
+              {
+                "match": "return presign(\"PUT\", key, expires: 15m)",
+                "note": "one key, one method, short expiry",
+                "tone": "orange",
+                "role": "result"
+              },
+              {
+                "match": "check the stored object's size and type",
+                "note": "never trust the upload blindly",
+                "tone": "blue",
+                "role": "guard"
+              },
+              {
+                "match": "row = db.get(id)",
+                "note": "the row picks the current key",
+                "tone": "purple",
+                "role": "lookup"
+              },
+              {
+                "match": "return cdnHost + \"/\" + row.key",
+                "note": "immutable bytes: cache for a year",
+                "tone": "green",
+                "role": "result"
+              }
+            ],
+            "cost": {
+              "time": "O(1) API work per upload and per URL; the bytes never pass through the API",
+              "space": "one small row per object; the bytes live in object storage and edge caches"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "design-end-to-end-walkthrough": {
+    "animation": {
+      "id": "animate",
+      "label": "Redirect load",
+      "title": "Where 34,722 redirects a second go",
+      "tone": "blue",
+      "body": [
+        "At peak the shortener serves about **34,722 redirects a second**. Each bar is one stage of the read path: every redirect, the share the cache answers, what reaches the databases, and one shard's part.",
+        "The cache absorbs [[green|90 percent]]. The remaining 3,472 a second spread over 10 shards by hashing the code, about 347 each, an easy load for a shard of three replicas."
+      ],
+      "note": "Every component on this path is there because one of these numbers asked for it.",
+      "scene": {
+        "kind": "array",
+        "headline": "Peak redirects per second at each stage",
+        "display": "bars",
+        "showIndex": false,
+        "rows": [
+          {
+            "label": "reads/s",
+            "values": [
+              34722,
+              31250,
+              3472,
+              347
+            ]
+          }
+        ],
+        "frames": [
+          {
+            "hint": "1e9 redirects a day over 86,400 seconds, times a peak factor of 3",
+            "pointers": [
+              {
+                "at": 0,
+                "label": "all",
+                "tone": "blue"
+              }
+            ],
+            "marks": [
+              {
+                "from": 0,
+                "tone": "blue",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "peak",
+                "value": "34,722/s",
+                "tone": "blue"
+              }
+            ],
+            "say": {
+              "text": "Start from the stated numbers",
+              "tone": "blue"
+            }
+          },
+          {
+            "hint": "The cache answers 90 percent: about 31,250 a second never touch a database",
+            "pointers": [
+              {
+                "at": 1,
+                "label": "cache",
+                "tone": "green"
+              }
+            ],
+            "marks": [
+              {
+                "from": 1,
+                "tone": "green",
+                "style": "fill"
+              }
+            ],
+            "board": [
+              {
+                "label": "hit rate",
+                "value": "90%",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Cache-aside, no invalidation",
+              "tone": "green"
+            }
+          },
+          {
+            "hint": "The other 10 percent, about 3,472 a second, read the databases",
+            "pointers": [
+              {
+                "at": 2,
+                "label": "db",
+                "tone": "orange"
+              }
+            ],
+            "marks": [
+              {
+                "from": 2,
+                "tone": "orange",
+                "style": "ring"
+              }
+            ],
+            "board": [
+              {
+                "label": "db reads",
+                "value": "3,472/s",
+                "tone": "orange"
+              }
+            ],
+            "say": {
+              "text": "Misses decide the database load",
+              "tone": "orange"
+            }
+          },
+          {
+            "hint": "Hashing the code spreads them over 10 shards: about 347 a second each",
+            "pointers": [
+              {
+                "at": 3,
+                "label": "shard",
+                "tone": "purple"
+              }
+            ],
+            "marks": [
+              {
+                "from": 3,
+                "tone": "green",
+                "style": "done"
+              }
+            ],
+            "board": [
+              {
+                "label": "shards",
+                "value": "10 x 3 replicas",
+                "tone": "purple"
+              },
+              {
+                "label": "per shard",
+                "value": "about 347/s",
+                "tone": "green"
+              }
+            ],
+            "say": {
+              "text": "Each part sized by one number",
+              "tone": "green"
+            }
+          }
+        ]
+      }
+    },
+    "doodles": {
+      "title": "A URL Shortener, End to End",
+      "kicker": "Requirements, numbers, API, paths, failures: in that order.",
+      "steps": [
+        {
+          "id": "concept",
+          "label": "Numbers pick parts",
+          "title": "Each part answers a stated number",
+          "tone": "pink",
+          "body": [
+            "**NUMBERS PICK THE PARTS**: write the requirements and non-goals, estimate the load, and add a cache, a shard, or a replica only when a number asks for it."
+          ],
+          "note": "At 1 million links a day, one database and one cache node are enough.",
+          "scene": {
+            "kind": "cards",
+            "headline": "NUMBERS PICK THE PARTS",
+            "cards": [
+              {
+                "title": "Requirements",
+                "icon": "scroll",
+                "tone": "blue",
+                "lines": [
+                  "create and redirect",
+                  "no edits or analytics",
+                  "p99 under 50 ms"
+                ]
+              },
+              {
+                "title": "Numbers",
+                "icon": "chart",
+                "tone": "orange",
+                "lines": [
+                  "35k redirects/s peak",
+                  "9.1 TB in 5 years",
+                  "100 GB hot set"
+                ]
+              },
+              {
+                "title": "Parts",
+                "icon": "puzzle",
+                "tone": "green",
+                "lines": [
+                  "a cache for reads",
+                  "10 shards for storage",
+                  "3 replicas each"
+                ]
+              }
+            ],
+            "footer": "Say which number brings each part in."
+          }
+        },
+        {
+          "id": "anatomy",
+          "label": "Two paths",
+          "title": "One create and one redirect, traced",
+          "tone": "blue",
+          "body": [
+            "A create passes a token bucket and an idempotency check, takes an id from a leased block, and writes to 2 of 3 replicas. A redirect tries the cache, then reads 2 of 3 replicas on a miss."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Write path and read path",
+            "cards": [
+              {
+                "title": "Create",
+                "icon": "key",
+                "tone": "orange",
+                "lines": [
+                  "token bucket",
+                  "idempotency key",
+                  "leased id, base 62",
+                  "write W = 2 of 3"
+                ]
+              },
+              {
+                "title": "Redirect",
+                "icon": "magnifier",
+                "tone": "green",
+                "lines": [
+                  "cache.get(code)",
+                  "miss: read R = 2 of 3",
+                  "fill the cache, 302"
+                ]
+              }
+            ],
+            "footer": "W + R > N: a fresh link is never missed."
+          }
+        },
+        {
+          "id": "trace",
+          "label": "Leased id blocks",
+          "title": "Ids from blocks: no collisions, few calls",
+          "tone": "orange",
+          "body": [
+            "Each app server leases a block of `1,000` ids and encodes them in base 62, so creates need no uniqueness check and the counter sees one call per thousand links. A crash only [[orange|skips]] the rest of a block."
+          ],
+          "scene": {
+            "kind": "array",
+            "headline": "Three app servers drawing ids from leased blocks",
+            "rows": [
+              {
+                "label": "server",
+                "values": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "next id",
+                "values": [
+                  0,
+                  1000,
+                  2000
+                ],
+                "showIndex": false
+              },
+              {
+                "label": "block end",
+                "values": [
+                  1000,
+                  2000,
+                  3000
+                ],
+                "showIndex": false
+              }
+            ],
+            "frames": [
+              {
+                "hint": "The counter leases one block of 1,000 ids to each app server: one call each",
+                "marks": [
+                  {
+                    "row": 2,
+                    "from": 0,
+                    "to": 2,
+                    "tone": "blue",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "counter",
+                    "value": "next block 3000",
+                    "tone": "blue"
+                  }
+                ],
+                "say": {
+                  "text": "One counter call per 1,000 links",
+                  "tone": "blue"
+                }
+              },
+              {
+                "hint": "Creates draw ids locally: A reaches 417, B 1211, C 2089, with no coordination",
+                "values": [
+                  [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  [
+                    417,
+                    1211,
+                    2089
+                  ],
+                  [
+                    1000,
+                    2000,
+                    3000
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "to": 2,
+                    "tone": "green",
+                    "style": "fill"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "code",
+                    "value": "base62(id)",
+                    "tone": "green"
+                  }
+                ],
+                "say": {
+                  "text": "No uniqueness check needed",
+                  "tone": "green"
+                }
+              },
+              {
+                "hint": "A crashes: ids 417 to 999 are never issued, and nothing breaks",
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "tone": "red",
+                    "style": "cross"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "skipped",
+                    "value": "583 ids",
+                    "tone": "red"
+                  }
+                ],
+                "say": {
+                  "text": "Codes need not be contiguous",
+                  "tone": "red"
+                }
+              },
+              {
+                "hint": "The restarted A leases the next free block, 3000 up to 4000",
+                "values": [
+                  [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  [
+                    3000,
+                    1211,
+                    2089
+                  ],
+                  [
+                    4000,
+                    2000,
+                    3000
+                  ]
+                ],
+                "marks": [
+                  {
+                    "row": 1,
+                    "from": 0,
+                    "tone": "green",
+                    "style": "done"
+                  }
+                ],
+                "board": [
+                  {
+                    "label": "counter",
+                    "value": "next block 4000",
+                    "tone": "blue"
+                  }
+                ],
+                "say": {
+                  "text": "The counter only moves forward",
+                  "tone": "blue"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contrast",
+          "label": "Boxes-first trap",
+          "title": "Boxes before numbers cannot be defended",
+          "tone": "red",
+          "body": [
+            "Drawing 64 shards and a queue before estimating builds for a scale you do not have. At `10` million links a day, `9.1` TB calls for about 10 shards; at `1` million, one database fits."
+          ],
+          "scene": {
+            "kind": "cards",
+            "headline": "Boxes first vs numbers first",
+            "cards": [
+              {
+                "title": "Boxes first",
+                "icon": "bomb",
+                "tone": "red",
+                "lines": [
+                  "64 shards, just in case",
+                  "192 nodes to run",
+                  "no number behind it"
+                ]
+              },
+              {
+                "title": "Numbers first",
+                "icon": "chart",
+                "tone": "green",
+                "wins": true,
+                "lines": [
+                  "9.1 TB, 1 TB per shard",
+                  "10 shards x 3 replicas",
+                  "each part justified"
+                ]
+              }
+            ],
+            "footer": "Estimate, then draw."
+          }
+        },
+        {
+          "id": "code",
+          "label": "Blueprint",
+          "title": "Create and redirect paths",
+          "tone": "green",
+          "body": [
+            "`create` rate-limits, returns the first code for a retried request, and writes to a quorum; `redirect` is cache-aside with a quorum read on a miss and no invalidation, since links never change."
+          ],
+          "scene": {
+            "kind": "code",
+            "code": "create(longUrl, idemKey, caller):\n  if not bucket[caller].take(): return 429\n  if idem[idemKey] exists: return 201, idem[idemKey]   // a retried create\n  code = base62(nextIdFromLeasedBlock())\n  replicasFor(code).write(code, longUrl, W = 2)        // of N = 3\n  idem[idemKey] = code\n  return 201, code\n\nredirect(code):\n  url = cache.get(code)\n  if url is missing:\n    url = replicasFor(code).read(code, R = 2)          // W + R > N\n    if url is missing: return 404\n    cache.set(code, url)                               // never changes: no TTL\n  return 302, url",
+            "notes": [
+              {
+                "match": "if not bucket[caller].take(): return 429",
+                "note": "abuse limit per caller",
+                "tone": "orange",
+                "role": "guard"
+              },
+              {
+                "match": "if idem[idemKey] exists: return 201, idem[idemKey]",
+                "note": "a retry gets the same code",
+                "tone": "pink",
+                "role": "lookup"
+              },
+              {
+                "match": "code = base62(nextIdFromLeasedBlock())",
+                "note": "unique without a lookup",
+                "tone": "blue",
+                "role": "setup"
+              },
+              {
+                "match": "replicasFor(code).write(code, longUrl, W = 2)",
+                "note": "durable on 2 of 3",
+                "tone": "purple",
+                "role": "store"
+              },
+              {
+                "match": "replicasFor(code).read(code, R = 2)",
+                "note": "overlaps the write quorum",
+                "tone": "green",
+                "role": "lookup"
+              }
+            ],
+            "cost": {
+              "time": "O(1) per create and per redirect; a cache miss adds one quorum read",
+              "space": "about 500 bytes per link, 9.1 TB over five years before replication"
+            }
+          }
+        }
+      ]
+    }
   }
 }

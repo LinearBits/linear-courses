@@ -1,10 +1,8 @@
-import type { PackCurriculum } from '@linearbits/sdk/plugin';
+import type { MathTopic } from './types.js';
 import * as derivativesImplicit from '../books/derivativesImplicit.js';
 import * as derivativesOptimization from '../books/derivativesOptimization.js';
 import * as derivativesRules from '../books/derivativesRules.js';
 import * as derivativesTangents from '../books/derivativesTangents.js';
-
-type MathTopic = PackCurriculum['courses'][number]['topics'][number];
 
 export const derivativesTopic: MathTopic = {
           "id": "ext-math-derivatives",
@@ -17,6 +15,7 @@ export const derivativesTopic: MathTopic = {
               "title": "The Derivative & Tangent Line Geometry",
               "summary": "Discover the geometric and physical meaning of the derivative as the instantaneous slope of a tangent line.",
               "estimatedMinutes": 15,
+              "tags": ["calculus", "derivatives", "tangent-lines", "linear-approximation"],
               "contentVersion": "1.1.0",
               "learningObjectives": [
                 "Derive the derivative using the limit of the difference quotient.",
@@ -118,9 +117,11 @@ export const derivativesTopic: MathTopic = {
               "title": "Essential Differentiation Rules",
               "summary": "Master the algorithmic toolkit of calculus: Power, Product, Quotient, and Chain rules for differentiating any combination of functions.",
               "estimatedMinutes": 16,
-              "contentVersion": "1.1.1",
+              "tags": ["calculus", "derivatives", "product-rule", "chain-rule"],
+              "contentVersion": "1.1.2",
               "learningObjectives": [
-                "Apply Power, Product, Quotient, and Chain rules to composite functions."
+                "Apply Power, Product, Quotient, and Chain rules to composite functions.",
+                "Pick the rule that matches a function's outermost structure before differentiating its parts."
               ],
               "prereqs": [
                 "ext-math-derivatives-tangents"
@@ -232,6 +233,7 @@ export const derivativesTopic: MathTopic = {
               "title": "Extrema, Critical Points & Optimization",
               "summary": "Use derivatives to locate local and global peaks, valleys, and solve engineering and economic optimization problems.",
               "estimatedMinutes": 15,
+              "tags": ["calculus", "optimization", "critical-points", "extrema"],
               "contentVersion": "1.1.1",
               "learningObjectives": [
                 "Locate critical points and classify extrema using first and second derivative tests.",
@@ -351,6 +353,7 @@ export const derivativesTopic: MathTopic = {
               "title": "Implicit Differentiation & Related Rates",
               "summary": "Differentiate geometric constraint equations directly via the chain rule without solving for y, and link coupled rates of change over time.",
               "estimatedMinutes": 15,
+              "tags": ["calculus", "implicit-differentiation", "related-rates"],
               "contentVersion": "1.0.0",
               "learningObjectives": [
                 "Differentiate implicit equations F(x, y) = c by treating y as y(x) and applying the chain rule.",
@@ -445,6 +448,11 @@ export const derivativesTopic: MathTopic = {
             {
               "id": "ext-math-derivatives-checkpoint",
               "title": "Differential Calculus Checkpoint",
+              "summary": "Read derivatives as tangent slopes, apply the product and chain rules, and classify critical points.",
+              "learningObjectives": [
+                "Differentiate products and compositions with the product and chain rules.",
+                "Find and classify critical points, and estimate values with a tangent line."
+              ],
               "contentVersion": "1.1.0",
               "prereqs": [
                 "ext-math-derivatives-implicit"

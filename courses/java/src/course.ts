@@ -10,6 +10,14 @@ import { JAVA_MICRO_CODING_TOPICS, javaMicroCodingLessons } from './javaMicroCod
 // review corrected the code layout of every lab, so all lessons moved together.
 const LESSON_CONTENT_VERSION = '1.0.1';
 
+// Lessons added after that review start at 1.0.0; list each one here.
+const lessonContentVersions: Readonly<Record<string, string>> = {
+  'java-micro-generic-classes-methods': '1.0.0',
+  'java-micro-stream-pipelines-collectors': '1.0.0',
+  'java-micro-executor-futures': '1.0.0',
+  'java-micro-synchronized-concurrent-maps': '1.0.0',
+};
+
 const generatedCourse = buildMicroCodingCourse({
   id: 'java-micro-coding',
   title: 'Java (Micro)',
@@ -28,11 +36,12 @@ const courseWithCheckpoint = appendCourseCheckpoint(generatedCourse, javaMicroCh
 ]);
 
 // Quote sentence-style titles instead of splicing them into SDK default objectives,
-// and allocate 15 minutes for the 15-question course checkpoint across all 12 chapters.
+// and allocate 15 minutes for the 15-question course checkpoint.
 export const javaMicroCodingCourse = applyCourseItemOverrides(
   courseWithCheckpoint,
   javaMicroCodingLessons,
   {
+    lessonContentVersions,
     formatReadingObjective: (_item, title) =>
       `Predict, then verify, the output of the runnable example in “${title}”.`,
     checkpointEstimatedMinutes: { [javaMicroCheckpoint.id]: 15 },

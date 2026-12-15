@@ -230,7 +230,7 @@ test('course CLI supports stats, search, flashcards, anki, cheatsheet, glossary,
   const statsJson = JSON.parse(runCli(['stats', '--json']));
   assert.equal(statsJson.courseId, 'data-structures');
   assert.equal(statsJson.topics, 10);
-  assert.equal(statsJson.lessons, 30);
+  assert.equal(statsJson.lessons, lessons.length);
   assert.equal(statsJson.toolkitTools, 8);
   assert.equal(statsJson.flashcards, studyData.stats.flashcards);
 

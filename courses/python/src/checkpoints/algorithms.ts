@@ -6,7 +6,6 @@ export const algorithmsCheckpoints = [
     id: "python-graphs-traversal-checkpoint",
     title: "Graphs & Traversal checkpoint",
     summary: "Check adjacency building, DFS order, grid bounds, node states, and indegrees.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -76,7 +75,6 @@ export const algorithmsCheckpoints = [
     id: "python-dp-backtracking-checkpoint",
     title: "DP & Backtracking checkpoint",
     summary: "Check rolling state, row-by-row grids, memoized states, and undo steps in backtracking.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -146,7 +144,6 @@ export const algorithmsCheckpoints = [
     id: "python-bits-math-strings-checkpoint",
     title: "Bits, Math & Strings checkpoint",
     summary: "Check bit tests, lowest set bits, immutable strings, bytes, and cleanup around a return.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [

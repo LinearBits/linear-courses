@@ -7,8 +7,8 @@
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-0f766e)](package.json)
 ![13 topics](https://img.shields.io/badge/topics-13-0ea5e9)
-![51 lessons](https://img.shields.io/badge/lessons-51-f59e0b)
-![178 practice problems](https://img.shields.io/badge/practice%20problems-178-7c3aed)
+![57 lessons](https://img.shields.io/badge/lessons-57-f59e0b)
+![180 practice problems](https://img.shields.io/badge/practice%20problems-180-7c3aed)
 ![13 checkpoints](https://img.shields.io/badge/checkpoints-13-16a34a)
 ![11 pattern quests](https://img.shields.io/badge/pattern%20quests-11-db2777)
 
@@ -40,9 +40,9 @@ Most interview and production algorithm problems are a small set of ideas wearin
 | Topic | What it covers | Sections |
 | --- | --- | --- |
 | **Backtracking** | Explore a decision tree depth-first, undoing choices that lead to dead ends. | Enumeration · Constraint placement |
-| **Graphs** | Model relationships as nodes and edges, then traverse, color and search them. | Traversal & coloring · Ordering & cycles · Weighted graphs |
+| **Graphs** | Model and store relationships as nodes and edges, then traverse, color and search them, including negative weights and all-pairs paths. | Traversal & coloring · Ordering & cycles · Weighted graphs |
 | **Binary search** | Shrink a sorted search space with a monotonic predicate. | Fundamentals |
-| **Dynamic programming** | Break a problem into overlapping subproblems and fill a table bottom-up. | 1-D tables · 2-D tables |
+| **Dynamic programming** | Break a problem into overlapping subproblems and fill a table bottom-up: 1-D tables, LIS, edit distance and 0/1 knapsack. | 1-D tables · 2-D tables |
 | **Greedy** | Make the locally optimal choice at each step and prove it stays optimal. | Scheduling |
 | **Algorithm Patterns** | The reusable moves behind interview problems: recognize each pattern, run it, and prove why it works. | Scanning & windows · Search & ordering · Pointers, tries & bits · Graph traversal · Connectivity & shortest paths · Choices & tables |
 | **Two-Pointer Memory Class** | A short inference course from LCA III through 24 related pointer problems. | Infer the next move |
@@ -50,7 +50,7 @@ Most interview and production algorithm problems are a small set of ideas wearin
 | **Sorting** | Use ordering to expose structure, remove duplicates and enable two-pointer scans. | Foundation · Sorting algorithms |
 | **Intervals** | Sort ranges by start time and reason about overlap at their boundaries. | Foundation |
 | **Prefix sum** | Convert range sums into differences between remembered running totals. | Foundation |
-| **Math** | Translate arithmetic structure into safe, efficient algorithms. | Foundation |
+| **Math** | Count the work an algorithm does (Big-O), then translate arithmetic structure into safe, efficient algorithms: fast exponentiation, GCD, primes and modular arithmetic. | Foundation |
 | **Streams & I/O** | Process data incrementally without loading an entire source into memory. | Foundation |
 
 Every topic also ends in its own checkpoint.
@@ -59,14 +59,14 @@ Every topic also ends in its own checkpoint.
 
 | | |
 | --- | --- |
-| **51 lessons** | About seven hours of reading across 13 topics and 36 sections. Each opens as a two-page notebook; lesson code is Go, with 38 runnable labs. |
-| **A study set per lesson** | A definition card, annotated code, a two-panel bug comic, a 3-question quiz (153 questions in all), an animated walkthrough (205 frames), a doodle explainer (255 steps) and a Dojo game (33 different games). |
-| **178 practice problems** | Each with a step-by-step replay; 72 problems add alternative-solution replays. |
-| **13 graded checkpoints** | 85 questions, at least six per topic, each with exactly one correct choice. |
+| **57 lessons** | About eight hours of reading across 13 topics and 36 sections. Each opens as a two-page notebook; lesson code is Go, with 49 runnable labs. |
+| **A study set per lesson** | A definition card, annotated code, a two-panel bug comic, a 3-question quiz (171 questions in all), an animated walkthrough (238 frames), a doodle explainer (285 steps) and a Dojo game (34 different games). |
+| **180 practice problems** | Each with a step-by-step replay; 72 problems add alternative-solution replays. |
+| **13 graded checkpoints** | 103 questions, at least six per topic, each with exactly one correct choice. |
 | **11 Pattern Quests** | 528 recognition questions; each run draws 10. |
 | **Memory aids** | 174 Memory Cards in 7 families and 22 illustrated Dynamic Programming Memory Rooms. |
 | **Pattern reference** | 15 patterns with Go implementations and Python and Java ports. |
-| **Study Suite & Workbench** | 8 companion web apps (`roadmap`, `flashcards`, `exam`, `cheatsheet`, `glossary`, `bugs`, `labs`, `workbench`), 336 spaced-repetition flashcards, 65 glossary terms, 766 mock-exam items, 8 bespoke Algorithm Workbench simulators, and a local CLI. |
+| **Study Suite & Workbench** | 8 companion web apps (`roadmap`, `flashcards`, `exam`, `cheatsheet`, `glossary`, `bugs`, `labs`, `workbench`), 354 spaced-repetition flashcards, 71 glossary terms, 802 mock-exam items, 8 bespoke Algorithm Workbench simulators, and a local CLI. |
 
 ## Interactive Study Suite & Algorithm Workbench
 
@@ -75,12 +75,12 @@ Running `npm run pages:build` compiles the full **21+ feature Study Suite & Algo
 ### 13 Interactive Study Modes
 
 1. **Study Roadmap & Daily Pace Planner (`roadmap.html`)** — Estimate completion sessions and weeks from minutes/day and days/week sliders, track per-topic mastery bars, and export/reset local study progress JSON.
-2. **Spaced-Repetition Flashcards (`flashcards.html`)** — Drill **336 active-recall cards** (*Definition*, *Code Anatomy*, *Mistake & Fix*, *Pattern Recall*, and *Domain Reference*) with `Space` flip, `1`–`4` recall scheduling, topic/queue filters, and one-click **Anki `.tsv` export**.
-3. **Timed Mock Assessment Simulator (`exam.html`)** — Draw randomized 10/20/30-question exams from **766 checkpoint, quest, and lesson questions** with optional countdown timers, per-topic score breakdowns, and **Retry Missed Questions**.
+2. **Spaced-Repetition Flashcards (`flashcards.html`)** — Drill **354 active-recall cards** (*Definition*, *Code Anatomy*, *Mistake & Fix*, *Pattern Recall*, and *Domain Reference*) with `Space` flip, `1`–`4` recall scheduling, topic/queue filters, and one-click **Anki `.tsv` export**.
+3. **Timed Mock Assessment Simulator (`exam.html`)** — Draw randomized 10/20/30-question exams from **802 checkpoint, quest, and lesson questions** with optional countdown timers, per-topic score breakdowns, and **Retry Missed Questions**.
 4. **Master Printable Cheat Sheet (`cheatsheet.html`)** — Print/PDF-ready synthesis of core definitions, loop invariants, and canonical pattern cards, plus `.md` Markdown download.
-5. **Searchable A–Z Concept Glossary (`glossary.html`)** — Live-filter **65 indexed algorithm terms**, complexities, and code forms linked back to their source lessons.
-6. **Mistake Clinic & Bug Hunt (`bugs.html`)** — Diagnose **51 real off-by-one and invariant bugs** before revealing the corrected implementation and verified output.
-7. **Predict-the-Output Lab Workbench (`labs.html` & inline lesson labs)** — Trace **40 runnable Go programs** by hand and verify exact stdout line by line.
+5. **Searchable A–Z Concept Glossary (`glossary.html`)** — Live-filter **71 indexed algorithm terms**, complexities, and code forms linked back to their source lessons.
+6. **Mistake Clinic & Bug Hunt (`bugs.html`)** — Diagnose **57 real off-by-one and invariant bugs** before revealing the corrected implementation and verified output.
+7. **Predict-the-Output Lab Workbench (`labs.html` & inline lesson labs)** — Trace **51 runnable Go programs** by hand and verify exact stdout line by line.
 8. **Interactive Animation Transport Player** — Scrub frames, jump to named steps, and play/pause algorithm animations at `0.5x`, `1x`, or `2x`.
 9. **Guided Step-by-Step Doodle Mode** — Focus on one visual explainer step at a time (`← Step` / `Step →`) or expand the full story deck.
 10. **Type-Along Code Memory Trainer** — Practice muscle memory on any code block with live WPM, accuracy, line numbers, and clipboard copy.
@@ -107,7 +107,7 @@ Query, practice, export decks, and audit course health straight from the termina
 npm run --silent cli -- stats                  # Course & study-suite metrics (--json supported)
 npm run --silent cli -- search "binary"        # Fuzzy search across lessons, problems, and tools (--json)
 npm run --silent cli -- quiz --count 10        # Generate a terminal practice quiz with answer key
-npm run --silent cli -- anki > algorithms.tsv  # Export all 336 flashcards as an Anki-ready TSV deck
+npm run --silent cli -- anki > algorithms.tsv  # Export all 354 flashcards as an Anki-ready TSV deck
 npm run --silent cli -- cheatsheet             # Print the full Markdown master cheat sheet
 npm run --silent cli -- glossary               # Print the A-Z Markdown glossary
 npm run --silent cli -- audit                  # Verify lessons, flashcards, glossary, exam bank, and workbench
@@ -197,8 +197,8 @@ npm run pages:build
 | `src/story-worlds.json` | The Graphs and Backtracking story regions. |
 | `src/toolkit.json` | The 8-module Algorithm Pattern & Complexity Workbench specification. |
 | `src/cheatsheet.json` | Compiled master cheat-sheet sections and canonical pattern deck. |
-| `src/flashcards.json` | Compiled 336-card active-recall flashcard deck. |
-| `src/glossary.json` | Compiled 65-term searchable A–Z concept glossary. |
+| `src/flashcards.json` | Compiled 354-card active-recall flashcard deck. |
+| `src/glossary.json` | Compiled 71-term searchable A–Z concept glossary. |
 | `src/review.json` | The inventory of lessons, checkpoints and verified practice features. |
 | `src/migrations/` | Database upgrades for this course. |
 | `scripts/authoring/` | The Pattern lesson authoring tool. |

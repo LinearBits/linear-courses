@@ -98,7 +98,7 @@ test('validates the Python Data-Model & Stdlib Workbench toolkit and item links'
 test('emits populated JSON study exports for cheatsheet, flashcards, and glossary', () => {
   assert.equal(pack.version, '2.3.2');
   assert.equal(cheatsheet.courseId, 'python-micro-coding');
-  assert.equal(cheatsheet.sections.length, 12);
+  assert.equal(cheatsheet.sections.length, 14);
   assert.ok(cheatsheet.referenceDecks.length >= 1);
   assert.ok(Array.isArray(flashcards) && flashcards.length >= 140);
   assert.ok(Array.isArray(glossary) && glossary.length >= 45);
@@ -148,10 +148,10 @@ test('runs course CLI commands cleanly (stats, search, flashcards, cheatsheet, g
 
   const stats = JSON.parse(runCli('stats', '--json'));
   assert.equal(stats.courseId, 'python-micro-coding');
-  assert.equal(stats.lessons, 44);
-  assert.equal(stats.labs, 44);
-  assert.equal(stats.problems, 40);
-  assert.equal(stats.checkpoints, 13);
+  assert.equal(stats.lessons, 50);
+  assert.equal(stats.labs, 50);
+  assert.equal(stats.problems, 46);
+  assert.equal(stats.checkpoints, 15);
   assert.equal(stats.toolkitTools, 8);
 
   const exactHits = JSON.parse(runCli('search', 'heapreplace', '--json'));
@@ -176,10 +176,10 @@ test('runs course CLI commands cleanly (stats, search, flashcards, cheatsheet, g
   assert.match(audit, /✓ Audit passed/);
 });
 
-test('executes all 44 lesson labs and 40 practice references in isolated mode across Python interpreters (including 3.12)', () => {
+test('executes all 50 lesson labs and 46 practice references in isolated mode across Python interpreters (including 3.12)', () => {
   const lessons = curriculum.courses[0].topics.flatMap((t) => t.lessons ?? []);
-  assert.equal(lessons.length, 44);
-  assert.equal(practice.length, 40);
+  assert.equal(lessons.length, 50);
+  assert.equal(practice.length, 46);
 
   const dir = mkdtempSync(join(tmpdir(), 'linear-py-suite-'));
   try {

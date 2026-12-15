@@ -408,6 +408,22 @@
           "text": "Memory grows with distinct keys. Say how you would drop stale keys, for example with a periodic sweep that deletes entries older than the window; an expired entry can never refuse a call, so deleting it changes no answer."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Replay a request stream"
+        },
+        {
+          "kind": "code",
+          "id": "design-rate-limiters-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\n// Logger keeps one fact per message: the time of its last accepted print.\ntype Logger struct {\n\tlast map[string]int\n}\n\nfunc (l *Logger) shouldPrint(t int, msg string) bool {\n\tif prev, ok := l.last[msg]; ok && t < prev+10 {\n\t\treturn false // a refused call changes nothing\n\t}\n\tl.last[msg] = t\n\treturn true\n}\n\n// FixedWindow allows N calls per aligned window [k*W, (k+1)*W).\ntype FixedWindow struct {\n\tN, W         int\n\tstart, count map[string]int\n}\n\nfunc (f *FixedWindow) allow(t int, key string) bool {\n\ts := t - t%f.W\n\tif old, ok := f.start[key]; !ok || old != s {\n\t\tf.start[key], f.count[key] = s, 0\n\t}\n\tif f.count[key] == f.N {\n\t\treturn false\n\t}\n\tf.count[key]++\n\treturn true\n}\n\n// SlidingLog allows N calls in every window (t-W, t].\ntype SlidingLog struct {\n\tN, W int\n\tlogs map[string][]int\n}\n\nfunc (s *SlidingLog) allow(t int, key string) bool {\n\tlog := s.logs[key]\n\tfor len(log) > 0 && log[0] <= t-s.W {\n\t\tlog = log[1:] // expired: outside (t-W, t]\n\t}\n\ts.logs[key] = log\n\tif len(log) == s.N {\n\t\treturn false\n\t}\n\ts.logs[key] = append(log, t)\n\treturn true\n}\n\nfunc verdict(ok bool) string {\n\tif ok {\n\t\treturn \"accept\"\n\t}\n\treturn \"refuse\"\n}\n\nfunc main() {\n\tfmt.Println(\"cooldown: one print per message every 10 seconds\")\n\tlogger := &Logger{last: map[string]int{}}\n\tcalls := []struct {\n\t\tt   int\n\t\tmsg string\n\t}{{1, \"foo\"}, {2, \"bar\"}, {10, \"foo\"}, {11, \"foo\"}, {11, \"bar\"}, {12, \"bar\"}}\n\tfor _, c := range calls {\n\t\tok := logger.shouldPrint(c.t, c.msg)\n\t\tfmt.Printf(\"t=%-2d %s %s  last[%s]=%d\\n\", c.t, c.msg, verdict(ok), c.msg, logger.last[c.msg])\n\t}\n\n\tfmt.Println(\"N=3 calls per W=10 seconds, one key\")\n\tfixed := &FixedWindow{N: 3, W: 10, start: map[string]int{}, count: map[string]int{}}\n\tsliding := &SlidingLog{N: 3, W: 10, logs: map[string][]int{}}\n\tfixedOK, slidingOK := 0, 0\n\tfor _, t := range []int{7, 8, 9, 10, 11, 12, 17} {\n\t\tf, s := fixed.allow(t, \"api\"), sliding.allow(t, \"api\")\n\t\tfmt.Printf(\"t=%-2d fixed %s  sliding %s\\n\", t, verdict(f), verdict(s))\n\t\tif t <= 12 && f {\n\t\t\tfixedOK++\n\t\t}\n\t\tif t <= 12 && s {\n\t\t\tslidingOK++\n\t\t}\n\t\tif t == 12 {\n\t\t\tfmt.Printf(\"accepted from t=7 to t=12: fixed %d, sliding %d\\n\", fixedOK, slidingOK)\n\t\t}\n\t}\n}\n",
+          "caption": "Refused calls leave last alone, so foo prints again at exactly 11. Across the window boundary at 10, the fixed window accepts 6 calls in 6 seconds while the sliding log holds to 3.",
+          "run": {
+            "expectedStdout": "cooldown: one print per message every 10 seconds\nt=1  foo accept  last[foo]=1\nt=2  bar accept  last[bar]=2\nt=10 foo refuse  last[foo]=1\nt=11 foo accept  last[foo]=11\nt=11 bar refuse  last[bar]=2\nt=12 bar accept  last[bar]=12\nN=3 calls per W=10 seconds, one key\nt=7  fixed accept  sliding accept\nt=8  fixed accept  sliding accept\nt=9  fixed accept  sliding accept\nt=10 fixed accept  sliding refuse\nt=11 fixed accept  sliding refuse\nt=12 fixed accept  sliding refuse\naccepted from t=7 to t=12: fixed 6, sliding 3\nt=17 fixed refuse  sliding accept\n",
+            "challenge": "Make `shouldPrint` store t on refused calls too, and predict which two calls change verdict before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Store only what the rule needs: a cooldown keeps one timestamp per key.",
@@ -1271,6 +1287,22 @@
           "text": "Sizing servers for the daily average leaves them saturated at the peak. Traffic often peaks at 2 to 3 times the average, so 1,200 average reads a second must be served at about 3,500."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run the Tiny URL numbers"
+        },
+        {
+          "kind": "code",
+          "id": "design-capacity-estimates-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\n// commas formats 1825000000 as 1,825,000,000.\nfunc commas(n int64) string {\n\ts := fmt.Sprint(n)\n\tfor i := len(s) - 3; i > 0; i -= 3 {\n\t\ts = s[:i] + \",\" + s[i:]\n\t}\n\treturn s\n}\n\nfunc main() {\n\tconst (\n\t\tlinksPerDay   = 1000000\n\t\treadsPerWrite = 100\n\t\tbytesPerLink  = 500\n\t\tyears         = 5\n\t\tpeakFactor    = 3\n\t\thotPercent    = 20\n\t\tsecondsPerDay = 86400\n\t)\n\twrites := float64(linksPerDay) / secondsPerDay\n\treads := writes * readsPerWrite\n\tpeak := reads * peakFactor\n\tdays := int64(365 * years)\n\tstorage := int64(linksPerDay) * bytesPerLink * days\n\tlinks := int64(linksPerDay) * days\n\treadsPerDay := int64(linksPerDay) * readsPerWrite\n\tcache := readsPerDay * hotPercent / 100 * bytesPerLink\n\n\tfmt.Printf(\"writes  %s links/day / %s s = %.1f per s\\n\", commas(linksPerDay), commas(secondsPerDay), writes)\n\tfmt.Printf(\"reads   %d x writes = %s per s\\n\", readsPerWrite, commas(int64(reads+0.5)))\n\tfmt.Printf(\"peak    %d x reads = %s per s\\n\", peakFactor, commas(int64(peak+0.5)))\n\tfmt.Printf(\"storage %s x %d B x %s days = %.1f TB\\n\", commas(linksPerDay), bytesPerLink, commas(days), float64(storage)/1e12)\n\tfmt.Printf(\"links   %s x %s days = %s\\n\", commas(linksPerDay), commas(days), commas(links))\n\tlength, codes := 1, int64(62)\n\tfor codes < links {\n\t\tlength++\n\t\tcodes *= 62\n\t}\n\tfmt.Printf(\"code    62^%d = %s < links <= 62^%d = %s -> %d chars\\n\",\n\t\tlength-1, commas(codes/62), length, commas(codes), length)\n\tfmt.Printf(\"cache   %d%% x %s reads/day x %d B = %.0f GB\\n\", hotPercent, commas(readsPerDay), bytesPerLink, float64(cache)/1e9)\n}\n",
+          "caption": "The Tiny URL estimate computed exactly: 11.6 writes, 1,157 reads and 3,472 peak reads a second round to the 12, 1,200 and 3,500 above, and 0.9 TB, 6 characters and 10 GB match.",
+          "run": {
+            "expectedStdout": "writes  1,000,000 links/day / 86,400 s = 11.6 per s\nreads   100 x writes = 1,157 per s\npeak    3 x reads = 3,472 per s\nstorage 1,000,000 x 500 B x 1,825 days = 0.9 TB\nlinks   1,000,000 x 1,825 days = 1,825,000,000\ncode    62^5 = 916,132,832 < links <= 62^6 = 56,800,235,584 -> 6 chars\ncache   20% x 100,000,000 reads/day x 500 B = 10 GB\n",
+            "challenge": "Raise `linksPerDay` to 100,000,000 and predict the peak reads per second and the code length before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Requests per second = users × actions per day ÷ about 10^5 seconds.",
@@ -1392,6 +1424,22 @@
           "text": "Deleting the cached key before writing the database reopens the window: a reader can miss, load the old row, and refill the cache before the write commits, so the old value stays cached after the update. Write the database first, then delete."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Race a reader against a writer"
+        },
+        {
+          "kind": "code",
+          "id": "design-cache-invalidation-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype entry struct {\n\tvalue   int\n\texpires int\n}\n\n// Store is a database with a cache-aside cache in front of it.\ntype Store struct {\n\tdb    map[string]int\n\tcache map[string]entry\n\tttl   int\n}\n\nfunc (s *Store) fill(key string, v, now int) {\n\ts.cache[key] = entry{v, now + s.ttl}\n}\n\n// get is cache-aside: a hit returns, a miss loads the db and fills the cache.\nfunc (s *Store) get(key string, now int) {\n\te, ok := s.cache[key]\n\thow := \"hit\"\n\tif !ok || now >= e.expires {\n\t\thow = \"miss\"\n\t\ts.fill(key, s.db[key], now)\n\t\te = s.cache[key]\n\t}\n\tif e.value != s.db[key] {\n\t\thow += fmt.Sprintf(\", stale: db has %d\", s.db[key])\n\t}\n\tfmt.Printf(\"t=%-2d get price = %d (%s)\\n\", now, e.value, how)\n}\n\n// run plays one update of price from 10 to 12 against one reader that misses.\nfunc run(title string, order []string, ttl int) {\n\tfmt.Println(title)\n\ts := &Store{db: map[string]int{\"price\": 10}, cache: map[string]entry{}, ttl: ttl}\n\ts.fill(\"price\", 10, 0) // warm cache before the update\n\tloaded := 0\n\tfor i, action := range order {\n\t\tt := i + 1\n\t\tswitch action {\n\t\tcase \"commit\":\n\t\t\ts.db[\"price\"] = 12\n\t\t\tfmt.Printf(\"t=%-2d writer commits price=12\\n\", t)\n\t\tcase \"delete\":\n\t\t\tdelete(s.cache, \"price\")\n\t\t\tfmt.Printf(\"t=%-2d writer deletes price from the cache\\n\", t)\n\t\tcase \"load\":\n\t\t\tloaded = s.db[\"price\"]\n\t\t\tfmt.Printf(\"t=%-2d reader misses and loads price=%d\\n\", t, loaded)\n\t\tcase \"fill\":\n\t\t\ts.fill(\"price\", loaded, t)\n\t\t\tfmt.Printf(\"t=%-2d reader fills the cache: price=%d until t=%d\\n\", t, loaded, t+ttl)\n\t\t}\n\t}\n\ts.get(\"price\", len(order)+1)\n\ts.get(\"price\", s.cache[\"price\"].expires)\n}\n\nfunc main() {\n\tttl := 30\n\trun(\"delete, then commit (wrong order)\", []string{\"delete\", \"load\", \"fill\", \"commit\"}, ttl)\n\trun(\"commit, then delete (right order)\", []string{\"commit\", \"delete\", \"load\", \"fill\"}, ttl)\n}\n",
+          "caption": "The same four steps in two orders, with a 30-second TTL. Deleting first lets the reader refill the old price before the commit, so it stays stale until the entry expires at t=33; committing first sends the reader to the new value.",
+          "run": {
+            "expectedStdout": "delete, then commit (wrong order)\nt=1  writer deletes price from the cache\nt=2  reader misses and loads price=10\nt=3  reader fills the cache: price=10 until t=33\nt=4  writer commits price=12\nt=5  get price = 10 (hit, stale: db has 12)\nt=33 get price = 12 (miss)\ncommit, then delete (right order)\nt=1  writer commits price=12\nt=2  writer deletes price from the cache\nt=3  reader misses and loads price=12\nt=4  reader fills the cache: price=12 until t=34\nt=5  get price = 12 (hit)\nt=34 get price = 12 (miss)\n",
+            "challenge": "Lower `ttl` to 5 and predict when the wrong-order run first reads 12 before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Cache-aside: a hit returns, a miss loads from the source and fills the cache with a TTL.",
@@ -1511,6 +1559,22 @@
           "tone": "warn",
           "title": "Watch out",
           "text": "Forgetting the wrap breaks every key that hashes past the last point. The search returns len(ring), which is out of range; those keys belong to ring[0], the first point clockwise."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Add a fifth server"
+        },
+        {
+          "kind": "code",
+          "id": "design-consistent-hashing-lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"crypto/md5\"\n\t\"encoding/binary\"\n\t\"fmt\"\n\t\"sort\"\n)\n\nfunc hash(s string) uint32 {\n\tsum := md5.Sum([]byte(s))\n\treturn binary.BigEndian.Uint32(sum[:4])\n}\n\ntype point struct {\n\thash   uint32\n\tserver string\n}\n\n// Ring is a sorted array of (point, server) pairs.\ntype Ring struct {\n\tpoints []point\n}\n\nfunc newRing(servers []string, vnodes int) *Ring {\n\tr := &Ring{}\n\tfor _, s := range servers {\n\t\tfor i := 0; i < vnodes; i++ {\n\t\t\tr.points = append(r.points, point{hash(fmt.Sprintf(\"%s#%d\", s, i)), s})\n\t\t}\n\t}\n\tsort.Slice(r.points, func(i, j int) bool { return r.points[i].hash < r.points[j].hash })\n\treturn r\n}\n\nfunc (r *Ring) owner(key string) string {\n\th := hash(key)\n\ti := sort.Search(len(r.points), func(i int) bool { return r.points[i].hash >= h })\n\tif i == len(r.points) {\n\t\ti = 0 // wrap past the top\n\t}\n\treturn r.points[i].server\n}\n\nfunc modN(servers []string) func(string) string {\n\treturn func(key string) string { return servers[hash(key)%uint32(len(servers))] }\n}\n\nvar before = []string{\"A\", \"B\", \"C\", \"D\"}\nvar after = []string{\"A\", \"B\", \"C\", \"D\", \"E\"}\n\n// report counts the keys whose owner changes when E joins, and where they came from.\nfunc report(label string, old, now func(string) string) {\n\tmoved, notToE := 0, 0\n\tfrom := map[string]int{}\n\tload := map[string]int{}\n\tfor k := 0; k < 10000; k++ {\n\t\tkey := fmt.Sprintf(\"key-%d\", k)\n\t\to, n := old(key), now(key)\n\t\tload[n]++\n\t\tif o != n {\n\t\t\tmoved++\n\t\t\tfrom[o]++\n\t\t\tif n != \"E\" {\n\t\t\t\tnotToE++\n\t\t\t}\n\t\t}\n\t}\n\tfmt.Printf(\"%s: %d of 10000 keys moved, %d of them not to E\\n\", label, moved, notToE)\n\tfmt.Print(\"  taken from\")\n\tfor _, s := range before {\n\t\tfmt.Printf(\" %s=%d\", s, from[s])\n\t}\n\tfmt.Print(\"\\n  load after\")\n\tfor _, s := range after {\n\t\tfmt.Printf(\" %s=%d\", s, load[s])\n\t}\n\tfmt.Println()\n}\n\nfunc main() {\n\treport(\"hash % n\", modN(before), modN(after))\n\tfor _, v := range []int{1, 100} {\n\t\tlabel := fmt.Sprintf(\"ring, vnodes=%d\", v)\n\t\treport(label, newRing(before, v).owner, newRing(after, v).owner)\n\t}\n}\n",
+          "caption": "10,000 keys on servers A to D, then E joins. hash % n moves about 4 in 5 keys, most of them between old servers; the ring moves only the keys E now owns, all from one neighbor with one point per server and from all four servers with 100 virtual nodes.",
+          "run": {
+            "expectedStdout": "hash % n: 8018 of 10000 keys moved, 6001 of them not to E\n  taken from A=1991 B=2001 C=1984 D=2042\n  load after A=2045 B=2004 C=2044 D=1890 E=2017\nring, vnodes=1: 1768 of 10000 keys moved, 0 of them not to E\n  taken from A=0 B=0 C=0 D=1768\n  load after A=306 B=162 C=3981 D=3783 E=1768\nring, vnodes=100: 1912 of 10000 keys moved, 0 of them not to E\n  taken from A=508 B=208 C=557 D=639\n  load after A=2116 B=2319 C=1868 D=1785 E=1912\n",
+            "challenge": "Change 100 to 1000 in `main` and predict whether the taken-from counts and the loads move closer to even before re-running."
+          }
         },
         {
           "kind": "keyPoints",
@@ -1637,6 +1701,22 @@
           "tone": "warn",
           "title": "Watch out",
           "text": "Returning the first reply instead of the highest version hands back whatever the fastest replica holds, and nothing says the fastest replica saw the latest write. Wait for R replies and compare versions."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Read from every quorum"
+        },
+        {
+          "kind": "code",
+          "id": "design-replication-quorums-lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\ntype Version struct {\n\tn     int\n\tvalue string\n}\n\nfunc (v Version) String() string { return fmt.Sprintf(\"v%d:%s\", v.n, v.value) }\n\n// write stores v on the last w replicas; the others missed it (down or slow).\nfunc write(replicas []Version, w int, v Version) {\n\tfor i := len(replicas) - w; i < len(replicas); i++ {\n\t\tif v.n > replicas[i].n {\n\t\t\treplicas[i] = v\n\t\t}\n\t}\n}\n\n// read returns the highest version in the quorum and repairs older replies.\nfunc read(replicas []Version, quorum []int) (Version, []string) {\n\tbest := replicas[quorum[0]]\n\tfor _, i := range quorum {\n\t\tif replicas[i].n > best.n {\n\t\t\tbest = replicas[i]\n\t\t}\n\t}\n\tvar repaired []string\n\tfor _, i := range quorum {\n\t\tif replicas[i].n < best.n {\n\t\t\treplicas[i] = best // read repair\n\t\t\trepaired = append(repaired, fmt.Sprintf(\"r%d\", i+1))\n\t\t}\n\t}\n\treturn best, repaired\n}\n\n// quorums lists every set of r replica indexes out of n.\nfunc quorums(n, r int) [][]int {\n\tvar out [][]int\n\tfor mask := 0; mask < 1<<n; mask++ {\n\t\tvar q []int\n\t\tfor i := 0; i < n; i++ {\n\t\t\tif mask>>i&1 == 1 {\n\t\t\t\tq = append(q, i)\n\t\t\t}\n\t\t}\n\t\tif len(q) == r {\n\t\t\tout = append(out, q)\n\t\t}\n\t}\n\treturn out\n}\n\nfunc main() {\n\tfor _, c := range []struct{ n, w, r int }{{3, 2, 2}, {3, 1, 1}} {\n\t\treplicas := make([]Version, c.n)\n\t\twrite(replicas, c.n, Version{1, \"blue\"})  // v1 reached every replica\n\t\twrite(replicas, c.w, Version{2, \"green\"}) // v2 succeeded once W stored it\n\t\toverlap := \"> N: quorums always overlap\"\n\t\tif c.w+c.r <= c.n {\n\t\t\toverlap = \"<= N: overlap not guaranteed\"\n\t\t}\n\t\tfmt.Printf(\"N=%d W=%d R=%d, W+R=%d %s\\n\", c.n, c.w, c.r, c.w+c.r, overlap)\n\t\tvar state []string\n\t\tfor i, v := range replicas {\n\t\t\tstate = append(state, fmt.Sprintf(\"r%d=%v\", i+1, v))\n\t\t}\n\t\tfmt.Println(\"  after writes:\", strings.Join(state, \" \"))\n\t\tmissed := 0\n\t\tall := quorums(c.n, c.r)\n\t\tfor _, q := range all {\n\t\t\tvar names []string\n\t\t\tfor _, i := range q {\n\t\t\t\tnames = append(names, fmt.Sprintf(\"r%d\", i+1))\n\t\t\t}\n\t\t\tcopied := append([]Version(nil), replicas...) // each read starts after the writes\n\t\t\tbest, repaired := read(copied, q)\n\t\t\tfmt.Printf(\"  read %s -> %v\", strings.Join(names, \",\"), best)\n\t\t\tif len(repaired) > 0 {\n\t\t\t\tfmt.Printf(\", repaired %s\", strings.Join(repaired, \",\"))\n\t\t\t}\n\t\t\tif best.n < 2 {\n\t\t\t\tmissed++\n\t\t\t\tfmt.Print(\", missed v2\")\n\t\t\t}\n\t\t\tfmt.Println()\n\t\t}\n\t\tfmt.Printf(\"  reads that missed v2: %d of %d\\n\", missed, len(all))\n\t}\n}\n",
+          "caption": "v1 reached all three replicas and v2 reached only the last W. Each read starts from that state: with W + R > N every read quorum includes a replica holding v2 and repairs r1 when it replies; with W = R = 1, two of the three reads return the stale v1.",
+          "run": {
+            "expectedStdout": "N=3 W=2 R=2, W+R=4 > N: quorums always overlap\n  after writes: r1=v1:blue r2=v2:green r3=v2:green\n  read r1,r2 -> v2:green, repaired r1\n  read r1,r3 -> v2:green, repaired r1\n  read r2,r3 -> v2:green\n  reads that missed v2: 0 of 3\nN=3 W=1 R=1, W+R=2 <= N: overlap not guaranteed\n  after writes: r1=v1:blue r2=v1:blue r3=v2:green\n  read r1 -> v1:blue, missed v2\n  read r2 -> v1:blue, missed v2\n  read r3 -> v2:green\n  reads that missed v2: 2 of 3\n",
+            "challenge": "Change the first configuration to W=2 R=1 and predict how many of its reads miss v2 before re-running."
+          }
         },
         {
           "kind": "keyPoints",
@@ -1891,6 +1971,22 @@
           "text": "Refilling without the cap lets an idle key bank tokens without limit. A user silent for an hour at 2 tokens a second returns with 7,200 tokens and can fire them all at once; min(capacity, ...) keeps the worst burst at the bucket size."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Drain and refill a bucket"
+        },
+        {
+          "kind": "code",
+          "id": "design-token-buckets-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\n// Limiter keeps two numbers per key. Tokens are counted in tenths so a\n// refill of 0.1 tokens a second stays an exact integer.\ntype Limiter struct {\n\tcapacity int // tenths of a token\n\trate     int // tenths of a token per second\n\ttokens   map[string]int\n\tlast     map[string]int\n}\n\nfunc newLimiter(capacity, rate int) *Limiter {\n\treturn &Limiter{capacity, rate, map[string]int{}, map[string]int{}}\n}\n\nfunc (l *Limiter) allow(key string, now int) bool {\n\tif _, seen := l.tokens[key]; !seen {\n\t\tl.tokens[key], l.last[key] = l.capacity, now // a new key starts full\n\t}\n\ttokens := l.tokens[key] + (now-l.last[key])*l.rate\n\tif tokens > l.capacity {\n\t\ttokens = l.capacity // idle time never buys more than one burst\n\t}\n\tl.last[key] = now\n\tif tokens < 10 {\n\t\tl.tokens[key] = tokens\n\t\treturn false\n\t}\n\tl.tokens[key] = tokens - 10\n\treturn true\n}\n\n// retryAfter is (1 - tokens) / rate, in tenths of a second, rounded up.\nfunc (l *Limiter) retryAfter(key string) int {\n\tmissing := 10 - l.tokens[key]\n\tif missing <= 0 {\n\t\treturn 0\n\t}\n\treturn (missing*10 + l.rate - 1) / l.rate\n}\n\nfunc tenths(n int) string {\n\treturn fmt.Sprintf(\"%d.%d\", n/10, n%10)\n}\n\nfunc main() {\n\tfmt.Println(\"api: capacity 20, refill 2 tokens a second\")\n\tapi := newLimiter(200, 20)\n\tfor _, b := range []struct{ t, sent int }{{0, 22}, {1, 3}, {3, 1}, {60, 25}} {\n\t\tallowed := 0\n\t\tfor i := 0; i < b.sent; i++ {\n\t\t\tif api.allow(\"alice\", b.t) {\n\t\t\t\tallowed++\n\t\t\t}\n\t\t}\n\t\tfmt.Printf(\"t=%-2d sent %-2d allowed %-2d refused %d  tokens %s\",\n\t\t\tb.t, b.sent, allowed, b.sent-allowed, tenths(api.tokens[\"alice\"]))\n\t\tif allowed < b.sent {\n\t\t\tfmt.Printf(\"  429, retry after %s s\", tenths(api.retryAfter(\"alice\")))\n\t\t}\n\t\tfmt.Println()\n\t}\n\n\tfmt.Println(\"logger: capacity 1, refill 0.1 tokens a second\")\n\tlogger := newLimiter(10, 1)\n\tfor _, t := range []int{1, 10, 11} {\n\t\tif logger.allow(\"foo\", t) {\n\t\t\tfmt.Printf(\"t=%-2d foo allow   tokens %s\\n\", t, tenths(logger.tokens[\"foo\"]))\n\t\t} else {\n\t\t\tfmt.Printf(\"t=%-2d foo refuse  tokens %s  retry after %s s\\n\",\n\t\t\t\tt, tenths(logger.tokens[\"foo\"]), tenths(logger.retryAfter(\"foo\")))\n\t\t}\n\t}\n}\n",
+          "caption": "Tokens are counted in tenths so every refill is an exact integer. Alice spends her burst of 20 at t=0, earns 2 tokens a second after that, and 57 idle seconds still refill only to 20; foo is Logger Rate Limiter as a bucket of capacity 1.",
+          "run": {
+            "expectedStdout": "api: capacity 20, refill 2 tokens a second\nt=0  sent 22 allowed 20 refused 2  tokens 0.0  429, retry after 0.5 s\nt=1  sent 3  allowed 2  refused 1  tokens 0.0  429, retry after 0.5 s\nt=3  sent 1  allowed 1  refused 0  tokens 3.0\nt=60 sent 25 allowed 20 refused 5  tokens 0.0  429, retry after 0.5 s\nlogger: capacity 1, refill 0.1 tokens a second\nt=1  foo allow   tokens 0.0\nt=10 foo refuse  tokens 0.9  retry after 1.0 s\nt=11 foo allow   tokens 0.0\n",
+            "challenge": "Delete the cap in `allow` and predict how many of the 25 requests at t=60 are allowed before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "A token bucket keeps two numbers per key and refills lazily from elapsed time.",
@@ -2026,6 +2122,1157 @@
           "note": "Exclusive time is a trace span's self time: credit each tick to the call on top of the stack."
         }
       ]
+    },
+    {
+      "id": "design-queues-async-work",
+      "title": "Queues, workers, and back-pressure",
+      "summary": "Put a queue between producers and workers so each runs at its own rate, lease each message until it is acknowledged, and push back before a backlog grows without bound.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "queues",
+        "reliability"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Some work does not have to finish before the user gets a reply: sending a receipt, resizing a photo, updating a search index. The request handler, the producer, puts a message on a queue and returns; workers, the consumers, take messages off and do the work. The queue is a buffer between two rates. A burst of 2,000 messages per second can arrive while the workers finish 500, and the backlog drains after the burst instead of failing requests; a worker that crashes or is being deployed leaves its messages waiting instead of lost."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Every message is in exactly one state: visible in the queue, leased to one consumer until its visibility timeout, acknowledged and deleted, or parked in the dead-letter queue. A consumer acknowledges only after the work is done, so a crash before the ack lets the lease expire and the message is delivered again."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Send",
+              "caption": "The producer appends a message and returns as soon as the queue has stored it."
+            },
+            {
+              "title": "Receive",
+              "caption": "A consumer leases the oldest visible message; the queue hides it from other consumers until the visibility timeout ends."
+            },
+            {
+              "title": "Ack",
+              "caption": "After the work succeeds, the consumer acknowledges and the queue deletes the message. A crash or an expired lease makes it visible again."
+            },
+            {
+              "title": "Dead-letter",
+              "caption": "A message received too many times without an ack moves to a dead-letter queue, so one poison message cannot keep the workers busy forever."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "receive(now):\n  m = oldest message with m.visibleAt <= now\n  if m.receives == maxReceives:\n    move m to the dead-letter queue; return receive(now)\n  m.receives += 1\n  m.visibleAt = now + visibilityTimeout   // leased: hidden from other consumers\n  return m\n\nworker loop:\n  m = receive(now)\n  process(m)                              // idempotent: m can arrive again\n  ack(m)                                  // delete only after the work is done",
+          "caption": "Delivery never deletes a message; only an ack does, so a crash costs a redelivery instead of a lost message."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Arrivals vs drain rate",
+              "Queue depth",
+              "What to do"
+            ],
+            [
+              "below capacity",
+              "near zero; bursts drain quickly",
+              "keep alerting on depth anyway"
+            ],
+            [
+              "above capacity during a burst",
+              "rises, then drains after the burst",
+              "size the queue for the burst and watch the oldest message age"
+            ],
+            [
+              "above capacity for good",
+              "grows by the difference every second, without bound",
+              "add workers, or slow down or shed producers"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "Depth changes by arrivals minus completions. At 500 messages per second in and 400 out, the backlog grows by 100 every second, 360,000 an hour. A new message waits roughly depth divided by drain rate: behind 36,000 messages at 400 per second, it waits 90 seconds before a worker even sees it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Back-pressure and ordering"
+        },
+        {
+          "kind": "prose",
+          "text": "A queue with no limit hides overload until it runs out of memory or disk, or until messages are so old that the work is pointless. Back-pressure pushes the overload back to the producers instead: bound the queue, and when it is full make producers wait, reject with a retryable error such as 429 or 503, or drop low-priority work. Alert on queue depth and on the age of the oldest message, because a backlog that only grows means the workers cannot keep up even while every single message succeeds."
+        },
+        {
+          "kind": "prose",
+          "text": "Many workers break ordering. If the worker holding message 1 crashes, message 2 finishes first and message 1 is redelivered after it. Brokers that promise order promise it per partition or per message key: every message for one key goes to the same partition, and one consumer at a time works through that partition in order. Pick the key from what must stay ordered, such as an account id, and expect no order across keys."
+        },
+        {
+          "kind": "prose",
+          "text": "The lab runs one worker on a simulated clock with a 3-tick visibility timeout and at most 2 receives. `pay-1` crashes after its effect but before its ack, so it comes back at t=3 and the idempotency record skips the second +50; `bad-3` fails every time and ends in the dead-letter queue."
+        },
+        {
+          "kind": "code",
+          "id": "design-queues-async-work-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype Message struct {\n\tID        string\n\tAmount    int\n\tReceives  int\n\tVisibleAt int\n}\n\ntype Queue struct {\n\tmsgs        []*Message\n\tdead        []string\n\ttimeout     int\n\tmaxReceives int\n}\n\nfunc (q *Queue) Send(id string, amount int) {\n\tq.msgs = append(q.msgs, &Message{ID: id, Amount: amount})\n}\n\n// Receive leases the oldest visible message: it stays in the queue,\n// hidden from other consumers until now + timeout.\nfunc (q *Queue) Receive(now int) *Message {\n\tfor i := 0; i < len(q.msgs); i++ {\n\t\tm := q.msgs[i]\n\t\tif m.VisibleAt > now {\n\t\t\tcontinue\n\t\t}\n\t\tif m.Receives == q.maxReceives {\n\t\t\tq.dead = append(q.dead, m.ID)\n\t\t\tq.msgs = append(q.msgs[:i], q.msgs[i+1:]...)\n\t\t\tfmt.Printf(\"t=%d %s -> dead-letter queue after %d receives\\n\", now, m.ID, m.Receives)\n\t\t\ti--\n\t\t\tcontinue\n\t\t}\n\t\tm.Receives++\n\t\tm.VisibleAt = now + q.timeout\n\t\treturn m\n\t}\n\treturn nil\n}\n\n// Ack deletes a message; only the consumer that finished the work calls it.\nfunc (q *Queue) Ack(m *Message) {\n\tfor i, x := range q.msgs {\n\t\tif x == m {\n\t\t\tq.msgs = append(q.msgs[:i], q.msgs[i+1:]...)\n\t\t\treturn\n\t\t}\n\t}\n}\n\nfunc main() {\n\tq := &Queue{timeout: 3, maxReceives: 2}\n\tq.Send(\"pay-1\", 50)\n\tq.Send(\"pay-2\", 30)\n\tq.Send(\"bad-3\", 99)\n\n\tbalance := 0\n\tapplied := map[string]bool{} // idempotency record, saved with the balance\n\tcrashOnce := map[string]bool{\"pay-1\": true}\n\n\tfor now := 0; now <= 8; now++ {\n\t\tm := q.Receive(now)\n\t\tif m == nil {\n\t\t\tcontinue\n\t\t}\n\t\tat := fmt.Sprintf(\"t=%d %s (receive %d):\", now, m.ID, m.Receives)\n\t\tif m.ID == \"bad-3\" {\n\t\t\tfmt.Println(at, \"fails, no ack\")\n\t\t\tcontinue\n\t\t}\n\t\tif applied[m.ID] {\n\t\t\tq.Ack(m)\n\t\t\tfmt.Println(at, \"already applied, ack\")\n\t\t\tcontinue\n\t\t}\n\t\tbalance += m.Amount\n\t\tapplied[m.ID] = true\n\t\tif crashOnce[m.ID] {\n\t\t\tcrashOnce[m.ID] = false\n\t\t\tfmt.Printf(\"%s +%d, balance %d, crash before ack\\n\", at, m.Amount, balance)\n\t\t\tcontinue\n\t\t}\n\t\tq.Ack(m)\n\t\tfmt.Printf(\"%s +%d, balance %d, ack\\n\", at, m.Amount, balance)\n\t}\n\tfmt.Printf(\"balance %d, depth %d, dead letters %v\\n\", balance, len(q.msgs), q.dead)\n}",
+          "caption": "A leased queue with redelivery, an idempotent consumer, and a dead-letter queue · runnable Go",
+          "run": {
+            "expectedStdout": "t=0 pay-1 (receive 1): +50, balance 50, crash before ack\nt=1 pay-2 (receive 1): +30, balance 80, ack\nt=2 bad-3 (receive 1): fails, no ack\nt=3 pay-1 (receive 2): already applied, ack\nt=5 bad-3 (receive 2): fails, no ack\nt=8 bad-3 -> dead-letter queue after 2 receives\nbalance 80, depth 0, dead letters [bad-3]\n",
+            "challenge": "Delete the `if applied[m.ID]` block and predict the final balance before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Read N Characters Given Read4 II is a queue in miniature: read4 produces 4 characters at a time, read consumes any count, and the leftover characters wait in a buffer between calls, so neither side's chunk size dictates the other's."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Acknowledging a message when it arrives, before the work, turns a crash into a lost message, because the queue has already deleted it. Acknowledge after the work, and set the visibility timeout longer than the slowest normal run, or a slow but healthy worker's message reappears and a second worker processes it too."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A queue decouples rates: producers return once the message is stored, and workers drain bursts later.",
+            "A receive leases a message until its visibility timeout; only an ack deletes it, so delivery is at least once.",
+            "Consumers must be idempotent, and poison messages move to a dead-letter queue after a few receives.",
+            "Bound the queue, push back on producers, and alert on depth and oldest-message age; order holds only within a partition key."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-read-n-characters-given-read4-ii-call-multiple-times",
+          "note": "Leftover characters wait in a buffer between calls, so read4's fixed chunks never dictate how much each read call takes."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-find-servers-that-handled-most-number-of-requests",
+          "note": "A request that finds all k servers busy is dropped: a worker pool with no queue. A bounded queue in front would hold it until a server frees up."
+        }
+      ]
+    },
+    {
+      "id": "design-sharding-partitioning",
+      "title": "Sharding data by key range or hash",
+      "summary": "Split rows across shards by key range or by hash, choose the shard key from the queries you must serve, and know what hot keys, secondary indexes, and resharding cost.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "partitioning",
+        "hashing"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "One database server holds only so much data and absorbs only so many writes per second. Sharding, also called partitioning, splits the rows across several servers by a shard key, so each shard stores and serves only its slice. Two choices decide how well that works: which column is the shard key, and how a key maps to a shard. Get them right and most queries touch one shard; get them wrong and every query asks all of them, or one shard takes most of the load."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Every row lives on exactly one shard, chosen by a function of its shard key that every router computes the same way. A query that names the shard key goes to one shard; a query that does not must ask every shard and merge the answers."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Find the key",
+              "caption": "List the most frequent queries and writes, and pick the column most of them name, such as customer_id for \"orders of this customer\"."
+            },
+            {
+              "title": "Map keys to shards",
+              "caption": "Range: keep sorted split points and binary-search them. Hash: map hash(key) to one of many fixed slots, or to a ring point."
+            },
+            {
+              "title": "Route",
+              "caption": "The client or a router computes the shard from the key and sends the query only there."
+            },
+            {
+              "title": "Watch skew",
+              "caption": "Track load per shard and per key; split hot ranges and spread hot keys before one shard saturates."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "rangeShard(key):                        // shard i holds [splits[i-1], splits[i])\n  return number of split points <= key  // binary search\n\nhashShard(key):\n  slot = hash(key) % S                  // S fixed slots, many more than shards\n  return owner[slot]                    // resharding moves slots, not the hash",
+          "caption": "Range keeps neighboring keys together for scans; hash scatters them for even load. Both cost one lookup per key."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Question",
+              "Range partitioning",
+              "Hash partitioning"
+            ],
+            [
+              "Range scan, such as ids 400 to 449",
+              "one or a few adjacent shards",
+              "every shard"
+            ],
+            [
+              "Keys that only grow, such as timestamps",
+              "every new write lands on the last shard",
+              "new writes spread across shards"
+            ],
+            [
+              "Adding a shard",
+              "split a busy range and move one half",
+              "move whole slots or ring arcs; % N moves most keys"
+            ],
+            [
+              "One very hot key",
+              "its shard takes all of that key's load",
+              "its shard takes all of that key's load"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Hot keys, indexes, and resharding"
+        },
+        {
+          "kind": "prose",
+          "text": "Hashing spreads keys, not load. If one celebrity account draws 30% of all reads, its shard serves at least 30% however many shards you add. Cache that key in front of the shards, or split its writes across sub-keys such as `user42#0` to `user42#7` and combine the pieces when reading."
+        },
+        {
+          "kind": "prose",
+          "text": "A shard key serves the queries that name it. Shard orders by customer_id and \"orders for customer 42\" reads one shard, but \"orders containing product 7\" needs a secondary index. A local index lives on each shard beside its rows, so writes stay on one shard but the query scatters to every shard and waits for the slowest. A global index is partitioned by product id, so the query reads one index shard, but each order write must also update an index entry that may live on another shard, which many systems do asynchronously."
+        },
+        {
+          "kind": "prose",
+          "text": "Adding a shard is where the mapping shows. With `hash(key) % N`, a key stays put only when its hash leaves the same remainder for N and N + 1, so going from 4 to 5 shards moves about 4 in 5 keys. Fixed slots, or a consistent-hash ring with virtual nodes, move about 1/(N + 1) of them, a slice from each old shard. A write that touches rows on two shards needs a cross-shard transaction such as two-phase commit, with extra round trips and locks held while a participant waits for the coordinator, so choose the shard key that keeps common writes on one shard."
+        },
+        {
+          "kind": "prose",
+          "text": "The lab places 1,000 order ids on 4 shards both ways. A scan of 50 neighboring ids stays on one range shard but touches all four hash shards; the 100 newest ids all land on the last range shard; and growing to 5 shards moves most keys under `% N` but only the keys in 4 of 20 slots."
+        },
+        {
+          "kind": "code",
+          "id": "design-sharding-partitioning-lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"crypto/md5\"\n\t\"encoding/binary\"\n\t\"fmt\"\n\t\"sort\"\n)\n\nfunc hash(id int) uint32 {\n\tsum := md5.Sum([]byte(fmt.Sprintf(\"order-%d\", id)))\n\treturn binary.BigEndian.Uint32(sum[:4])\n}\n\n// rangeShard: shard i holds ids in [splits[i-1], splits[i]).\nfunc rangeShard(id int, splits []int) int {\n\treturn sort.SearchInts(splits, id+1) // count of split points <= id\n}\n\nfunc hashShard(id, n int) int {\n\treturn int(hash(id) % uint32(n))\n}\n\nfunc shardsTouched(lo, hi int, shard func(int) int) []int {\n\tseen := map[int]bool{}\n\tvar out []int\n\tfor id := lo; id < hi; id++ {\n\t\tif s := shard(id); !seen[s] {\n\t\t\tseen[s] = true\n\t\t\tout = append(out, s)\n\t\t}\n\t}\n\tsort.Ints(out)\n\treturn out\n}\n\nfunc main() {\n\tsplits := []int{250, 500, 750} // 4 range shards over ids 0..999\n\tbyRange := func(id int) int { return rangeShard(id, splits) }\n\tbyHash := func(id int) int { return hashShard(id, 4) }\n\n\tfmt.Printf(\"scan [400, 450): range touches %v, hash touches %v\\n\",\n\t\tshardsTouched(400, 450, byRange), shardsTouched(400, 450, byHash))\n\n\trangeLoad := make([]int, 4)\n\thashLoad := make([]int, 4)\n\tfor id := 900; id < 1000; id++ { // the 100 newest orders\n\t\trangeLoad[byRange(id)]++\n\t\thashLoad[byHash(id)]++\n\t}\n\tfmt.Printf(\"newest 100 ids: range load %v, hash load %v\\n\", rangeLoad, hashLoad)\n\n\t// Grow from 4 to 5 shards.\n\tbefore := make([]int, 20) // 20 fixed slots, 5 per shard\n\tafter := make([]int, 20)\n\tfor s := range before {\n\t\tbefore[s] = s % 4\n\t\tafter[s] = s % 4\n\t}\n\tfor s := 0; s < 4; s++ {\n\t\tafter[s] = 4 // shard 4 takes one slot from each old shard\n\t}\n\tmoduloMoved, slotMoved := 0, 0\n\tfor id := 0; id < 1000; id++ {\n\t\tif hashShard(id, 4) != hashShard(id, 5) {\n\t\t\tmoduloMoved++\n\t\t}\n\t\tif slot := hash(id) % 20; before[slot] != after[slot] {\n\t\t\tslotMoved++\n\t\t}\n\t}\n\tfmt.Printf(\"grow 4 -> 5: hash %% N moves %d of 1000 keys, 20 slots move %d\\n\", moduloMoved, slotMoved)\n}",
+          "caption": "Range vs hash placement and the keys each scheme moves on resize · runnable Go",
+          "run": {
+            "expectedStdout": "scan [400, 450): range touches [1], hash touches [0 1 2 3]\nnewest 100 ids: range load [0 0 0 100], hash load [26 22 29 23]\ngrow 4 -> 5: hash % N moves 806 of 1000 keys, 20 slots move 194\n",
+            "challenge": "Change the scan to [240, 260) and predict which range shards it touches."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Tiny URL hands out ids from a counter, so its newest ids are always the largest. Range-partition by id and every new link lands on the last shard; hash the id, or give each shard its own block of ids to hand out, and new links spread across shards."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Range-partitioning on a key that only grows, such as a timestamp or an auto-increment id, sends every new write to the last shard while the others sit idle. Hash that key, or lead the shard key with a well-spread column such as customer_id, so new writes spread out."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Range partitioning keeps adjacent keys together for scans; hash partitioning spreads keys for even load.",
+            "Pick the shard key from the most frequent queries and writes; anything else scatters to every shard or needs a cross-shard transaction.",
+            "Hashing spreads keys, not load: cache or split a hot key.",
+            "`% N` moves about N/(N + 1) of keys when a shard joins; fixed slots or a ring move about 1/(N + 1)."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-range-module",
+          "note": "Sorted, disjoint half-open ranges searched by binary search are exactly a range-partition map from key ranges to shards."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "Counter ids only grow, so range-partitioning by id sends every new link to the last shard; hashing the id spreads them."
+        }
+      ]
+    },
+    {
+      "id": "design-consistency-cap",
+      "title": "Consistency models and the CAP trade-off",
+      "summary": "Name the guarantee a read gets, from linearizable down to eventual, and state CAP precisely: during a network partition, a replicated system chooses consistency or availability.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "consistency",
+        "replication"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Once data has replicas, \"read the latest value\" stops being automatic: a replica that missed a write still answers. A consistency model is the contract that says which values a read may return. Stronger contracts are easier to program against and cost waiting and availability; weaker ones answer fast from any replica and leave the anomalies to the application. Name the contract before you choose replication settings."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "A linearizable store behaves like a single copy: each operation takes effect at one instant between its call and its return, so once a write has returned, every read that starts later returns that value or a newer one. Each weaker model drops part of this promise, and the application must tolerate the anomalies it allows."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Linearizable",
+              "caption": "One copy in real time: a read that starts after a write returns sees that write, for every client."
+            },
+            {
+              "title": "Sequential",
+              "caption": "Every client sees all operations in one order that keeps each client's own order, but that order need not match real time across clients."
+            },
+            {
+              "title": "Causal",
+              "caption": "If one operation could have influenced another, such as a reply to a post, everyone sees them in that order; unrelated writes may appear in different orders."
+            },
+            {
+              "title": "Eventual",
+              "caption": "If writes stop, replicas converge to the same value; until then a read may return an older value than one it returned before."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "// The session keeps the highest version it has written or read.\nwrite(key, value):\n  v = leader.put(key, value)              // the leader assigns growing versions\n  session.seen = max(session.seen, v)     // read-your-writes\n\nread(key):\n  r = a replica with r.applied >= session.seen   // else wait, or ask the leader\n  (v, value) = r.get(key)\n  session.seen = max(session.seen, v)     // monotonic reads\n  return value",
+          "caption": "Read-your-writes and monotonic reads cost one number per session: any replica that has applied that version can serve the read."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Situation",
+              "Choose consistency",
+              "Choose availability or latency"
+            ],
+            [
+              "Network partition (CAP)",
+              "a replica that cannot reach a majority refuses or times out",
+              "every reachable replica answers, possibly stale, and conflicts merge later"
+            ],
+            [
+              "No partition (PACELC)",
+              "wait for the leader or a quorum, even a cross-region round trip",
+              "answer from the nearest replica: fast, possibly stale"
+            ],
+            [
+              "Good fit",
+              "balances, stock counts, unique usernames, locks",
+              "feeds, like counts, carts that can merge"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "CAP and PACELC, stated precisely"
+        },
+        {
+          "kind": "prose",
+          "text": "CAP is about what happens during a network partition, when some replicas cannot reach others. A replica cut off from the rest can refuse requests it cannot confirm, giving up availability, or answer from its own copy, giving up linearizability; it cannot do both until the partition heals. Without a partition nothing forces the choice. \"Pick two of three\" misreads the theorem: partitions are not optional on a real network, so the real question is what to give up while one lasts."
+        },
+        {
+          "kind": "prose",
+          "text": "PACELC adds the normal case: if there is a Partition, choose Availability or Consistency; Else, choose Latency or Consistency. Synchronous replication to another region keeps the remote replica current but adds a cross-region round trip to each write; asynchronous replication answers after a local write, so followers can serve stale reads and a failover can lose the newest writes."
+        },
+        {
+          "kind": "prose",
+          "text": "Quorums give read-your-latest only under their assumptions. W + R > N makes every read set overlap the set that stored the latest completed write, which needs a fixed set of N replicas, versions that order every write, and a write that has finished. A sloppy quorum that accepts writes on stand-in nodes during failures breaks the overlap, and while a write is still reaching replicas, one reader can get the new value and a later reader the old one, unless each reader writes back what it read before returning."
+        },
+        {
+          "kind": "prose",
+          "text": "The lab writes `v2` to the first W of N replicas and tries every read set of size R. With W + R > N every set finds `v2`; without it some sets miss it, even when most do not. The last two lines replay a write still in flight: reader A gets `new`, a later reader B gets `old`, until A writes back what it read."
+        },
+        {
+          "kind": "code",
+          "id": "design-consistency-cap-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype Copy struct {\n\tVersion int\n\tValue   string\n}\n\n// read returns the highest-versioned copy among the replicas in set.\nfunc read(replicas []Copy, set []int) Copy {\n\tbest := Copy{Version: -1}\n\tfor _, i := range set {\n\t\tif replicas[i].Version > best.Version {\n\t\t\tbest = replicas[i]\n\t\t}\n\t}\n\treturn best\n}\n\n// sets lists every r-element subset of {0, ..., n-1} in lexicographic order.\nfunc sets(n, r int) [][]int {\n\tif r == 0 {\n\t\treturn [][]int{{}}\n\t}\n\tvar out [][]int\n\tfor first := 0; first <= n-r; first++ {\n\t\tfor _, rest := range sets(n-first-1, r-1) {\n\t\t\ts := []int{first}\n\t\t\tfor _, x := range rest {\n\t\t\t\ts = append(s, first+1+x)\n\t\t\t}\n\t\t\tout = append(out, s)\n\t\t}\n\t}\n\treturn out\n}\n\nfunc main() {\n\tfor _, c := range [][3]int{{3, 1, 1}, {3, 2, 1}, {3, 2, 2}, {5, 2, 3}, {5, 3, 3}} {\n\t\tn, w, r := c[0], c[1], c[2]\n\t\treplicas := make([]Copy, n)\n\t\tfor i := range replicas {\n\t\t\treplicas[i] = Copy{1, \"old\"}\n\t\t}\n\t\tfor i := 0; i < w; i++ { // the write completes after W acks\n\t\t\treplicas[i] = Copy{2, \"new\"}\n\t\t}\n\t\tfresh, all := 0, sets(n, r)\n\t\tfor _, s := range all {\n\t\t\tif read(replicas, s).Version == 2 {\n\t\t\t\tfresh++\n\t\t\t}\n\t\t}\n\t\tfmt.Printf(\"N=%d W=%d R=%d  W+R>N=%-5v  %d of %d read sets see the write\\n\",\n\t\t\tn, w, r, w+r > n, fresh, len(all))\n\t}\n\n\t// N=3, W=2, R=2, but a write of v2 has so far reached only replica 0.\n\treplicas := []Copy{{2, \"new\"}, {1, \"old\"}, {1, \"old\"}}\n\ta := read(replicas, []int{0, 1})\n\tb := read(replicas, []int{1, 2})\n\tfmt.Printf(\"write in flight: reader A gets %s, then reader B gets %s\\n\", a.Value, b.Value)\n\treplicas[1] = a // A writes v2 back until W = 2 replicas hold it, then returns\n\tb = read(replicas, []int{1, 2})\n\tfmt.Printf(\"with write-back: reader B gets %s\\n\", b.Value)\n}",
+          "caption": "Quorum read sets and a new-then-old read · runnable Go",
+          "run": {
+            "expectedStdout": "N=3 W=1 R=1  W+R>N=false  1 of 3 read sets see the write\nN=3 W=2 R=1  W+R>N=false  2 of 3 read sets see the write\nN=3 W=2 R=2  W+R>N=true   3 of 3 read sets see the write\nN=5 W=2 R=3  W+R>N=false  9 of 10 read sets see the write\nN=5 W=3 R=3  W+R>N=true   10 of 10 read sets see the write\nwrite in flight: reader A gets new, then reader B gets old\nwith write-back: reader B gets new\n",
+            "challenge": "Add {5, 1, 4} to the list of configurations and predict how many of the 5 read sets see the write."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "When asked whether a design is CP or AP, answer per operation and name the behavior: during a partition, does this request wait, fail, or return possibly stale data? A money transfer and a like counter in the same product can make different choices."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Do not call W + R > N linearizable on its own. While a write is still reaching replicas, one quorum read can return the new value and a later one the old value; readers must write back what they return, and the replica set must stay fixed, before quorum reads act like a single copy."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Linearizable is one copy in real time; sequential keeps one order without real time; causal keeps cause before effect; eventual only promises convergence.",
+            "Read-your-writes and monotonic reads need one version per session and a replica that has caught up to it.",
+            "CAP: during a partition, a replica refuses what it cannot confirm or answers possibly stale; without one, PACELC trades latency for consistency.",
+            "W + R > N reads the latest completed write only with a fixed replica set and no write in flight, unless reads write back."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-snapshot-array",
+          "note": "get(index, snapId) reads a fixed past version; a session token is the same idea, a version number the next read must reach."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-version-control-snapshot",
+          "note": "Every version is numbered and never changes, so \"never read older than version v\" is one comparison, the heart of monotonic reads."
+        }
+      ]
+    },
+    {
+      "id": "design-consensus-leader-election",
+      "title": "Leader election, terms, and fencing tokens",
+      "summary": "Elect one leader per term with majority votes, commit log entries once a majority stores them, and fence off a deposed leader with tokens that only grow.",
+      "estimatedMinutes": 10,
+      "tags": [
+        "design",
+        "consensus",
+        "replication"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Many designs are simplest with one node in charge: one leader orders writes, hands out ids, or holds a lock. The hard part is agreeing who that is when nodes crash, messages are delayed, and a paused node can wake up still believing it leads. Consensus protocols such as Raft and Paxos let a group of nodes agree on a leader and on an ordered log of commands, as long as a majority of them are up and can reach each other."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "At most one leader per term. A candidate needs votes from a majority, each node votes at most once per term, and any two majorities of the same group share a node, so two candidates cannot both win one term. Every message carries its sender's term, and a node that has seen a higher term rejects anything older."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Follow",
+              "caption": "Followers expect heartbeats from the leader. A follower that hears nothing for a randomized election timeout becomes a candidate."
+            },
+            {
+              "title": "Campaign",
+              "caption": "The candidate raises its term, votes for itself, and asks every node for a vote. A node grants one vote per term, and only to a candidate whose log is at least as up to date as its own."
+            },
+            {
+              "title": "Lead",
+              "caption": "With votes from a majority, the candidate leads that term and starts sending heartbeats. A split vote leaves the term without a leader, and a new term starts after another timeout."
+            },
+            {
+              "title": "Replicate",
+              "caption": "The leader appends each command to its log and sends it to followers. An entry from the leader's term is committed once a majority stores it, and every node applies committed entries in log order."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "onRequestVote(term, candidate, candidateLog):\n  if term < currentTerm: refuse                 // a stale candidate\n  if term > currentTerm:\n    currentTerm = term; votedFor = none         // newer term: become a follower\n  if votedFor in (none, candidate) and candidateLog is at least as up to date as mine:\n    votedFor = candidate; grant                 // one vote per term, saved to disk\n  else: refuse\n\nstorageWrite(token, data):                      // outside the group: fence old leaders\n  if token < highestToken: reject\n  highestToken = token; apply(data)",
+          "caption": "Votes are saved and given once per term, so two winners in one term would need a node to vote twice. Storage outside the group checks tokens itself."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Nodes",
+              "Majority",
+              "Failures tolerated"
+            ],
+            [
+              "1",
+              "1",
+              "0"
+            ],
+            [
+              "3",
+              "2",
+              "1"
+            ],
+            [
+              "4",
+              "3",
+              "1"
+            ],
+            [
+              "5",
+              "3",
+              "2"
+            ],
+            [
+              "7",
+              "4",
+              "3"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "Raft compares logs by the term of the last entry, and by length when those terms are equal. A candidate missing a committed entry cannot collect a majority, because every majority includes a node that stored it and will refuse the vote; so a new leader always holds every committed entry."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Leases, split brain, and fencing tokens"
+        },
+        {
+          "kind": "prose",
+          "text": "A majority quorum tolerates f failed nodes out of 2f + 1: three nodes survive one failure and five survive two. A fourth node raises the majority to three without surviving a second failure, so groups are usually odd. The minority side of a partition can neither elect a leader nor commit an entry, which is exactly what stops two sides from diverging."
+        },
+        {
+          "kind": "prose",
+          "text": "Split brain is two nodes acting as leader at once. Majority votes rule out two leaders in one term, but not an old leader that has not yet heard of the new term: a node frozen by a long garbage-collection pause, or cut off with a minority, still believes it leads. A lease narrows the window: the leader acts only while its lease is valid, and the others wait out the lease before taking over. Leases rely on bounded clock drift, and a process paused past its lease cannot notice that it expired."
+        },
+        {
+          "kind": "prose",
+          "text": "A fencing token closes the gap. Each new leader or lock holder gets a number larger than every earlier one, such as its term, and sends it with every write. The storage service remembers the highest token it has accepted and rejects any lower one, so a deposed leader's late write fails however long it was paused."
+        },
+        {
+          "kind": "prose",
+          "text": "The lab runs five nodes through a partition. Leader A, cut off with B, stores `x=7` on only 2 of 5 nodes, so it never commits. On the other side C and D campaign in the same term and split the vote; C then wins term 3 and commits `x=9`. A's late write carries token 1, and storage, having accepted token 3, rejects it. When the partition heals, A sees term 3, steps down, and C's log replaces the uncommitted `x=7`."
+        },
+        {
+          "kind": "code",
+          "id": "design-consensus-leader-election-lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\ntype Node struct {\n\tName     string\n\tTerm     int\n\tVotedFor string\n\tLog      []string\n}\n\n// grantVote: one vote per term, and a higher term resets the vote.\n// The voters' logs are equal here, so Raft's up-to-date check always passes.\nfunc (n *Node) grantVote(term int, candidate string) bool {\n\tif term < n.Term {\n\t\treturn false\n\t}\n\tif term > n.Term {\n\t\tn.Term, n.VotedFor = term, \"\"\n\t}\n\tif n.VotedFor == \"\" || n.VotedFor == candidate {\n\t\tn.VotedFor = candidate\n\t\treturn true\n\t}\n\treturn false\n}\n\n// election: each candidate votes for itself, then asks the reachable nodes in order.\nfunc election(term int, candidates, reachable []*Node) map[string]int {\n\tvotes := map[string]int{}\n\tfor _, c := range candidates {\n\t\tif c.grantVote(term, c.Name) {\n\t\t\tvotes[c.Name]++\n\t\t}\n\t}\n\tfor _, c := range candidates {\n\t\tfor _, n := range reachable {\n\t\t\tif n != c && n.grantVote(term, c.Name) {\n\t\t\t\tvotes[c.Name]++\n\t\t\t}\n\t\t}\n\t}\n\treturn votes\n}\n\n// replicate appends an entry on every node the leader can reach.\nfunc replicate(entry string, reachable []*Node) int {\n\tfor _, n := range reachable {\n\t\tn.Log = append(n.Log, entry)\n\t}\n\treturn len(reachable)\n}\n\ntype Storage struct {\n\thighest int\n\tvalue   string\n}\n\n// write accepts a token only if no higher token has been seen.\nfunc (s *Storage) write(token int, value string) bool {\n\tif token < s.highest {\n\t\treturn false\n\t}\n\ts.highest, s.value = token, value\n\treturn true\n}\n\nfunc main() {\n\ta, b, c, d, e := &Node{Name: \"A\"}, &Node{Name: \"B\"}, &Node{Name: \"C\"}, &Node{Name: \"D\"}, &Node{Name: \"E\"}\n\tall := []*Node{a, b, c, d, e}\n\tmajority := len(all)/2 + 1\n\n\tv := election(1, []*Node{a}, all)\n\tfmt.Printf(\"term 1: A gets %d votes (majority %d): leader\\n\", v[\"A\"], majority)\n\n\tminority, rest := []*Node{a, b}, []*Node{c, d, e}\n\tfmt.Println(\"partition: [A B] | [C D E]\")\n\tstored := replicate(\"x=7\", minority)\n\tfmt.Printf(\"A appends x=7 on %d of 5 nodes: committed %v\\n\", stored, stored >= majority)\n\n\tv = election(2, []*Node{c, d}, rest)\n\tfmt.Printf(\"term 2: C gets %d, D gets %d: split vote, no leader\\n\", v[\"C\"], v[\"D\"])\n\tv = election(3, []*Node{c}, rest)\n\tfmt.Printf(\"term 3: C gets %d votes: leader\\n\", v[\"C\"])\n\tstored = replicate(\"x=9\", rest)\n\tfmt.Printf(\"C appends x=9 on %d of 5 nodes: committed %v\\n\", stored, stored >= majority)\n\n\ts := &Storage{}\n\tfmt.Printf(\"storage: C writes x=9 with token 3: accepted %v\\n\", s.write(3, \"x=9\"))\n\tfmt.Printf(\"storage: A writes x=7 with token 1: accepted %v\\n\", s.write(1, \"x=7\"))\n\tfmt.Println(\"storage holds\", s.value)\n}",
+          "caption": "Majority votes, a split vote, and a fencing check · runnable Go",
+          "run": {
+            "expectedStdout": "term 1: A gets 5 votes (majority 3): leader\npartition: [A B] | [C D E]\nA appends x=7 on 2 of 5 nodes: committed false\nterm 2: C gets 2, D gets 1: split vote, no leader\nterm 3: C gets 3 votes: leader\nC appends x=9 on 3 of 5 nodes: committed true\nstorage: C writes x=9 with token 3: accepted true\nstorage: A writes x=7 with token 1: accepted false\nstorage holds x=9\n",
+            "challenge": "Swap the two storage writes so A's token-1 write arrives first, and predict what storage holds at the end."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Tiny URL's counter needs a single writer: two nodes that both believed they owned it would hand out the same short code twice. Elect one owner per term and fence its writes, or give each node its own block of ids so no two writers ever share a range."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "A lease or a timeout alone does not prevent split brain. A leader that pauses right after checking its lease wakes up and writes as if nothing happened, because it cannot tell that time passed. Have storage check a fencing token that only grows, and reject any write whose token is lower than one it has already accepted."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "A candidate needs a majority and each node votes once per term, so a term has at most one leader.",
+            "2f + 1 nodes tolerate f failures; the minority side of a partition can neither elect nor commit.",
+            "An entry from the leader's term commits once a majority stores it, and every node applies committed entries in log order.",
+            "Leases shrink the overlap between leaders; fencing tokens checked by storage reject a deposed leader's writes."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "One counter needs one writer; two leaders incrementing it would issue the same short code twice."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-version-control-snapshot",
+          "note": "Versions append in order and never change, like a committed log that every replica applies in the same order to reach the same state."
+        }
+      ]
+    },
+    {
+      "id": "design-storage-engines",
+      "title": "B-trees, LSM trees, and the write-ahead log",
+      "summary": "Rewrite pages in place with a B-tree or append and merge with an LSM tree, and pick the engine whose write, read, and space costs the workload can afford.",
+      "estimatedMinutes": 11,
+      "tags": [
+        "design",
+        "storage",
+        "binary-search"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Under every database sits a storage engine that decides where a key's bytes live on disk. Two designs dominate. A B-tree keeps each key in one fixed-size page and rewrites that page in place, as MySQL's InnoDB and SQLite do. A log-structured merge tree, or LSM tree, never rewrites data in place: it buffers writes in memory, flushes them as sorted immutable files, and merges those files in the background, as RocksDB, LevelDB, and Cassandra do. Both typically make a write durable the same way, by appending it to a write-ahead log before acknowledging it."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "A write is acknowledged only after its record is on disk in the write-ahead log. In an LSM tree, the newest structure that holds a key holds its current value, so a read checks the memtable, then SSTables from newest to oldest, and stops at the first hit; a tombstone at that hit means the key is deleted."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Log",
+              "caption": "Append the write to the write-ahead log and sync it; after a crash, replaying the log rebuilds the memtable."
+            },
+            {
+              "title": "Memtable",
+              "caption": "Insert the key into a sorted in-memory structure; a later write to the same key replaces it there."
+            },
+            {
+              "title": "Flush",
+              "caption": "When the memtable fills, write it out as an immutable sorted file, an SSTable, with a bloom filter and a sparse index, then drop its log."
+            },
+            {
+              "title": "Read",
+              "caption": "Check the memtable, then each SSTable from newest to oldest, skipping any whose bloom filter rules the key out."
+            },
+            {
+              "title": "Compact",
+              "caption": "Merge SSTables in the background, keep only the newest version of each key, and drop tombstones once no older file can hold the key."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "put(key, value):                         // delete(key) puts a tombstone\n  wal.append(key, value)\n  wal.sync()                             // durable before the ack\n  memtable[key] = value\n  if memtable.size() >= limit:\n    tables.push(writeSSTable(memtable))  // sorted, never modified\n    memtable = {}\n    wal.truncate()\n\nget(key):                                // a tombstone hit means deleted\n  if key in memtable: return memtable[key]\n  for t in tables from newest to oldest:\n    if not t.bloom.mayHave(key): continue   // a certain \"no\"\n    block = t.index.lastBlockAtOrBefore(key) // binary search\n    if key in block: return block[key]\n  return missing",
+          "caption": "The LSM path: a write is a log append plus a memory insert; a read checks newer data first and lets bloom filters skip files."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Property",
+              "B-tree",
+              "LSM tree"
+            ],
+            [
+              "Write",
+              "find the leaf page and rewrite it in place; a full page splits and updates its parent",
+              "append to the log and insert into the memtable; flushes write whole sorted files"
+            ],
+            [
+              "Read",
+              "one page per level, usually 3 or 4 levels, with the upper levels cached",
+              "the memtable, then SSTables newest first; bloom filters skip most files"
+            ],
+            [
+              "Write amplification",
+              "a 100-byte change rewrites a whole page, often 4 to 16 KB",
+              "compaction rewrites the same bytes again at every level they merge into"
+            ],
+            [
+              "Read amplification",
+              "low: one leaf page holds the key",
+              "one search per SSTable the bloom filter cannot rule out"
+            ],
+            [
+              "Space amplification",
+              "partly empty pages after splits",
+              "overwritten values and tombstones until compaction drops them"
+            ],
+            [
+              "Favours",
+              "read-heavy point lookups and range scans with steady latency",
+              "write-heavy ingest such as logs, metrics, events, and frequent updates"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Running an LSM write path"
+        },
+        {
+          "kind": "prose",
+          "text": "The lab is a toy LSM tree with a three-entry memtable. Each flush writes a sorted SSTable with a 64-bit bloom filter. A crash empties the memtable, and replaying the log restores the one write that was not yet flushed. Reads walk the SSTables from newest to oldest, so the tombstone for dog in SSTable 1 hides the older dog in SSTable 0, and compaction merges both tables into one that keeps only the newest version of each key."
+        },
+        {
+          "kind": "code",
+          "id": "design-storage-engines-lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"hash/fnv\"\n\t\"sort\"\n\t\"strings\"\n)\n\nconst tombstone = \"<deleted>\"\n\ntype kv struct{ key, val string }\n\n// bloom is a 64-bit filter with two probes: \"no\" is certain, \"maybe\" is not.\ntype bloom uint64\n\nfunc probes(key string) (uint, uint) {\n\th := fnv.New64a()\n\th.Write([]byte(key))\n\tx := h.Sum64()\n\treturn uint(x % 64), uint((x >> 32) % 64)\n}\n\nfunc (b bloom) mayHave(key string) bool {\n\ti, j := probes(key)\n\treturn b&(1<<i) != 0 && b&(1<<j) != 0\n}\n\ntype sstable struct {\n\trows   []kv // sorted by key and never modified\n\tfilter bloom\n}\n\nfunc newSSTable(m map[string]string, dropTombstones bool) *sstable {\n\tt := &sstable{}\n\tfor k, v := range m {\n\t\tif !(dropTombstones && v == tombstone) {\n\t\t\tt.rows = append(t.rows, kv{k, v})\n\t\t}\n\t}\n\tsort.Slice(t.rows, func(a, b int) bool { return t.rows[a].key < t.rows[b].key })\n\tvar ks []string\n\tfor _, r := range t.rows {\n\t\ti, j := probes(r.key)\n\t\tt.filter |= 1<<i | 1<<j\n\t\tks = append(ks, r.key)\n\t}\n\tfmt.Println(\"write sstable:\", strings.Join(ks, \" \"))\n\treturn t\n}\n\ntype lsm struct {\n\twal    []kv // appended before the memtable changes\n\tmem    map[string]string\n\ttables []*sstable // oldest first\n}\n\nfunc (db *lsm) put(key, val string) {\n\tdb.wal = append(db.wal, kv{key, val})\n\tdb.mem[key] = val\n\tif len(db.mem) == 3 { // memtable full: flush it\n\t\tdb.tables = append(db.tables, newSSTable(db.mem, false))\n\t\tdb.mem, db.wal = map[string]string{}, nil // the sstable is durable now\n\t}\n}\n\nfunc (db *lsm) get(key string) string {\n\tif v, ok := db.mem[key]; ok {\n\t\treturn \"memtable -> \" + v\n\t}\n\tvar path []string\n\tfor i := len(db.tables) - 1; i >= 0; i-- { // newest first\n\t\tt := db.tables[i]\n\t\tif !t.filter.mayHave(key) {\n\t\t\tpath = append(path, fmt.Sprintf(\"bloom skips %d\", i))\n\t\t\tcontinue\n\t\t}\n\t\tr := sort.Search(len(t.rows), func(j int) bool { return t.rows[j].key >= key })\n\t\tif r < len(t.rows) && t.rows[r].key == key {\n\t\t\treturn strings.Join(append(path, fmt.Sprintf(\"sstable %d -> %s\", i, t.rows[r].val)), \", \")\n\t\t}\n\t\tpath = append(path, fmt.Sprintf(\"sstable %d: absent\", i))\n\t}\n\treturn strings.Join(append(path, \"not found\"), \", \")\n}\n\nfunc main() {\n\tdb := &lsm{mem: map[string]string{}}\n\tdb.put(\"cat\", \"1\")\n\tdb.put(\"dog\", \"2\")\n\tdb.put(\"emu\", \"3\")\n\tdb.put(\"cat\", \"4\")\n\tdb.put(\"dog\", tombstone)\n\tdb.put(\"fox\", \"5\")\n\tdb.put(\"gnu\", \"6\")\n\n\tdb.mem = map[string]string{} // crash: the memtable is lost, the WAL is not\n\tfor _, r := range db.wal {\n\t\tdb.mem[r.key] = r.val\n\t}\n\tfmt.Println(\"replayed WAL records:\", len(db.wal))\n\n\tfor _, k := range []string{\"gnu\", \"cat\", \"dog\", \"emu\", \"yak\"} {\n\t\tfmt.Printf(\"get(%s): %s\\n\", k, db.get(k))\n\t}\n\n\tmerged := map[string]string{}\n\tfor _, t := range db.tables { // oldest first, so newer versions overwrite\n\t\tfor _, r := range t.rows {\n\t\t\tmerged[r.key] = r.val\n\t\t}\n\t}\n\tfmt.Println(\"compact\", len(db.tables), \"sstables, dropping tombstones\")\n\tdb.tables = []*sstable{newSSTable(merged, true)}\n\tfmt.Printf(\"get(emu): %s\\n\", db.get(\"emu\"))\n}",
+          "caption": "Toy LSM tree: log, memtable, flush, bloom filters, newest-first reads, and compaction · runnable Go",
+          "run": {
+            "expectedStdout": "write sstable: cat dog emu\nwrite sstable: cat dog fox\nreplayed WAL records: 1\nget(gnu): memtable -> 6\nget(cat): sstable 1 -> 4\nget(dog): sstable 1 -> <deleted>\nget(emu): bloom skips 1, sstable 0 -> 3\nget(yak): bloom skips 1, bloom skips 0, not found\ncompact 2 sstables, dropping tombstones\nwrite sstable: cat emu fox\nget(emu): sstable 0 -> 3\n",
+            "challenge": "Make get loop over the SSTables oldest first, then predict get(cat) and get(dog) before re-running."
+          }
+        },
+        {
+          "kind": "prose",
+          "text": "Real SSTables are split into blocks of a few kilobytes. A sparse index keeps only the first key of each block, small enough to stay in memory, so a lookup binary-searches the index and reads one block. A bloom filter sets a few bits per key: if any of a key's bits is clear the key is certainly absent, and if all are set the file must be searched. About 10 bits per key keeps false positives near 1 percent, and a false positive costs a wasted read, never a wrong answer."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Name the amplification you are trading. A B-tree pays on every write by rewriting a page; an LSM tree makes writes cheap and sequential, then pays with extra reads and space until compaction rewrites the data. Both still need the write-ahead log, because a dirty page or a memtable that lives only in memory is lost in a crash."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Searching SSTables oldest first returns the first version ever written: get(cat) finds the stale 1 in SSTable 0, and the tombstone in SSTable 1 never gets to hide dog. Check the memtable, then SSTables from newest to oldest, and stop at the first hit, tombstone included."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Both engines append each write to a write-ahead log before acknowledging it; replay rebuilds what memory lost.",
+            "A B-tree rewrites one page in place per update: predictable reads, write amplification from page rewrites.",
+            "An LSM tree appends: a memtable, then immutable SSTables that compaction merges later.",
+            "Read newest to oldest; bloom filters and sparse indexes keep the extra reads cheap."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-snapshot-array",
+          "note": "Each set appends a (snapId, value) pair and a read binary-searches for the newest version at or before the snap, the same newest-wins rule an LSM read follows."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-version-control-snapshot",
+          "note": "Copying the whole map for every version is write amplification in miniature; an LSM flush writes only the keys that changed."
+        }
+      ]
+    },
+    {
+      "id": "design-cdn-blob-storage",
+      "title": "Blob storage, CDNs, and versioned URLs",
+      "summary": "Keep large files in object storage and their metadata in a database, hand clients presigned URLs, and let a CDN cache bytes that never change under their key.",
+      "estimatedMinutes": 11,
+      "tags": [
+        "design",
+        "caching",
+        "storage"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A photo, a video, or a backup is too large for a database row. Put the bytes in object storage, a flat namespace of keys such as Amazon S3 or Google Cloud Storage that stores whole objects durably and cheaply, and put a small metadata row in the database: owner, size, content type, status, and the object key. Downloads then go through a CDN, a network of edge caches near users that answers repeat requests without reaching your servers."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "An object key names one set of bytes forever: new content gets a new key, and the database row says which key is current. Then any cache can keep a key's bytes for as long as it likes, and changing a file is one row update instead of a cache purge."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Ask",
+              "caption": "The client asks the API to upload; the API writes a pending row and returns a presigned PUT URL for a fresh key."
+            },
+            {
+              "title": "Upload",
+              "caption": "The client sends the bytes straight to object storage with that URL, so your servers never carry them."
+            },
+            {
+              "title": "Confirm",
+              "caption": "The client or a storage event reports the upload; the API checks the object's size and type and marks the row ready."
+            },
+            {
+              "title": "Serve",
+              "caption": "Reads return a CDN URL for the current key; the edge serves its cached copy or fetches the object from the origin once."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "startUpload(user, type, size):\n  key = \"photos/\" + newId()                  // fresh key, never reused\n  db.insert(photo{key, user, type, size, status: \"pending\"})\n  return presign(\"PUT\", key, expires: 15m)   // the client holds no credentials\n\nfinishUpload(key):\n  check the stored object's size and type\n  db.update(key, status: \"ready\")\n\nphotoUrl(id):\n  row = db.get(id)                           // the row names the current key\n  return cdnHost + \"/\" + row.key             // safe to cache for a year",
+          "caption": "The API handles small metadata requests; the bytes move directly between the client, object storage, and the CDN."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Strategy",
+              "How a change reaches users",
+              "Trade-off"
+            ],
+            [
+              "Same URL, short TTL",
+              "each edge refetches once its copy expires",
+              "users see old bytes for up to the TTL, and a shorter TTL means more origin traffic"
+            ],
+            [
+              "Same URL, purge on change",
+              "an invalidation asks every edge to drop the URL",
+              "edges drop their copies one by one, and browsers that cached the old bytes keep them"
+            ],
+            [
+              "Versioned URL, long TTL",
+              "the page links to a new URL; old URLs age out",
+              "no staleness and no purges, but whatever names the URL, such as the HTML or the API response, must itself be fresh"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Versioned keys versus TTLs"
+        },
+        {
+          "kind": "prose",
+          "text": "The lab runs one edge cache against both schemes. With one mutable URL and a 60-second TTL, a deploy at t=30 is invisible until the cached copy expires, so the request at t=40 gets the old file. With content-addressed URLs the name includes a hash of the bytes, so the deploy changes the URL itself: the next request misses, fetches v2, and the one-year TTL is safe because the bytes behind a URL can never change."
+        },
+        {
+          "kind": "code",
+          "id": "design-cdn-blob-storage-lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"hash/fnv\"\n)\n\ntype copyAt struct {\n\tbody    string\n\texpires int\n}\n\n// edge is one CDN cache: it serves a stored copy until its TTL passes.\ntype edge struct {\n\tstore   map[string]copyAt\n\tfetches int\n}\n\nfunc (e *edge) get(url string, now, ttl int, origin map[string]string) (string, string) {\n\tif c, ok := e.store[url]; ok && now < c.expires {\n\t\treturn c.body, \"hit\"\n\t}\n\te.fetches++\n\te.store[url] = copyAt{origin[url], now + ttl}\n\treturn origin[url], \"miss\"\n}\n\n// versionedURL names the bytes themselves: new content, new URL.\nfunc versionedURL(body string) string {\n\th := fnv.New32a()\n\th.Write([]byte(body))\n\treturn fmt.Sprintf(\"/app.%08x.js\", h.Sum32())\n}\n\nfunc main() {\n\tconst year = 365 * 24 * 3600\n\ttimes := []int{0, 20, 40, 70}\n\n\tfmt.Println(\"same URL /app.js, ttl 60s, v2 deployed at t=30\")\n\tcdn := &edge{store: map[string]copyAt{}}\n\torigin := map[string]string{\"/app.js\": \"v1\"}\n\tfor _, t := range times {\n\t\tif t >= 30 {\n\t\t\torigin[\"/app.js\"] = \"v2\"\n\t\t}\n\t\tbody, how := cdn.get(\"/app.js\", t, 60, origin)\n\t\tstale := \"\"\n\t\tif body != origin[\"/app.js\"] {\n\t\t\tstale = \"  STALE\"\n\t\t}\n\t\tfmt.Printf(\"t=%-3d %s (%s)%s\\n\", t, body, how, stale)\n\t}\n\tfmt.Println(\"origin fetches:\", cdn.fetches)\n\n\tfmt.Println(\"versioned URLs, ttl 1 year, v2 deployed at t=30\")\n\tcdn = &edge{store: map[string]copyAt{}}\n\torigin = map[string]string{}\n\tcurrent := \"v1\"\n\tfor _, t := range times {\n\t\tif t >= 30 {\n\t\t\tcurrent = \"v2\"\n\t\t}\n\t\turl := versionedURL(current) // the HTML page names the current URL\n\t\torigin[url] = current\n\t\tbody, how := cdn.get(url, t, year, origin)\n\t\tfmt.Printf(\"t=%-3d %s %s (%s)\\n\", t, url, body, how)\n\t}\n\tfmt.Println(\"origin fetches:\", cdn.fetches)\n}",
+          "caption": "One edge cache: a mutable URL with a TTL vs content-addressed URLs · runnable Go",
+          "run": {
+            "expectedStdout": "same URL /app.js, ttl 60s, v2 deployed at t=30\nt=0   v1 (miss)\nt=20  v1 (hit)\nt=40  v1 (hit)  STALE\nt=70  v2 (miss)\norigin fetches: 2\nversioned URLs, ttl 1 year, v2 deployed at t=30\nt=0   /app.944a4668.js v1 (miss)\nt=20  /app.944a4668.js v1 (hit)\nt=40  /app.974a4b21.js v2 (miss)\nt=70  /app.974a4b21.js v2 (hit)\norigin fetches: 2\n",
+            "challenge": "Cut the mutable URL's TTL to 15 seconds and predict which requests miss, whether any is stale, and how many origin fetches it costs."
+          }
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Cache keys, shields, and large media"
+        },
+        {
+          "kind": "prose",
+          "text": "An edge finds its copy by a cache key, usually the host and path plus whichever query parameters you choose to include. Leave out a parameter that changes the response and users get the wrong variant; include one that does not, such as a tracking tag, and the same file is cached once per tag value and the hit rate falls. An origin shield is one more cache layer between the edges and the origin: every edge misses into the shield, so a new object costs the origin one fetch instead of one per edge location."
+        },
+        {
+          "kind": "prose",
+          "text": "Large media moves in pieces. A client sends a Range header such as bytes=0-1048575, which covers the first 1 MiB because HTTP byte ranges include both ends, and the server answers 206 Partial Content with just those bytes. Video players seek this way, interrupted downloads resume from the last byte received, and many CDNs fetch and cache large objects in chunks so a seek pulls only the chunk it needs. Large uploads use the mirror image, a multipart upload that sends parts in parallel and retries only a part that failed."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "A presigned URL carries the server's signature over the method, the key, and an expiry, made with credentials the client never sees. Keep it short-lived and scoped to one key, and remember that the client still chooses the bytes it sends, so check the stored object's size and type before marking the row ready."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Overwriting an object under the same key while the CDN caches it for a day serves the old bytes for up to a day, and different edges can serve different versions at the same moment. Write new content to a new key, update the database row, and let the old key age out."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Bytes go to object storage; a metadata row in the database points at the current key.",
+            "Presigned URLs let clients upload and download directly, scoped to one key and a short expiry.",
+            "Never change the bytes behind a key: versioned or content-addressed URLs cache for a year with no purges.",
+            "Keep cache keys minimal, shield the origin, and serve large media with range requests."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "An issued short code always maps to the same long URL, so its redirect can be cached at the edge for as long as you like."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "lru-cache-core",
+          "note": "An edge has finite disk; when it fills, LRU-style eviction decides which cached objects stay."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-read-n-characters-given-read4-ii-call-multiple-times",
+          "note": "A ranged download reads a large object in fixed-size chunks and resumes where it stopped, the same carried-over state read4 II keeps between calls."
+        }
+      ]
+    },
+    {
+      "id": "design-end-to-end-walkthrough",
+      "title": "A URL shortener from requirements to monitoring",
+      "summary": "Walk one design interview end to end: requirements, numbers, API, data model, read and write paths, partitioning, failures, and monitoring, with each part justified by a number.",
+      "estimatedMinutes": 14,
+      "tags": [
+        "design",
+        "estimation",
+        "walkthrough"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A design interview rewards an order more than a diagram: requirements, numbers, API and data model, the write and read paths, then scaling, failures, and monitoring. This lesson walks a URL shortener through that order at 10 million new links a day, ten times the load in Back-of-the-envelope capacity estimates, and names the earlier lesson that supplies each mechanism."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The invariant"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Every component answers a stated requirement or number. If you cannot point to the line that needs a cache, a shard, or a replica, leave it out, and say which number would bring it back."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Requirements",
+              "caption": "List what the system does and what it will not do, with targets for latency, availability, and durability."
+            },
+            {
+              "title": "Numbers",
+              "caption": "Turn traffic and retention into requests per second, storage, and cache size, and say what each number forces."
+            },
+            {
+              "title": "API and data",
+              "caption": "Write the calls and the rows, including the key that every read and write uses."
+            },
+            {
+              "title": "Paths",
+              "caption": "Trace one write and one read through every component, adding caching and partitioning where the numbers demand them."
+            },
+            {
+              "title": "Failures",
+              "caption": "Break each component in turn, say what users see, and name the metric that catches it."
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Requirements and API"
+        },
+        {
+          "kind": "prose",
+          "text": "The system creates a short code for a long URL and redirects the code to that URL. An issued link never changes, and a retried create returns the code it already issued. Editing links, custom aliases, and click analytics are non-goals, since each adds a write path. The targets are redirects at 99.99 percent availability with a server-side p99 under 50 ms, creates at 99.9 percent, and no issued link ever lost or pointed elsewhere."
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "POST /links                          Idempotency-Key: 9b1e4c\n  {\"longUrl\": \"https://example.com/some/long/path\"}\n  201 {\"code\": \"aZ3x9Q\", \"shortUrl\": \"https://sho.rt/aZ3x9Q\"}\n  429 when the caller's token bucket is empty\n\nGET /aZ3x9Q\n  302 Location: https://example.com/some/long/path\n  404 when the code was never issued\n\nlinks(code PRIMARY KEY, long_url, owner_id, created_at)\n  -- about 500 bytes a row, partitioned by hash(code)",
+          "caption": "Two calls and one table. Every read and write is keyed by the code, so the code is also the partition key."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Numbers first"
+        },
+        {
+          "kind": "prose",
+          "text": "The calculator states every assumption as a constant, so changing one line re-derives the design. The assumptions are 10 million links a day, 100 redirects per link, 500 bytes per link, five years of retention, a peak of 3 times the average, a cache that answers 90 percent of redirects, and at most 1 TB per shard."
+        },
+        {
+          "kind": "code",
+          "id": "design-end-to-end-walkthrough-lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"math\"\n)\n\nfunc main() {\n\t// Stated assumptions for the URL shortener.\n\tconst (\n\t\tlinksPerDay  = 10e6  // new links a day\n\t\treadsPerLink = 100   // redirects per new link\n\t\tbytesPerLink = 500   // code, long URL, owner, timestamps\n\t\tyears        = 5     // retention\n\t\tpeakFactor   = 3     // busiest hour vs the daily average\n\t\thotShare     = 0.2   // share of a day's reads worth caching\n\t\thitRate      = 0.9   // redirects answered by the cache\n\t\tshardBytes   = 1e12  // keep each shard at or below 1 TB\n\t\tday          = 86400 // seconds\n\t)\n\n\twrites := linksPerDay / day\n\treads := linksPerDay * readsPerLink / day\n\tlinks := linksPerDay * 365 * years\n\tstorage := links * bytesPerLink\n\tfmt.Printf(\"writes/s  avg %.0f, peak %.0f\\n\", writes, writes*peakFactor)\n\tfmt.Printf(\"reads/s   avg %.0f, peak %.0f\\n\", reads, reads*peakFactor)\n\tfmt.Printf(\"links     %.2g in %d years\\n\", links, years)\n\n\tk := 1\n\tfor math.Pow(62, float64(k)) < links {\n\t\tk++\n\t}\n\tfmt.Printf(\"code      %d base-62 chars (62^%d = %.2g)\\n\", k, k, math.Pow(62, float64(k)))\n\n\tfmt.Printf(\"storage   %.1f TB\\n\", storage/1e12)\n\tfmt.Printf(\"cache     %.0f GB\\n\", hotShare*linksPerDay*readsPerLink*bytesPerLink/1e9)\n\tfmt.Printf(\"db reads  %.0f/s at peak after the cache\\n\", reads*peakFactor*(1-hitRate))\n\tfmt.Printf(\"shards    %.0f (x3 replicas)\\n\", math.Ceil(storage/shardBytes))\n}",
+          "caption": "Capacity estimate for 10 million new links a day · runnable Go",
+          "run": {
+            "expectedStdout": "writes/s  avg 116, peak 347\nreads/s   avg 11574, peak 34722\nlinks     1.8e+10 in 5 years\ncode      6 base-62 chars (62^6 = 5.7e+10)\nstorage   9.1 TB\ncache     100 GB\ndb reads  3472/s at peak after the cache\nshards    10 (x3 replicas)\n",
+            "challenge": "Set linksPerDay to 1e6 and predict the code length, storage, and shard count before re-running; compare with Back-of-the-envelope capacity estimates."
+          }
+        },
+        {
+          "kind": "prose",
+          "text": "Read the output as decisions. Creates peak near 350 a second, an easy load for one database. Redirects peak near 35,000 a second, so a cache answers 90 percent and the databases see about 3,500. Six base-62 characters cover 1.8e10 links about three times over. Storage is what forces partitioning: 9.1 TB before replication, at 1 TB per shard, is 10 shards, each kept on 3 replicas."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Write and read paths"
+        },
+        {
+          "kind": "code",
+          "lang": "text",
+          "code": "create(longUrl, idemKey, caller):\n  if not bucket[caller].take(): return 429\n  if idem[idemKey] exists: return 201, idem[idemKey]   // a retried create\n  code = base62(nextIdFromLeasedBlock())\n  replicasFor(code).write(code, longUrl, W = 2)        // of N = 3\n  idem[idemKey] = code\n  return 201, code\n\nredirect(code):\n  url = cache.get(code)\n  if url is missing:\n    url = replicasFor(code).read(code, R = 2)          // W + R > N\n    if url is missing: return 404\n    cache.set(code, url)                               // never changes: no TTL\n  return 302, url",
+          "caption": "Rate limits and idempotency guard the create, a quorum finds fresh links, and the cache never needs invalidating."
+        },
+        {
+          "kind": "prose",
+          "text": "Two details are specific to this system. Each app server leases a block of 1,000 ids from a counter and encodes them in base 62, as Tiny URL does, so a create needs no uniqueness check and a crash only skips the rest of a block. And because each code is written once, the three replicas never hold conflicting versions: a redirect that misses the cache reads two of them, which overlaps the two that acknowledged the create, so even a link created a second ago is found."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Part",
+              "Choice in this design",
+              "Lesson"
+            ],
+            [
+              "Estimate",
+              "10 shards, a 100 GB cache, 6-character codes",
+              "Back-of-the-envelope capacity estimates"
+            ],
+            [
+              "Redirect cache",
+              "cache-aside with no invalidation, since links never change",
+              "Caching reads and invalidating on writes"
+            ],
+            [
+              "Partitioning",
+              "shards and cache nodes chosen by hashing the code",
+              "Partitioning keys with consistent hashing"
+            ],
+            [
+              "Replication",
+              "3 replicas per shard, W = 2 on create, R = 2 on a cache miss",
+              "Replicas, versions, and quorum reads"
+            ],
+            [
+              "Retried creates",
+              "the idempotency key returns the first code",
+              "Retries, queues, and idempotency keys"
+            ],
+            [
+              "Abuse",
+              "a token bucket per caller on create",
+              "Token buckets and distributed rate limits"
+            ],
+            [
+              "Storage engine",
+              "a read-mostly point-lookup load, a good fit for a B-tree",
+              "B-trees, LSM trees, and the write-ahead log"
+            ],
+            [
+              "Edge",
+              "cache hot redirects at the CDN with a max-age",
+              "Blob storage, CDNs, and versioned URLs"
+            ],
+            [
+              "Monitoring",
+              "a redirect SLO, with p99 read from merged histograms",
+              "Metrics, percentiles, and error budgets"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Failures and monitoring"
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Failure",
+              "What users see",
+              "Mitigation",
+              "Watch"
+            ],
+            [
+              "A cache node dies",
+              "slower redirects while its codes miss",
+              "consistent hashing moves only its keys; one load per hot code",
+              "hit rate, database reads per second"
+            ],
+            [
+              "A database replica dies",
+              "nothing: 2 of 3 replicas still answer",
+              "replace it and copy the shard back",
+              "replica health, quorum timeouts"
+            ],
+            [
+              "An app server crashes",
+              "nothing: its unused ids are skipped",
+              "codes need not be contiguous",
+              "id blocks leased per hour"
+            ],
+            [
+              "A client retries a create",
+              "the same code, not a second link",
+              "store the idempotency key with the code",
+              "replayed keys per minute"
+            ],
+            [
+              "Bots scan random codes",
+              "404s flood the databases",
+              "cache 404s briefly and rate-limit per caller",
+              "404 and 429 rates"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "Monitoring counts redirects by status and keeps latency histograms on every server, merges the histograms, and alerts when the 99.99 percent redirect SLO burns its budget of about 4 minutes a month too fast. Also watch the inputs the estimate rested on: the cache hit rate, database reads per second, and bytes per shard. When one drifts from the plan, the calculator says which part to grow."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "Say the trade-offs you take, not just the boxes. A 302 keeps every click coming back to you, while a browser may cache a 301 indefinitely; counter-based codes are short but guessable; and caching redirects at the edge hides clicks you might later want to count."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Drawing shards, queues, and replicas before any numbers designs a system you cannot justify. At 1 million links a day one database and one cache node carry the load; at 10 million, storage alone forces about 10 shards. State the numbers first, then let each one add a part."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Start with requirements, non-goals, and latency, availability, and durability targets.",
+            "Let the numbers pick the parts: here reads call for a cache and storage calls for 10 shards.",
+            "Create: rate limit, idempotency key, leased id, base-62 code, quorum write.",
+            "Redirect: cache-aside with no invalidation, and a quorum read on a miss.",
+            "For each component, name the failure, what users see, and the metric that catches it."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-tiny-url",
+          "note": "The core of this design: a counter, base-62 codes, and the two maps behind encode and decode."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "lru-cache-core",
+          "note": "The redirect cache: a bounded map that keeps recently requested codes and evicts the coldest."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-design-log-analyzer",
+          "note": "Counting every request by status as it arrives is the counter behind the error-rate and 404-rate panels."
+        }
+      ]
     }
   ],
   "order": {
@@ -2046,7 +3293,14 @@
     "design-replication-quorums": 203,
     "design-idempotent-retries": 204,
     "design-token-buckets": 205,
-    "design-slos-and-percentiles": 206
+    "design-slos-and-percentiles": 206,
+    "design-queues-async-work": 207,
+    "design-sharding-partitioning": 208,
+    "design-consistency-cap": 209,
+    "design-consensus-leader-election": 210,
+    "design-storage-engines": 211,
+    "design-cdn-blob-storage": 212,
+    "design-end-to-end-walkthrough": 213
   },
   "groups": {
     "foundationTopicLessons": [
@@ -2067,7 +3321,14 @@
       "design-replication-quorums",
       "design-idempotent-retries",
       "design-token-buckets",
-      "design-slos-and-percentiles"
+      "design-slos-and-percentiles",
+      "design-queues-async-work",
+      "design-sharding-partitioning",
+      "design-consistency-cap",
+      "design-consensus-leader-election",
+      "design-storage-engines",
+      "design-cdn-blob-storage",
+      "design-end-to-end-walkthrough"
     ]
   }
 }

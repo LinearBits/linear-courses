@@ -413,5 +413,5 @@ export const book: PackLessonBook = {
     ],
   },
   game: 'sweep-line',
-  similar: ['ext-math-integrals-fundamental-theorem', 'ext-math-series-convergence'],
+  similar: ['ext-math-integrals-fundamental-theorem', 'ext-math-series-convergence', 'ext-math-discrete-probability-expectation'],
 };

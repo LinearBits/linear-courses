@@ -6,7 +6,6 @@ export const foundationACheckpoints: ChapterCheckpoint[] = [
     id: "go-values-types-checkpoint",
     title: "Values & Types checkpoint",
     summary: "Predict printed output, zero values, numeric conversions, and defined-type rules.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict exactly what Println and Printf write, including spaces and newlines.",
@@ -73,7 +72,6 @@ export const foundationACheckpoints: ChapterCheckpoint[] = [
     id: "go-arrays-slices-checkpoint",
     title: "Arrays & Slices checkpoint",
     summary: "Trace array copies, shared slice storage, make and append, range copies, and prefix ranges.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict when an array is copied and when slices share a backing array.",
@@ -141,7 +139,6 @@ export const foundationACheckpoints: ChapterCheckpoint[] = [
     id: "go-maps-sets-checkpoint",
     title: "Maps & Sets checkpoint",
     summary: "Use comma-ok lookups, counting, deletion, nested maps, and comparable keys correctly.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Distinguish a missing key from a stored zero value with the comma-ok form.",

@@ -1,10 +1,8 @@
-import type { PackCurriculum } from '@linearbits/sdk/plugin';
+import type { MathTopic } from './types.js';
 import * as limitsContinuity from '../books/limitsContinuity.js';
 import * as limitsGrowthRates from '../books/limitsGrowthRates.js';
 import * as limitsIntuition from '../books/limitsIntuition.js';
 import * as limitsSqueeze from '../books/limitsSqueeze.js';
-
-type MathTopic = PackCurriculum['courses'][number]['topics'][number];
 
 export const limitsTopic: MathTopic = {
           "id": "ext-math-limits",
@@ -17,6 +15,7 @@ export const limitsTopic: MathTopic = {
               "title": "Intuition of Limits & Approaching Infinity",
               "summary": "Explore the foundational pillar of calculus: predicting the behavior of a function as inputs get arbitrarily close to a target.",
               "estimatedMinutes": 12,
+              "tags": ["calculus", "limits", "indeterminate-forms", "one-sided-limits"],
               "contentVersion": "1.1.0",
               "learningObjectives": [
                 "Evaluate limits algebraically to resolve 0/0 indeterminate forms.",
@@ -125,6 +124,7 @@ export const limitsTopic: MathTopic = {
               "title": "Continuity & Rates of Change",
               "summary": "Bridge from static limit evaluations to continuous geometry and the average rate of change difference quotient.",
               "estimatedMinutes": 14,
+              "tags": ["calculus", "continuity", "discontinuities", "difference-quotient"],
               "contentVersion": "1.1.1",
               "learningObjectives": [
                 "Apply the three-part definition of continuity at a point.",
@@ -240,6 +240,7 @@ export const limitsTopic: MathTopic = {
               "title": "Limits at Infinity & Comparing Growth Rates",
               "summary": "Use limits at infinity to rank how fast functions grow: the calculus behind Big-O, Θ, and the growth hierarchy of algorithms.",
               "estimatedMinutes": 14,
+              "tags": ["calculus", "limits-at-infinity", "growth-rates", "big-o"],
               "contentVersion": "1.0.1",
               "learningObjectives": [
                 "Evaluate limits at infinity of rational functions by dividing by the dominant power.",
@@ -381,6 +382,7 @@ export const limitsTopic: MathTopic = {
               "title": "The Squeeze Theorem & Oscillating Bounds",
               "summary": "Pinch unruly or oscillating functions between simpler lower and upper bounds to prove limits that algebra alone cannot simplify.",
               "estimatedMinutes": 14,
+              "tags": ["calculus", "squeeze-theorem", "trigonometric-limits"],
               "contentVersion": "1.0.0",
               "learningObjectives": [
                 "State and apply the Squeeze (Sandwich) Theorem using pinching lower and upper bounds.",
@@ -487,6 +489,11 @@ export const limitsTopic: MathTopic = {
             {
               "id": "ext-math-limits-checkpoint",
               "title": "Limits & Continuity Checkpoint",
+              "summary": "Resolve 0/0 forms, decide when a limit exists, classify discontinuities, and rank growth rates at infinity.",
+              "learningObjectives": [
+                "Decide whether a limit exists from its one-sided limits, and classify a discontinuity.",
+                "Compare growth rates with limits at infinity and read the result as Big-O."
+              ],
               "contentVersion": "1.1.0",
               "prereqs": [
                 "ext-math-limits-squeeze"

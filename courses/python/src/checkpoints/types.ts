@@ -6,7 +6,6 @@ export interface ChapterCheckpoint {
   id: string;
   title: string;
   summary: string;
-  passPct: number;
   contentVersion: string;
   estimatedMinutes: number;
   learningObjectives: string[];

@@ -92,7 +92,7 @@ test('every lesson has the full study set that the review inventory records', ()
 test('lessons follow the Learn lesson contract and link existing practice', () => {
   const problemIds = new Set(review.problems.map(({ id }) => id));
   const placed = new Map(foundation.items.map((item, index) => [item.id, { item, index }]));
-  assert.ok(lessonIds.length >= 18 && lessonIds.length <= 20);
+  assert.ok(lessonIds.length >= 18 && lessonIds.length <= 30);
   assert.deepEqual(lessons.groups.foundationTopicLessons, lessonIds);
   assert.equal(new Set(Object.values(lessons.order)).size, lessonIds.length);
   for (const lesson of lessons.entries) {

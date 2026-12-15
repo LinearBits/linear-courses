@@ -99,6 +99,109 @@
       ]
     }
   },
+  "graphs-representation": {
+    "definition": {
+      "keyword": "LIST, MATRIX, EDGE LIST",
+      "examples": [
+        "adj[u] = append(adj[u], v)",
+        "mat[u][v] = true",
+        "for _, e := range edges {"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of building all three layouts",
+      "lines": [
+        {
+          "code": "edges := [][2]int{{0, 1}, {0, 2}}",
+          "note": "the input: O(E), V kept beside it",
+          "tone": "orange"
+        },
+        {
+          "code": "adj := make([][]int, n)",
+          "note": "one row per node: O(V + E)",
+          "tone": "pink"
+        },
+        {
+          "code": "mat[i] = make([]bool, n)",
+          "note": "V cells per row: O(V²)",
+          "tone": "blue"
+        },
+        {
+          "code": "for _, e := range edges {"
+        },
+        {
+          "code": "  adj[u] = append(adj[u], v)",
+          "note": "add v → u too if undirected",
+          "tone": "green"
+        },
+        {
+          "code": "  mat[u][v], mat[v][u] = true, true",
+          "note": "symmetric when undirected",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "One O(E) pass fills both the list and the matrix, but the matrix costs O(V²) before the first edge arrives."
+    },
+    "comic": {
+      "title": "The ten-gigabyte road map",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "mat := make([][]bool, n) // n = 100000",
+          "output": "10^10 cells, about 10 GB",
+          "bubble": "A matrix answers every road test in O(1), so I will allocate one for the whole country!"
+        },
+        {
+          "speaker": "b",
+          "mood": "happy",
+          "code": "adj := make([][]int, n) // E = 200000",
+          "output": "2E = 400000 entries",
+          "bubble": "Only 200,000 roads exist: the list stores 400,000 entries and BFS stays O(V + E)."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "A road map has V = 100,000 towns and E = 200,000 roads. Why store it as an adjacency list rather than a matrix?",
+          "choices": [
+            "A matrix needs 10^10 cells for 200,000 roads",
+            "Only a list can store a two-way road",
+            "A list answers “is u–v a road?” in O(1)",
+            "BFS requires each neighbor list to be sorted"
+          ],
+          "answerIndex": 0,
+          "explanation": "A matrix pays V² cells whether or not an edge exists; the list pays one entry per edge end, 2E = 400,000 here. The O(1) edge test is the matrix’s advantage, not the list’s."
+        },
+        {
+          "prompt": "In an adjacency matrix, what does it cost to list every neighbor of u?",
+          "choices": [
+            "O(1)",
+            "O(deg(u))",
+            "O(V)",
+            "O(E)"
+          ],
+          "answerIndex": 2,
+          "explanation": "Row u has V cells and the matrix cannot skip the empty ones, so even a node with one neighbor costs V reads."
+        },
+        {
+          "prompt": "A directed graph is stored as lists of out-edges. How do you get the in-degree of v?",
+          "choices": [
+            "len(adj[v]), in O(1)",
+            "Count v across every list, O(V + E)",
+            "len(adj[v]) / 2, in O(1)",
+            "Scan adj[v] and count entries equal to v"
+          ],
+          "answerIndex": 1,
+          "explanation": "Out-lists record only the edges leaving v. Every edge into v sits in some other node’s list, so you count v across all of them, or keep a reversed list."
+        }
+      ]
+    }
+  },
   "graphs-bfs-vs-dfs": {
     "definition": {
       "keyword": "QUEUE VS STACK",
@@ -421,6 +524,111 @@
       ]
     }
   },
+  "graphs-bellman-ford-floyd-warshall": {
+    "definition": {
+      "keyword": "RELAX EVERY EDGE",
+      "examples": [
+        "dist[e.u]+e.w < dist[e.v]",
+        "d[i][k]+d[k][j] < d[i][j]",
+        "if d[i][i] < 0 {"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of Bellman–Ford",
+      "lines": [
+        {
+          "code": "for round := 1; round < n; round++ {",
+          "note": "at most V − 1 rounds",
+          "tone": "pink"
+        },
+        {
+          "code": "  changed := false"
+        },
+        {
+          "code": "  for _, e := range edges {",
+          "note": "sweep the whole edge list",
+          "tone": "blue"
+        },
+        {
+          "code": "    if dist[e.u] != inf &&",
+          "note": "never add to INF",
+          "tone": "orange"
+        },
+        {
+          "code": "      dist[e.u]+e.w < dist[e.v] {",
+          "note": "cheaper through u: relax",
+          "tone": "green"
+        },
+        {
+          "code": "  if !changed { break }",
+          "note": "quiet round: final early",
+          "tone": "purple"
+        },
+        {
+          "code": "// one more pass: any relax => neg cycle",
+          "note": "the V-th round check",
+          "tone": "pink"
+        }
+      ],
+      "caption": "Round r fixes every shortest path of at most r edges; V − 1 rounds cover any path that repeats no node."
+    },
+    "comic": {
+      "title": "The INF that went negative",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "if dist[e.u]+e.w < dist[e.v] { // e = 5→6, w = -3",
+          "output": "dist[6] = 1152921504606846973",
+          "bubble": "INF is huge, so INF plus any edge stays huge. No guard needed!"
+        },
+        {
+          "speaker": "b",
+          "mood": "happy",
+          "code": "if dist[e.u] != inf && dist[e.u]+e.w < dist[e.v] {",
+          "output": "dist[6] = inf",
+          "bubble": "INF − 3 beats INF, so unreachable node 6 got a fake distance. Skip edges that start at INF."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Bellman–Ford has finished V − 1 rounds, and one more pass still lowers some dist[v]. What does that prove?",
+          "choices": [
+            "The edges were relaxed in a bad order",
+            "v cannot be reached from the source",
+            "A negative cycle is reachable from the source",
+            "A few more rounds will make it converge"
+          ],
+          "answerIndex": 2,
+          "explanation": "Without a negative cycle every shortest path fits in V − 1 edges, so V − 1 rounds finish the job. A further improvement means some walk keeps getting cheaper, which only a negative cycle allows."
+        },
+        {
+          "prompt": "Why must k be the outermost loop of Floyd–Warshall?",
+          "choices": [
+            "Round k needs cells final for middlemen 0…k−1",
+            "With k inside, the loops read past the matrix",
+            "It keeps d symmetric, as undirected graphs need",
+            "With k inside, the triple loop slows to O(V⁴)"
+          ],
+          "answerIndex": 0,
+          "explanation": "Round k combines d[i][k] and d[k][j]; those are final for middlemen 0…k−1 only after the previous round finished every pair. With k innermost, a cell is closed before the cells it needs exist."
+        },
+        {
+          "prompt": "One source, V = 2,000 nodes, E = 5,000 edges, and some weights are negative. Which algorithm fits?",
+          "choices": [
+            "Dijkstra with a min-heap",
+            "Bellman–Ford over the edge list",
+            "Floyd–Warshall, then read one row",
+            "BFS, counting edges"
+          ],
+          "answerIndex": 1,
+          "explanation": "Dijkstra’s settle-once proof fails with negative edges. Bellman–Ford costs about V · E = 10^7 steps, while Floyd–Warshall spends V³ = 8 · 10^9 to fill rows you never read."
+        }
+      ]
+    }
+  },
   "dp-overlapping-subproblems": {
     "definition": {
       "keyword": "REPEATED STATES",
@@ -630,6 +838,112 @@
       ]
     }
   },
+  "dp-longest-increasing-subsequence": {
+    "definition": {
+      "keyword": "ENDS AT I",
+      "examples": [
+        "dp[i] = 1 + max(dp[j])",
+        "nums[j] < nums[i], j < i",
+        "tails[k] = smallest end"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of the tails method",
+      "lines": [
+        {
+          "code": "tails := []int{}",
+          "note": "tails[k]: smallest end, length k+1",
+          "tone": "pink"
+        },
+        {
+          "code": "for _, x := range nums {"
+        },
+        {
+          "code": "  k := lowerBound(tails, x)",
+          "note": "first k with tails[k] >= x",
+          "tone": "orange"
+        },
+        {
+          "code": "  if k == len(tails) {"
+        },
+        {
+          "code": "    tails = append(tails, x)",
+          "note": "x beats every tail: grow",
+          "tone": "green"
+        },
+        {
+          "code": "  } else { tails[k] = x }",
+          "note": "a smaller tail, same length",
+          "tone": "blue"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return len(tails)",
+          "note": "the length, not the subsequence",
+          "tone": "purple"
+        }
+      ],
+      "caption": "tails stays sorted, so each element costs one O(log n) search; its final contents mix different runs and are not an answer."
+    },
+    "comic": {
+      "title": "The tails shortcut",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "fmt.Println(tails)",
+          "output": "[1 3 7 8]",
+          "bubble": "Length 4, and there is the subsequence itself. Two answers, one array!"
+        },
+        {
+          "speaker": "b",
+          "mood": "happy",
+          "code": "fmt.Println(rebuild(nums, dp, parent))",
+          "output": "[2 4 7 8]",
+          "bubble": "That 1 is the last element of nums, so it cannot start the run. Trust the length; follow parents for the elements."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "With dp[i] = longest increasing subsequence ending at i, where is the LIS length?",
+          "choices": [
+            "dp[n-1], the last cell of the table",
+            "The largest dp[i] over every index i",
+            "dp[0], since every run starts at index 0",
+            "The number of distinct values in dp"
+          ],
+          "answerIndex": 1,
+          "explanation": "The best subsequence can end at any index; in [5, 2, 4, 3, 3, 7, 8, 1] dp[7] = 1 while the maximum, dp[6] = 4, is the answer."
+        },
+        {
+          "prompt": "For a strictly increasing LIS, which search places x in tails?",
+          "choices": [
+            "First k with tails[k] > x (upper bound)",
+            "First k with tails[k] == x, else append",
+            "First k with tails[k] >= x (lower bound)",
+            "Last k with tails[k] <= x (binary search)"
+          ],
+          "answerIndex": 2,
+          "explanation": "An equal x must replace its equal rather than extend it, so strict LIS needs the first tail >= x. The upper bound (first > x) computes the non-decreasing version."
+        },
+        {
+          "prompt": "After the tails pass on [5, 2, 4, 3, 3, 7, 8, 1], tails = [1 3 7 8]. What can you trust?",
+          "choices": [
+            "Its first value: every LIS here starts at 1",
+            "Its contents: 1 3 7 8 is one valid LIS",
+            "Nothing: the replacements corrupt the length",
+            "Only its length: the LIS has 4 elements"
+          ],
+          "answerIndex": 3,
+          "explanation": "Slots are overwritten independently, so tails mixes runs: the 1 is the last element. Its length still equals the LIS length; rebuild the elements from parent pointers."
+        }
+      ]
+    }
+  },
   "dp-2d-reconstruction": {
     "definition": {
       "keyword": "TWO MOVING PARTS",
@@ -732,6 +1046,109 @@
           ],
           "answerIndex": 0,
           "explanation": "Each row reads only the previous row, so rolling rows keep the value in O(min(m, n)) space; reconstruction needs the full grid."
+        }
+      ]
+    }
+  },
+  "dp-knapsack-0-1": {
+    "definition": {
+      "keyword": "TAKE OR SKIP, ONCE",
+      "examples": [
+        "dp[i][w] = dp[i-1][w]",
+        "dp[i-1][w-wt] + val",
+        "for w := W; w >= wt; w--"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of 0/1 knapsack",
+      "lines": [
+        {
+          "code": "dp[0][w] = 0",
+          "note": "no items: nothing to gain",
+          "tone": "pink"
+        },
+        {
+          "code": "wt, val := weights[i-1], values[i-1]",
+          "note": "row i decides item i-1",
+          "tone": "blue"
+        },
+        {
+          "code": "dp[i][w] = dp[i-1][w]",
+          "note": "skip: the cell above",
+          "tone": "orange"
+        },
+        {
+          "code": "if wt <= w {"
+        },
+        {
+          "code": "  dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val)",
+          "note": "take: row above, wt to the left",
+          "tone": "green"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return dp[n][W]",
+          "note": "best value; walk back for items",
+          "tone": "purple"
+        }
+      ],
+      "caption": "Both branches read row i-1, so an item enters the bag at most once; the one-row version keeps that true only by sweeping w downward."
+    },
+    "comic": {
+      "title": "The upward sweep",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "for w := wt; w <= W; w++ {\n  dp[w] = max(dp[w], dp[w-wt]+val)",
+          "output": "best = 14",
+          "bubble": "One row is enough, and loops run upward. Done!"
+        },
+        {
+          "speaker": "b",
+          "mood": "happy",
+          "code": "for w := W; w >= wt; w-- {\n  dp[w] = max(dp[w], dp[w-wt]+val)",
+          "output": "best = 11",
+          "bubble": "Upward, dp[6] read dp[3] after item 1 was already in it: item 1 went in twice. Downward gives 11."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "In 0/1 knapsack, what does dp[i][w] store?",
+          "choices": [
+            "Best value of item i alone at weight exactly w",
+            "Best value of the first w items within capacity i",
+            "Best value from the first i items within capacity w",
+            "Number of subsets of the first i items with weight exactly w"
+          ],
+          "answerIndex": 2,
+          "explanation": "i counts the items considered and w caps the total weight; the answer is dp[n][W], and each cell chooses between skipping and taking item i-1."
+        },
+        {
+          "prompt": "A one-row knapsack loops `for w := wt; w <= W; w++`. What goes wrong?",
+          "choices": [
+            "dp[w-wt] may already include this item, so it is packed twice",
+            "Nothing: one row gives the same answer in either direction",
+            "dp[w-wt] still holds the previous row, so new values are lost",
+            "It reads past the end of dp whenever w is close to W"
+          ],
+          "answerIndex": 0,
+          "explanation": "Upward, dp[w-wt] was already updated for this item in the same pass, so the take branch can add it again: that is unbounded knapsack. Downward keeps dp[w-wt] at the previous row."
+        },
+        {
+          "prompt": "Why is the O(nW) knapsack table called pseudo-polynomial?",
+          "choices": [
+            "Each cell takes O(W) work, so the real cost is O(nW²)",
+            "It is polynomial only when the item values are small",
+            "Walking the table back can branch into exponentially many paths",
+            "W's value can be exponential in the bits used to write it"
+          ],
+          "answerIndex": 3,
+          "explanation": "The input stores W in about log W bits, so O(nW) is exponential in the input size even though it is polynomial in the number W itself."
         }
       ]
     }
@@ -5236,6 +5653,109 @@
       ]
     }
   },
+  "math-complexity-analysis": {
+    "definition": {
+      "keyword": "COUNT THE DOMINANT STEP",
+      "examples": [
+        "for i := n; i > 0; i /= 2  // log n",
+        "for j := i + 1; j < n; j++  // n²/2",
+        "T(n) = 2T(n/2) + n  // n log n"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of an operation count",
+      "lines": [
+        {
+          "code": "ops := 0",
+          "note": "count one basic step",
+          "tone": "pink"
+        },
+        {
+          "code": "for i := 0; i < n; i++ {",
+          "note": "n outer passes",
+          "tone": "blue"
+        },
+        {
+          "code": "  for j := i + 1; j < n; j++ {",
+          "note": "n − 1 − i inner passes",
+          "tone": "orange"
+        },
+        {
+          "code": "    ops++",
+          "note": "runs n(n − 1)/2 times",
+          "tone": "green"
+        },
+        {
+          "code": "  }"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "// ops == n²/2 − n/2",
+          "note": "keep the top term: Θ(n²)",
+          "tone": "purple"
+        }
+      ],
+      "caption": "Sum the inner passes over every i, then drop the factor 1/2 and the lower term n/2: the loop is Θ(n²)."
+    },
+    "comic": {
+      "title": "The nested loop that is linear",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "for r := 0; r < n; r++ {\n  for l <= r && tooBig(l, r) {\n    l++\n  }\n}",
+          "output": "guess: 1000000 steps at n = 1000",
+          "bubble": "A loop inside a loop. That has to be O(n²)."
+        },
+        {
+          "speaker": "b",
+          "mood": "happy",
+          "code": "// r moves n times\n// l never moves back: at most n moves\n// total <= 2n",
+          "output": "measured: 2000 steps at n = 1000",
+          "bubble": "Count moves over the whole run: l moves at most n times in total, so the scan is O(n)."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "n can be 10^6 and you have about 10^8 simple steps. Which is the slowest class that still fits?",
+          "choices": [
+            "O(n)",
+            "O(n log n)",
+            "O(n√n)",
+            "O(n²)"
+          ],
+          "answerIndex": 1,
+          "explanation": "At n = 10^6, n log₂ n ≈ 2·10^7 fits, while n√n = 10^9 and n² = 10^12 do not. O(n) fits too, but it is not the slowest class that does."
+        },
+        {
+          "prompt": "Which statement about O, Θ and Ω is correct?",
+          "choices": [
+            "O means worst case and Ω means best case",
+            "Θ(n) means the code takes exactly n steps",
+            "An O(n) algorithm beats an O(n²) one on every input",
+            "3n + 2 is O(n²), but Θ(n) is the tight bound"
+          ],
+          "answerIndex": 3,
+          "explanation": "O is only an upper bound, and 3n + 2 ≤ 5n² for n ≥ 1, so it is O(n²); Θ(n) is tight because 3n ≤ 3n + 2 ≤ 5n. Worst and best case are inputs, not notations, and constants can let an O(n²) method win for small n."
+        },
+        {
+          "prompt": "For naive recursive fib(n), how do the number of calls and the stack depth grow?",
+          "choices": [
+            "Exponentially many calls; O(n) stack depth",
+            "O(n) calls; O(n) stack depth",
+            "Exponentially many calls; exponential stack depth",
+            "O(n log n) calls; O(log n) stack depth"
+          ],
+          "answerIndex": 0,
+          "explanation": "Each call spawns two more, so calls grow like 1.618ⁿ (2692537 for n = 30), but only one chain fib(n), fib(n − 1), ..., fib(1) is on the stack at a time."
+        }
+      ]
+    }
+  },
   "math-binary-exponentiation": {
     "definition": {
       "keyword": "SQUARE AND HALVE",
@@ -5340,6 +5860,109 @@
           ],
           "answerIndex": 1,
           "explanation": "For n = math.MinInt, -n wraps back to itself; -(n+1) is the maximum int, and adding 1 in uint64 gives the true magnitude."
+        }
+      ]
+    }
+  },
+  "math-number-theory-modular": {
+    "definition": {
+      "keyword": "REDUCE AFTER EVERY STEP",
+      "examples": [
+        "a, b = b, a%b",
+        "for j := i * i; j <= n; j += i",
+        "result = result * base % m"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of modular power",
+      "lines": [
+        {
+          "code": "base = (base%m + m) % m",
+          "note": "normalise: Go’s % keeps the sign",
+          "tone": "pink"
+        },
+        {
+          "code": "result := int64(1)",
+          "note": "both stay in [0, m)",
+          "tone": "blue"
+        },
+        {
+          "code": "for exp > 0 {",
+          "note": "one pass per exponent bit",
+          "tone": "green"
+        },
+        {
+          "code": "  if exp&1 == 1 { result = result * base % m }",
+          "note": "product < m² ≤ 2^62 when m ≤ 2^31",
+          "tone": "orange"
+        },
+        {
+          "code": "  base = base * base % m",
+          "note": "reduce right after the multiply",
+          "tone": "purple"
+        },
+        {
+          "code": "  exp >>= 1"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "Every product multiplies two values below m and is reduced at once, so nothing exceeds m², which fits in int64 when m ≤ 2^31."
+    },
+    "comic": {
+      "title": "The sign of the remainder",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "x := int64(-7)\nfmt.Println(x % 3)",
+          "output": "-1",
+          "bubble": "A remainder mod 3 is always 0, 1 or 2, so x % 3 is safe as an index."
+        },
+        {
+          "speaker": "b",
+          "mood": "happy",
+          "code": "x := int64(-7)\nfmt.Println((x%3 + 3) % 3)",
+          "output": "2",
+          "bubble": "Go’s % keeps the dividend’s sign. Add m and reduce again to land in [0, m)."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Why can Euclid’s algorithm replace the pair (a, b) with (b, a mod b)?",
+          "choices": [
+            "Both pairs have exactly the same common divisors",
+            "a mod b is the largest divisor that a and b share",
+            "Each step subtracts one from the larger number",
+            "The remainder is always a prime factor of a"
+          ],
+          "answerIndex": 0,
+          "explanation": "a mod b = a − q·b, so a divisor of a and b divides a mod b, and a divisor of b and a mod b divides a. The common divisors, and so the greatest one, never change."
+        },
+        {
+          "prompt": "With m = 1_000_000_007, which product is guaranteed to fit in int64?",
+          "choices": [
+            "a * b % m, for any int64 a and b below 2^40",
+            "a * b * c % m, for a, b, c already in [0, m)",
+            "(a % m) * (b % m), for any int64 a and b",
+            "20! * 20!, computed without any reduction"
+          ],
+          "answerIndex": 2,
+          "explanation": "Each reduced factor is below m < 2^30 in absolute value, so the product is below 2^60. The others reach about 2^80, 2^90 and 5.9·10^36, far past the int64 maximum of about 9.22·10^18."
+        },
+        {
+          "prompt": "In the sieve of Eratosthenes, why does the pass for prime i start crossing at i * i?",
+          "choices": [
+            "Numbers below i * i are already known to be prime",
+            "Each k·i with k < i was already crossed by a smaller prime",
+            "Starting at 2 * i would cross out i itself and lose a prime",
+            "Starting at 2 * i would make the whole sieve O(n²)"
+          ],
+          "answerIndex": 1,
+          "explanation": "If k < i, then k has a prime factor q < i, and the pass for q already crossed k·i. Starting at 2·i would still be correct, only slower by a constant."
         }
       ]
     }

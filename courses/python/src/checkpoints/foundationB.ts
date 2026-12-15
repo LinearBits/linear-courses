@@ -6,7 +6,6 @@ export const foundationBCheckpoints = [
     id: "python-control-flow-checkpoint",
     title: "Control Flow checkpoint",
     summary: "Trace range steps, branch order, loop progress, comprehensions, and window widths.",
-    passPct: 80,
     contentVersion: "1.0.1",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -75,7 +74,6 @@ export const foundationBCheckpoints = [
     id: "python-functions-recursion-checkpoint",
     title: "Functions & Recursion checkpoint",
     summary: "Check star unpacking, default arguments, closures, base cases, and cached calls.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -145,7 +143,6 @@ export const foundationBCheckpoints = [
     id: "python-classes-references-checkpoint",
     title: "Classes & References checkpoint",
     summary: "Check shared attributes, dataclass defaults, relinked nodes, tree recursion, and trie walks.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [

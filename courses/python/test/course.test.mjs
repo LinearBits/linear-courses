@@ -51,7 +51,7 @@ test('ships one complete Python course under its published identity', () => {
 });
 
 test('every lesson chapter ends with its own graded checkpoint', () => {
-  assert.equal(chapters.length, 12);
+  assert.equal(chapters.length, 14);
   assert.equal(chapterCheckpoints.length, chapters.length);
   for (const chapter of chapters) {
     assert.equal(chapter.checkpoints.length, 1, chapter.id);
@@ -62,26 +62,29 @@ test('every lesson chapter ends with its own graded checkpoint', () => {
     assert.ok(checkpoint.contentVersion, checkpoint.id);
     const source = chapterCheckpoints.find(({ id }) => id === checkpoint.id);
     assert.equal(source?.topicId, chapter.id, checkpoint.id);
-    assert.ok(source.passPct > 0 && source.passPct <= 100, checkpoint.id);
+    // Linear Pad passes every checkpoint at 100% on the server, so chapter checkpoints author no passPct.
+    assert.equal('passPct' in source, false, checkpoint.id);
   }
 });
 
-test('the course checkpoint reviews all twelve chapters', () => {
+test('the course checkpoint reviews the twelve original chapters', () => {
   assert.equal(finalTopic.checkpoints.length, 1);
   const [checkpoint] = finalTopic.checkpoints;
   assert.equal(checkpoint.id, courseSource.checkpoint.id);
   assert.equal(checkpoint.id, 'python-micro-checkpoint');
   assert.equal(checkpoint.contentVersion, '1.1.0');
-  assert.equal(courseSource.checkpoint.passPct, 80);
+  assert.equal(courseSource.checkpoint.passPct, 100);
   assert.equal(checkpoint.questions.length, 15);
   const questionIds = checkpoint.questions.map(({ id }) => id);
   for (const id of ['python-micro-range', 'python-micro-dict-count', 'python-micro-queue']) {
     assert.ok(questionIds.includes(id), id);
   }
   assert.deepEqual(Object.keys(finalCheckpointChapters).sort(), [...questionIds].sort());
+  // The two later modern-Python chapters are assessed by their own chapter checkpoints;
+  // the published final checkpoint keeps its 15 questions so learner progress stays valid.
   assert.deepEqual(
     new Set(Object.values(finalCheckpointChapters)),
-    new Set(chapters.map(({ id }) => id)),
+    new Set(chapters.slice(0, 12).map(({ id }) => id)),
   );
 });
 

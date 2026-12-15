@@ -6,7 +6,6 @@ export const algorithmsCheckpoints: ChapterCheckpoint[] = [
     id: "go-graphs-traversal-checkpoint",
     title: "Graphs & Traversal checkpoint",
     summary: "Build adjacency lists, guard grid neighbors, and trace BFS, DFS, and topological orders.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Build directed and undirected adjacency lists and safe grid neighbor checks.",
@@ -73,7 +72,6 @@ export const algorithmsCheckpoints: ChapterCheckpoint[] = [
     id: "go-dp-backtracking-checkpoint",
     title: "DP & Backtracking checkpoint",
     summary: "Roll DP state safely, allocate tables, control update direction, and snapshot backtracking paths.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Update rolling and in-place DP state in the order the recurrence requires.",
@@ -139,7 +137,6 @@ export const algorithmsCheckpoints: ChapterCheckpoint[] = [
     id: "go-bits-math-strings-checkpoint",
     title: "Bits, Math & Strings checkpoint",
     summary: "Apply bit operators and wide arithmetic, read bytes and runes, handle parse errors, and order deferred calls.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict bit, overflow, byte, and rune results in Go.",

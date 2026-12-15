@@ -7,8 +7,8 @@
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 1.4.1](https://img.shields.io/badge/version-1.4.1-0f766e)](package.json)
 ![10 topics](https://img.shields.io/badge/topics-10-0ea5e9)
-![30 lessons](https://img.shields.io/badge/lessons-30-f59e0b)
-![171 practice problems](https://img.shields.io/badge/practice%20problems-171-7c3aed)
+![35 lessons](https://img.shields.io/badge/lessons-35-f59e0b)
+![172 practice problems](https://img.shields.io/badge/practice%20problems-172-7c3aed)
 ![10 checkpoints](https://img.shields.io/badge/checkpoints-10-16a34a)
 ![10 pattern quests](https://img.shields.io/badge/pattern%20quests-10-db2777)
 
@@ -39,16 +39,16 @@ Every efficient algorithm stands on a data structure that keeps one promise: a h
 
 | Topic | What it covers | Sections |
 | --- | --- | --- |
-| **Arrays** | Searching, two pointers, fixed and sliding windows, and array manipulation. | Searching · Sliding window |
-| **Strings** | Reason about character sequences with invariants, counts and two pointers. | Foundation |
-| **Hash maps** | Turn repeated lookup and counting work into direct key-based access. | Foundation |
+| **Arrays** | Dynamic arrays and amortized growth, searching, two pointers, fixed and sliding windows. | Searching · Sliding window |
+| **Strings** | Reason about character sequences with invariants, counts and two pointers; match patterns with KMP and rolling hashes. | Foundation |
+| **Hash maps** | How hash tables work inside, then turn repeated lookup and counting work into direct key-based access. | Foundation |
 | **Linked lists** | Rewire pointers on chained nodes; find cycles and middles with fast and slow pointers. | Rewiring · Fast & slow pointers |
 | **Stacks & queues** | Use order-aware containers to preserve pending work, nested structure and breadth-first frontiers. | Foundation |
-| **Trees** | Recursive node structures: traverse, search and build them. | Traversal · Prefix trees |
+| **Trees** | Recursive node structures: traverse them, and search, insert, delete and validate binary search trees. | Traversal · Prefix trees |
 | **Tries** | Store shared prefixes as paths for predictable insert and lookup. | Foundation |
 | **Heaps** | Complete binary trees that keep the minimum (or maximum) at the root. | Operations |
 | **Matrices** | Exploit row and column structure to search, rotate and traverse grids without wasted work. | Foundation |
-| **Database** | Express joins, grouped filters and rankings directly in relational queries. | Foundation |
+| **Database** | Start from SELECT, GROUP BY and NULL logic, then express joins, grouped filters and rankings directly in relational queries. | Foundation |
 
 Every topic also ends in its own checkpoint and Pattern Quest.
 
@@ -56,9 +56,9 @@ Every topic also ends in its own checkpoint and Pattern Quest.
 
 | | |
 | --- | --- |
-| **30 lessons** | About three and a half hours of reading across 10 topics and 23 sections. Each opens as a two-page notebook; code is Go and SQL, with 23 runnable labs. |
-| **A study set per lesson** | A definition card, annotated code, a two-panel mistake-and-fix comic, a 3-question quiz (90 questions in all), an animated walkthrough (105 frames), a doodle explainer (150 steps) and a Dojo drill (21 different games). |
-| **171 practice problems** | Each with a step-by-step replay; 20 add an alternative-solution replay. |
+| **35 lessons** | About four hours of reading across 10 topics and 23 sections. Each opens as a two-page notebook; code is Go and SQL, with 32 runnable labs. |
+| **A study set per lesson** | A definition card, annotated code, a two-panel mistake-and-fix comic, a 3-question quiz (105 questions in all), an animated walkthrough (130 frames), a doodle explainer (175 steps) and a Dojo drill (21 different games). |
+| **172 practice problems** | Each with a step-by-step replay; 20 add an alternative-solution replay. |
 | **10 graded checkpoints** | 60 questions, six per topic, each with exactly one correct choice. |
 | **10 Pattern Quests** | 480 recognition questions; each run draws 10. |
 | **Memory aids** | 185 Memory Cards in 8 families, plus 27 illustrated Arrays Memory Rooms and 27 second-solution rooms. |
@@ -123,13 +123,13 @@ Release `1.4.1` expands the standalone review site, npm exports, and developer t
 
 1. **Study Roadmap & Daily Pace Planner (`preview/roadmap.html`)** — Calculates session counts and completion weeks from daily study minutes and days/week across all 10 topics (~50 hours), with per-topic mastery bars.
 2. **Local Mastery, Bookmarks, Notes & JSON Backup** — Mark lessons, problems, and checkpoints completed, bookmark items, write browser-persisted personal notes on any page, and export/reset progress JSON.
-3. **Spaced-Repetition Flashcards (`preview/flashcards.html`)** — 271 active-recall cards synthesized across *Definition*, *Code Anatomy*, *Mistake & Fix*, *Pattern Recall*, and *Domain Reference* decks with `Space` flip and `1`–`4` interval scheduling.
+3. **Spaced-Repetition Flashcards (`preview/flashcards.html`)** — 286 active-recall cards synthesized across *Definition*, *Code Anatomy*, *Mistake & Fix*, *Pattern Recall*, and *Domain Reference* decks with `Space` flip and `1`–`4` interval scheduling.
 4. **One-Click Anki TSV Export** — Download HTML-formatted, tag-indexed Anki decks directly from `flashcards.html` or the CLI.
-5. **Timed Mock Assessment Simulator (`preview/exam.html`)** — Draw randomized 10/20/30-question exams from 630 graded items (lesson quizzes, checkpoints, and Pattern Quests) with optional countdown timer, per-topic breakdown, and missed-question retry.
+5. **Timed Mock Assessment Simulator (`preview/exam.html`)** — Draw randomized 10/20/30-question exams from 645 graded items (lesson quizzes, checkpoints, and Pattern Quests) with optional countdown timer, per-topic breakdown, and missed-question retry.
 6. **Print-Ready Master Cheat Sheet (`preview/cheatsheet.html`)** — Consolidates every topic's definitions, invariants, and reference cards with print styling and `.md` export.
-7. **Searchable A–Z Concept Glossary (`preview/glossary.html`)** — Live-filtered glossary of 44 core Data Structures & SQL terms, concrete examples, and direct lesson links.
-8. **Mistake Clinic & Bug Hunt (`preview/bugs.html`)** — 30 interactive pitfall drills where learners diagnose off-by-one and invariant bugs before revealing the verified fix.
-9. **Predict-the-Output Lab Workbench (`preview/labs.html`)** — Hand-trace 21 runnable Go and SQL programs and check exact `stdout` line-by-line (also attached inline to runnable lesson figures).
+7. **Searchable A–Z Concept Glossary (`preview/glossary.html`)** — Live-filtered glossary of 49 core Data Structures & SQL terms, concrete examples, and direct lesson links.
+8. **Mistake Clinic & Bug Hunt (`preview/bugs.html`)** — 35 interactive pitfall drills where learners diagnose off-by-one and invariant bugs before revealing the verified fix.
+9. **Predict-the-Output Lab Workbench (`preview/labs.html`)** — Hand-trace 28 runnable Go and SQL programs and check exact `stdout` line-by-line (also attached inline to runnable lesson figures).
 10. **Code Toolbar & Type-Along Muscle-Memory Trainer** — Copy, toggle line numbers, and practice retyping Go/SQL implementations with live WPM and accuracy feedback.
 11. **Guided Step-by-Step Walkthrough Mode** — Focus animations and doodle explainers one step at a time on lesson pages.
 12. **Command Palette (`⌘K` / `/`), Theme Switcher & Keyboard Shortcuts (`?`)** — Instant global jump across topics, lessons, practice problems, glossary entries, and workbench tabs.
@@ -187,7 +187,7 @@ npm run --silent cli -- audit
 | `src/notebooks.json` | Each lesson's notebook study set: definition, anatomy, comic and quiz. |
 | `src/toolkit.json` | Bespoke Data Structures & SQL Engineering Workbench (`CourseToolkit` schema v1). |
 | `src/cheatsheet.json` | Compiled structured cheat sheet and invariant reference deck. |
-| `src/flashcards.json` | Compiled 271-card active-recall flashcard deck. |
+| `src/flashcards.json` | Compiled 286-card active-recall flashcard deck. |
 | `src/glossary.json` | Compiled A–Z glossary of course definitions and domain cards. |
 | `src/practice/lesson-study.json` | Each lesson's animation and doodle explainer. |
 | `src/practice/lesson-games.json` | The Dojo drill linked from each lesson. |

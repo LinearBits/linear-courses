@@ -6,7 +6,6 @@ export const foundationBCheckpoints: ChapterCheckpoint[] = [
     id: "go-control-flow-checkpoint",
     title: "Control Flow checkpoint",
     summary: "Trace switch cases, scoped declarations, loop forms, and two-pointer windows.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict which branch runs and where a short-declared name is visible.",
@@ -72,7 +71,6 @@ export const foundationBCheckpoints: ChapterCheckpoint[] = [
     id: "go-functions-recursion-checkpoint",
     title: "Functions & Recursion checkpoint",
     summary: "Call variadic functions, read multiple results, reason about closures, and give recursion an exit.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict the results of multi-value, variadic, and closure calls.",
@@ -141,7 +139,6 @@ export const foundationBCheckpoints: ChapterCheckpoint[] = [
     id: "go-structs-pointers-checkpoint",
     title: "Structs & Pointers checkpoint",
     summary: "Trace struct copies, pointer aliases, nil checks, list rewiring, tries, and receivers.",
-    passPct: 100,
     contentVersion: "1.0.0",
     learningObjectives: [
       "Predict when a struct is copied and when a pointer shares it.",

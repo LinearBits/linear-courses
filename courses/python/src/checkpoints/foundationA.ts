@@ -6,7 +6,6 @@ export const foundationACheckpoints = [
     id: "python-values-types-checkpoint",
     title: "Values & Types checkpoint",
     summary: "Predict floor division, parsing, sentinels, type hints, and return values in small scripts.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -76,7 +75,6 @@ export const foundationACheckpoints = [
     id: "python-lists-grids-checkpoint",
     title: "Lists & Grids checkpoint",
     summary: "Check grid allocation, shallow copies, slices, prefix sums, and safe edits during a loop.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [
@@ -146,7 +144,6 @@ export const foundationACheckpoints = [
     id: "python-dicts-sets-checkpoint",
     title: "Dictionaries & Sets checkpoint",
     summary: "Check key order, safe removal, Counter defaults, hashable keys, and grouping.",
-    passPct: 80,
     contentVersion: "1.0.0",
     estimatedMinutes: 5,
     learningObjectives: [

@@ -1,10 +1,8 @@
-import type { PackCurriculum } from '@linearbits/sdk/plugin';
+import type { MathTopic } from './types.js';
 import * as integralsFundamentalTheorem from '../books/integralsFundamentalTheorem.js';
 import * as integralsImproper from '../books/integralsImproper.js';
 import * as integralsRiemann from '../books/integralsRiemann.js';
 import * as integralsSubstitution from '../books/integralsSubstitution.js';
-
-type MathTopic = PackCurriculum['courses'][number]['topics'][number];
 
 export const integralsTopic: MathTopic = {
           "id": "ext-math-integrals",
@@ -17,6 +15,7 @@ export const integralsTopic: MathTopic = {
               "title": "The Definite Integral as Accumulated Area",
               "summary": "Unpack the area problem: approximating continuous curves with Riemann rectangular partitions and taking limits to infinity.",
               "estimatedMinutes": 15,
+              "tags": ["calculus", "integrals", "riemann-sums", "accumulation"],
               "contentVersion": "1.1.0",
               "learningObjectives": [
                 "Approximate curved areas with Riemann rectangular partitions.",
@@ -116,6 +115,7 @@ export const integralsTopic: MathTopic = {
               "title": "The Fundamental Theorem of Calculus",
               "summary": "Witness the unification of calculus: proving that differentiation and integration are inverse operations, turning difficult area calculations into simple antiderivative evaluations.",
               "estimatedMinutes": 16,
+              "tags": ["calculus", "integrals", "fundamental-theorem", "antiderivatives"],
               "contentVersion": "1.1.1",
               "learningObjectives": [
                 "Explain why differentiation and integration are inverse operations.",
@@ -269,7 +269,8 @@ export const integralsTopic: MathTopic = {
               "title": "Improper Integrals & Probability Densities",
               "summary": "Extend the definite integral to infinite intervals, decide when an infinitely long region has finite area, and use densities to compute probabilities and expected values.",
               "estimatedMinutes": 16,
-              "contentVersion": "1.0.1",
+              "tags": ["calculus", "improper-integrals", "probability-densities"],
+              "contentVersion": "1.0.2",
               "learningObjectives": [
                 "Evaluate an improper integral as a limit of definite integrals and decide whether it converges.",
                 "Apply the p-test: the integral of x⁻ᵖ from 1 to ∞ converges exactly when p > 1.",
@@ -327,6 +328,12 @@ export const integralsTopic: MathTopic = {
                   "kind": "heading",
                   "level": 3,
                   "text": "Probability Densities"
+                },
+                {
+                  "kind": "callout",
+                  "tone": "note",
+                  "title": "Probability in One Paragraph",
+                  "text": "A **random variable** $X$ is a number decided by chance, such as the roll of a die or the wait for the next request. A **probability** is a number from $0$ (impossible) to $1$ (certain) that measures how often an event happens over many repeats; the probabilities of all possible outcomes add to $1$. When $X$ takes separate values you list them: a fair die gives each face probability $1/6$, and its mean is the probability-weighted average $\\sum x\\,P(X = x) = 3.5$. A waiting time can be any real number, so a list will not do: a density $f$ spreads the total probability $1$ along the number line, and areas under $f$ replace the sums. The Discrete Math & Probability chapter builds these ideas from counting."
                 },
                 {
                   "kind": "prose",
@@ -388,6 +395,7 @@ export const integralsTopic: MathTopic = {
               "title": "Integration by Substitution & Reversing the Chain Rule",
               "summary": "Unpack composite integrands f(g(x))g'(x) by changing variables to u = g(x), and transform definite integration bounds cleanly into u-space.",
               "estimatedMinutes": 15,
+              "tags": ["calculus", "integrals", "u-substitution", "chain-rule"],
               "contentVersion": "1.0.0",
               "learningObjectives": [
                 "Recognize composite integrands of the form f(g(x))·g'(x) and substitute u = g(x), du = g'(x) dx.",
@@ -492,6 +500,11 @@ export const integralsTopic: MathTopic = {
             {
               "id": "ext-math-integrals-checkpoint",
               "title": "Integral Calculus Checkpoint",
+              "summary": "Build integrals from Riemann sums, evaluate them with the Fundamental Theorem, and test improper integrals and densities.",
+              "learningObjectives": [
+                "Evaluate definite integrals with antiderivatives and read the sign of signed area.",
+                "Decide whether an improper integral converges, and check the two conditions on a probability density."
+              ],
               "contentVersion": "1.1.0",
               "prereqs": [
                 "ext-math-integrals-substitution"

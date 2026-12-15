@@ -64,6 +64,22 @@
           "text": "An undirected edge is two directed edges. Append v to adj[u] and u to adj[v], or a search can never leave a node through the half you skipped."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Build it both ways"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc buildAdj(edges [][]int, directed bool) map[int][]int {\n\tadj := make(map[int][]int)\n\tfor _, e := range edges {\n\t\tadj[e[0]] = append(adj[e[0]], e[1])\n\t\tif !directed {\n\t\t\tadj[e[1]] = append(adj[e[1]], e[0])\n\t\t}\n\t}\n\treturn adj\n}\n\n// reachable counts the nodes a search that starts at src can visit.\nfunc reachable(adj map[int][]int, src int) int {\n\tseen := map[int]bool{src: true}\n\tstack := []int{src}\n\tfor len(stack) > 0 {\n\t\tu := stack[len(stack)-1]\n\t\tstack = stack[:len(stack)-1]\n\t\tfor _, v := range adj[u] {\n\t\t\tif !seen[v] {\n\t\t\t\tseen[v] = true\n\t\t\t\tstack = append(stack, v)\n\t\t\t}\n\t\t}\n\t}\n\treturn len(seen)\n}\n\nfunc main() {\n\tn := 4\n\tedges := [][]int{{0, 1}, {1, 2}, {1, 3}, {2, 3}}\n\tfor _, directed := range []bool{false, true} {\n\t\tadj := buildAdj(edges, directed)\n\t\tfmt.Println(\"directed:\", directed)\n\t\tfor u := 0; u < n; u++ { // map order is random, so print by node id\n\t\t\tfmt.Printf(\"  adj[%d] = %v\\n\", u, adj[u])\n\t\t}\n\t\tfmt.Println(\"  reachable from 3:\", reachable(adj, 3))\n\t}\n}",
+          "caption": "Skip the reverse append and node 3 has no way out: a search from it reaches only itself.",
+          "run": {
+            "expectedStdout": "directed: false\n  adj[0] = [1]\n  adj[1] = [0 2 3]\n  adj[2] = [1 3]\n  adj[3] = [1 2]\n  reachable from 3: 4\ndirected: true\n  adj[0] = [1]\n  adj[1] = [2 3]\n  adj[2] = [3]\n  adj[3] = []\n  reachable from 3: 1\n",
+            "challenge": "Add the edge `{3, 0}` and predict what the directed run reports as reachable from 3 before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "A graph = nodes + a rule for when two nodes are connected.",
@@ -75,6 +91,161 @@
           "kind": "problemRef",
           "itemId": "number-of-islands",
           "note": "Try modeling this grid as a graph before you read the solution."
+        }
+      ]
+    },
+    {
+      "id": "graphs-representation",
+      "title": "Storing a graph: adjacency list, matrix, or edge list",
+      "summary": "Pick the layout that makes your most frequent question cheap: neighbors, edge tests, or a sweep over every edge.",
+      "estimatedMinutes": 8,
+      "tags": [
+        "graphs",
+        "adjacency-list",
+        "adjacency-matrix",
+        "edge-list"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Once you have named the nodes and edges, you still have to hold them in memory. The same graph fits three layouts, and each one makes a different question cheap. Number the nodes `0` to `V − 1` and let `E` be the number of edges."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Three layouts for one graph"
+        },
+        {
+          "kind": "prose",
+          "text": "The running example has `V = 5` nodes and the undirected edges `[0,1]`, `[0,2]`, `[1,2]`, `[2,3]`. Node 4 touches no edge, and that matters: an edge list alone cannot tell you node 4 exists, so always carry `V` beside it."
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Edge list** — `edges [][2]int`, one pair per edge. Most problem inputs arrive in this form.",
+            "**Adjacency list** — `adj [][]int`, where `adj[u]` holds the neighbors of `u`.",
+            "**Adjacency matrix** — `mat [][]bool` of size `V × V`, where `mat[u][v]` says whether `u–v` is an edge."
+          ]
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Layout",
+              "Memory",
+              "Is u–v an edge?",
+              "List the neighbors of u",
+              "Add an edge"
+            ],
+            [
+              "Edge list",
+              "O(E)",
+              "O(E) scan",
+              "O(E) scan",
+              "O(1) append"
+            ],
+            [
+              "Adjacency list",
+              "O(V + E)",
+              "O(deg(u)) scan",
+              "O(deg(u))",
+              "O(1) amortized append"
+            ],
+            [
+              "Adjacency matrix",
+              "O(V²)",
+              "O(1)",
+              "O(V): the whole row",
+              "O(1)"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "A traversal lists the neighbors of every node once, so the fourth column decides what BFS and DFS cost: O(V + E) on an adjacency list, O(V²) on a matrix, and O(V · E) on a bare edge list that is rescanned for every node."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Count the cells before you allocate",
+          "text": "A matrix pays for every pair, edge or not. With V = 100,000 a `[][]bool` matrix holds 10^10 cells, about 10 GB, even if the graph has only 200,000 edges. The adjacency list for that graph stores 2E = 400,000 entries."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Direction and weight"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Undirected** — write each edge into both endpoint lists and set both `mat[u][v]` and `mat[v][u]`, so the matrix is symmetric; the edge list keeps the edge once. Then `len(adj[u])` is the degree of `u`, and the lengths sum to `2E`.",
+            "**Directed** — write `u → v` only. `len(adj[u])` is now the out-degree; the in-degree of `v` needs a pass over every list, or a second list built in reverse. In a matrix, row `u` holds the edges leaving `u` and column `v` the edges entering `v`.",
+            "**Weighted** — store `struct{ to, w int }` in the list, `[u, v, w]` triples in the edge list, and the weight itself in the matrix. Mark a missing matrix edge with a sentinel such as a large INF, never 0, because 0 can be a real weight."
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Implicit graphs"
+        },
+        {
+          "kind": "prose",
+          "text": "A grid or a puzzle state already knows its edges: the neighbors of cell `(r, c)` come from its coordinates, so you store no edges at all and pay only O(V) for `visited` or `dist`. Flatten `(r, c)` to `r*cols + c` when you want those as one slice. Each cell has at most 4 neighbors, so E is at most 2V and a traversal costs O(V)."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Which layout wins"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Adjacency list** — the default, for sparse graphs (E far below V²) and anything that walks neighbors: BFS, DFS and topological sort run in O(V + E) on it, and Dijkstra reads it edge by edge.",
+            "**Adjacency matrix** — for dense graphs (E close to V²), many edge tests, or small V. Floyd–Warshall’s all-pairs distance table is itself a matrix, so it starts from one.",
+            "**Edge list** — when the algorithm sweeps every edge regardless of where it starts: Kruskal sorts it by weight, and Bellman–Ford relaxes all of it once per round."
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Build all three and compare"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "caption": "One edge list, three layouts: degrees, a neighbor query, and two edge tests",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tn := 5 // node 4 has no edges, so n must travel with the edge list\n\tedges := [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 3}}\n\n\tadj := make([][]int, n)\n\tmat := make([][]bool, n)\n\tfor i := range mat {\n\t\tmat[i] = make([]bool, n)\n\t}\n\tfor _, e := range edges {\n\t\tu, v := e[0], e[1]\n\t\tadj[u] = append(adj[u], v)\n\t\tadj[v] = append(adj[v], u) // undirected: store both directions\n\t\tmat[u][v] = true\n\t\tmat[v][u] = true\n\t}\n\n\tfmt.Println(\"edge list:\", edges)\n\tfor u := 0; u < n; u++ {\n\t\tfmt.Printf(\"node %d: adj %v, matrix row %s\\n\", u, adj[u], row(mat[u]))\n\t}\n\n\tfromList := make([]int, n)\n\tfromMatrix := make([]int, n)\n\tfromEdges := make([]int, n)\n\tfor u := 0; u < n; u++ {\n\t\tfromList[u] = len(adj[u])\n\t\tfor v := 0; v < n; v++ {\n\t\t\tif mat[u][v] {\n\t\t\t\tfromMatrix[u]++\n\t\t\t}\n\t\t}\n\t}\n\tfor _, e := range edges {\n\t\tfromEdges[e[0]]++\n\t\tfromEdges[e[1]]++\n\t}\n\tfmt.Println(\"degrees: list\", fromList, \"matrix\", fromMatrix, \"edges\", fromEdges)\n\n\tu := 2\n\tvar viaMatrix, viaEdges []int\n\tfor v := 0; v < n; v++ {\n\t\tif mat[u][v] {\n\t\t\tviaMatrix = append(viaMatrix, v)\n\t\t}\n\t}\n\tfor _, e := range edges {\n\t\tif e[0] == u {\n\t\t\tviaEdges = append(viaEdges, e[1])\n\t\t} else if e[1] == u {\n\t\t\tviaEdges = append(viaEdges, e[0])\n\t\t}\n\t}\n\tfmt.Printf(\"neighbors of %d: list %v reads=%d, matrix %v reads=%d, edges %v reads=%d\\n\",\n\t\tu, adj[u], len(adj[u]), viaMatrix, n, viaEdges, len(edges))\n\n\tfor _, q := range [][2]int{{1, 3}, {3, 2}} {\n\t\ta, b := q[0], q[1]\n\t\tinList, listReads := false, 0\n\t\tfor _, v := range adj[a] {\n\t\t\tlistReads++\n\t\t\tif v == b {\n\t\t\t\tinList = true\n\t\t\t\tbreak\n\t\t\t}\n\t\t}\n\t\tinEdges, edgeReads := false, 0\n\t\tfor _, e := range edges {\n\t\t\tedgeReads++\n\t\t\tif (e[0] == a && e[1] == b) || (e[0] == b && e[1] == a) {\n\t\t\t\tinEdges = true\n\t\t\t\tbreak\n\t\t\t}\n\t\t}\n\t\tfmt.Printf(\"edge %d-%d? list %v reads=%d, matrix %v reads=1, edges %v reads=%d\\n\",\n\t\t\ta, b, inList, listReads, mat[a][b], inEdges, edgeReads)\n\t}\n}\n\nfunc row(cells []bool) string {\n\ts := \"\"\n\tfor _, c := range cells {\n\t\tif c {\n\t\t\ts += \"1\"\n\t\t} else {\n\t\t\ts += \"0\"\n\t\t}\n\t}\n\treturn s\n}\n",
+          "run": {
+            "expectedStdout": "edge list: [[0 1] [0 2] [1 2] [2 3]]\nnode 0: adj [1 2], matrix row 01100\nnode 1: adj [0 2], matrix row 10100\nnode 2: adj [0 1 3], matrix row 11010\nnode 3: adj [2], matrix row 00100\nnode 4: adj [], matrix row 00000\ndegrees: list [2 2 3 1 0] matrix [2 2 3 1 0] edges [2 2 3 1 0]\nneighbors of 2: list [0 1 3] reads=3, matrix [0 1 3] reads=5, edges [0 1 3] reads=4\nedge 1-3? list false reads=2, matrix false reads=1, edges false reads=4\nedge 3-2? list true reads=1, matrix true reads=1, edges true reads=4\n",
+            "challenge": "Delete `adj[v] = append(adj[v], u)` and `mat[v][u] = true` to make the graph directed, then predict which answers stop agreeing with the edge-list column before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Read the reads",
+          "text": "The `reads=` counts are the table in miniature. The matrix answers an edge test in 1 read but needs V = 5 reads to list neighbors; the adjacency list needs only `deg(u)` reads for either; the edge list rescans all E = 4 pairs for both."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Memory: edge list O(E), adjacency list O(V + E), adjacency matrix O(V²).",
+            "A matrix tests an edge in O(1) but lists neighbors in O(V); an adjacency list does both in O(deg(u)).",
+            "Store an undirected edge in both lists and both matrix cells; in a directed list, len(adj[u]) is only the out-degree.",
+            "Default to an adjacency list; use a matrix for dense graphs or Floyd–Warshall, and an edge list for Kruskal or Bellman–Ford."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-22-find-degree-of-vertex",
+          "note": "Read a degree straight off the adjacency list, and add the in-edges when the graph is directed."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-0-04-graph-traversal",
+          "note": "Walk an adjacency list depth-first and breadth-first; each list is read once, so both run in O(V + E)."
         }
       ]
     },
@@ -128,6 +299,22 @@
           "tone": "warn",
           "title": "Watch out",
           "text": "BFS finds fewest-edge distances only when the frontier is a queue. Popping from the end turns it into a stack, and the first distance recorded for a node is no longer the shortest."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run both on one graph"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\t// Edges 0->1, 0->2, 1->4, 2->3, 3->4; node 0 lists 2 first.\n\tadj := map[int][]int{0: {2, 1}, 1: {4}, 2: {3}, 3: {4}}\n\tsrc := 0\n\n\t// BFS: a FIFO queue expands rings of increasing distance.\n\tq := []int{src}\n\tdist := map[int]int{src: 0}\n\trings := [][]int{}\n\tfor len(q) > 0 {\n\t\tu := q[0]\n\t\tq = q[1:]\n\t\tif dist[u] == len(rings) {\n\t\t\trings = append(rings, nil)\n\t\t}\n\t\trings[dist[u]] = append(rings[dist[u]], u)\n\t\tfor _, v := range adj[u] {\n\t\t\tif _, seen := dist[v]; !seen {\n\t\t\t\tdist[v] = dist[u] + 1\n\t\t\t\tq = append(q, v)\n\t\t\t}\n\t\t}\n\t}\n\tfor d, ring := range rings {\n\t\tfmt.Printf(\"BFS ring %d: %v\\n\", d, ring)\n\t}\n\n\t// DFS: recursion follows one path as deep as it goes before backtracking.\n\tdepth := map[int]int{}\n\tvar dfs func(u, d int)\n\tdfs = func(u, d int) {\n\t\tdepth[u] = d\n\t\tfmt.Printf(\"DFS visits %d at depth %d\\n\", u, d)\n\t\tfor _, v := range adj[u] {\n\t\t\tif _, seen := depth[v]; !seen {\n\t\t\t\tdfs(v, d+1)\n\t\t\t}\n\t\t}\n\t}\n\tdfs(src, 0)\n\n\tfmt.Printf(\"node 4: BFS dist %d, DFS depth %d\\n\", dist[4], depth[4])\n}",
+          "caption": "BFS fixes dist[4] = 2 ring by ring; DFS first reaches 4 three edges deep.",
+          "run": {
+            "expectedStdout": "BFS ring 0: [0]\nBFS ring 1: [2 1]\nBFS ring 2: [3 4]\nDFS visits 0 at depth 0\nDFS visits 2 at depth 1\nDFS visits 3 at depth 2\nDFS visits 4 at depth 3\nDFS visits 1 at depth 1\nnode 4: BFS dist 2, DFS depth 3\n",
+            "challenge": "Change `adj[0]` to `{1, 2}` and predict the depth at which DFS first reaches 4 before re-running."
+          }
         },
         {
           "kind": "keyPoints",
@@ -208,6 +395,22 @@
           "tone": "warn",
           "title": "Watch out",
           "text": "An empty queue is not success. Kahn's algorithm proves an order only when every node came out; if fewer than n did, the rest are waiting on a cycle."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run Kahn's with and without a cycle"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\n// kahn returns the emitted order and the in-degrees left when the queue empties.\nfunc kahn(n int, edges [][]int) ([]int, []int) {\n\tadj := make([][]int, n)\n\tindeg := make([]int, n)\n\tfor _, e := range edges {\n\t\tadj[e[0]] = append(adj[e[0]], e[1])\n\t\tindeg[e[1]]++\n\t}\n\tq := []int{}\n\tfor u := 0; u < n; u++ {\n\t\tif indeg[u] == 0 {\n\t\t\tq = append(q, u)\n\t\t}\n\t}\n\torder := make([]int, 0, n)\n\tfor len(q) > 0 {\n\t\tu := q[0]\n\t\tq = q[1:]\n\t\torder = append(order, u)\n\t\tfor _, v := range adj[u] {\n\t\t\tindeg[v]--\n\t\t\tif indeg[v] == 0 {\n\t\t\t\tq = append(q, v)\n\t\t\t}\n\t\t}\n\t}\n\treturn order, indeg\n}\n\nfunc main() {\n\tn := 5\n\tdag := [][]int{{0, 2}, {1, 2}, {2, 3}, {3, 4}}\n\tcyclic := [][]int{{0, 2}, {1, 2}, {2, 3}, {3, 4}, {4, 3}}\n\tfor _, edges := range [][][]int{dag, cyclic} {\n\t\torder, indeg := kahn(n, edges)\n\t\thasCycle := len(order) < n\n\t\tfmt.Println(\"edges\", edges)\n\t\tfmt.Printf(\"  order %v, in-degree left %v, hasCycle %v\\n\", order, indeg, hasCycle)\n\t}\n}",
+          "caption": "One extra edge, 4 -> 3, keeps nodes 3 and 4 above in-degree 0, so only 3 of 5 nodes come out.",
+          "run": {
+            "expectedStdout": "edges [[0 2] [1 2] [2 3] [3 4]]\n  order [0 1 2 3 4], in-degree left [0 0 0 0 0], hasCycle false\nedges [[0 2] [1 2] [2 3] [3 4] [4 3]]\n  order [0 1 2], in-degree left [0 0 0 1 1], hasCycle true\n",
+            "challenge": "Replace `{4, 3}` with `{4, 2}` in `cyclic` and predict the order and leftover in-degrees before re-running."
+          }
         },
         {
           "kind": "keyPoints",
@@ -335,6 +538,22 @@
           "text": "With an adjacency list and a binary heap that keeps stale entries, Dijkstra takes O((V+E) log(V+E)) time and O(V+E) space. Kruskal takes O(E log E) time for sorting; union-find adds O(E α(V)) time after sorting and O(V) auxiliary space."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Trace lazy Dijkstra"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport (\n\t\"container/heap\"\n\t\"fmt\"\n)\n\ntype edge struct{ v, w int }\n\ntype item struct{ u, d int }\n\n// minHeap orders heap entries by tentative distance d.\ntype minHeap []item\n\nfunc (h minHeap) Len() int            { return len(h) }\nfunc (h minHeap) Less(i, j int) bool  { return h[i].d < h[j].d }\nfunc (h minHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }\nfunc (h *minHeap) Push(x interface{}) { *h = append(*h, x.(item)) }\nfunc (h *minHeap) Pop() interface{} {\n\told := *h\n\tit := old[len(old)-1]\n\t*h = old[:len(old)-1]\n\treturn it\n}\n\nfunc main() {\n\tconst inf = 1 << 30\n\tadj := [][]edge{\n\t\t{{1, 1}, {2, 10}}, // 0 -> 1 costs 1, 0 -> 2 costs 10\n\t\t{{2, 1}, {3, 6}},\n\t\t{{3, 2}},\n\t\t{},\n\t}\n\tsrc := 0\n\tdist := []int{inf, inf, inf, inf}\n\tdist[src] = 0\n\th := &minHeap{}\n\theap.Push(h, item{u: src, d: 0})\n\tfor h.Len() > 0 {\n\t\tit := heap.Pop(h).(item)\n\t\tif it.d > dist[it.u] {\n\t\t\tfmt.Printf(\"skip stale (%d, d=%d): dist[%d] is already %d\\n\", it.u, it.d, it.u, dist[it.u])\n\t\t\tcontinue\n\t\t}\n\t\tfmt.Printf(\"settle %d at d=%d\\n\", it.u, it.d)\n\t\tfor _, e := range adj[it.u] {\n\t\t\tif nd := it.d + e.w; nd < dist[e.v] {\n\t\t\t\tdist[e.v] = nd\n\t\t\t\theap.Push(h, item{u: e.v, d: nd})\n\t\t\t\tfmt.Printf(\"  relax %d -> %d: dist[%d] = %d\\n\", it.u, e.v, e.v, nd)\n\t\t\t}\n\t\t}\n\t}\n\tfmt.Println(\"dist:\", dist)\n}",
+          "caption": "Both stale entries surface only after their nodes settle, and the guard skips them.",
+          "run": {
+            "expectedStdout": "settle 0 at d=0\n  relax 0 -> 1: dist[1] = 1\n  relax 0 -> 2: dist[2] = 10\nsettle 1 at d=1\n  relax 1 -> 2: dist[2] = 2\n  relax 1 -> 3: dist[3] = 7\nsettle 2 at d=2\n  relax 2 -> 3: dist[3] = 4\nsettle 3 at d=4\nskip stale (3, d=7): dist[3] is already 4\nskip stale (2, d=10): dist[2] is already 2\ndist: [0 1 2 4]\n",
+            "challenge": "Make the 1 -> 2 edge cost 20 instead of 1 and predict which entries go stale before re-running."
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Dijkstra minimizes distance from a source; it needs non-negative weights and a min-heap.",
@@ -351,6 +570,207 @@
           "kind": "problemRef",
           "itemId": "union-find",
           "note": "Then practice the component checks that power Kruskal’s greedy choice."
+        }
+      ]
+    },
+    {
+      "id": "graphs-bellman-ford-floyd-warshall",
+      "title": "Negative weights and all pairs: Bellman–Ford and Floyd–Warshall",
+      "summary": "Relax every edge V − 1 times to survive negative weights, or fill an all-pairs table with k as the outer loop.",
+      "estimatedMinutes": 11,
+      "tags": [
+        "graphs",
+        "bellman-ford",
+        "floyd-warshall",
+        "shortest-path"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Dijkstra is fast because of one promise: a node popped at the smallest tentative distance is final. A negative edge breaks that promise. This lesson covers the two classic replacements, **Bellman–Ford** for one source and **Floyd–Warshall** for every pair. Both also detect **negative cycles**, where no shortest path exists because every lap gets cheaper."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Why one negative edge breaks Dijkstra"
+        },
+        {
+          "kind": "prose",
+          "text": "Graph A has the directed edges `0→1 (4)`, `0→2 (5)`, `2→1 (−3)`, `1→4 (3)`, `4→3 (2)` and `2→3 (6)`. A settle-once Dijkstra closes node 1 at distance 4, then pops node 2 and finds `0→2→1` costs `5 − 3 = 2`, too late. Nodes 4 and 3 were priced from the stale 4, so it reports `[0 4 5 9 7]`; the true distances are `[0 2 5 7 5]`."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "What about the lazy heap?",
+          "text": "The lazy Dijkstra from the previous lesson pushes node 1 again when its distance drops, so it happens to repair graph A. Each repair can cascade, though: the worst case grows exponentially, and a negative cycle keeps it relaxing forever. Switch algorithms instead."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Bellman–Ford: relax every edge, V − 1 times"
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Seed",
+              "caption": "Set dist[src] = 0 and every other distance to INF."
+            },
+            {
+              "title": "Relax every edge",
+              "caption": "For each edge (u, v, w) with dist[u] != INF, lower dist[v] to dist[u] + w when that is smaller."
+            },
+            {
+              "title": "Repeat V − 1 rounds",
+              "caption": "After round r, every node whose shortest path uses at most r edges holds its final distance."
+            },
+            {
+              "title": "Stop early",
+              "caption": "If a round changes nothing, no later round can: the distances are final and no negative cycle is reachable."
+            },
+            {
+              "title": "Check once more",
+              "caption": "After V − 1 rounds, run one more pass. If any edge still relaxes, a negative cycle is reachable from the source."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "caption": "Bellman–Ford: up to V − 1 rounds over the edge list, then one check pass",
+          "code": "for round := 1; round < n; round++ {\n\tchanged := false\n\tfor _, e := range edges {\n\t\tif dist[e.u] != inf && dist[e.u]+e.w < dist[e.v] {\n\t\t\tdist[e.v] = dist[e.u] + e.w\n\t\t\tchanged = true\n\t\t}\n\t}\n\tif !changed {\n\t\tbreak // stable: final, and no negative cycle is reachable\n\t}\n}\nnegCycle := false\nfor _, e := range edges {\n\tif dist[e.u] != inf && dist[e.u]+e.w < dist[e.v] {\n\t\tnegCycle = true // still improving after V - 1 rounds\n\t}\n}"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Why V − 1 rounds are enough",
+          "text": "After round r, dist[v] is no worse than the cheapest path to v with at most r edges. Without a negative cycle, some shortest path repeats no node, so it has at most V − 1 edges, and V − 1 rounds make every distance final. An edge that still relaxes after that means some walk keeps getting cheaper, which only a negative cycle allows."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Never add to INF",
+          "text": "Skip every edge whose start is still INF. With INF = 1 << 60, INF + (−3) is smaller than INF, so an unreachable node would receive a fake distance; with INF = math.MaxInt64, INF + 1 wraps to a negative number. Pick an INF larger than any real path (V − 1 times the largest |w|) and guard each addition."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Cost and reach",
+          "text": "Bellman–Ford runs at most V − 1 rounds over E edges: O(V · E) time and O(V) extra space, sweeping the graph as an edge list. It only sees cycles the source can reach; to test the whole graph, seed every dist with 0 instead of INF."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Floyd–Warshall: every pair in one table"
+        },
+        {
+          "kind": "prose",
+          "text": "For distances between all pairs, start from an adjacency matrix: `d[i][i] = 0`, `d[u][v] = w` for each edge (keep the cheaper of parallel edges), INF elsewhere. Then admit the nodes one at a time as middlemen: after round `k`, `d[i][j]` is the cheapest `i → j` path whose intermediate nodes all lie in `0…k`."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "caption": "Floyd–Warshall: k is the outer loop",
+          "code": "for k := 0; k < n; k++ {\n\tfor i := 0; i < n; i++ {\n\t\tfor j := 0; j < n; j++ {\n\t\t\tif d[i][k] != inf && d[k][j] != inf && d[i][k]+d[k][j] < d[i][j] {\n\t\t\t\td[i][j] = d[i][k] + d[k][j]\n\t\t\t}\n\t\t}\n\t}\n}"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Why k must be the outer loop",
+          "text": "Round k combines d[i][k] and d[k][j], which must already be final for middlemen 0…k − 1, and that holds only after the previous round has finished every pair. With k innermost, a cell is closed while the cells it needs are still INF: on graph A, d[0][3] stays 11 instead of 7, because the path 0→2→1→4→3 can only be assembled through d[1][3] or d[0][4], and neither is computed yet. Updating in place is safe because, with d[k][k] = 0, round k never changes row k or column k."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Negative cycles and cost",
+          "text": "After the run, d[i][i] < 0 means node i lies on a negative cycle, and any pair whose path can touch that cycle has no shortest distance. The table costs O(V³) time and O(V²) space, which suits V in the hundreds; on a sparse graph with non-negative weights, Dijkstra from every node is usually faster."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run both on two graphs"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "caption": "Bellman–Ford rounds, a negative-cycle verdict, and the Floyd–Warshall table",
+          "code": "package main\n\nimport \"fmt\"\n\nconst inf = 1 << 60 // larger than any real path; never added to\n\ntype edge struct{ u, v, w int }\n\nfunc bellmanFord(n int, edges []edge, src int) ([]int, bool) {\n\tdist := make([]int, n)\n\tfor i := range dist {\n\t\tdist[i] = inf\n\t}\n\tdist[src] = 0\n\tfor round := 1; round < n; round++ {\n\t\tchanged := false\n\t\tfor _, e := range edges {\n\t\t\tif dist[e.u] != inf && dist[e.u]+e.w < dist[e.v] {\n\t\t\t\tdist[e.v] = dist[e.u] + e.w\n\t\t\t\tchanged = true\n\t\t\t}\n\t\t}\n\t\tif !changed {\n\t\t\tfmt.Printf(\"round %d: no edge relaxed, stop early\\n\", round)\n\t\t\treturn dist, false\n\t\t}\n\t\tfmt.Printf(\"round %d: %s\\n\", round, show(dist))\n\t}\n\tfor _, e := range edges {\n\t\tif dist[e.u] != inf && dist[e.u]+e.w < dist[e.v] {\n\t\t\tfmt.Printf(\"check round: %d->%d still relaxes\\n\", e.u, e.v)\n\t\t\treturn dist, true\n\t\t}\n\t}\n\tfmt.Println(\"check round: nothing relaxes\")\n\treturn dist, false\n}\n\nfunc floydWarshall(n int, edges []edge) [][]int {\n\td := make([][]int, n)\n\tfor i := range d {\n\t\td[i] = make([]int, n)\n\t\tfor j := range d[i] {\n\t\t\tif i != j {\n\t\t\t\td[i][j] = inf\n\t\t\t}\n\t\t}\n\t}\n\tfor _, e := range edges {\n\t\tif e.w < d[e.u][e.v] {\n\t\t\td[e.u][e.v] = e.w // keep the cheapest parallel edge\n\t\t}\n\t}\n\tfor k := 0; k < n; k++ { // k outermost: admit one more middleman per round\n\t\tfor i := 0; i < n; i++ {\n\t\t\tfor j := 0; j < n; j++ {\n\t\t\t\tif d[i][k] != inf && d[k][j] != inf && d[i][k]+d[k][j] < d[i][j] {\n\t\t\t\t\td[i][j] = d[i][k] + d[k][j]\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\treturn d\n}\n\nfunc show(dist []int) string {\n\ts := \"[\"\n\tfor i, d := range dist {\n\t\tif i > 0 {\n\t\t\ts += \" \"\n\t\t}\n\t\tif d == inf {\n\t\t\ts += \"inf\"\n\t\t} else {\n\t\t\ts += fmt.Sprint(d)\n\t\t}\n\t}\n\treturn s + \"]\"\n}\n\nfunc main() {\n\ta := []edge{{1, 4, 3}, {4, 3, 2}, {2, 1, -3}, {0, 1, 4}, {0, 2, 5}, {2, 3, 6}}\n\tfmt.Println(\"graph A (one negative edge 2->1), source 0\")\n\tdist, cycle := bellmanFord(5, a, 0)\n\tfmt.Println(\"dist:\", show(dist), \"negative cycle:\", cycle)\n\n\tb := []edge{{0, 1, 1}, {1, 2, 2}, {2, 3, -4}, {3, 1, 1}}\n\tfmt.Println(\"graph B (cycle 1->2->3->1 weighs -1), source 0\")\n\t_, cycle = bellmanFord(4, b, 0)\n\tfmt.Println(\"negative cycle:\", cycle)\n\n\tfmt.Println(\"Floyd-Warshall on graph A, row i = from i:\")\n\tfor i, r := range floydWarshall(5, a) {\n\t\tfmt.Println(i, show(r))\n\t}\n\td := floydWarshall(4, b)\n\tdiag := make([]int, 4)\n\tnegative := false\n\tfor i := range d {\n\t\tdiag[i] = d[i][i]\n\t\tif d[i][i] < 0 {\n\t\t\tnegative = true\n\t\t}\n\t}\n\tfmt.Println(\"Floyd-Warshall on graph B, diagonal:\", show(diag), \"negative cycle:\", negative)\n}\n",
+          "run": {
+            "expectedStdout": "graph A (one negative edge 2->1), source 0\nround 1: [0 4 5 11 inf]\nround 2: [0 2 5 9 7]\nround 3: [0 2 5 7 5]\nround 4: no edge relaxed, stop early\ndist: [0 2 5 7 5] negative cycle: false\ngraph B (cycle 1->2->3->1 weighs -1), source 0\nround 1: [0 0 3 -1]\nround 2: [0 -1 2 -2]\nround 3: [0 -2 1 -3]\ncheck round: 1->2 still relaxes\nnegative cycle: true\nFloyd-Warshall on graph A, row i = from i:\n0 [0 2 5 7 5]\n1 [inf 0 inf 5 3]\n2 [inf -3 0 2 0]\n3 [inf inf inf 0 inf]\n4 [inf inf inf 2 0]\nFloyd-Warshall on graph B, diagonal: [0 -1 -1 -2] negative cycle: true\n",
+            "challenge": "Move the `k` loop inside the `j` loop and re-run: predict which cell of graph A’s table goes wrong, and why."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Reading the output",
+          "text": "Graph A settles in three rounds, so round 4 changes nothing and the run stops early; row 0 of the Floyd–Warshall table repeats the Bellman–Ford distances. Graph B still relaxes after V − 1 = 3 rounds. Its diagonal is negative for nodes 1, 2 and 3, and d[3][3] = −2 although the cycle weighs −1: values on a negative cycle keep shrinking during the run, so only their sign means anything."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Pick by question and weights"
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Algorithm",
+              "Answers",
+              "Edge weights",
+              "Time",
+              "Space",
+              "Reads the graph as"
+            ],
+            [
+              "Dijkstra",
+              "one source",
+              "non-negative",
+              "O((V + E) log V)",
+              "O(V + E)",
+              "adjacency list + min-heap"
+            ],
+            [
+              "Bellman–Ford",
+              "one source",
+              "any; detects negative cycles",
+              "O(V · E)",
+              "O(V)",
+              "edge list"
+            ],
+            [
+              "Floyd–Warshall",
+              "all pairs",
+              "any; detects negative cycles",
+              "O(V³)",
+              "O(V²)",
+              "adjacency matrix"
+            ],
+            [
+              "BFS",
+              "one source",
+              "unweighted (every edge costs 1)",
+              "O(V + E)",
+              "O(V)",
+              "adjacency list"
+            ]
+          ]
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Dijkstra’s settle-once promise needs non-negative weights; one negative edge can make it report wrong distances.",
+            "Bellman–Ford relaxes every edge for up to V − 1 rounds, stops on a quiet round, and flags a reachable negative cycle if one more pass still relaxes: O(V · E).",
+            "Floyd–Warshall keeps k outermost so each round admits one more middleman: O(V³) time, O(V²) space, and d[i][i] < 0 marks a negative cycle.",
+            "Never add to INF: an INF start plus a negative weight is not a real distance."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-4-floyd-city-of-blinding-lights",
+          "note": "Many pair queries on a small graph: fill one Floyd–Warshall table, then answer each query with a lookup."
         }
       ]
     },
@@ -510,6 +930,119 @@
       ]
     },
     {
+      "id": "dp-longest-increasing-subsequence",
+      "title": "Longest increasing subsequence",
+      "summary": "End each state at i, rebuild with parents, then binary-search the smallest tails.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "dynamic-programming",
+        "tabulation",
+        "binary-search"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "A subsequence keeps elements in their original order but may skip any of them. In `[5, 2, 4, 3, 3, 7, 8, 1]` the longest strictly increasing one has length 4, for example `2 4 7 8`. The 1-D state that makes this local is **ending at i**: `dp[i]` is the length of the longest increasing subsequence whose last element is `nums[i]`."
+        },
+        {
+          "kind": "prose",
+          "text": "Ending at i is what makes the transition cheap to state: to append `nums[i]` to a subsequence you only need its last value to be smaller. So `dp[i] = 1 + max(dp[j])` over `j < i` with `nums[j] < nums[i]`, or 1 when no such j exists, and `parent[i]` records which j won."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "caption": "O(n²): every earlier, smaller element is a candidate predecessor",
+          "code": "for i := range nums {\n\tdp[i], parent[i] = 1, -1 // nums[i] on its own\n\tfor j := 0; j < i; j++ {\n\t\tif nums[j] < nums[i] && dp[j]+1 > dp[i] {\n\t\t\tdp[i], parent[i] = dp[j]+1, j // extend the best run ending at j\n\t\t}\n\t}\n}"
+        },
+        {
+          "kind": "prose",
+          "text": "The answer is the **largest** `dp[i]`, not `dp[n-1]`: the best subsequence can end anywhere, and here `dp[7] = 1` because it ends at the final 1. Start at the best index, follow `parent` until -1, and reverse to get one LIS. Several can exist; `2 3 7 8` is another one here."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "O(n log n): keep the smallest tail of each length"
+        },
+        {
+          "kind": "prose",
+          "text": "Let `tails[k]` be the **smallest** value that ends any increasing subsequence of length k+1 seen so far. A smaller tail is never worse: anything that extends a larger tail also extends it. Each new x can only lower a tail or add one past the end, so `tails` stays strictly increasing and one binary search places x."
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Search the half-open range `[0, len(tails))` for the first k with `tails[k] >= x` (lower bound).",
+            "If `k == len(tails)`, x is larger than every tail: append it, and the LIS grows by one.",
+            "Otherwise set `tails[k] = x`: x is a smaller tail for length k+1.",
+            "`len(tails)` is the LIS length; n searches cost O(n log n)."
+          ]
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Subsequence",
+              "Search for x",
+              "An x equal to a tail"
+            ],
+            [
+              "Strictly increasing",
+              "Lower bound: first `tails[k] >= x`",
+              "Replaces its equal, so the length cannot grow"
+            ],
+            [
+              "Non-decreasing",
+              "Upper bound: first `tails[k] > x`",
+              "Lands after its equals and can extend them"
+            ]
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "tails is not a subsequence",
+          "text": "`tails` holds the right **length**, not a valid answer. Each slot is overwritten by whichever value is smallest, so the slots come from different candidate runs. In the lab `tails` ends as `[1 3 7 8]`, but the 1 is the last element of the input and cannot come before the 3. To rebuild a real LIS in O(n log n), also store the index of each tail and, for every element, the index of the tail it extended."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run it"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "caption": "Both methods on one input: dp, both lengths, one rebuilt LIS, the final tails, and the non-decreasing length",
+          "code": "package main\n\nimport \"fmt\"\n\n// quadratic: dp[i] = length of the longest increasing subsequence ending at i.\nfunc quadratic(nums []int) ([]int, []int) {\n\tdp := make([]int, len(nums))\n\tparent := make([]int, len(nums))\n\tfor i := range nums {\n\t\tdp[i], parent[i] = 1, -1 // nums[i] on its own\n\t\tfor j := 0; j < i; j++ {\n\t\t\tif nums[j] < nums[i] && dp[j]+1 > dp[i] {\n\t\t\t\tdp[i], parent[i] = dp[j]+1, j // extend the best run ending at j\n\t\t\t}\n\t\t}\n\t}\n\treturn dp, parent\n}\n\n// rebuild starts at the largest dp[i] and follows parent pointers back.\nfunc rebuild(nums, dp, parent []int) []int {\n\tend := 0\n\tfor i := range dp {\n\t\tif dp[i] > dp[end] {\n\t\t\tend = i\n\t\t}\n\t}\n\tseq := make([]int, dp[end])\n\tfor k, i := len(seq)-1, end; i >= 0; k, i = k-1, parent[i] {\n\t\tseq[k] = nums[i]\n\t}\n\treturn seq\n}\n\n// tailsOf keeps tails[k] = smallest tail of an increasing run of length k+1.\nfunc tailsOf(nums []int, strict bool) []int {\n\tvar tails []int\n\tfor _, x := range nums {\n\t\tlo, hi := 0, len(tails) // search [lo, hi)\n\t\tfor lo < hi {\n\t\t\tmid := lo + (hi-lo)/2\n\t\t\tif tails[mid] < x || (!strict && tails[mid] == x) {\n\t\t\t\tlo = mid + 1 // x can follow tails[mid], so its slot is further right\n\t\t\t} else {\n\t\t\t\thi = mid\n\t\t\t}\n\t\t}\n\t\tif lo == len(tails) {\n\t\t\ttails = append(tails, x) // x extends the longest run\n\t\t} else {\n\t\t\ttails[lo] = x // x is a smaller tail for length lo+1\n\t\t}\n\t}\n\treturn tails\n}\n\nfunc main() {\n\tnums := []int{5, 2, 4, 3, 3, 7, 8, 1}\n\n\tdp, parent := quadratic(nums)\n\tfmt.Println(\"dp:\", dp)\n\tlis := rebuild(nums, dp, parent)\n\tfmt.Println(\"O(n^2) length:\", len(lis))\n\tfmt.Println(\"one LIS:\", lis)\n\n\ttails := tailsOf(nums, true)\n\tfmt.Println(\"O(n log n) length:\", len(tails))\n\tfmt.Println(\"tails:\", tails)\n\tfmt.Println(\"non-decreasing length:\", len(tailsOf(nums, false)))\n}\n",
+          "run": {
+            "expectedStdout": "dp: [1 1 2 2 2 3 4 1]\nO(n^2) length: 4\none LIS: [2 4 7 8]\nO(n log n) length: 4\ntails: [1 3 7 8]\nnon-decreasing length: 5\n",
+            "challenge": "Append 9 to `nums` and predict both lengths and the tails array before re-running: does the stale 1 in slot 0 stop 9 from extending the run?"
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "The ending-at-i table checks every pair j < i: O(n²) time and O(n) space, and parent pointers rebuild one LIS in O(n) more. The tails method does n binary searches over at most n slots: O(n log n) time and O(n) space."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "`dp[i]` = longest increasing subsequence ending at i; the answer is the largest `dp[i]`, not `dp[n-1]`.",
+            "Parent pointers record the winning j; follow them from the best end and reverse.",
+            "`tails[k]` = smallest tail of any increasing run of length k+1, and it stays sorted.",
+            "Strictly increasing uses lower bound (`tails[k] >= x`); non-decreasing uses upper bound (`tails[k] > x`).",
+            "`len(tails)` is the length, but `tails` itself is not a subsequence."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-66-longest-increasing-subsequence",
+          "note": "Write the O(n²) table first, then replace its inner loop with a lower-bound search over tails."
+        }
+      ]
+    },
+    {
       "id": "dp-2d-reconstruction",
       "title": "Reconstructing the answer from a 2-D table",
       "summary": "Two indices of state, and how to recover the actual solution.",
@@ -551,6 +1084,22 @@
           "text": "Filling all (m+1)×(n+1) cells takes O(mn) time and O(mn) space. Reconstruction walks at most m+n cells; if only the optimal value is needed, rolling rows can reduce space to O(min(m, n))."
         },
         {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run it: fill the grid, then walk it back"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "caption": "Edit distance from \"horse\" to \"ros\": fill the (m+1)×(n+1) grid with the recurrence above, then walk back from dp[m][n]. Ties go keep, replace, delete, insert; any neighbor that explains a cell gives an optimal script.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc min3(a, b, c int) int {\n\tif b < a {\n\t\ta = b\n\t}\n\tif c < a {\n\t\ta = c\n\t}\n\treturn a\n}\n\nfunc main() {\n\ta, b := \"horse\", \"ros\"\n\tm, n := len(a), len(b)\n\n\tdp := make([][]int, m+1)\n\tfor i := range dp {\n\t\tdp[i] = make([]int, n+1)\n\t\tdp[i][0] = i // delete all i letters of a\n\t}\n\tfor j := 0; j <= n; j++ {\n\t\tdp[0][j] = j // insert all j letters of b\n\t}\n\tfor i := 1; i <= m; i++ {\n\t\tfor j := 1; j <= n; j++ {\n\t\t\tif a[i-1] == b[j-1] {\n\t\t\t\tdp[i][j] = dp[i-1][j-1] // characters match\n\t\t\t} else {\n\t\t\t\tdp[i][j] = 1 + min3(\n\t\t\t\t\tdp[i-1][j],   // delete\n\t\t\t\t\tdp[i][j-1],   // insert\n\t\t\t\t\tdp[i-1][j-1], // replace\n\t\t\t\t)\n\t\t\t}\n\t\t}\n\t}\n\tfor i, row := range dp {\n\t\tlabel := `\"\"`\n\t\tif i > 0 {\n\t\t\tlabel = string(a[i-1])\n\t\t}\n\t\tfmt.Println(label, row)\n\t}\n\n\t// Walk back from (m, n), stepping to the neighbor that produced each cell.\n\tvar script []string\n\ti, j := m, n\n\tfor i > 0 || j > 0 {\n\t\tswitch {\n\t\tcase i > 0 && j > 0 && a[i-1] == b[j-1]: // a match copied the diagonal\n\t\t\tscript = append(script, \"keep \"+string(a[i-1]))\n\t\t\ti, j = i-1, j-1\n\t\tcase i > 0 && j > 0 && dp[i][j] == dp[i-1][j-1]+1:\n\t\t\tscript = append(script, \"replace \"+string(a[i-1])+\" -> \"+string(b[j-1]))\n\t\t\ti, j = i-1, j-1\n\t\tcase i > 0 && dp[i][j] == dp[i-1][j]+1:\n\t\t\tscript = append(script, \"delete \"+string(a[i-1]))\n\t\t\ti--\n\t\tdefault:\n\t\t\tscript = append(script, \"insert \"+string(b[j-1]))\n\t\t\tj--\n\t\t}\n\t}\n\tfor k := len(script) - 1; k >= 0; k-- {\n\t\tfmt.Println(script[k])\n\t}\n\tfmt.Println(\"distance:\", dp[m][n])\n}\n",
+          "run": {
+            "expectedStdout": "\"\" [0 1 2 3]\nh [1 1 2 3]\no [2 2 1 2]\nr [3 2 2 2]\ns [4 3 3 2]\ne [5 4 4 3]\nreplace h -> r\nkeep o\ndelete r\nkeep s\ndelete e\ndistance: 3\n",
+            "challenge": "Swap the words to `a, b := \"ros\", \"horse\"` and predict the script before re-running: which operations turn into inserts?"
+          }
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Two moving parts ⇒ a 2-D table.",
@@ -562,6 +1111,109 @@
           "kind": "problemRef",
           "itemId": "edit-distance",
           "note": "A classic 2-D DP — trace the grid as you solve it."
+        }
+      ]
+    },
+    {
+      "id": "dp-knapsack-0-1",
+      "title": "0/1 knapsack: take or skip each item once",
+      "summary": "Take or skip each item once, recover the items, and sweep one row downward.",
+      "estimatedMinutes": 9,
+      "tags": [
+        "dynamic-programming",
+        "tabulation",
+        "knapsack"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "You have n items, each with a weight and a value, and a bag that holds total weight at most W. Each item goes in **once or not at all**; that is the 0/1. Two things move as you decide: how many items you have considered and how much capacity you allow, so the state is 2-D: `dp[i][w]` is the best value using only the first i items with total weight at most w."
+        },
+        {
+          "kind": "list",
+          "items": [
+            "**Base:** row 0 (no items) is all 0, and with positive weights so is column 0. Go zero-fills new slices, so here the zero border is already right, unlike edit distance.",
+            "**Skip** item i-1: keep `dp[i-1][w]`.",
+            "**Take** item i-1 if it fits (`wt <= w`): `dp[i-1][w-wt] + val`.",
+            "**Answer:** `dp[n][W]`, after filling rows 1 to n."
+          ]
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "caption": "Take or skip: both choices read row i-1",
+          "code": "wt, val := weights[i-1], values[i-1]\ndp[i][w] = dp[i-1][w] // skip item i-1\nif wt <= w {\n\tdp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) // take it once\n}"
+        },
+        {
+          "kind": "prose",
+          "text": "Both branches read row `i-1`, the table from **before** item i-1 was considered. That is the whole 0/1 rule: taking the item jumps to a state that cannot contain it, so it is never counted twice. Fill rows in order of i; inside a row any order of w works, because nothing reads the row being written."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Walking the table back to the items"
+        },
+        {
+          "kind": "prose",
+          "text": "The value sits in `dp[n][W]`; the items come from the same backward walk as edit distance. Start at `(n, W)`. If `dp[i][w] == dp[i-1][w]`, skipping item i-1 already explains the value, so step up to `(i-1, w)`. Otherwise item i-1 was taken: record it and step to `(i-1, w-wt)`. After n steps you reach row 0 holding one optimal set of items."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "One row is enough, swept downward"
+        },
+        {
+          "kind": "prose",
+          "text": "Row i reads only row i-1, so one array `dp[0..W]` can hold both: when item i's pass starts, it still holds the previous row. The take branch reads `dp[w-wt]`, a cell to the **left** of w. Sweep w from W down to wt and every cell on the left is untouched in this pass, so it still means \"without item i\"."
+        },
+        {
+          "kind": "code",
+          "lang": "go",
+          "caption": "The rolling row: capacity from high to low",
+          "code": "for w := capacity; w >= wt; w-- {\n\tdp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] still excludes item i\n}"
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Upward reuses the item",
+          "text": "Sweep w upward and `dp[w-wt]` may already have been updated for the same item in this pass, so taking it again packs a second copy. That is the unbounded knapsack (and coin change) recurrence, not 0/1. In the lab below the upward row answers 14 by packing item 1 twice; the real 0/1 best is 11."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Run it"
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "caption": "Fill dp[i][w], walk it back to the items, then compare the two one-row sweep directions",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc max(a, b int) int {\n\tif a > b {\n\t\treturn a\n\t}\n\treturn b\n}\n\n// table fills dp[i][w]: the best value using the first i items within capacity w.\nfunc table(weights, values []int, capacity int) [][]int {\n\tn := len(weights)\n\tdp := make([][]int, n+1)\n\tfor i := range dp {\n\t\tdp[i] = make([]int, capacity+1) // row 0: no items, value 0\n\t}\n\tfor i := 1; i <= n; i++ {\n\t\twt, val := weights[i-1], values[i-1]\n\t\tfor w := 0; w <= capacity; w++ {\n\t\t\tdp[i][w] = dp[i-1][w] // skip item i-1\n\t\t\tif wt <= w {\n\t\t\t\tdp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) // take it once\n\t\t\t}\n\t\t}\n\t}\n\treturn dp\n}\n\n// chosen walks back from dp[n][capacity] and returns the taken items in order.\nfunc chosen(dp [][]int, weights []int, capacity int) []int {\n\tvar items []int\n\tw := capacity\n\tfor i := len(weights); i >= 1; i-- {\n\t\tif dp[i][w] != dp[i-1][w] { // skipping cannot explain the value: item i-1 was taken\n\t\t\titems = append([]int{i - 1}, items...)\n\t\t\tw -= weights[i-1]\n\t\t}\n\t}\n\treturn items\n}\n\n// rolling keeps one row of the table; downward selects 0/1, upward allows reuse.\nfunc rolling(weights, values []int, capacity int, downward bool) int {\n\tdp := make([]int, capacity+1)\n\tfor i := range weights {\n\t\twt, val := weights[i], values[i]\n\t\tif downward {\n\t\t\tfor w := capacity; w >= wt; w-- {\n\t\t\t\tdp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] still excludes item i\n\t\t\t}\n\t\t} else {\n\t\t\tfor w := wt; w <= capacity; w++ {\n\t\t\t\tdp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] may already include item i\n\t\t\t}\n\t\t}\n\t}\n\treturn dp[capacity]\n}\n\nfunc main() {\n\tweights := []int{2, 3, 4, 5}\n\tvalues := []int{3, 7, 8, 2}\n\tcapacity := 6\n\n\tdp := table(weights, values, capacity)\n\tfor i, row := range dp {\n\t\tfmt.Printf(\"i=%d %v\\n\", i, row)\n\t}\n\tfmt.Println(\"best value:\", dp[len(weights)][capacity])\n\tfor _, item := range chosen(dp, weights, capacity) {\n\t\tfmt.Printf(\"take item %d (weight %d, value %d)\\n\", item, weights[item], values[item])\n\t}\n\tfmt.Println(\"1-D, w downward:\", rolling(weights, values, capacity, true))\n\tfmt.Println(\"1-D, w upward:  \", rolling(weights, values, capacity, false))\n}\n",
+          "run": {
+            "expectedStdout": "i=0 [0 0 0 0 0 0 0]\ni=1 [0 0 3 3 3 3 3]\ni=2 [0 0 3 7 7 10 10]\ni=3 [0 0 3 7 8 10 11]\ni=4 [0 0 3 7 8 10 11]\nbest value: 11\ntake item 0 (weight 2, value 3)\ntake item 2 (weight 4, value 8)\n1-D, w downward: 11\n1-D, w upward:   14\n",
+            "challenge": "Set `capacity` to 7 and predict the best value, the chosen items, and whether the upward sweep still disagrees before re-running."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity: pseudo-polynomial",
+          "text": "Filling (n+1)×(W+1) cells takes O(nW) time. Recovering the items needs the full O(nW) table; the value alone needs only the O(W) rolling row. O(nW) is **pseudo-polynomial**: W is a number in the input, written in about log W bits, so each extra bit of W can double the work. The table is fast for small capacities and hopeless when W is in the billions; 0/1 knapsack is NP-hard, so no known algorithm is polynomial in n and log W."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "`dp[i][w]` = best value from the first i items within capacity w; the answer is `dp[n][W]`.",
+            "Skip reads `dp[i-1][w]`, take reads `dp[i-1][w-wt] + val`: both come from the previous row, so each item is used at most once.",
+            "Walk back from `(n, W)`: a value that differs from the cell above means that item was taken.",
+            "One rolling row works only with w swept downward; upward lets an item be reused, which is unbounded knapsack.",
+            "O(nW) is pseudo-polynomial: it grows with the value of W, not with the number of digits that write it."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-63-0-1-knapsack",
+          "note": "Fill the 2-D table first, then collapse it to one row and test the sweep direction on a case where reusing an item would pay."
         }
       ]
     },
@@ -1052,8 +1704,8 @@
         },
         {
           "kind": "problemRef",
-          "itemId": "binary-search",
-          "note": "Warm up on the array version, then re-read this to see it as searching an answer space."
+          "itemId": "imp-47-maximum-length-of-ribbon-cut",
+          "note": "Search the cut length, not an array: a longer cut never yields more pieces, so find the last length that still gives k pieces."
         }
       ]
     },
@@ -1566,6 +2218,12 @@
           "text": "Justify out loud why moving a pointer never skips a valid answer — the monotonicity argument is exactly what interviewers probe."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Two-Pointer Memory Class topic: **Level 2 · read, write, and narrow**; and in the Data Structures Arrays topic: **Two pointers on sorted data**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "For target sums on sorted data, two indices turn O(n²) pair checks into O(n).",
@@ -1574,6 +2232,11 @@
             "Loop while `l < r` so an element never pairs with itself.",
             "Fast/slow, read/write, and merge scans are related pointer families with different invariants."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "two-sum-sorted",
+          "note": "Opposite ends on sorted input: each comparison discards every pair the moved pointer could still make."
         }
       ]
     },
@@ -1684,6 +2347,12 @@
           "text": "Say whether the window is fixed-size (slide by one) or variable (grow and shrink to stay valid), then state the invariant the window preserves — that one sentence is the whole design."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Sliding window topic: **Expand, satisfy, and contract**; and in the Data Structures Arrays topic: **Sliding windows: grow, shrink, hold the invariant**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "One window, one running summary — update it incrementally, never recompute.",
@@ -1691,6 +2360,11 @@
             "Measure `best` only when the window satisfies the constraint.",
             "O(n) total: each index enters the window once and leaves at most once."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "longest-substring",
+          "note": "A variable window: grow on the right, shrink from the left until no character repeats."
         }
       ]
     },
@@ -1806,6 +2480,12 @@
           "text": "Define the convention out loud — \"prefix[i] is the sum of the first i elements, so prefix[j]-prefix[i] covers i..j-1\" — and the off-by-one has nowhere to hide."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Prefix sum topic: **Running sums and remembered history**; and in the Data Structures Hash maps topic: **Counting subarrays with prefix sums**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Precompute once in O(n); every later range sum is one O(1) subtraction.",
@@ -1813,6 +2493,11 @@
             "Prefix + hashmap counts sum-k subarrays: look up `running - k` before storing.",
             "Related tools include prefix XOR, 2D prefix sums, and difference arrays; each needs its own combine rule."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "subarray-sum-k-core",
+          "note": "Count earlier prefixes equal to P - k instead of re-summing each subarray."
         }
       ]
     },
@@ -1928,6 +2613,12 @@
           "text": "Name the trade explicitly — \"O(n) extra space buys O(1) average lookups on unsorted input\" — then say \"check, then store\" so the self-match case is visibly handled."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Hash maps topic: **Frequency tables and one-pass lookup**, **Complement lookup in one pass**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "`complement = target - value`: ask the map for the partner, not the loop.",
@@ -1935,6 +2626,11 @@
             "Three shapes: index map (`map[int]int`), seen-set (`bool`), counter (`++`).",
             "One pass, no sorting, original indices preserved — at O(n) space."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-strings-find-repeated-substrings-size-k",
+          "note": "Remember every length-k window in a set; a second sighting is a repeat."
         }
       ]
     },
@@ -2046,6 +2742,12 @@
           "text": "Say \"I will sort first, then X holds\" and name X. Mention stability and whether you must preserve original indices before writing the comparator."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Sorting topic: **Sort, scan, and deduplicate**, **Sorting: choose the invariant, not the brand name**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Sorting scalar values makes duplicates and minimum-gap pairs adjacent; interval merging uses a running block.",
@@ -2054,6 +2756,11 @@
             "Stability matters when equal elements must keep their order.",
             "Only need the top k? A heap or quickselect can avoid a full sort, depending on k and output order."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-sorting-the-number-of-weak-characters-in-the-game",
+          "note": "Sort by attack descending and defense ascending on ties; one scan with a running max defense finds every weak character."
         }
       ]
     },
@@ -2169,6 +2876,12 @@
           "text": "Say out loud what `[l, r)` means before writing code, then justify each update by that sentence — \"m failed, so the answer is right of m\". Interviewers score the invariant, not the memorized template."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Binary search topic: **Binary search is a predicate, not an array**, **Boundaries without off-by-one**, **Binary search on the answer**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Binary search needs sortedness — or any predicate that flips false to true exactly once.",
@@ -2176,6 +2889,11 @@
             "l + (r-l)/2 avoids the (l+r)/2 overflow; l < r pairs with r = m, while l <= r pairs with r = m - 1.",
             "For an integer answer range, monotone feasibility takes O(log range) predicate checks."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-53-find-first-and-last-position-of-element-in-sorte",
+          "note": "Two lower-bound searches on [l, r): the first index >= target and the first index > target."
         }
       ]
     },
@@ -2288,6 +3006,12 @@
           "text": "Preempt the \"nested loop = O(n²)\" objection: say \"each index is pushed once and popped at most once, so the whole pass is amortized O(n)\" — then state whether your pop comparison is strict."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Stacks & queues topic: **Monotonic stacks for next-greater questions**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Pop while the newcomer beats the top; the pop is where the popped index gets its answer.",
@@ -2295,6 +3019,11 @@
             "One push and at most one pop per index makes the doubly-nested loop amortized O(n).",
             "Store indices, and decide strict vs non-strict comparison before duplicates arrive."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-70-maximal-rectangle",
+          "note": "Treat each row as histogram heights and run the increasing-stack largest-rectangle pass on it."
         }
       ]
     },
@@ -2407,6 +3136,12 @@
           "text": "Open with \"I sort by start so any overlap must involve the block I am building\", then ask whether touching endpoints merge — that one clarifying question signals you have been bitten before."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Intervals topic: **Sort and merge overlapping intervals**; and in the Algorithms Greedy topic: **Interval scheduling by earliest finish time**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Sort by start; overlap then reduces to next.start <= running end.",
@@ -2414,6 +3149,11 @@
             "A gap finalizes the block: once starts are sorted, nothing later can reach back.",
             "Sweep line (+1/-1 events) answers \"how many overlap at once\" — max rooms, peak load."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-intervals-insert-interval",
+          "note": "Copy the intervals that end before the new one, fold every overlap into it, then copy the rest."
         }
       ]
     },
@@ -2526,6 +3266,12 @@
           "text": "Say \"min-heap of size k: the root is the weakest current winner, so each arrival fights exactly one gatekeeper in O(log(k+1))\" — then contrast with full sorting (O(n log n)) and one-shot quickselect (average O(n))."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Heaps topic: **The heap invariant & sift-up/sift-down**, **Top-K with a priority queue**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Top-k largest = size-k MIN-heap; top-k smallest = size-k max-heap. Evictions happen at the root.",
@@ -2533,6 +3279,11 @@
             "Streaming median = two heaps balanced to within one element; the answer sits on the roots.",
             "Go's container/heap wants pointer-receiver Push/Pop; mutate only via heap.Push, heap.Pop, heap.Fix."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-49-kth-largest-element-in-an-array",
+          "note": "Keep a min-heap of size k; after the scan its root is the kth largest."
         }
       ]
     },
@@ -2649,6 +3400,12 @@
           "text": "Name the invariant out loud: 'inside the cycle, the hare gains one position per turn modulo its length, so they must meet.' Then compare O(1)-space tortoise-and-hare with the O(n) hash-set-of-seen-nodes baseline."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Linked lists topic: **Fast and slow: detecting a cycle**, **Fast and slow: finding the middle**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Fast moves two, slow moves one: they meet iff the list cycles — O(n) time, O(1) space.",
@@ -2657,6 +3414,11 @@
             "An edge into gray is a back edge (cycle); an edge into black is a forward or cross edge — never a cycle.",
             "Floyd phase 2 finds the cycle entry: restart one pointer at the head, step both singly."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-arrays-find-duplicate-number",
+          "note": "Read the array as next pointers i -> nums[i]; the duplicate is where the cycle begins."
         }
       ]
     },
@@ -2769,6 +3531,12 @@
           "text": "Narrate the loop as 'save, flip, slide' and state the invariant: prev is always a reversed prefix, curr the untouched rest. Interviewers listen for the boundary answer — when curr hits nil, prev is the new head."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Linked lists topic: **Rewire without losing the tail**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Three pointers, one pass: save `next`, flip `curr.Next` to `prev`, slide both forward.",
@@ -2777,6 +3545,11 @@
             "Sublist and k-group variants reuse the identical flip; the new work is stitching the seams.",
             "O(n) time, O(1) space — any array-copy answer is conceding the follow-up."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "reverse-linked-list",
+          "note": "Save next, point the current node back, advance: three moves per node, no lost tail."
         }
       ]
     },
@@ -2889,6 +3662,12 @@
           "text": "Say 'one trie level per encoded unit, walk-or-create on insert' and immediately mention the terminal flag. Quote O(L) expected for insert and lookup; enumerating completions also traverses the matching subtree."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Tries topic: **Prefix paths and terminal markers**, **Walk to the prefix, then collect**; and in the Data Structures Trees topic: **A trie is a tree of characters**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "A trie node is a child map plus an end flag; words sharing a prefix share a path.",
@@ -2897,6 +3676,11 @@
             "Insert and exact/prefix lookup take O(L) expected time in the encoded input length with hash-map children.",
             "Autocomplete = walk to the prefix node, then collect end-flagged descendants by DFS; enumeration costs more than lookup."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "trie-methods-core",
+          "note": "Build insert, search and startsWith on one node type; only the terminal flag separates a word from a prefix."
         }
       ]
     },
@@ -3013,6 +3797,12 @@
           "text": "State the algebra before the code: 'XOR is commutative and self-canceling, so duplicates vanish and the single survives.' Explaining why n&(n-1) drops the lowest set bit — borrow ripples through the trailing zeros — signals real bit fluency."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Math topic: **Binary exponentiation by squaring**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "XOR of the whole array cancels every pair and leaves the value with odd multiplicity.",
@@ -3021,6 +3811,11 @@
             "For ordered nonnegative bounds, write midpoints as lo + (hi-lo)/2 to avoid overflow in the sum.",
             "Individual bitwise operations take constant time on fixed-width words; the popcount loop takes one turn per set bit."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-math-find-single-number",
+          "note": "XOR every value: pairs cancel to zero and the single value remains."
         }
       ]
     },
@@ -3132,6 +3927,12 @@
           "text": "Say \"BFS gives shortest paths on unweighted graphs because the queue processes nodes in non-decreasing distance order,\" then point at the visited-at-enqueue check as what keeps it linear."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **BFS vs DFS: which to reach for**; and in the Data Structures Stacks & queues topic: **Queue-driven breadth-first search**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "A FIFO queue explores in rings: all of distance d before any of d+1.",
@@ -3140,6 +3941,11 @@
             "Multi-source BFS is the same loop with more seeds in wave 0.",
             "Weighted edges break the invariant — reach for Dijkstra instead."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-12-shortest-path-in-binary-matrix",
+          "note": "BFS over open cells with 8 neighbours; the level at which you first reach the corner is the shortest path."
         }
       ]
     },
@@ -3251,6 +4057,12 @@
           "text": "State up front whether you recurse or use an explicit stack, and how you mark visited — mention gray nodes (\"still on the current path\") if cycle detection matters."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **Modeling a problem as a graph**, **BFS vs DFS: which to reach for**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "DFS commits to one branch and only returns when it is exhausted.",
@@ -3258,6 +4070,11 @@
             "Preorder work happens on entry, postorder work on exit — pick per problem.",
             "Recursion depth is O(V) in the worst case — go iterative on deep inputs."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "number-of-islands",
+          "note": "Each unvisited land cell starts one DFS that marks its whole island."
         }
       ]
     },
@@ -3368,6 +4185,12 @@
           "text": "Say \"a graph is bipartite iff it has no odd-length cycle — the color clash is exactly that odd cycle closing,\" then note that you seed each component separately."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **BFS vs DFS: which to reach for**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Two-coloring is BFS/DFS plus one XOR and one equality check.",
@@ -3375,6 +4198,11 @@
             "Loop over every node so disconnected components all get checked.",
             "color[] doubles as the visited set — -1 means unpainted."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "is-bipartite",
+          "note": "Color every component from any start; an edge between two equal colors proves an odd cycle."
         }
       ]
     },
@@ -3489,6 +4317,12 @@
           "text": "Say \"a valid order exists iff the graph is a DAG; if fewer than V nodes come out, at least one cycle remains among the blocked nodes\" — then explain the emitted-count test."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **Cycle detection & topological order**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "indeg[] counts blockers; zero means ready to emit.",
@@ -3496,6 +4330,11 @@
             "len(order) < n is the cycle test — no separate detection pass needed.",
             "Valid orders are rarely unique; the queue discipline picks one."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "course-schedule",
+          "note": "Kahn's algorithm: the plan is feasible exactly when every course leaves the queue."
         }
       ]
     },
@@ -3611,6 +4450,12 @@
           "text": "Name both optimizations in one breath: path compression flattens chains while union by size keeps trees shallow, so every operation is amortized O(α(n)) — effectively constant."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **Weighted graphs: paths, trees, and the right greedy move**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "A set is named by its root; find(x) walks parent pointers up to that root.",
@@ -3618,6 +4463,11 @@
             "Path compression plus union by size makes every op effectively O(1).",
             "Count components by starting at n and decrementing per successful union."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-14-the-earliest-moment-when-everyone-become-friends",
+          "note": "Union the logs in time order; the answer is the timestamp at which the component count reaches one."
         }
       ]
     },
@@ -3730,6 +4580,12 @@
           "text": "Justify the greedy with the cut property, then pick by input shape: Kruskal for an edge list (sort + DSU), Prim for an adjacency graph (frontier heap)."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **Weighted graphs: paths, trees, and the right greedy move**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Sort edges once; accept an edge only when union succeeds.",
@@ -3737,6 +4593,11 @@
             "Stop at V-1 accepted edges; fewer means the graph was disconnected.",
             "The cut property is the proof: the lightest crossing edge is always safe."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "union-find",
+          "note": "Build the find/union structure Kruskal's algorithm uses to reject an edge whose ends are already connected."
         }
       ]
     },
@@ -3853,6 +4714,12 @@
           "text": "Say the invariant out loud — \"once a node leaves the heap its distance is final, because weights are non-negative\" — and name Bellman-Ford as the fallback when negatives appear."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: **Weighted graphs: paths, trees, and the right greedy move**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Pop the smallest tentative distance; that node is settled forever.",
@@ -3860,6 +4727,11 @@
             "Push duplicates instead of decrease-key; skip stale pops with d > dist[u].",
             "Non-negative weights are the contract — otherwise switch to Bellman-Ford."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-5-swim-in-rising-water",
+          "note": "Dijkstra where a path costs its highest cell, not its sum: always expand the lowest max-so-far."
         }
       ]
     },
@@ -3971,6 +4843,12 @@
           "text": "For interval scheduling, name the finish-time sort key and explain why swapping in an earlier-finishing compatible meeting leaves at least as much room for the remaining schedule."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Greedy topic: **When is a greedy choice provably optimal?**, **Greedy rules that look right but aren't**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Greedy commits without revisiting; interval scheduling first sorts by finish time.",
@@ -3978,6 +4856,11 @@
             "For this schedule, sorting takes O(n log n) and the selection sweep takes O(n).",
             "When a local choice can block a better future, as with coins {1, 3, 4}, consider DP."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-arrays-jump-game",
+          "note": "Track the farthest reachable index; fail only when the scan passes it."
         }
       ]
     },
@@ -4093,6 +4976,12 @@
           "text": "Narrate the skeleton as choose, explore, un-choose — then spend your time on the pruning condition. The pruning is the interesting part, not the recursion."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Backtracking topic: **Choose, explore, un-choose**, **Pruning dead branches early**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Backtracking is DFS over a decision tree with reversible state changes.",
@@ -4100,6 +4989,11 @@
             "Record solutions as copies — the partial candidate mutates after you leave.",
             "Pruning impossible branches early is what makes exponential search practical."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-41-permutations",
+          "note": "Choose an unused value, recurse, then un-mark it before trying the next."
         }
       ]
     },
@@ -4211,6 +5105,12 @@
           "text": "Lead with the recurrence and base cases, then say \"bottom-up fills the table in dependency order.\" Mention the rolling-array space optimization before you are asked."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Dynamic programming topic: **Spotting overlapping subproblems**, **Filling a 1-D table**, **Reconstructing the answer from a 2-D table**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "State definition first: dp[a] = fewest coins that make amount a.",
@@ -4219,6 +5119,11 @@
             "Confirm overlapping subproblems exist, or DP adds memory without speed.",
             "O(states × transitions) time and O(states) space for this table; rolling storage applies only when dependencies allow it."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-59-coin-change",
+          "note": "dp[a] = 1 + min over coins of dp[a - coin], filled from 0 upward; unreachable amounts stay infinite."
         }
       ]
     },
@@ -4330,6 +5235,12 @@
           "text": "Say the three beats — split, conquer, combine — then state T(n) = 2T(n/2) + O(n) and read O(n log n) off it. Naming the master-theorem shape is usually all the proof an interviewer wants."
         },
         {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Taught step by step",
+          "text": "This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Sorting topic: **Sorting: choose the invariant, not the brand name**; and in the Algorithms Binary search topic: **Binary search is a predicate, not an array**."
+        },
+        {
           "kind": "keyPoints",
           "points": [
             "Three beats: split into halves, recurse, combine the solved answers.",
@@ -4337,6 +5248,11 @@
             "log n halving levels × O(n) combine per level = O(n log n) total.",
             "Merge sort’s halves are disjoint; repeated states in another recursion may invite memoization."
           ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-39-different-ways-to-add-parentheses",
+          "note": "Split at every operator, solve both sides recursively, then combine every pair of results."
         }
       ]
     },
@@ -5422,6 +6338,214 @@
       ]
     },
     {
+      "id": "math-complexity-analysis",
+      "title": "Complexity analysis: counting the work that grows",
+      "summary": "Count the dominant step, keep only its growth class, and check it against a budget of about 10^8 simple steps per second before you write code.",
+      "estimatedMinutes": 12,
+      "tags": [
+        "math",
+        "complexity",
+        "big-o"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Complexity analysis predicts how the work grows as the input grows, before you run anything. Pick the step that runs most often, count how many times it runs as a function of the input size `n`, and keep only the fastest-growing term. Big-O notation is the language for that count."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Count the dominant operation"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "Running time is proportional to how often the dominant step runs. Constant factors and lower-order terms change that count by at most a fixed multiple once `n` is large, so they never change its growth class."
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            {
+              "title": "Name n",
+              "caption": "Say what grows: array length, node count, the value of a number, or its digit count. Independent inputs get their own letters, as in O(n + m)."
+            },
+            {
+              "title": "Pick the dominant step",
+              "caption": "Choose the operation in the innermost loop or recursive call: a comparison, an addition, a hash lookup."
+            },
+            {
+              "title": "Count it",
+              "caption": "Multiply counts for nested loops, add them for loops in sequence, and sum the levels of a recursion tree."
+            },
+            {
+              "title": "Keep the top term",
+              "caption": "Drop constant factors and lower-order terms: 3n² + 5n + 7 steps is Θ(n²)."
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "O, Θ and Ω are bounds, not cases"
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Notation",
+              "Plain meaning",
+              "Example"
+            ],
+            [
+              "`f(n) = O(g(n))`",
+              "Upper bound: from some n on, f(n) ≤ c·g(n) for a constant c",
+              "3n + 2 is O(n), and also O(n²), which is true but loose"
+            ],
+            [
+              "`f(n) = Ω(g(n))`",
+              "Lower bound: from some n on, f(n) ≥ c·g(n) for a constant c > 0",
+              "n²/2 is Ω(n²), and also Ω(n)"
+            ],
+            [
+              "`f(n) = Θ(g(n))`",
+              "Tight bound: both O(g(n)) and Ω(g(n))",
+              "3n² + 5n + 7 is Θ(n²)"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "Dropping terms is safe because, for n ≥ 1, 3n² ≤ 3n² + 5n + 7 ≤ 15n²: the count stays between two constant multiples of n². Worst, average, and best case are a separate question about which input you analyse, and each case can get its own O, Θ, or Ω. Insertion sort takes Θ(n²) steps in the worst case and Θ(n) on already sorted input, so over all inputs its running time is O(n²) and Ω(n). When an interviewer asks for \"the Big-O\", give the tight bound for the worst case and say that is what you mean."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "The budget: about 10^8 simple steps per second"
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Class",
+              "Typical source",
+              "Largest n in about one second"
+            ],
+            [
+              "`O(log n)`",
+              "halving loops, binary search, Euclid’s GCD",
+              "any n (log₂ 10^18 ≈ 60)"
+            ],
+            [
+              "`O(√n)`",
+              "trial division while d·d ≤ n",
+              "about 10^16"
+            ],
+            [
+              "`O(n)`",
+              "one scan, pointers that only move forward",
+              "about 10^7 to 10^8"
+            ],
+            [
+              "`O(n log n)`",
+              "sorting, merge sort, n heap operations",
+              "a few million"
+            ],
+            [
+              "`O(n²)`",
+              "all pairs, an n × n table",
+              "about 10^4"
+            ],
+            [
+              "`O(n³)`",
+              "all triples, Floyd-Warshall",
+              "about 500"
+            ],
+            [
+              "`O(2ⁿ)`",
+              "every subset",
+              "about 25"
+            ],
+            [
+              "`O(n!)`",
+              "every ordering",
+              "about 11"
+            ]
+          ]
+        },
+        {
+          "kind": "prose",
+          "text": "The figure is an order of magnitude, not a promise: a hash lookup, a cache miss, or an allocation costs several plain array steps. Use the table to rule a class out from the input limits, then let constant factors decide between two solutions in the same class."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Where log n and amortized O(n) come from"
+        },
+        {
+          "kind": "prose",
+          "text": "A loop that halves what is left runs ⌊log₂ n⌋ + 1 times: 1000 becomes 500, 250, ..., 1 in 10 passes, and doubling n adds only one more pass. Binary search, the exponent loop of binary exponentiation, and Euclid’s GCD all shrink by a constant factor per step, so they are O(log n). The base of the logarithm only changes a constant factor, so it is left out."
+        },
+        {
+          "kind": "prose",
+          "text": "Nested loops are not automatically quadratic. Two loops over all pairs run the inner body n(n − 1)/2 times, which is Θ(n²). Two pointers can also sit in nested-looking code, but if the inner loop only advances `left` and `left` never moves back, it moves at most n times across the whole run. Counting the total over the run instead of the worst single pass is amortized analysis: the scan is O(n) even when one outer pass moves `left` many times."
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc single(n int) int {\n\tops := 0\n\tfor i := 0; i < n; i++ {\n\t\tops++\n\t}\n\treturn ops\n}\n\nfunc halving(n int) int {\n\tops := 0\n\tfor i := n; i > 0; i /= 2 {\n\t\tops++\n\t}\n\treturn ops\n}\n\nfunc allPairs(n int) int {\n\tops := 0\n\tfor i := 0; i < n; i++ {\n\t\tfor j := i + 1; j < n; j++ {\n\t\t\tops++\n\t\t}\n\t}\n\treturn ops\n}\n\nfunc forwardPointers(n int) int {\n\tops, left := 0, 0\n\tfor right := 0; right < n; right++ {\n\t\tops++\n\t\tif right%10 == 9 {\n\t\t\tfor left <= right {\n\t\t\t\tleft++\n\t\t\t\tops++\n\t\t\t}\n\t\t}\n\t}\n\treturn ops\n}\n\nfunc splitMerge(n int) int {\n\tif n <= 1 {\n\t\treturn 0\n\t}\n\treturn n + splitMerge(n/2) + splitMerge(n-n/2)\n}\n\nfunc fibCalls(n int) int {\n\tif n < 2 {\n\t\treturn 1\n\t}\n\treturn 1 + fibCalls(n-1) + fibCalls(n-2)\n}\n\nfunc main() {\n\tshapes := []struct {\n\t\tname  string\n\t\tcount func(int) int\n\t}{\n\t\t{\"halving loop\", halving},\n\t\t{\"single loop\", single},\n\t\t{\"forward pointers\", forwardPointers},\n\t\t{\"split and merge\", splitMerge},\n\t\t{\"all pairs\", allPairs},\n\t}\n\tfmt.Printf(\"%-18s %6s %8s %8s\\n\", \"shape\", \"n=10\", \"n=100\", \"n=1000\")\n\tfor _, s := range shapes {\n\t\tfmt.Printf(\"%-18s %6d %8d %8d\\n\", s.name, s.count(10), s.count(100), s.count(1000))\n\t}\n\tfmt.Println(\"naive fib calls at n = 10, 20, 30:\", fibCalls(10), fibCalls(20), fibCalls(30))\n}",
+          "caption": "Exact step counts, not timings, so the table is the same on every machine.",
+          "run": {
+            "expectedStdout": "shape                n=10    n=100   n=1000\nhalving loop            4        7       10\nsingle loop            10      100     1000\nforward pointers       20      200     2000\nsplit and merge        34      672     9976\nall pairs              45     4950   499500\nnaive fib calls at n = 10, 20, 30: 177 21891 2692537\n",
+            "challenge": "Start the all-pairs inner loop at `j := 0` and predict the n = 1000 count before re-running."
+          }
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Recursion trees and space"
+        },
+        {
+          "kind": "prose",
+          "text": "For recursive code, draw the tree of calls and add up the work on each level. Merge sort satisfies T(n) = 2T(n/2) + n: level k holds 2^k calls on pieces of size n/2^k, so each level does about n work, and halving leaves about log₂ n levels, for Θ(n log n) in total; the lab’s split-and-merge row is 9976 at n = 1000. Naive Fibonacci calls itself on n − 1 and n − 2 with O(1) work per call; its tree has 2·F(n + 1) − 1 calls, which grows like 1.618ⁿ, so it is exponential. O(2ⁿ) is a correct but loose upper bound for it, and storing each value once brings it down to O(n)."
+        },
+        {
+          "kind": "prose",
+          "text": "Space complexity counts the extra memory an algorithm needs beyond its input: new slices and maps, plus the recursion stack, because every call that has not returned keeps a frame. Naive Fibonacci takes exponential time but only O(n) stack, since one chain fib(n), fib(n − 1), ..., fib(1) is active at a time. Merge sort needs an O(n) merge buffer and O(log n) stack, and a recursive DFS down a path of n nodes needs O(n) stack."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "State what each variable measures and keep independent sizes separate: a grid scan is O(rows × cols), a graph traversal O(V + E). Hash-map operations are expected O(1), not worst-case O(1), and sorting before an O(n) scan makes the whole solution O(n log n)."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "A library call inside a loop is a loop too. `strings.Contains`, `copy`, and string concatenation with `s += t` each cost time proportional to the lengths involved, so one of them inside an O(n) loop can quietly make the solution O(n²)."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "Count how often the dominant step runs as a function of n, then keep only the fastest-growing term.",
+            "O is an upper bound, Ω a lower bound, and Θ a tight bound; worst and best case are separate questions.",
+            "At about 10^8 simple steps per second, O(n²) fits n ≈ 10^4 and O(n log n) fits a few million.",
+            "Halving gives log n; a pointer that never moves back adds at most n steps over the whole run.",
+            "Recursion costs the sum over its call tree, and its depth counts toward space."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "three-sum-core",
+          "note": "The naive triple loop tries n(n − 1)(n − 2)/6 triples, Θ(n³). Sorting, then running a forward-only two-pointer scan for each fixed index, is Θ(n²): a whole class better."
+        }
+      ]
+    },
+    {
       "id": "math-binary-exponentiation",
       "title": "Binary exponentiation by squaring",
       "summary": "Use the exponent’s bits to reduce repeated multiplication from linear to logarithmic.",
@@ -5500,6 +6624,150 @@
           "kind": "problemRef",
           "itemId": "powx-n-core",
           "note": "Handle positive, zero, negative, and minimum-range exponents."
+        }
+      ]
+    },
+    {
+      "id": "math-number-theory-modular",
+      "title": "GCD, primes, and modular arithmetic",
+      "summary": "Use Euclid’s remainder step for GCD and LCM, sieve primes in bulk, and keep huge counts exact by reducing modulo m after every operation.",
+      "estimatedMinutes": 12,
+      "tags": [
+        "math",
+        "number-theory",
+        "modular-arithmetic"
+      ],
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "Most interview number theory uses three tools. Euclid’s algorithm finds a greatest common divisor with remainders, a sieve marks every prime up to `n` at once, and modular arithmetic keeps huge counts exact by working with remainders, as long as every intermediate value fits in the integer type."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Euclid’s GCD"
+        },
+        {
+          "kind": "callout",
+          "tone": "remember",
+          "title": "Keep this true",
+          "text": "gcd(a, b) = gcd(b, a mod b). Any d that divides a and b also divides a mod b = a − q·b, and any d that divides b and a mod b also divides a = q·b + a mod b, so both pairs share exactly the same divisors. When b reaches 0, gcd(a, 0) = a."
+        },
+        {
+          "kind": "prose",
+          "text": "The loop runs O(log min(a, b)) times. For 0 < b ≤ a, a mod b < a/2: if b ≤ a/2 the remainder is below b, otherwise it equals a − b. So the larger number of the pair at least halves every two steps. For the least common multiple, compute `a / gcd(a, b) * b`: dividing first keeps every intermediate value no larger than the answer, while `a * b` can overflow even when the LCM fits."
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Primes: one test or all at once"
+        },
+        {
+          "kind": "prose",
+          "text": "To test one n, try divisors d = 2, 3, ... while d·d ≤ n. If n = d·e with d ≤ e, then d·d ≤ n, so every composite has a divisor in that range: O(√n) per query. To find every prime up to n, use the sieve of Eratosthenes: for each i not yet crossed out, cross out i·i, i·i + i, ... up to n. A smaller multiple k·i with k < i has a prime factor below i and was crossed earlier. The total work is O(n log log n) time with O(n) memory."
+        },
+        {
+          "kind": "table",
+          "withHeadings": true,
+          "rows": [
+            [
+              "Task",
+              "Method",
+              "Cost"
+            ],
+            [
+              "Is one n prime?",
+              "trial division while d·d ≤ n",
+              "O(√n)"
+            ],
+            [
+              "Every prime up to n",
+              "sieve, crossing from i·i",
+              "O(n log log n) time, O(n) memory"
+            ],
+            [
+              "Many queries with values up to n",
+              "sieve once, then look up",
+              "O(n log log n) once, O(1) per query"
+            ]
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Modular arithmetic inside int64"
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Sums and products survive reduction: (a + b) mod m = ((a mod m) + (b mod m)) mod m, and the same holds for − and ×. Reduce after every + and ×, not once at the end.",
+            "Keep products inside int64. If 0 ≤ a, b < 2^31, then a·b < 2^62, below the int64 maximum 2^63 − 1. The usual modulus 1_000_000_007 is below 2^30, so the product of two reduced values is below 2^60.",
+            "Go’s % keeps the sign of the dividend: -7 % 3 is -1. Normalise with ((a % m) + m) % m before using a remainder as an index or comparing it, and after every subtraction.",
+            "Division does not survive reduction: (a / b) mod m is not (a mod m) / (b mod m) in general. Multiply by a modular inverse of b instead.",
+            "Order does not survive either: a reduced value says nothing about which true value is larger, so take a max or min before reducing."
+          ]
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "Powers, inverses, and nCr mod p"
+        },
+        {
+          "kind": "prose",
+          "text": "Binary exponentiation from the previous lesson needs only a reduction after each multiply to compute base^e mod m in O(log e) multiplications. If p is prime and a is not a multiple of p, Fermat’s little theorem says a^(p−1) ≡ 1 (mod p), so a^(p−2) is the inverse of a: a · a^(p−2) ≡ 1. Dividing by a modulo a prime becomes multiplying by `modPow(a, p-2, p)`."
+        },
+        {
+          "kind": "prose",
+          "text": "C(n, r) = n! / (r!·(n − r)!). For a prime p > n, build fact[i] = i! mod p, take one inverse invFact[n] = fact[n]^(p−2), and walk down with invFact[i − 1] = invFact[i] · i. Each query is then fact[n] · invFact[r] · invFact[n − r] mod p in O(1). For small n, or a modulus that is not prime, Pascal’s rule C(n, r) = C(n − 1, r − 1) + C(n − 1, r) needs only additions and builds one row at a time in O(n·r)."
+        },
+        {
+          "kind": "code",
+          "id": "lab",
+          "lang": "go",
+          "code": "package main\n\nimport \"fmt\"\n\nconst p = 1_000_000_007\n\nfunc gcd(a, b int64) int64 {\n\tfor b != 0 {\n\t\ta, b = b, a%b\n\t}\n\treturn a\n}\n\nfunc lcm(a, b int64) int64 {\n\treturn a / gcd(a, b) * b\n}\n\nfunc sieve(n int) []int {\n\tcomposite := make([]bool, n+1)\n\tprimes := []int{}\n\tfor i := 2; i <= n; i++ {\n\t\tif composite[i] {\n\t\t\tcontinue\n\t\t}\n\t\tprimes = append(primes, i)\n\t\tfor j := i * i; j <= n; j += i {\n\t\t\tcomposite[j] = true\n\t\t}\n\t}\n\treturn primes\n}\n\nfunc norm(a, m int64) int64 {\n\treturn (a%m + m) % m\n}\n\nfunc modPow(base, exp, m int64) int64 {\n\tbase = norm(base, m)\n\tresult := int64(1)\n\tfor exp > 0 {\n\t\tif exp&1 == 1 {\n\t\t\tresult = result * base % m\n\t\t}\n\t\tbase = base * base % m\n\t\texp >>= 1\n\t}\n\treturn result\n}\n\nfunc inverse(a int64) int64 {\n\treturn modPow(a, p-2, p)\n}\n\nfunc nCr(n, r int) int64 {\n\tif r < 0 || r > n {\n\t\treturn 0\n\t}\n\tfact := make([]int64, n+1)\n\tfact[0] = 1\n\tfor i := 1; i <= n; i++ {\n\t\tfact[i] = fact[i-1] * int64(i) % p\n\t}\n\tinvFact := make([]int64, n+1)\n\tinvFact[n] = inverse(fact[n])\n\tfor i := n; i > 0; i-- {\n\t\tinvFact[i-1] = invFact[i] * int64(i) % p\n\t}\n\treturn fact[n] * invFact[r] % p * invFact[n-r] % p\n}\n\nfunc pascal(n, r int) int64 {\n\trow := make([]int64, r+1)\n\trow[0] = 1\n\tfor i := 1; i <= n; i++ {\n\t\tfor j := r; j > 0; j-- {\n\t\t\trow[j] = (row[j] + row[j-1]) % p\n\t\t}\n\t}\n\treturn row[r]\n}\n\nfunc main() {\n\tfmt.Printf(\"gcd(84, 36) = %d, lcm(84, 36) = %d\\n\", gcd(84, 36), lcm(84, 36))\n\tfmt.Println(\"primes up to 50:\", sieve(50))\n\tx := int64(-7)\n\tfmt.Printf(\"-7 %% 3 = %d, normalised = %d\\n\", x%3, norm(x, 3))\n\tfmt.Printf(\"2^100 mod p = %d\\n\", modPow(2, 100, p))\n\tinv := inverse(3)\n\tfmt.Printf(\"inverse of 3 = %d, 3 * inverse mod p = %d\\n\", inv, 3*inv%p)\n\tfmt.Printf(\"C(10, 3) mod p = %d, Pascal = %d\\n\", nCr(10, 3), pascal(10, 3))\n}",
+          "caption": "Each helper reduces right after it multiplies, so no intermediate value leaves int64.",
+          "run": {
+            "expectedStdout": "gcd(84, 36) = 12, lcm(84, 36) = 252\nprimes up to 50: [2 3 5 7 11 13 17 19 23 29 31 37 41 43 47]\n-7 % 3 = -1, normalised = 2\n2^100 mod p = 976371285\ninverse of 3 = 333333336, 3 * inverse mod p = 1\nC(10, 3) mod p = 120, Pascal = 120\n",
+            "challenge": "Make the sieve start crossing at `j := 2 * i`, predict whether the printed primes change, then re-run."
+          }
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Interview edge",
+          "text": "When a problem says \"return the answer modulo 10^9 + 7\", reduce inside the loop: by the end, the exact count has already overflowed. Fermat’s inverse needs a prime modulus and a value that is not a multiple of it; 10^9 + 7 and 998244353 are both prime."
+        },
+        {
+          "kind": "callout",
+          "tone": "note",
+          "title": "Complexity",
+          "text": "gcd is O(log min(a, b)); trial division is O(√n) per query; the sieve is O(n log log n) time and O(n) memory; modPow is O(log e); the factorial tables take O(n) plus one O(log p) inverse, then O(1) per nCr query."
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "Watch out",
+          "text": "Reduce before you multiply: `a * b % m` on values that were never reduced can overflow int64, and Go wraps around without an error. A negative remainder is the other silent bug: `(a - b) % m` can be negative, so add `m` before the final `% m`."
+        },
+        {
+          "kind": "keyPoints",
+          "points": [
+            "gcd(a, b) = gcd(b, a mod b) keeps the same common divisors and finishes in O(log min(a, b)) steps; lcm = a / gcd · b.",
+            "Trial division stops once d·d > n; the sieve crosses from i·i and lists every prime up to n in O(n log log n).",
+            "Reduce after every + and ×; factors below 2^31 keep each product below 2^62, inside int64.",
+            "Go’s % keeps the dividend’s sign, so normalise with ((a % m) + m) % m.",
+            "Modulo a prime p, divide by multiplying with a^(p−2); nCr mod p is fact[n] · invFact[r] · invFact[n − r]."
+          ]
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "prep-math-prime-number",
+          "note": "Return false below 2 and stop once d·d > n: 49 is caught at d = 7, and 29 needs divisors only up to 5."
+        },
+        {
+          "kind": "problemRef",
+          "itemId": "imp-84-student-attendance-record-ii",
+          "note": "Stretch: a Hard DP whose count is returned modulo 10^9 + 7. Reduce after every addition of states so no state overflows."
         }
       ]
     },
@@ -5588,12 +6856,16 @@
   ],
   "order": {
     "graphs-modeling": 0,
+    "graphs-representation": 0,
     "graphs-bfs-vs-dfs": 1,
     "graphs-cycles-topo": 2,
     "graphs-weighted-paths-and-trees": 3,
+    "graphs-bellman-ford-floyd-warshall": 3,
     "dp-overlapping-subproblems": 4,
     "dp-1d-tables": 5,
+    "dp-longest-increasing-subsequence": 5,
     "dp-2d-reconstruction": 6,
+    "dp-knapsack-0-1": 6,
     "backtracking-choose-explore-unchoose": 7,
     "backtracking-recursion-tree": 8,
     "backtracking-pruning": 9,
@@ -5608,7 +6880,9 @@
     "sorting-sort-scan-deduplicate": 184,
     "intervals-sort-merge": 185,
     "prefix-sum-running-history": 186,
+    "math-complexity-analysis": 186,
     "math-binary-exponentiation": 187,
+    "math-number-theory-modular": 187,
     "streams-io-lazy-iteration": 188,
     "pattern-two-pointers": 29,
     "pattern-sliding-window": 30,
@@ -5656,21 +6930,27 @@
     "dynamicProgrammingLessons": [
       "dp-overlapping-subproblems",
       "dp-1d-tables",
-      "dp-2d-reconstruction"
+      "dp-longest-increasing-subsequence",
+      "dp-2d-reconstruction",
+      "dp-knapsack-0-1"
     ],
     "foundationTopicLessons": [
       "sliding-window-expand-contract",
       "sorting-sort-scan-deduplicate",
       "intervals-sort-merge",
       "prefix-sum-running-history",
+      "math-complexity-analysis",
       "math-binary-exponentiation",
+      "math-number-theory-modular",
       "streams-io-lazy-iteration"
     ],
     "graphsLessons": [
       "graphs-modeling",
+      "graphs-representation",
       "graphs-bfs-vs-dfs",
       "graphs-cycles-topo",
-      "graphs-weighted-paths-and-trees"
+      "graphs-weighted-paths-and-trees",
+      "graphs-bellman-ford-floyd-warshall"
     ],
     "greedyLessons": [
       "greedy-exchange-argument",

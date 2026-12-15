@@ -2,13 +2,14 @@
 
 # Calculus
 
-**Single-variable calculus for computer science and machine learning, taught as notebook lessons with runnable Python labs, animated plots and graded checkpoints.**
+**Single-variable calculus, plus the discrete math and probability behind algorithms, for computer science and machine learning, taught as notebook lessons with runnable Python labs, animated plots and graded checkpoints.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 2.2.1](https://img.shields.io/badge/version-2.2.1-0f766e)](package.json)
-![16 lessons](https://img.shields.io/badge/lessons-16-f59e0b)
-![16 Python labs](https://img.shields.io/badge/Python%20labs-16-3776ab)
-![5 checkpoints](https://img.shields.io/badge/checkpoints-5-16a34a)
+![20 lessons](https://img.shields.io/badge/lessons-20-f59e0b)
+![20 Python labs](https://img.shields.io/badge/Python%20labs-20-3776ab)
+![26 practice problems](https://img.shields.io/badge/practice%20problems-26-ea580c)
+![6 checkpoints](https://img.shields.io/badge/checkpoints-6-16a34a)
 ![8 workbench tools](https://img.shields.io/badge/workbench%20tools-8-8b5cf6)
 
 [**Start the course on LinearBits →**](https://linearbits.com/learn/map/ext-math-calculus)
@@ -28,11 +29,11 @@
 
 ## Why this course
 
-Calculus shows up all over computing: in growth rates and Big-O, in gradients and optimization, in probability densities, and in the series behind numerical methods. This course teaches the single-variable core with that use in mind. Every idea arrives as a picture, a formula and a short Python program, and you change the program to see what moves.
+Calculus shows up all over computing: in growth rates and Big-O, in gradients and optimization, in probability densities, and in the series behind numerical methods. This course teaches the single-variable core with that use in mind. A final chapter adds the discrete side that algorithms lean on: sets and logic, counting, probability and expectation, and modular arithmetic. Every idea arrives as a picture, a formula and a short Python program, and you change the program to see what moves.
 
 - **Learn by running it.** Every lesson ends in a small, deterministic Python lab with its exact expected output and a suggested change to try.
 - **See every number.** Plots are sampled from code, so each frame of each animation shows true values.
-- **Prove it stuck.** Each chapter ends in a graded checkpoint, and a capstone covers the whole course.
+- **Prove it stuck.** Each chapter ends in a graded checkpoint, and a capstone reviews the four calculus chapters.
 
 ## What you'll learn
 
@@ -42,19 +43,20 @@ Calculus shows up all over computing: in growth rates and Big-O, in gradients an
 | **Differential Calculus & Optimization** | Read a derivative as the slope of a tangent line, apply the power, product, quotient and chain rules, find extrema with critical points, and differentiate implicit curves and coupled related rates. |
 | **Integral Calculus & Accumulation** | Build definite integrals from Riemann sums, use the Fundamental Theorem of Calculus, reverse the chain rule with $u$-substitution, and handle improper integrals and probability densities. |
 | **Series & Approximation** | Test series for convergence, build Taylor and Maclaurin polynomials, solve equations with Newton's method, and bound alternating series remainders with the Leibniz test. |
+| **Discrete Math & Probability** | Combine sets and implications, count with permutations, combinations and inclusion–exclusion, compute exact probabilities with Bayes' rule and linearity of expectation, and work modulo $m$ with gcd, inverses and fast exponentiation. |
 
 ## What's inside
 
 | | |
 | --- | --- |
-| **16 lessons** | Two-page notebook lessons: intuitive explanation and KaTeX proofs on the left, runnable Python on the right. |
-| **16 Python labs** | Standard library only (`python3 -I` on Python 3.12+), with exact expected output and a challenge. |
-| **16 practice problems** | `stdin`/`stdout` problems with step-by-step replays and Python reference solutions verified against 62 edge cases (78 runs including samples). |
-| **5 graded checkpoints** | 43 graded checkpoint questions (plus 66 lesson-quiz questions for a 109-item mock exam bank). |
+| **20 lessons** | Two-page notebook lessons: intuitive explanation and KaTeX proofs on the left, runnable Python on the right. |
+| **20 Python labs** | Standard library only (`python3 -I` on Python 3.12+), with exact expected output and a challenge. |
+| **26 practice problems** | 16 Easy, 7 Medium and 3 Hard `stdin`/`stdout` problems with step-by-step replays and Python reference solutions verified against 111 edge cases (137 runs including samples). |
+| **6 graded checkpoints** | 52 graded checkpoint questions (plus 82 lesson-quiz questions for a 134-item mock exam bank). |
 | **Live Calculus Workbench** | 8 interactive tools including an HTML5 Canvas secant-to-tangent & midpoint Riemann plotter, strategy wizard, state tracer, and bug clinic. |
-| **Active-recall study suite** | 46 spaced-repetition flashcards (with Anki TSV export), a 30-term A–Z glossary, printable master cheat sheet, and study CLI. |
-| **611 formulas** | Written in LaTeX and rendered with KaTeX. |
-| **Study notes** | [Essentials Math for Computer Scientists](docs/essentials-math-for-cs/README.md): 15 Markdown chapters from logic and proofs to cryptography. |
+| **Active-recall study suite** | 54 spaced-repetition flashcards (with Anki TSV export), a 34-term A–Z glossary, printable master cheat sheet, and study CLI. |
+| **839 formulas** | Written in LaTeX and rendered with KaTeX. |
+| **Study notes** | [Essentials Math for Computer Scientists](docs/essentials-math-for-cs/README.md): 14 Markdown chapters from logic and proofs to cryptography. The Discrete Math & Probability chapter now teaches the core of the logic, sets, combinatorics, number theory and probability notes in the app; the other chapters remain supplementary reading. |
 
 ## A tour of the course
 
@@ -81,7 +83,7 @@ Calculus shows up all over computing: in growth rates and Big-O, in gradients an
   </tr>
   <tr>
     <td><b>Lesson quiz.</b> A few quick questions check the idea before you move on.</td>
-    <td><b>Graded checkpoints.</b> Each chapter ends in a checkpoint; the capstone covers the whole course.</td>
+    <td><b>Graded checkpoints.</b> Each chapter ends in a checkpoint; the capstone reviews the calculus chapters.</td>
   </tr>
 </table>
 
@@ -89,14 +91,15 @@ Calculus shows up all over computing: in growth rates and Big-O, in gradients an
 
 ## Syllabus
 
-v2.2.1 · 16 lessons · 16 runnable labs · 16 practice problems · 5 graded checkpoints
+v2.2.1 · 20 lessons · 20 runnable labs · 26 practice problems · 6 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |
-| [Limits & Rates of Change](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-limits) | 4 | 4 | 4 | 1 |
-| [Differential Calculus & Optimization](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-derivatives) | 4 | 4 | 4 | 1 |
-| [Integral Calculus & Accumulation](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-integrals) | 4 | 4 | 4 | 1 |
-| [Series & Approximation](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-series) | 4 | 4 | 4 | 1 |
+| [Limits & Rates of Change](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-limits) | 4 | 4 | 6 | 1 |
+| [Differential Calculus & Optimization](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-derivatives) | 4 | 4 | 5 | 1 |
+| [Integral Calculus & Accumulation](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-integrals) | 4 | 4 | 5 | 1 |
+| [Series & Approximation](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-series) | 4 | 4 | 6 | 1 |
+| [Discrete Math & Probability](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-discrete-probability) | 4 | 4 | 4 | 1 |
 | [Course checkpoint](https://linearbits.com/learn/map/ext-math-calculus?chapter=ext-math-capstone) | 0 | 0 | 0 | 1 |
 
 <!-- generated-syllabus:end -->
@@ -107,7 +110,7 @@ Alongside the syllabus, `npm run pages:build` and `npm run preview` compile a fu
 
 - **Live Secant-to-Tangent & Riemann Canvas Plotter (`workbench.html#calculators`)** — Drag anchor $x_0$, step $h$, and slice count $N$ across $x^2$, $2\sin(x)$ and $0.25x^3 - x$ to watch secant slopes converge to $f'(x_0)$ while midpoint Riemann rectangles fill $\int_0^2 f(x)\,dx$.
 - **8-Tab Calculus & Numerical Analysis Workbench (`workbench.html`)** — Includes a 14-node *Calculus & Convergence Strategy Wizard*, 16-row *Tradeoff Matrix*, 9 *Symbolic-to-Computational Idiom Translators* (preventing catastrophic float cancellation and naive summation drift), 4 *Step-by-Step Numerical State Tracers*, 8 *Sign & Chain-Rule Clinic Drills*, a 14-card *Essential Theorems Deck*, and 6 *Production Engineering Case Studies* (autodiff backprop, PID loops, symplectic Verlet physics, option Greeks, `libm` kernels, GPU SDF ray-marching).
-- **Active-Recall Flashcards, Mock Exam & Lab Predictors** — `flashcards.html` (46 cards with 1–4 scheduling and Anki TSV download), `exam.html` (timed mock exams drawn from 109 questions), `cheatsheet.html` (print/Markdown master reference), `glossary.html` (30 searchable terms), `bugs.html` (16 mistake-and-fix drills), `labs.html` (16 predict-stdout Python labs), and `roadmap.html` (daily pace planner).
+- **Active-Recall Flashcards, Mock Exam & Lab Predictors** — `flashcards.html` (54 cards with 1–4 scheduling and Anki TSV download), `exam.html` (timed mock exams drawn from 134 questions), `cheatsheet.html` (print/Markdown master reference), `glossary.html` (34 searchable terms), `bugs.html` (20 mistake-and-fix drills), `labs.html` (20 predict-stdout Python labs), and `roadmap.html` (daily pace planner).
 - **Command-Line Study & Audit Tool (`npm run cli`)** — Inspect stats, search items, export Anki decks or Markdown cheat sheets, draw practice quizzes, and audit completeness straight from the terminal:
 
 ```bash
@@ -182,11 +185,11 @@ Run `npm run preview` to browse the course in a standalone review site: search t
 Linear Pad opens every lesson as a two-page notebook book, like a problem: the left page is the lesson's text, the right page its code. Each lesson follows the same shape:
 
 1. **Text page.** The teaching blocks. The first `prose` paragraph reads as the definition of the lesson's core term.
-2. **Practice.** The lesson ends with a level-2 heading that starts with "Practice", then one runnable `python` `code` block (`id: "lab"`), then the `keyPoints` block. The lab is short, standard-library only and deterministic; `run.expectedStdout` is its exact output, copied from a real `python3` run, and `run.challenge` suggests one change to try.
+2. **Practice.** The lesson ends with a level-2 heading that starts with "Practice", then one runnable `python` `code` block (`id: "lab"`), then the `keyPoints` block. The lab is short, standard-library only, deterministic and runs on Python 3.12, the version Linear Pad runs; `run.expectedStdout` is its exact output, copied from a real `python3` run, and `run.challenge` suggests one change to try.
 3. **`book` extras** for the study row, all typed by `PackLessonBook` from `@linearbits/sdk/plugin`:
    - `definition`: the keyword and 1–4 short examples (≤ 32 characters, no `$`).
    - `quiz`: 3–6 questions with 2–4 choices; vary where the answer sits.
-   - `animation`: one doodle step with a framed scene. Calculus lessons use a `plot` scene; sample curves in TypeScript with `sample()` from `src/books/helpers.ts` and keep every frame's numbers true.
+   - `animation`: one doodle step with a framed scene. Every lesson uses a `plot` scene (the discrete lessons plot counts, distributions and remainder cycles); sample curves in TypeScript with `sample()` from `src/books/helpers.ts` and keep every frame's numbers true.
    - `doodles`: a 5–12 step explainer (story, the naive idea vs the right one, framed walks) whose last and only `code` step shows the Practice lab verbatim.
    - `game` (a Linear Pad Dojo game ID), `similar` (other lesson IDs) and an optional two-panel `comic` drawn over the lesson's `warn` callout.
 
@@ -196,6 +199,7 @@ Doodle text follows Linear Pad's doodle voice and layout limits; Linear Pad reje
 
 - Patch-bump a lesson's `contentVersion` when you change it.
 - Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
+- Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%), so checkpoints author no `passPct`.
 - For a release, bump `version` in `package.json`, `package-lock.json` and `PACK_VERSION` in `src/version.ts` together, then run `npm run docs:build` to refresh the syllabus above.
 
 To target a newer LinearBits SDK, update the `@linearbits/sdk` version in `package.json`.

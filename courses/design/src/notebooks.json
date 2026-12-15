@@ -1900,5 +1900,728 @@
         }
       ]
     }
+  },
+  "design-queues-async-work": {
+    "definition": {
+      "keyword": "ACK AFTER THE WORK",
+      "examples": [
+        "m := q.Receive(now) // leased, not deleted",
+        "process(m); q.Ack(m)",
+        "if m.Receives == max { q.DeadLetter(m) }"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a leased receive",
+      "lines": [
+        {
+          "code": "m := q.oldestVisible(now)",
+          "note": "skips messages still leased",
+          "tone": "pink"
+        },
+        {
+          "code": "if m.Receives == q.maxReceives {",
+          "note": "failed too many times",
+          "tone": "orange"
+        },
+        {
+          "code": "  q.deadLetter(m); return q.Receive(now)",
+          "note": "park the poison message",
+          "tone": "orange"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "m.Receives++",
+          "note": "count every delivery",
+          "tone": "blue"
+        },
+        {
+          "code": "m.VisibleAt = now + q.timeout",
+          "note": "leased: hidden from other workers",
+          "tone": "green"
+        },
+        {
+          "code": "return m",
+          "note": "still in the queue until Ack",
+          "tone": "purple"
+        }
+      ],
+      "caption": "A receive only hides a message for a while; the ack is the only delete, so a crash means redelivery, not loss."
+    },
+    "comic": {
+      "title": "The early ack",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "m := q.Receive(now); q.Ack(m); process(m)",
+          "output": "worker crash: pay-1 deleted, never applied",
+          "bubble": "Ack right away, so the queue never sends it twice!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "m := q.Receive(now); process(m); q.Ack(m)",
+          "output": "worker crash: pay-1 redelivered at t=3",
+          "bubble": "An early ack deletes the only copy. Do the work, then ack, and dedupe the repeats!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Producers send 500 messages per second and workers finish 400 per second. What happens to the queue?",
+          "choices": [
+            "It grows by about 100 messages per second, without bound",
+            "It stays level, because the queue absorbs the difference",
+            "It drains slowly, since workers are almost as fast",
+            "It grows briefly, then levels off at a steady size"
+          ],
+          "answerIndex": 0,
+          "explanation": "Depth changes by arrivals minus completions: 100 more messages every second, 360,000 an hour, until workers are added or producers slow down."
+        },
+        {
+          "prompt": "A worker receives a message, does half the work, and crashes without acknowledging. What does the queue do?",
+          "choices": [
+            "Deletes it, since it was already delivered once",
+            "Redelivers it after the visibility timeout ends",
+            "Moves it straight to the dead-letter queue",
+            "Holds it until the same worker restarts"
+          ],
+          "answerIndex": 1,
+          "explanation": "Receiving only leased the message. With no ack, the lease expires and another receive gets it, so the work must be idempotent."
+        },
+        {
+          "prompt": "Each account's orders must be processed in order, and 20 workers share the load. What keeps them in order?",
+          "choices": [
+            "Add workers so every message finishes sooner",
+            "Stamp each message so every worker can sort its own",
+            "Raise the visibility timeout on the shared queue",
+            "Partition by account id, one consumer per partition"
+          ],
+          "answerIndex": 3,
+          "explanation": "Many workers on one queue finish messages in whatever order they complete. Routing one account's messages to one partition, read by one consumer at a time, keeps that account's order."
+        }
+      ]
+    }
+  },
+  "design-sharding-partitioning": {
+    "definition": {
+      "keyword": "ONE KEY, ONE SHARD",
+      "examples": [
+        "shard := sort.SearchInts(splits, id+1)",
+        "shard := owner[hash(key)%numSlots]",
+        "for _, s := range shards { s.Query(q) } // no key: ask all"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a shard router",
+      "lines": [
+        {
+          "code": "func rangeShard(id int) int {"
+        },
+        {
+          "code": "  return sort.SearchInts(splits, id+1)",
+          "note": "count of split points <= id",
+          "tone": "pink"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "func hashShard(key string) int {"
+        },
+        {
+          "code": "  slot := hash(key) % numSlots",
+          "note": "many fixed slots per shard",
+          "tone": "blue"
+        },
+        {
+          "code": "  return owner[slot]",
+          "note": "a small slot -> shard table",
+          "tone": "green"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "Both routers are one lookup per key; resharding a hash scheme rewrites a few owner entries, never the hash."
+    },
+    "comic": {
+      "title": "The busiest shard",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "shard := rangeShard(orderID) // ids only grow",
+          "output": "newest 100 ids: range load [0 0 0 100]",
+          "bubble": "Range shards keep ids in order, so scans stay cheap!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "shard := hash(orderID) % 4",
+          "output": "newest 100 ids: hash load [26 22 29 23]",
+          "bubble": "Ids that only grow all land in the last range. Hash them so the writes spread!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Orders are range-partitioned by an auto-increment order id. Where do new orders go?",
+          "choices": [
+            "Evenly across all shards, by their id ranges",
+            "All to the last shard, which holds the highest ids",
+            "To whichever shard currently holds the fewest rows",
+            "To a random shard chosen for each insert"
+          ],
+          "answerIndex": 1,
+          "explanation": "Each new id is larger than every earlier one, so it always falls in the last range; that shard takes every insert while the others sit idle."
+        },
+        {
+          "prompt": "Users are sharded by user_id. Which query must ask every shard?",
+          "choices": [
+            "Load the profile and settings of user 42",
+            "Find the user with a given email address",
+            "Update the display name of user 42",
+            "List every saved address of user 42"
+          ],
+          "answerIndex": 1,
+          "explanation": "Only queries that name user_id route to one shard. Without a global index on email, the lookup asks every shard and gathers the answers."
+        },
+        {
+          "prompt": "Keys map to 20 fixed slots spread over 4 shards. A fifth shard takes one slot from each. About what share of keys move?",
+          "choices": [
+            "About 1/5, the keys in 4 of 20 slots",
+            "About 4/5, the same as hash(key) % N",
+            "About 1/4, one whole old shard's worth",
+            "None, since keys never change their slot"
+          ],
+          "answerIndex": 0,
+          "explanation": "A key's slot never changes; only 4 of the 20 slots change owner, so about 4/20 = 1/5 of keys move, a slice from each old shard."
+        }
+      ]
+    }
+  },
+  "design-consistency-cap": {
+    "definition": {
+      "keyword": "CONSISTENT OR AVAILABLE",
+      "examples": [
+        "if !reachMajority() { return ErrUnavailable } // CP",
+        "return local.Get(key) // AP: maybe stale",
+        "if v > s.Seen { s.Seen = v } // monotonic"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a session-consistent read",
+      "lines": [
+        {
+          "code": "func (s *Session) Read(key string) string {"
+        },
+        {
+          "code": "  r := pick(func(r *Replica) bool {",
+          "note": "nearest replica that qualifies",
+          "tone": "pink"
+        },
+        {
+          "code": "    return r.Applied >= s.Seen",
+          "note": "caught up to what I saw",
+          "tone": "blue"
+        },
+        {
+          "code": "  })"
+        },
+        {
+          "code": "  v, val := r.Get(key)"
+        },
+        {
+          "code": "  if v > s.Seen { s.Seen = v }",
+          "note": "never read older again",
+          "tone": "green"
+        },
+        {
+          "code": "  return val",
+          "note": "read-your-writes and monotonic",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "One version number per session buys read-your-writes and monotonic reads without sending every read to the leader."
+    },
+    "comic": {
+      "title": "Pick two of three",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "// CA: consistent and available, no partitions",
+          "output": "link down: both sides accept x, two values",
+          "bubble": "We picked C and A, so partitions are not our problem!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "if !reachMajority() { return ErrUnavailable }",
+          "output": "minority side: 503; majority side: x = 9",
+          "bubble": "Partitions happen anyway. Decide what to give up while one lasts!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "A partition splits 5 replicas into groups of 2 and 3. A CP system receives a write on the 2-replica side. What happens?",
+          "choices": [
+            "It refuses or times out, since it cannot reach a majority",
+            "It accepts the write and merges it after the partition heals",
+            "It accepts the write and the other side sees it at once",
+            "It forwards the write through the partition anyway"
+          ],
+          "answerIndex": 0,
+          "explanation": "Choosing consistency means a replica that cannot confirm with a majority does not accept the write; the 3-replica side can still serve requests."
+        },
+        {
+          "prompt": "Alice posts a comment, refreshes, and her comment is missing because the page read from a lagging replica. Which guarantee broke?",
+          "choices": [
+            "Monotonic reads",
+            "Read-your-writes",
+            "Eventual consistency",
+            "Partition tolerance"
+          ],
+          "answerIndex": 1,
+          "explanation": "She did not see her own completed write. A session version that routes her reads to a replica caught up to it fixes exactly this; eventual consistency allows it."
+        },
+        {
+          "prompt": "N = 3, W = 2, R = 2, and readers never write back. When can one read return the new value and a later read the old one?",
+          "choices": [
+            "After the write has been acked by 2 replicas",
+            "Never, because 2 + 2 > 3 rules it out",
+            "While the write has reached only one replica",
+            "Only if a replica crashes and loses data"
+          ],
+          "answerIndex": 2,
+          "explanation": "With the write on one replica, a read set that includes it returns new and a later set without it returns old. Once 2 replicas hold it, every read set overlaps."
+        }
+      ]
+    }
+  },
+  "design-consensus-leader-election": {
+    "definition": {
+      "keyword": "HIGHEST TERM WINS",
+      "examples": [
+        "if term < n.Term { return false } // stale candidate",
+        "if votes >= len(nodes)/2+1 { lead(term) }",
+        "if token < s.highest { return ErrFenced }"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a fenced write",
+      "lines": [
+        {
+          "code": "func (s *Storage) Write(token int, v string) error {"
+        },
+        {
+          "code": "  if token < s.highest {",
+          "note": "a newer leader already wrote",
+          "tone": "pink"
+        },
+        {
+          "code": "    return ErrFenced",
+          "note": "the deposed leader's write fails",
+          "tone": "orange"
+        },
+        {
+          "code": "  }"
+        },
+        {
+          "code": "  s.highest = token",
+          "note": "remember the newest token seen",
+          "tone": "blue"
+        },
+        {
+          "code": "  s.value = v",
+          "note": "apply only current writes",
+          "tone": "green"
+        },
+        {
+          "code": "  return nil"
+        },
+        {
+          "code": "}"
+        }
+      ],
+      "caption": "Storage does not trust a node's belief that it leads; it trusts the largest token it has accepted."
+    },
+    "comic": {
+      "title": "The paused leader",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "if lease.Valid() { store.Write(\"x=7\") }",
+          "output": "paused 20 s after the check; x=9 overwritten",
+          "bubble": "My lease was valid when I checked, so my write is safe!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "store.Write(token, \"x=7\") // token 1 < 3",
+          "output": "rejected: storage keeps x=9",
+          "bubble": "You were paused past your lease. Send your term as a token and let storage say no!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "How many failed nodes can a 5-node majority-quorum group tolerate and still elect a leader?",
+          "choices": [
+            "1, since it needs 4 votes",
+            "2, since it needs 3 votes",
+            "3, since 2 nodes can still vote",
+            "4, since one node can lead alone"
+          ],
+          "answerIndex": 1,
+          "explanation": "A majority of 5 is 3, so up to 2 nodes can fail; this is the 2f + 1 rule with f = 2."
+        },
+        {
+          "prompt": "In one term, two candidates each ask all 5 nodes for votes. Why can they not both become leader?",
+          "choices": [
+            "The candidate with the smaller node id must step aside",
+            "Whichever candidate asked first by wall clock wins",
+            "Each node votes once per term, and any two majorities overlap",
+            "Leaders are chosen by the lowest network latency"
+          ],
+          "answerIndex": 2,
+          "explanation": "A majority of 5 is 3 votes, and two sets of 3 out of 5 share at least one node, which would have to vote twice in one term."
+        },
+        {
+          "prompt": "Leader A pauses for 20 seconds, C is elected in a higher term, then A sends a write tagged with its old term. What should storage do?",
+          "choices": [
+            "Reject it: a higher token was already accepted",
+            "Accept it: A held a valid lease when it started",
+            "Accept it if it arrives within A's lease",
+            "Keep whichever write has the later timestamp"
+          ],
+          "answerIndex": 0,
+          "explanation": "Storage has accepted C's higher token, so a lower one can only come from a deposed leader; rejecting it keeps C's write."
+        }
+      ]
+    }
+  },
+  "design-storage-engines": {
+    "definition": {
+      "keyword": "APPEND, FLUSH, COMPACT",
+      "examples": [
+        "wal.Append(rec); wal.Sync()",
+        "mem[key] = val",
+        "tables = append(tables, sst)"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of an LSM read",
+      "lines": [
+        {
+          "code": "if v, ok := mem[key]; ok {",
+          "note": "newest data first",
+          "tone": "pink"
+        },
+        {
+          "code": "  return v",
+          "note": "may be a tombstone",
+          "tone": "blue"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "for i := len(tables) - 1; i >= 0; i-- {",
+          "note": "newest SSTable first",
+          "tone": "orange"
+        },
+        {
+          "code": "  if !tables[i].bloom.mayHave(key) { continue }",
+          "note": "a certain no: skip the file",
+          "tone": "green"
+        },
+        {
+          "code": "  if v, ok := tables[i].find(key); ok { return v }",
+          "note": "binary search, first hit wins",
+          "tone": "purple"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return missing",
+          "note": "no file holds the key",
+          "tone": "pink"
+        }
+      ],
+      "caption": "Newer data shadows older data, so the first hit is the answer and bloom filters skip files that cannot hold the key."
+    },
+    "comic": {
+      "title": "The stale first hit",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "for i := 0; i < len(tables); i++",
+          "output": "get(cat) = 1, get(dog) = 2",
+          "bubble": "Tables in the order I wrote them. First match wins, nice and simple!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "for i := len(tables) - 1; i >= 0; i--",
+          "output": "get(cat) = 4, get(dog) = deleted",
+          "bubble": "Table 0 is the oldest! You returned a stale cat and brought a deleted dog back."
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Why does an LSM tree append each write to the write-ahead log before inserting it into the memtable?",
+          "choices": [
+            "So the log can answer reads faster than the memtable",
+            "So a crash that empties memory loses no acknowledged write",
+            "So compaction knows which of the SSTables it should merge first",
+            "So the bloom filter can learn every key from the log"
+          ],
+          "answerIndex": 1,
+          "explanation": "The memtable lives in memory; the synced log record is what survives a crash, and replaying it rebuilds the memtable."
+        },
+        {
+          "prompt": "All of a key's bloom filter bits are set in one SSTable. What does that tell a read?",
+          "choices": [
+            "The key is certainly in that table, so return its stored value",
+            "The key is absent, so skip the table",
+            "The key might be there, so the read must search the table",
+            "The key was deleted, so stop and report it missing"
+          ],
+          "answerIndex": 2,
+          "explanation": "A bloom filter never says no to a key it holds, but other keys can set the same bits, so \"all set\" only means maybe."
+        },
+        {
+          "prompt": "Which workload most favours an LSM tree over a B-tree?",
+          "choices": [
+            "Ingesting a steady flood of small writes, like metrics",
+            "Mostly reads of single rows with few updates",
+            "Range scans over a table that rarely changes",
+            "Short transactions that read many rows and update one"
+          ],
+          "answerIndex": 0,
+          "explanation": "LSM writes are a sequential log append and a memory insert; B-trees serve read-heavy point lookups and scans with fewer files to check."
+        }
+      ]
+    }
+  },
+  "design-cdn-blob-storage": {
+    "definition": {
+      "keyword": "NEW BYTES, NEW KEY",
+      "examples": [
+        "key := \"photos/\" + newID()",
+        "presign(\"PUT\", key, 15*min)",
+        "Cache-Control: max-age=31536000"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a direct upload",
+      "lines": [
+        {
+          "code": "key := \"photos/\" + newID()",
+          "note": "a fresh key, never reused",
+          "tone": "pink"
+        },
+        {
+          "code": "db.Insert(Photo{Key: key, Status: \"pending\"})",
+          "note": "the metadata row comes first",
+          "tone": "blue"
+        },
+        {
+          "code": "url := presign(\"PUT\", key, 15*time.Minute)",
+          "note": "signed, scoped, short-lived",
+          "tone": "orange"
+        },
+        {
+          "code": "return url",
+          "note": "the client uploads straight to storage",
+          "tone": "green"
+        },
+        {
+          "code": "// later, in finishUpload(key):"
+        },
+        {
+          "code": "db.Update(key, \"ready\")",
+          "note": "after checking size and type",
+          "tone": "purple"
+        }
+      ],
+      "caption": "The API moves only metadata; the bytes travel from the client to object storage, and from there through the CDN."
+    },
+    "comic": {
+      "title": "The overwrite",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "store.Put(\"logo.png\", newBytes)",
+          "output": "edges: logo.png = old bytes until the TTL",
+          "bubble": "Same name, new picture. The CDN will pick it up!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "store.Put(\"logo.3f9a.png\", newBytes)",
+          "output": "page links logo.3f9a.png: new bytes now",
+          "bubble": "The edges cached the old one for a day. New bytes need a new key!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "Why does the API return a presigned URL instead of accepting the upload itself?",
+          "choices": [
+            "The signature compresses the file so the upload finishes sooner",
+            "The URL never expires, so a failed upload can retry the next day",
+            "Bytes go straight to object storage, never through your servers",
+            "Object storage only accepts uploads from your own app servers"
+          ],
+          "answerIndex": 2,
+          "explanation": "The API signs a short-lived URL for one key; the client sends the bytes directly, and the API handles only the small metadata calls."
+        },
+        {
+          "prompt": "An app serves /app.js with a one-day CDN TTL and overwrites it on deploy. What do users get in the hour after a deploy?",
+          "choices": [
+            "The new file, since the origin has changed",
+            "Possibly the old file, until each edge's cached copy expires",
+            "An error, since the cached copy no longer matches the origin",
+            "The new file, since the CDN compares hashes on every request"
+          ],
+          "answerIndex": 1,
+          "explanation": "An edge serves its copy until the TTL passes and never checks the origin before then; a versioned URL avoids the wait."
+        },
+        {
+          "prompt": "A video player seeks to minute 40 of a 2 GB file. What does it send?",
+          "choices": [
+            "A request for the whole file, which it then skips through",
+            "A presigned PUT URL for a new copy of the video",
+            "A purge request so the edge refetches the file from the start",
+            "A Range header for just the bytes it needs; the reply is 206"
+          ],
+          "answerIndex": 3,
+          "explanation": "Range requests fetch part of an object; the server answers 206 Partial Content with only the requested bytes."
+        }
+      ]
+    }
+  },
+  "design-end-to-end-walkthrough": {
+    "definition": {
+      "keyword": "NUMBERS PICK THE PARTS",
+      "examples": [
+        "reads := 1e9 / 86400",
+        "shards := ceil(9.1e12 / 1e12)",
+        "code := base62(nextID())"
+      ]
+    },
+    "anatomy": {
+      "title": "Anatomy of a redirect",
+      "lines": [
+        {
+          "code": "url, ok := cache.Get(code)",
+          "note": "hit: most redirects end here",
+          "tone": "pink"
+        },
+        {
+          "code": "if !ok {"
+        },
+        {
+          "code": "  url, ok = shardFor(code).Read(code)",
+          "note": "hashing the code picks the shard",
+          "tone": "blue"
+        },
+        {
+          "code": "  if !ok { return notFound }",
+          "note": "never issued",
+          "tone": "orange"
+        },
+        {
+          "code": "  cache.Set(code, url)",
+          "note": "no TTL: links never change",
+          "tone": "green"
+        },
+        {
+          "code": "}"
+        },
+        {
+          "code": "return redirect(302, url)",
+          "note": "302 keeps clicks coming back",
+          "tone": "purple"
+        }
+      ],
+      "caption": "Every line on the read path traces back to a number: the 90 percent hit rate, the 10 shards, and the 99.99 percent target."
+    },
+    "comic": {
+      "title": "Boxes before numbers",
+      "panels": [
+        {
+          "speaker": "a",
+          "mood": "smug",
+          "code": "shards := 64 // to be safe",
+          "output": "64 shards x 3 replicas = 192 nodes",
+          "bubble": "Sharded from day one. Scale is never a problem if you start big!"
+        },
+        {
+          "speaker": "b",
+          "mood": "worried",
+          "code": "shards := math.Ceil(9.1e12 / 1e12)",
+          "output": "10 shards x 3 replicas = 30 nodes",
+          "bubble": "The numbers say 9.1 TB. Ten shards carry it, and each one is justified!"
+        }
+      ]
+    },
+    "quiz": {
+      "questions": [
+        {
+          "prompt": "In the 10-million-links-a-day estimate, which number forces partitioning the database?",
+          "choices": [
+            "Write rate: 350 creates a second at peak",
+            "Storage: 9.1 TB before replication",
+            "Code length: 6 base-62 characters",
+            "Cache size: 100 GB of hot links"
+          ],
+          "answerIndex": 1,
+          "explanation": "One database absorbs a few hundred inserts a second; 9.1 TB at 1 TB per shard is what calls for about 10 shards."
+        },
+        {
+          "prompt": "Why can the redirect cache skip invalidation entirely?",
+          "choices": [
+            "Its TTL is short enough that staleness never matters",
+            "Every cache node holds a full copy of the database",
+            "Each write deletes the cached code right after it commits",
+            "An issued link never changes, and editing is a non-goal"
+          ],
+          "answerIndex": 3,
+          "explanation": "Invalidation removes values that changed; a code's long URL is fixed once issued, so a cached copy can never be wrong."
+        },
+        {
+          "prompt": "A redirect misses the cache one second after its link was created. How does the read still find the row?",
+          "choices": [
+            "It reads 2 of 3 replicas, overlapping the 2 that took the write",
+            "It waits until the create has filled the cache for it",
+            "It asks the counter service which shard issued the code",
+            "It reads any single replica, since issued links never change"
+          ],
+          "answerIndex": 0,
+          "explanation": "With W = 2 and R = 2 of N = 3, every read set shares a replica with the write set; a single replica may not have the row yet."
+        }
+      ]
+    }
   }
 }

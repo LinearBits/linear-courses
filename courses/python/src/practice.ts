@@ -3,10 +3,12 @@ import { coreFoundationsPractice } from './practice/coreFoundations.js';
 import { coreAlgorithmsPractice } from './practice/coreAlgorithms.js';
 import { extendedPart1Practice } from './practice/extendedPart1.js';
 import { extendedPart2Practice } from './practice/extendedPart2.js';
+import { modernPythonPractice } from './practice/modernPython.js';
 
 export const practice = [
   ...coreFoundationsPractice,
   ...coreAlgorithmsPractice,
   ...extendedPart1Practice,
   ...extendedPart2Practice,
+  ...modernPythonPractice,
 ] satisfies readonly CoursePractice[];

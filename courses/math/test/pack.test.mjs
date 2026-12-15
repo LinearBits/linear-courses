@@ -93,6 +93,27 @@ test('prerequisites point at other items in this pack and form no cycle', () => 
   for (const id of prereqs.keys()) visit(id, []);
 });
 
+test('lessons and checkpoints carry the catalog metadata the language packs ship', () => {
+  const [course] = curriculum.courses;
+  for (const topic of course.topics) {
+    for (const lesson of topic.lessons ?? []) {
+      assert.ok(lesson.summary?.trim(), `${lesson.id} needs a summary`);
+      assert.ok(lesson.estimatedMinutes > 0, `${lesson.id} needs estimatedMinutes`);
+      assert.ok(lesson.learningObjectives?.length >= 2, `${lesson.id} needs learning objectives`);
+      assert.ok(lesson.tags?.length >= 2, `${lesson.id} needs tags`);
+      assert.deepEqual(lesson.skillIds?.slice(0, 2), [topic.id, course.id], `${lesson.id} skill IDs`);
+      for (const tag of lesson.tags) assert.ok(lesson.skillIds.includes(tag), `${lesson.id}: ${tag}`);
+    }
+    for (const checkpoint of topic.checkpoints ?? []) {
+      assert.ok(checkpoint.summary?.trim(), `${checkpoint.id} needs a summary`);
+      assert.ok(checkpoint.learningObjectives?.length >= 2, `${checkpoint.id} needs learning objectives`);
+      assert.equal(checkpoint.estimatedMinutes, checkpoint.questions.length, `${checkpoint.id} minutes`);
+      assert.ok(checkpoint.skillIds?.includes(course.id), `${checkpoint.id} skill IDs`);
+      assert.equal('passPct' in checkpoint, false, `${checkpoint.id}: Linear Pad passes checkpoints at 100%`);
+    }
+  }
+});
+
 test('lessons use only block kinds a pack may ship', () => {
   for (const lesson of topics.flatMap((topic) => topic.lessons ?? [])) {
     assert.ok(lesson.title?.trim(), `${lesson.id} needs a title`);

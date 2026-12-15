@@ -1,6 +1,4 @@
-import type { PackCurriculum } from '@linearbits/sdk/plugin';
-
-type MathTopic = PackCurriculum['courses'][number]['topics'][number];
+import type { MathTopic } from './types.js';
 
 export const capstoneTopic: MathTopic = {
           "id": "ext-math-capstone",
@@ -11,9 +9,14 @@ export const capstoneTopic: MathTopic = {
             {
               "id": "ext-math-capstone-checkpoint",
               "title": "Calculus Foundations Capstone Checkpoint",
+              "summary": "Combine limits, derivatives, integrals and series on mixed problems from across the course.",
+              "learningObjectives": [
+                "Pick the calculus tool a problem needs: a limit, a derivative rule, an integral or a series test.",
+                "Apply calculus to CS settings: growth rates, loss minimization, waiting times and amortized cost."
+              ],
               "contentVersion": "1.1.0",
               "prereqs": [
-                "ext-math-series-checkpoint"
+                "ext-math-discrete-probability-checkpoint"
               ],
               "questions": [
                 {

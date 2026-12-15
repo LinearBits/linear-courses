@@ -74,7 +74,7 @@ func main() {
     seenIn:
       'linked lists, binary trees, tries, parent links, graph nodes, and mutable shared records',
     variations: [
-      'Use `Node[T]` with a type parameter (Go 1.18+) when the same structure should store several value types.',
+      'Go 1.18+ adds type parameters, so `Node[T]` could store several value types; that is not runnable in Linear Pad (Go 1.16 runner), so here write one node type per value type.',
       'Add `Left` and `Right` pointers to model a binary tree.',
       'Return `(value, bool)` instead of a node pointer when callers should not mutate the matched node.',
     ],

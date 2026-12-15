@@ -6,10 +6,10 @@
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
 [![Version 2.3.2](https://img.shields.io/badge/version-2.3.2-0f766e)](package.json)
-![44 lessons](https://img.shields.io/badge/lessons-44-f59e0b)
-![44 Python labs](https://img.shields.io/badge/Python%20labs-44-3776AB?logo=python&logoColor=white)
-![40 practice problems](https://img.shields.io/badge/practice%20problems-40-7c3aed)
-![13 checkpoints](https://img.shields.io/badge/checkpoints-13-16a34a)
+![50 lessons](https://img.shields.io/badge/lessons-50-f59e0b)
+![50 Python labs](https://img.shields.io/badge/Python%20labs-50-3776AB?logo=python&logoColor=white)
+![46 practice problems](https://img.shields.io/badge/practice%20problems-46-7c3aed)
+![15 checkpoints](https://img.shields.io/badge/checkpoints-15-16a34a)
 ![8 workbench tools](https://img.shields.io/badge/Python%20workbench-8%20tools-0d9488)
 
 [**Start the course on LinearBits →**](https://linearbits.com/learn/map/python-micro-coding)
@@ -33,7 +33,7 @@ Solving algorithm problems in Python comes down to a handful of small code shape
 
 - **Small on purpose.** Each lesson isolates one shape and shows it in a complete, runnable Python program.
 - **Run it, then change it.** Every lab has its exact expected output and a challenge: predict what your change prints, then run it.
-- **Prove it stuck.** Every chapter ends in a graded checkpoint and at least three practice problems, and a final checkpoint spans the whole course.
+- **Prove it stuck.** Every chapter ends in a graded checkpoint and at least three practice problems, and a final checkpoint reviews the twelve core chapters.
 
 ## What you'll learn
 
@@ -51,16 +51,18 @@ Solving algorithm problems in Python comes down to a handful of small code shape
 | **Graphs & Traversal** | Adjacency lists, BFS, DFS, grid movement, indegrees, and topological order. | 4 |
 | **DP & Backtracking** | Rolling state, memoized grids, mutable paths, snapshots, and undo steps. | 3 |
 | **Bits, Math & Strings** | Masks, XOR, digit carry, Unicode, byte data, parsing, exceptions, and assertions. | 3 |
+| **Iterators, Context Managers & Decorators** | Generators and the iterator protocol, `with` cleanup and `contextlib`, and decorators with `functools.wraps`. | 3 |
+| **Async, Typing & Packaging** | Cooperative `asyncio` tasks, `TypeVar` generics, virtual environments, and `pyproject.toml`. | 3 |
 | **Course checkpoint** | Verify the compact Python forms used by algorithm and data-structure solutions. | — |
 
 ## What's inside
 
 | | |
 | --- | --- |
-| **44 lessons** | About 5.5 hours of reading in 12 chapters. Each is a two-page notebook: the shape and its anatomy on the left, a runnable program on the right. |
-| **44 Python labs** | One complete standard-library Python 3.12 program per lesson, with its exact expected output and a change to try. |
-| **40 practice problems** | At least three per chapter (21 Easy, 17 Medium, 2 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra edge cases. |
-| **13 graded checkpoints** | 75 checkpoint questions (plus 132 lesson quiz items in the mock-exam bank): one checkpoint per chapter and a 15-question final. |
+| **50 lessons** | About 6 hours of reading in 14 chapters. Each is a two-page notebook: the shape and its anatomy on the left, a runnable program on the right. |
+| **50 Python labs** | One complete standard-library Python 3.12 program per lesson, with its exact expected output and a change to try. |
+| **46 practice problems** | At least three per chapter (23 Easy, 20 Medium, 3 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra edge cases. |
+| **15 graded checkpoints** | 89 checkpoint questions (plus 150 lesson quiz items in the mock-exam bank): one checkpoint per chapter and a 15-question final. |
 | **Python Workbench** | 8 interactive runtime & stdlib tools: a 14-node container decision tree, CPython `list` vs `deque`+`set` cost simulator, 13-row tradeoff matrix, 9 Pythonic idiom translators, 4-scenario `PyObject` reference tracer, 8-drill bug & performance clinic, 13-card stdlib deck, and 7 production case studies. |
 | **Companion Study Suite & CLI** | Standalone HTML study companion (`roadmap`, `flashcards` + Anki TSV, timed `exam`, printable `cheatsheet`, `glossary`, `bugs`, `labs` with Predict-Stdout & Type-Along) plus `npm run cli` terminal workflows. |
 | **Lesson extras** | A definition card, annotated code, a two-panel mistake-and-fix comic, a quiz, an animated scene, a doodle walkthrough and a Dojo mini-game for every lesson. |
@@ -80,7 +82,7 @@ Building the static review site (`npm run pages:build` or `npm run preview`) com
 
 ### Study Suite Pages & Terminal CLI
 
-- **Study pages (`preview/*.html`)**: `roadmap.html` (daily pace planner + progress export), `flashcards.html` (spaced-repetition flip deck + Anki `.tsv` export), `exam.html` (timed mock exam simulator), `cheatsheet.html` (printable/Markdown cheat sheet), `glossary.html` (searchable A–Z index), `bugs.html` (44 comic bug drills), `labs.html` (44 Predict-the-Output labs + Type-Along WPM trainer), and `⌘K` quick jump.
+- **Study pages (`preview/*.html`)**: `roadmap.html` (daily pace planner + progress export), `flashcards.html` (spaced-repetition flip deck + Anki `.tsv` export), `exam.html` (timed mock exam simulator), `cheatsheet.html` (printable/Markdown cheat sheet), `glossary.html` (searchable A–Z index), `bugs.html` (50 comic bug drills), `labs.html` (50 Predict-the-Output labs + Type-Along WPM trainer), and `⌘K` quick jump.
 - **Terminal CLI (`npm run --silent cli -- <cmd>`)**:
   ```bash
   npm run --silent cli -- stats               # Course, flashcard, exam-bank, and workbench counts (--json supported)
@@ -118,7 +120,7 @@ Building the static review site (`npm run pages:build` or `npm run preview`) com
   </tr>
   <tr>
     <td><b>Lesson quiz.</b> Three quick questions check the idea before you move on.</td>
-    <td><b>Graded checkpoints.</b> Every chapter ends in a checkpoint; the final one spans the whole course.</td>
+    <td><b>Graded checkpoints.</b> Every chapter ends in a checkpoint; the final one reviews the twelve core chapters.</td>
   </tr>
 </table>
 
@@ -126,7 +128,7 @@ Building the static review site (`npm run pages:build` or `npm run preview`) com
 
 ## Syllabus
 
-v2.3.2 · 44 lessons · 44 runnable labs · 40 practice problems · 13 graded checkpoints
+v2.3.2 · 50 lessons · 50 runnable labs · 46 practice problems · 15 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |
@@ -142,6 +144,8 @@ v2.3.2 · 44 lessons · 44 runnable labs · 40 practice problems · 13 graded ch
 | [Graphs & Traversal](https://linearbits.com/learn/map/python-micro-coding?chapter=python-graphs-traversal) | 4 | 4 | 4 | 1 |
 | [DP & Backtracking](https://linearbits.com/learn/map/python-micro-coding?chapter=python-dp-backtracking) | 3 | 3 | 3 | 1 |
 | [Bits, Math & Strings](https://linearbits.com/learn/map/python-micro-coding?chapter=python-bits-math-strings) | 3 | 3 | 3 | 1 |
+| [Iterators, Context Managers & Decorators](https://linearbits.com/learn/map/python-micro-coding?chapter=python-iterators-resources) | 3 | 3 | 3 | 1 |
+| [Async, Typing & Packaging](https://linearbits.com/learn/map/python-micro-coding?chapter=python-async-typing-packaging) | 3 | 3 | 3 | 1 |
 | [Course checkpoint](https://linearbits.com/learn/map/python-micro-coding?chapter=python-micro-coding-checkpoint-topic) | 0 | 0 | 0 | 1 |
 
 <!-- generated-syllabus:end -->
@@ -204,6 +208,8 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 - Every lab is standard-library Python and prints exactly its `expectedStdout`. Copy the output from a real run.
 - Edit practice prompts, example replays and related problems in `src/practice/`; the reference programs and their test cases live in `src/practiceReferences/`.
 - Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. Linear Pad shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
+- **Checkpoint pass policy.** Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
+- **Runtime.** Linear Pad runs every lab and practice solution on Python 3.12. Keep runnable code within Python 3.12 and the standard library. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Python 3.12 runner)".
 - Keep published IDs stable: learner progress is stored against them.
 - Patch-bump a lesson's content version in `src/course.ts` when you correct its text. Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
 - Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); Linear Pad rejects a pack that breaks them when it builds its catalog.
@@ -214,7 +220,7 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 `npm test` fails when any of these break:
 
 - The pack ships one complete Python (Micro) course under its published identity and version.
-- Every chapter ends in its own graded checkpoint and offers at least three practice problems; the final checkpoint spans every chapter.
+- Every chapter ends in its own graded checkpoint and offers at least three practice problems; the final checkpoint reviews the twelve core chapters, and the later chapters are assessed by their own checkpoints.
 - Every checkpoint question is plain text with exactly one correct choice and an explanation.
 - Practice replays fit the Doodles layout, and every reference solution passes its test cases.
 - The review index (`./review`) lists every checkpoint, the preview links resolve, and this README's syllabus is current.
