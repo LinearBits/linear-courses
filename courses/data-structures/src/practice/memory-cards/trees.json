@@ -1,0 +1,914 @@
+{
+  "tree-traversals": {
+    "recognitionCue": "Given a binary tree and an order name (preorder, inorder, postorder or levelorder), return its values in that visit order — three orders are one DFS with the visit line moved; level order drains a queue.",
+    "invariant": "The three DFS orders walk the same edges in the same sequence and differ only in when a node is recorded (before, between or after its child calls); level order records nodes in FIFO queue order.",
+    "anchor": "Before, between, after — or level by level.",
+    "moves": [
+      "Branch on the order name: a recursive DFS for preorder, inorder and postorder; a FIFO queue for levelorder.",
+      "DFS: return on null, recurse left then right, and append the node before (pre), between (in) or after (post) the two calls.",
+      "Level order: enqueue the root if present, then dequeue a node, append it, and enqueue its non-null children left then right."
+    ],
+    "pitfall": "Queueing a null: seeding the queue with an empty tree's root, or enqueuing absent children, makes the next dequeue read a field of null and crash.",
+    "edgeChecks": [
+      "Empty tree [] → [] for every order.",
+      "Single node [7] → [7] in all four orders, so it cannot tell the orders apart.",
+      "[1,2,3,null,4,5] inorder → [2,4,1,5,3]: not a BST, so the in-order output is not sorted.",
+      "[4,2,6,1,3,5,7] → pre [4,2,1,3,6,5,7], post [1,3,2,5,7,6,4], level [4,2,6,1,3,5,7]."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A guide climbs every stairway the same way, left flight then right, and only moves the moment she calls a room: on arrival, between flights, or on the way back; level order queues each floor."
+  },
+  "trie": {
+    "recognitionCue": "Given words to insert and one query word, return true only if the query was inserted as a whole word — many words sharing prefixes plus an exact-word lookup signals a trie with end-of-word marks.",
+    "invariant": "After consuming k characters the walk stands on the one node whose root path spells those k characters; only that node's end-of-word flag says an inserted word ends there.",
+    "anchor": "One letter, one edge; the end mark is its own fact.",
+    "moves": [
+      "Insert each word: from the root, follow the child for each character, creating it when it is missing.",
+      "After a word's last character, set isEnd on the node the walk stopped on.",
+      "Search: walk the query's characters, return false at the first missing child, otherwise return that node's isEnd."
+    ],
+    "pitfall": "Returning true just because the search walk survived: after inserting \"apple\", searching \"app\" reaches a real node where no word ends, so skipping the isEnd check says true.",
+    "edgeChecks": [
+      "insert [apple, apply, ape], search \"app\" → false: the prefix exists but no word ends there.",
+      "insert [car, care], search \"cart\" → false: r has no t child, so the walk stops.",
+      "insert [app, apple], search \"app\" → true: a word can end on an inner node.",
+      "insert [to, tea, ten, i, in], search \"ten\" → true: the walk ends on a marked node."
+    ],
+    "complexity": "O(total chars + L) time · O(total chars) space",
+    "story": "A cabinet maker opens one lettered drawer per character, building a drawer only when it is missing, and drops a closed box where a word ends; a search that finds no box answers no."
+  },
+  "prep-trees-binary-search-tree-iterator": {
+    "recognitionCue": "Given a BST, build an iterator whose next() returns the next smallest value and hasNext() says whether one remains — sorted order on demand in O(h) memory signals a paused in-order walk on a stack.",
+    "invariant": "The stack holds unreturned nodes with the smallest on top; each node below is an ancestor still waiting for its left subtree to finish, so the top is always the next value in sorted order.",
+    "anchor": "A paused in-order walk: pop one, stack the next left spine.",
+    "moves": [
+      "pushLeft(node): push node and every left child below it; the constructor calls pushLeft(root).",
+      "next(): pop the top, call pushLeft(top.right), and return the popped value.",
+      "hasNext(): return whether the stack is non-empty."
+    ],
+    "pitfall": "After a pop, pushing only top.right instead of its whole left spine skips values: [7,3,15,null,null,9,20] yields [3, 7, 15, 20] and never reaches 9.",
+    "edgeChecks": [
+      "[7,3,15,null,null,9,20] → [3, 7, 9, 15, 20]; the constructor stacks 7, then 3.",
+      "Empty tree: hasNext() is false before next() is ever called.",
+      "Left-skewed tree: construction stacks all n nodes, the O(h) = O(n) worst case.",
+      "Right-skewed tree: the stack never holds more than one node."
+    ],
+    "complexity": "O(1) amortized time · O(h) space",
+    "story": "A badger stacks a plate for each landing down the left stairs; serving the top plate sends him to its right landing to stack that flight's left stairs, so plates leave in rising order."
+  },
+  "prep-trees-binary-tree-maximum-path-sum": {
+    "recognitionCue": "Given a non-empty binary tree, return the largest sum of any path of connected nodes (each used once, not necessarily through the root) — a best path that may bend anywhere signals post-order gains plus a global max.",
+    "invariant": "Each call returns the best downward one-branch sum starting at its node; the global best has already seen every path whose highest node lies in the finished subtree.",
+    "anchor": "Count both sides, return one.",
+    "moves": [
+      "Recurse post-order: a null child returns 0, and each child's gain is clamped to max(gain, 0).",
+      "Update best with node + left + right, the path that turns at this node.",
+      "Return node + max(left, right) to the parent; after the walk, return best (started at −∞)."
+    ],
+    "pitfall": "Returning node + left + right upward lets a path fork: on [10,5,-20,4,3] the root adds node 5's two-branch 12 and answers 22 instead of 19.",
+    "edgeChecks": [
+      "[-3,-2,-5] → -2: every value is negative, so best must start at −∞, not 0.",
+      "[10,5,-20,4,3] → 19: the -20 branch is clamped to 0 and 5 hands up only 9.",
+      "[-10,9,20,null,null,15,7] → 42: the best path 15 → 20 → 7 skips the root.",
+      "Single node [-7] → -7."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A badger scores each landing only after both lower flights report: the lit path may cross there to set the record, but only the brighter flight is carried up the stairs."
+  },
+  "prep-trees-binary-tree-right-side-view": {
+    "recognitionCue": "Given a binary tree, return the rightmost node's value on each level, top to bottom — one value per depth signals a right-first DFS with a depth check (or the last node of each BFS level).",
+    "invariant": "Because the walk visits right before left, the first node reached at a depth is that depth's rightmost; the answer's length always equals the number of depths already reached.",
+    "anchor": "Right child first; the first arrival at a new depth is the one you see.",
+    "moves": [
+      "DFS from the root at depth 0; return on a null node.",
+      "If depth == len(result), append node.val: this is the first arrival at that depth.",
+      "Recurse into the right child, then the left, each with depth + 1."
+    ],
+    "pitfall": "Following only right children misses deeper left nodes: [1,2,3,4] must give [1, 3, 4], but walking the right links stops at [1, 3].",
+    "edgeChecks": [
+      "[1,2,3,null,5,null,4] → [1, 3, 4]; nodes 2 and 5 are hidden.",
+      "[1,2,3,4] → [1, 3, 4]: depth 2's only node is a left child.",
+      "Right-leaning [1,null,3] → [1, 3].",
+      "Empty tree → []."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A badger climbs the right-hand stairs first, and the first niche he reaches on each new landing gets its card lit; any niche he reaches later on a lit landing stays dark."
+  },
+  "prep-trees-binary-tree-traversal-iteratively": {
+    "recognitionCue": "Given a binary tree, return its in-order values (left, node, right) without recursion — an in-order walk with the call stack taken away signals an explicit stack of the left spine.",
+    "invariant": "Every stacked node is still waiting on its left subtree (cur and the nodes above it lie there); once cur is null, the top's left side is finished, so it is next in in-order.",
+    "anchor": "Dive left pushing, pop to speak, step right once.",
+    "moves": [
+      "While cur is not null, push cur and move to cur.left, stacking the whole left spine.",
+      "When cur is null, pop a node, append its value, and set cur to its right child.",
+      "Repeat while cur is not null or the stack is non-empty, then return the list."
+    ],
+    "pitfall": "Guarding the loop on the stack alone drops subtrees: once 2 is popped from [2,1,3,null,null,null,4] the stack is empty while cur is 3, so the walk stops at [1, 2].",
+    "edgeChecks": [
+      "[1,2,3,4,5] → [4, 2, 5, 1, 3].",
+      "[2,1,3,null,null,null,4] → [1, 2, 3, 4]; the stack empties while cur still points at 3.",
+      "Empty tree → []: the loop never runs.",
+      "Left-skewed tree: all n nodes are on the stack at once, the O(h) = O(n) worst case."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A badger stacks a plate at each landing on the way down the left stairs, calls out a number whenever he lifts the top plate, then takes one step right and starts stacking again."
+  },
+  "prep-trees-binary-tree-vertical-order-traversal": {
+    "recognitionCue": "Given a binary tree, return its values grouped by column (root 0, left −1, right +1), leftmost column first, each column top to bottom and left to right — column groups in row order signal BFS plus a column map.",
+    "invariant": "BFS dequeues every node of a row before the next row, left to right, so appending each value to its column's list keeps every column in top-to-bottom, left-to-right order.",
+    "anchor": "Left is −1, right is +1; the queue orders each column.",
+    "moves": [
+      "BFS a queue of (node, col) pairs starting from (root, 0); an empty tree returns [].",
+      "Append node.val to cols[col], update the min and max column, and enqueue (left, col − 1) and (right, col + 1).",
+      "Emit cols[min] through cols[max] in column order."
+    ],
+    "pitfall": "DFS without sorting by row: in [3,9,8,4,0,1,7,null,null,null,2,5] the walk reaches 2 (depth 3) before 8 (depth 1), so column 1 becomes [2, 8] instead of [8, 2].",
+    "edgeChecks": [
+      "[3,9,20,null,null,15,7] → [9] [3,15] [20] [7].",
+      "[1,2,3,4,5,6,7] → [4] [2] [1,5,6] [3] [7]; 5 and 6 share a row and column, left first.",
+      "[3,9,8,4,0,1,7,null,null,null,2,5] → [4] [9,5] [3,0,1] [8,2] [7].",
+      "Empty tree → []."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A caretaker clips each value card onto the rope for its column (left −1, right +1), clearing the landings top-down, so every hanging rope reads from top to bottom."
+  },
+  "prep-trees-binary-tree-zigzag-level-order-traversal": {
+    "recognitionCue": "Given a binary tree, return its values level by level, with level 0 read left to right, level 1 right to left, and so on — rows per level with alternating direction signal BFS plus a direction flag.",
+    "invariant": "Every level is still dequeued left to right; only the write index flips, so the jth node of a level of size s lands at j on even levels and at s − 1 − j on odd ones.",
+    "anchor": "Walk forward on every level; write backwards on the odd ones.",
+    "moves": [
+      "BFS level by level: read the queue size s before draining a level; an empty tree returns [].",
+      "Dequeue s nodes, writing the jth value to index j (left to right) or s − 1 − j (right to left), and enqueue its left then right child.",
+      "Append the row and flip the direction flag before the next level."
+    ],
+    "pitfall": "Flipping the child push order instead of the write index scrambles deeper rows: [1,2,3,4,5,6,7] yields [6,7,4,5] for level 2 instead of [4,5,6,7].",
+    "edgeChecks": [
+      "[3,9,20,null,null,15,7] → [3] [20,9] [15,7].",
+      "[1,2,3,4,5,6,7] → [1] [3,2] [4,5,6,7].",
+      "Single node [5] → [[5]]: a one-node level cannot show the flip.",
+      "Empty tree → []."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A caretaker walks every landing left to right, but on every other landing hangs the number cards starting from the far end, so the rows read forward, backward, forward."
+  },
+  "prep-trees-convert-binary-search-tree-to-sorted-doubly-linked-list": {
+    "recognitionCue": "Given the root of a BST, relink its nodes in place into a sorted circular doubly linked list and return the smallest node. An in-order walk visits a BST in sorted order, so each node only has to be linked to the one visited before it.",
+    "invariant": "When a node is visited, every smaller node is already linked into one sorted chain from first to last, so last.right = node and node.left = last grow that chain by exactly one node.",
+    "anchor": "In-order is sorted order: trail last, then close the ring.",
+    "moves": [
+      "Return null for an empty tree; otherwise walk the tree in-order: left subtree, node, right subtree.",
+      "On each visit, set first = node if last is null, else link last.right = node and node.left = last; then set last = node.",
+      "After the walk, close the ring with first.left = last and last.right = first, and return first."
+    ],
+    "pitfall": "Stopping after the walk: for [4,2,5,1,3] the chain 1⇄2⇄3⇄4⇄5 is sorted, but 1.left and 5.right stay null, so the list is not circular. Returning the root 4 instead of first 1 is also wrong.",
+    "edgeChecks": [
+      "Empty tree → return null before first or last is touched.",
+      "A single node points to itself in both directions: a one-node ring.",
+      "[3,1,4,null,2,null,5] → 1⇄2⇄3⇄4⇄5, with 1.left = 5 and 5.right = 1.",
+      "A root with no left child, e.g. [1,null,2], is itself the head."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A coupler walks the tree from smallest to largest, hooking each car behind the last one, then couples the last car back to the first so the train becomes a ring."
+  },
+  "prep-trees-convert-binary-tree-to-doubly": {
+    "recognitionCue": "Given the root of a binary tree, return the head of a non-circular doubly linked list that holds its values in in-order sequence. The list order is the in-order visit order, so each visited value is appended at the tail.",
+    "invariant": "After every visit, the list holds exactly the in-order prefix visited so far: prev is its tail and head is the copy of the leftmost node.",
+    "anchor": "Left, node, right: every visit adds one car at the tail.",
+    "moves": [
+      "Keep head and prev outside the recursion (closure or fields), then walk in-order: left subtree, node, right subtree.",
+      "On each visit, make cur from node.Val; if prev is nil, cur is the head, else link prev.Next = cur and cur.Prev = prev.",
+      "Set prev = cur before recursing right; after the walk, return head, which stays nil for an empty tree."
+    ],
+    "pitfall": "Assuming a BST and sorting: [7,9,4,2,null,8] must give 2 ↔ 9 ↔ 7 ↔ 8 ↔ 4, not 2 ↔ 4 ↔ 7 ↔ 8 ↔ 9. Passing prev by value also fails, because each node links to a stale tail.",
+    "edgeChecks": [
+      "Empty tree → return null.",
+      "Single node → a one-node list with Prev and Next both nil, not a ring.",
+      "[1,3,2,4,5] → 4 ↔ 3 ↔ 5 ↔ 1 ↔ 2. The root 1 sits mid-list, so return the head 4.",
+      "[7,9,4,2,null,8] → 2 ↔ 9 ↔ 7 ↔ 8 ↔ 4: in-order, not sorted."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A copyist walks the tree left, node, right. Each value goes on a new car coupled behind the last one, and both ends of the train stay unhooked."
+  },
+  "prep-trees-convert-sorted-array-to-bst": {
+    "recognitionCue": "Given an integer array sorted in strictly increasing order, return a height-balanced BST holding its values; any valid tree counts. Sorted order is already the in-order sequence, so the middle element can root each subtree.",
+    "invariant": "build(l, r) turns exactly nums[l..r] into a subtree: its root nums[m] has every smaller value on its left and every larger one on its right, and the two halves differ in size by at most one.",
+    "anchor": "The middle is the root; the two halves are its subtrees.",
+    "moves": [
+      "Define build(l, r) and return nil when l > r, so an empty half becomes a missing child.",
+      "Pick m = l + (r − l) / 2 and make nums[m] the node.",
+      "Set node.left = build(l, m − 1) and node.right = build(m + 1, r), and return build(0, n − 1)."
+    ],
+    "pitfall": "Passing m instead of m − 1 or m + 1 keeps the middle inside a child's range: on a one-element range build calls itself forever, so even [1] overflows the stack.",
+    "edgeChecks": [
+      "Empty array → null; a single value → one leaf.",
+      "[-10,-3,0,5,9] → [0,-10,5,null,-3,null,9]; the upper middle's [0,-3,9,-10,null,5] is also correct.",
+      "[1..7] → the perfect tree [4,2,6,1,3,5,7], since every range has odd length.",
+      "Inserting 1..7 one by one into a plain BST gives a chain, which is not height-balanced."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A builder lifts the middle card of a sorted row to be the root. Two helpers take the left and right halves and repeat the trick until no cards remain."
+  },
+  "prep-trees-convert-sorted-linked-list-to-bst": {
+    "recognitionCue": "Given the head of a sorted linked list, return a height-balanced BST of its values; any valid tree counts. A list has no random access, but an in-order build asks for values in list order, so one shared cursor can feed it.",
+    "invariant": "When build(l, r) starts, the shared cursor points at the l-th list node; when it returns, the cursor has moved past exactly the r − l + 1 values that subtree placed.",
+    "anchor": "Build left, take the head, build right.",
+    "moves": [
+      "Count the list length n once, point a shared cursor at the head, and call build(0, n − 1).",
+      "In build(l, r), return nil if l > r; otherwise take m = (l + r) / 2 and build the left subtree from (l, m − 1) first.",
+      "Make the node from the cursor's value, advance the cursor, then set node.right = build(m + 1, r) and return the node."
+    ],
+    "pitfall": "Passing the cursor by value: when the left build returns, the parent still sees the old head, so [1,2,3] becomes 1(1, 2), with a duplicate 1 and no 3. The cursor must be shared.",
+    "edgeChecks": [
+      "Empty list → null; a single node → one leaf.",
+      "[-10,-3,0,5,9] → [0,-10,5,null,-3,null,9]; the slow/fast split's [0,-3,9,-10,null,5] is also correct.",
+      "[1,2,3,4] → root 2 with (l + r) / 2 or root 3 with the slow/fast split; both are balanced.",
+      "[1..7] → the perfect tree [4,2,6,1,3,5,7]."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A clerk counts the chain's links, which fixes the shape of a balanced frame. Then the clerk walks that frame in order, hanging the next link from the chain on each empty slot."
+  },
+  "prep-trees-count-good-nodes-in-binary-tree": {
+    "recognitionCue": "Given the root of a non-empty binary tree, count the good nodes: those with no greater value on the path from the root down to them. Each verdict depends only on the node's own root path, so carry the path maximum downward.",
+    "invariant": "The maxVal handed to a node is the largest value on the path above it (the root gets its own value), so the node is good exactly when node.val ≥ maxVal.",
+    "anchor": "Good means nobody above you is taller.",
+    "moves": [
+      "Call dfs(root, root.val); a nil node returns 0.",
+      "Count the node when node.val ≥ maxVal, and raise maxVal to node.val when it is.",
+      "Return that count plus dfs(left, maxVal) + dfs(right, maxVal), passing the maximum down as a parameter."
+    ],
+    "pitfall": "Keeping the maximum in one shared variable: in [-1,5,-1,null,null,4] the left arm's 5 leaks into the right arm and hides the right -1 and 4, giving 2 instead of 4.",
+    "edgeChecks": [
+      "The root is always good, whatever its value.",
+      "Ties count: [3,3] → 2, because the test is ≥.",
+      "Negative values: seed with the root (or −∞), never 0; [-1,5,-1,null,null,4] → 4.",
+      "[3,1,4,3,null,1,5] → 4: the leaf 3 under 1 ties the root's 3."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A hiker carries a flag marking the highest point seen on the way down. Every stop at least that high cheers, and each fork in the trail gets its own copy of the flag."
+  },
+  "prep-trees-find-distance-of-two-nodes": {
+    "recognitionCue": "Given a binary tree with unique values and two of its nodes p and q, return the number of edges between them. The path bends at their lowest common ancestor, so find it and add the two downward depths.",
+    "invariant": "The only path from p to q climbs to their lowest common ancestor and then descends, so its length is depth(LCA→p) + depth(LCA→q), and nothing above the LCA counts.",
+    "anchor": "Climb to the fork, then count down both arms.",
+    "moves": [
+      "Find the LCA: return the node if it is nil, p or q; otherwise recurse both ways and return the node when both sides report a target.",
+      "From the LCA, search down for p and for q, returning the edge count to each and −1 from a branch that does not contain it.",
+      "Return depth(LCA→p) + depth(LCA→q)."
+    ],
+    "pitfall": "Adding depths measured from the root counts the run above the LCA twice. For 7 and 6 in [3,5,1,6,2,0,8,null,null,7,4], the root depths sum to 3 + 2 = 5, but the distance is 3.",
+    "edgeChecks": [
+      "p equal to q → 0: the LCA is that node.",
+      "An ancestor pair such as 7 and 5 → 2: the LCA is 5 itself, and its own leg is 0.",
+      "6 and 4 → 3 (LCA 5); 4 and 8 → 5 (the LCA is the root 3).",
+      "A branch without the target must return −1, not 0, or it reads as found."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Two climbers follow their family lines up the tree until the lines meet at one ancestor. The rope between them is the two climbs added together; nothing above the meeting point counts."
+  },
+  "prep-trees-nary-tree-distance-of-two-nodes": {
+    "recognitionCue": "Given an n-ary tree with unique labels and two of its nodes a and b, return the number of edges between them. The path bends at their lowest common ancestor, so find it and add the two level distances below it.",
+    "invariant": "The a–b path climbs once to the lowest common ancestor and descends once, so the answer is level(LCA→a) + level(LCA→b). The LCA is the node where two child subtrees each report a target, or a target with the other below it.",
+    "anchor": "Two hits below make the fork; add the two ladders.",
+    "moves": [
+      "Find the LCA: return nil or a target at once; else recurse into every child and return the node if 2+ children report a hit, otherwise the one hit.",
+      "From the LCA, BFS one whole level at a time and return the level where a appears (0 when a is the LCA).",
+      "Do the same for b and return the sum of the two levels."
+    ],
+    "pitfall": "Stopping at the first child that reports a hit, or checking only two children: in the sample, 8 is under node 1's first child and 7 under its third, so node 1 must count both hits.",
+    "edgeChecks": [
+      "a equal to b → 0: the LCA is that node.",
+      "An ancestor pair such as 8 and 2 → 2: the LCA is 2 itself, and its ladder is 0.",
+      "8 and 7 → 5 (fork 1, ladders 3 + 2); 8 and 6 → 3 (fork 2, ladders 2 + 1).",
+      "A leaf's child list is empty, so both searches simply stop there."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Messengers run up from the children until an ancestor hears two of them report a target. That fork then counts generations down to each target and adds the two counts."
+  },
+  "prep-trees-find-kth-largest-in-bst": {
+    "recognitionCue": "Given the root of a BST with distinct values and an integer k (1 ≤ k ≤ n), return the kth largest value. A right-node-left walk lists a BST in descending order, so count k down and stop at zero.",
+    "invariant": "The right-node-left walk visits values in strictly descending order, so when the countdown reaches 0 the current node is the kth largest and every unvisited node is smaller.",
+    "anchor": "Right first is descending: count k down to zero.",
+    "moves": [
+      "Recurse into the right subtree first; return at once if the node is nil or k is already 0.",
+      "After the right call, stop if k is 0; otherwise decrement k and record the node's value when k reaches 0.",
+      "While k is still positive, recurse into the left subtree; finally return the recorded value."
+    ],
+    "pitfall": "Dropping the k checks in moves 2 and 3. Once the kth value is recorded, k keeps falling below 0 and the walk still descends every left subtree, so k = 1 on a 1023-node BST visits all 1023 nodes instead of about 10: the answer stays right, but O(h + k) becomes O(n).",
+    "edgeChecks": [
+      "k = 1 → the maximum, reached by following right children to the end.",
+      "k = n → the minimum, the last node the walk visits.",
+      "[5,3,8,2,4,7,9], k = 2 → 8; a plain in-order walk would return 3.",
+      "[4,2,6,1,3,5,7], k = 3 → 5, counted after 7 and 6."
+    ],
+    "complexity": "O(h + k) time · O(h) space",
+    "story": "A climber takes the right-hand stairs first and ticks a k-counter at each landing, so the values come in descending order. The climber leaves with the value where the counter hits zero."
+  },
+  "prep-trees-find-leaves-of-binary-tree": {
+    "recognitionCue": "Given a binary tree's root, return the values removed in each round when every current leaf is stripped until the tree is empty — a node's round equals its height above its farthest leaf, so one post-order pass groups them.",
+    "invariant": "A node's removal round equals its height: 1 + max(left height, right height) with nil = −1, so every leaf is 0 and each node is filed in res[height] only after both children report.",
+    "anchor": "Your height above the ground is the round you fall in.",
+    "moves": [
+      "Post-order DFS: a nil child returns −1, so a leaf computes max(−1, −1) + 1 = 0.",
+      "At each node take h = 1 + max(left, right); when h == len(res), append a new empty round.",
+      "Append the node's value to res[h] and return h to the parent; res read in index order is the answer."
+    ],
+    "pitfall": "Grouping by depth from the root instead of height: in [1,2,3,4,5] leaf 3 then lands with interior node 2 ([[4,5],[2,3],[1]]) instead of in round 0 with 4 and 5.",
+    "edgeChecks": [
+      "Empty tree → no rounds at all (an empty list, not [[]]).",
+      "Single node → [[root]]: one round.",
+      "Left chain 1→2→3 → [[3],[2],[1]]: n nodes give n rounds.",
+      "[1,2,3,null,4] → [[4,3],[2],[1]]: shallow leaf 3 still falls in round 0."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Every node waits for both children to call out their heights, stands one rung above the taller, and drops its value on shelf h — shelf 0 holds every leaf, however deep it hangs."
+  },
+  "prep-trees-nary-tree-lowest-common-ancestor": {
+    "recognitionCue": "Given an N-ary tree's root and two nodes a and b in it, return their lowest common ancestor (a node may be its own ancestor) — every child reports whether its subtree holds a target, and the first node to hear two hits is the answer.",
+    "invariant": "Each call returns a target found in its subtree, the LCA once it is fixed, or nil; a node that collects hits from two different children is the LCA, and a target node answers with itself.",
+    "anchor": "Two hits in the litter means you are the fork.",
+    "moves": [
+      "If root is nil return nil; if root is a or b, return root at once without searching below.",
+      "Recurse into every child, counting the non-nil answers and remembering the last one found.",
+      "Return root when the count is ≥ 2; otherwise return the single hit that came back (nil if none)."
+    ],
+    "pitfall": "Returning on the first child that reports a hit: with root 1 → [2(5,6), 3, 4(7,8)] and targets 6 and 8, the walk hands up 6 instead of the root 1.",
+    "edgeChecks": [
+      "One target above the other, e.g. LCA(2, 6) → 2 in the pitfall’s tree: the upper target returns itself and is the answer.",
+      "a == b → that node itself.",
+      "Targets under the 1st and 3rd of three children → their parent; every child must be scanned.",
+      "If a target could be missing, a lone hit bubbles to the top and is wrongly returned as the LCA."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Couriers climb out of every child's branch; one carrying a target keeps climbing until some node receives a second courier from a different child — that node stamps itself the fork."
+  },
+  "prep-trees-flip-tree": {
+    "recognitionCue": "Given the root of a binary tree, mirror it in place by swapping every node's left and right children and return the root — each subtree must be mirrored too, so flip both sides first, then cross them.",
+    "invariant": "Each call returns its subtree already mirrored, so a node only has to cross the two returned subtrees: left takes the flipped right, right takes the flipped left.",
+    "anchor": "Flip both sides, then cross them over.",
+    "moves": [
+      "If root is nil, return nil — that is the whole base case.",
+      "Flip the right subtree and the left subtree, holding both results before touching root's pointers.",
+      "Set root.left = flipped right and root.right = flipped left, then return root."
+    ],
+    "pitfall": "Writing root.left = flip(root.right) and then root.right = flip(root.left): the second call reads the new left, so [1,2,3,4,5,6,7] comes out as [1,3,3,7,7,7,7].",
+    "edgeChecks": [
+      "Empty tree → nil, with no swap attempted.",
+      "Single node → returned unchanged.",
+      "[1,2,3,4] → [1,3,2,null,null,null,4]: a lone child moves to the other side.",
+      "A symmetric tree such as [1,2,2] comes back identical — it cannot tell a flip from a no-op."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "At every junction a porter waits until both branches come back already mirrored, then carries the left branch to the right side and the right branch to the left."
+  },
+  "prep-trees-get-diameter": {
+    "recognitionCue": "Given the root of a binary tree, return its diameter — the number of edges on the longest path between any two nodes — which bends at one node, so a height DFS that sums both child heights at every node finds it.",
+    "invariant": "height(node) counts the nodes on its longest downward path (nil = 0), so left + right height is the edge length of the longest path bending at that node, and best holds the largest seen.",
+    "anchor": "Add the two heights where the path bends; hand up only the taller.",
+    "moves": [
+      "Post-order DFS with height(nil) = 0: compute l = height(left) and r = height(right).",
+      "Update best = max(best, l + r) — the edges of the longest path that bends at this node.",
+      "Return 1 + max(l, r) to the parent; after the DFS return best, not the root's height."
+    ],
+    "pitfall": "Measuring only at the root (height(left) + height(right)): for [1,2,null,4,5,6,null,null,7] that gives 3, but the path 6-4-2-5-7 bending at node 2 has 4 edges.",
+    "edgeChecks": [
+      "Empty tree or a single node → 0.",
+      "Chain [1,2,null,3] → 2: the longest path ends at the root.",
+      "[1,2,3,4,5] → 3, via 4-2-1-3.",
+      "[1,2,null,4,5,6,null,null,7] → 4, bending below the root at node 2."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Surveyors on each branch shout up how tall their side is; at every fork the foreman chalks the two numbers' sum on the record board but passes only the taller side plus one up the trunk."
+  },
+  "prep-trees-nary-tree-diameter": {
+    "recognitionCue": "Given the root of an N-ary tree, return its diameter — the edge count of the longest path between any two nodes; that path bends at one node and joins its two tallest child subtrees, so keep a running top two per node.",
+    "invariant": "At every node the longest path bending there is top1 + top2 + 2 (child heights in edges, −1 for a missing branch), and the node's diameter is the max of that and its children's diameters.",
+    "anchor": "Two tallest children, one edge each, meeting at their parent.",
+    "moves": [
+      "For each child get its height in edges (leaf = 0) and keep a running top1 ≥ top2, demoting top1 when a taller one arrives.",
+      "The bend here is top1 + top2 + 2 — or top1 + 1 with a single child, or 0 for a leaf.",
+      "Recurse into every child for its own diameter and return the largest of those and the bend here."
+    ],
+    "pitfall": "Keeping only the first two children, or overwriting top1 without demoting it to top2: when child heights arrive as 0, 1, 2, the bend comes out as 3 instead of 2 + 1 + 2 = 5.",
+    "edgeChecks": [
+      "Empty tree or a single node → 0.",
+      "Chain 1→2→3→4 → 3: every node has one child.",
+      "Root → one child whose three children have heights 0, 1, 2 → 5, bending below the root.",
+      "A root whose two children have heights 2 and 1 → 2 + 1 + 2 = 5 edges through the root."
+    ],
+    "complexity": "O(n·h) time · O(h) space",
+    "story": "At each hub a scout gauges every hallway below, keeps only the two deepest, and strings one rope down both — the longest rope strung at any hub is the diameter."
+  },
+  "prep-trees-get-height": {
+    "recognitionCue": "Given the root of a binary tree, return its height — the number of nodes on the longest root-to-leaf path, 0 for an empty tree — which is one more than the taller subtree, so a post-order recursion computes it.",
+    "invariant": "height(nil) = 0 and height(node) = 1 + max(height(left), height(right)), so every call returns the finished node count of the longest downward path from that node.",
+    "anchor": "Nil is zero; a node stands one above its taller child.",
+    "moves": [
+      "If root is nil, return 0 — the only base case needed.",
+      "Recurse into the left and right subtrees to get l and r.",
+      "Return 1 + max(l, r); the value returned at the root is the answer."
+    ],
+    "pitfall": "Returning −1 for nil (edge counting) when this contract counts nodes: every answer comes out one short, e.g. [3,9,20,null,null,15,7] gives 2 instead of 3.",
+    "edgeChecks": [
+      "Empty tree → 0.",
+      "Single node → 1.",
+      "[3,9,20,null,null,15,7] → 3.",
+      "Left chain of n nodes → n, with the recursion n frames deep."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Each landing asks the two landings below how many floors hang beneath them, adds one for itself, and passes the taller count upstairs; an empty landing answers zero."
+  },
+  "prep-trees-nary-tree-height": {
+    "recognitionCue": "Given the root of an N-ary tree, return its height — the number of nodes on the longest root-to-leaf path, 0 for an empty tree — one more than the tallest child, so fold a max over every child's height.",
+    "invariant": "height(nil) = 0 and height(node) = 1 + the largest height in its children list (a leaf's empty list folds to 0), so each call returns a finished node count for its subtree.",
+    "anchor": "One above the tallest child; an empty list counts as 0.",
+    "moves": [
+      "If root is nil, return 0.",
+      "Start best = 0, and for every child in the list set best = max(best, height(child)).",
+      "Return best + 1 — a leaf's empty list leaves best at 0, so a leaf returns 1."
+    ],
+    "pitfall": "Checking only the first two children (a binary habit) or overwriting best with each child's height instead of taking the max: root → [2, 3, 4→6→7, 5] then reports 2, not 4.",
+    "edgeChecks": [
+      "Empty tree → 0.",
+      "Single node with an empty children list → 1.",
+      "Root → [leaf, leaf, 4→6→7, leaf] → 4: the tallest child can sit anywhere in the list.",
+      "A root over any number of leaves → 2."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A foreman polls every crew under her, however many, for the deepest shaft each has dug, keeps the deepest answer and reports one level more; a crew with nobody below reports one."
+  },
+  "prep-trees-inorder-successor-in-bst": {
+    "recognitionCue": "Given a BST's root and a node p in it, return the node with the smallest value greater than p.val (p's in-order successor), or null — BST order lets one root-to-leaf walk find it by saving each node where you turn left.",
+    "invariant": "res always holds the smallest value seen so far that is greater than p.val, and any value between p.val and res lies in the subtree still being walked, so res is the successor once cur is nil.",
+    "anchor": "Only a left turn earns a candidate.",
+    "moves": [
+      "Start at the root with res = nil.",
+      "If p.val < cur.val, save cur as res and go left; otherwise cur is not greater than p, so go right.",
+      "When cur becomes nil, return res — nil if the walk never turned left."
+    ],
+    "pitfall": "Returning the last node visited instead of the last left-turn node: when p has no right subtree the walk ends on p itself, so p = 14 reports 14 instead of 20.",
+    "edgeChecks": [
+      "p is the maximum (22) → null: every step turns right.",
+      "p has a right subtree (p = 8) → its leftmost node, 10, with no special case.",
+      "p = 14 has no right child → its nearest left-turn ancestor, 20.",
+      "Comparing with ≤ instead of < makes p its own successor."
+    ],
+    "complexity": "O(h) time · O(1) space",
+    "story": "A hiker descends the orchard terraces; each time the trail bends left she ties a ribbon on the tree she just passed, and when the trail runs out the freshest ribbon marks the next-larger tree."
+  },
+  "prep-trees-is-balanced": {
+    "recognitionCue": "Given the root of a binary tree, return true if at every node the left and right subtree heights differ by at most 1. Each node needs both child heights first, so one post-order walk can return a height and the verdict together.",
+    "invariant": "check(node) returns the true height of a subtree in which every node is balanced, and −1 as soon as any node in it is not; a −1 from either child is passed up unchanged.",
+    "anchor": "Hand up a height, or hand up −1: the sentinel is the verdict.",
+    "moves": [
+      "check(nil) returns 0. Otherwise get the left height and return −1 at once if it is −1.",
+      "Get the right height the same way; return −1 if it is −1 or if |left − right| > 1.",
+      "Otherwise return 1 + max(left, right). The answer is check(root) != −1."
+    ],
+    "pitfall": "Checking balance only at the root: in [1,2,3,4,null,5,null,6] the root's sides have heights 3 and 2, but node 2's are 2 and 0, so the answer is false, not true.",
+    "edgeChecks": [
+      "Empty tree or a single node → true.",
+      "[3,9,20,null,null,15,7] → true: the root's sides have heights 1 and 2.",
+      "[1,2,null,3] → false: the root's sides have heights 2 and 0.",
+      "[1,2,3,4,null,5,null,6] → false: the root passes, but node 2 does not."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Each floor manager takes a height report from both wings and sends one number upstairs: the height so far, or −1 the moment the wings differ by more than one floor. A −1 goes straight to the top."
+  },
+  "prep-trees-is-bst": {
+    "recognitionCue": "Given the root of a binary tree, return true if every node is strictly greater than everything in its left subtree and strictly less than everything in its right subtree. Every ancestor limits its descendants, so pass a (lo, hi) window down.",
+    "invariant": "valid(node, lo, hi) always receives the open window that all of node's ancestors allow: each left turn set hi to that ancestor's value and each right turn set lo.",
+    "anchor": "A left step lowers the ceiling; a right step raises the floor.",
+    "moves": [
+      "Call valid(root, none, none): the root may hold any value.",
+      "A null node returns true. Return false if node.val ≤ lo or node.val ≥ hi, skipping a bound that is missing.",
+      "Return valid(left, lo, node.val) && valid(right, node.val, hi)."
+    ],
+    "pitfall": "Comparing each node only with its own children: [5,3,8,1,6] passes that test, but 6 sits in 5's left subtree, so only the inherited upper bound 5 rejects it.",
+    "edgeChecks": [
+      "Empty tree or a single node → true.",
+      "[5,3,8,2,4,7,9] → true: node 4 must fit the window (3, 5), and it does.",
+      "[5,3,8,1,6] → false: 6 is outside its window (3, 5).",
+      "[2,1,2] → false: an equal value fails the strict bounds."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A gatekeeper at each fork hands down a pass with a floor and a ceiling. A left turn lowers the ceiling to the fork's number, a right turn raises the floor, and a value outside its pass is turned back."
+  },
+  "prep-trees-is-complete": {
+    "recognitionCue": "Given the root of a binary tree, return true if every level is full except possibly the last, which must be filled from the left. Completeness is about level order, so walk the tree breadth-first and look for a gap.",
+    "invariant": "With nil children queued too, a complete tree's level order lists every real node before the first nil, so once a nil has been dequeued, every later entry must be nil.",
+    "anchor": "After the first hole, nothing real may follow.",
+    "moves": [
+      "Queue the root. Dequeue in order, and push both children of every real node, nil ones included.",
+      "When a nil is dequeued, set the gap flag and keep going.",
+      "Return false if a real node is dequeued after the flag is set; return true once the queue drains."
+    ],
+    "pitfall": "Checking each node on its own (no right child without a left one): [1,2,3,null,null,6] passes that test, but node 2 is a leaf while node 3 has a child, so it is not complete.",
+    "edgeChecks": [
+      "Empty tree or a single node → true.",
+      "[1,2,3,4,5,6] → true: the last level is filled from the left.",
+      "[1,2,3,4,null,null,7] → false: 7 comes after two holes.",
+      "[1,2,3,null,null,6] → false: 6 comes after node 2's two missing children."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "An usher checks a theatre seat by seat, row by row from the left, empty seats included. Once he has passed an empty seat, anyone sitting further along proves the rows were not filled in order."
+  },
+  "prep-trees-is-subtree": {
+    "recognitionCue": "Given two binary trees root and sub, return true if some node of root starts a copy of sub that matches in shape and values all the way to the leaves. Any node can be the start, so run a full same-tree check at each one.",
+    "invariant": "isSubtree(node) is true exactly when sub matches at node or somewhere below it; sameTree(a, b) is true only when a and b agree on every value and every missing child.",
+    "anchor": "Match right here, or try both children.",
+    "moves": [
+      "If root is nil, return whether sub is nil too.",
+      "Run sameTree(root, sub): both nil → true; one nil or different values → false; else compare left with left and right with right.",
+      "If that fails, return isSubtree(root.left, sub) || isSubtree(root.right, sub)."
+    ],
+    "pitfall": "Trying only the first node whose value equals sub's root: in [3,4,4,1,null,1,2] the first 4 fails for sub [4,1,2], but the second 4 matches, so the answer is true.",
+    "edgeChecks": [
+      "sub identical to the whole tree → true.",
+      "root [3,4,5,1,2,null,null,0], sub [4,1,2] → false: the host's 1 has an extra child 0.",
+      "root [3,4,4,1,null,1,2], sub [4,1,2] → true: the second 4 matches.",
+      "Empty sub → true; empty root with a non-empty sub → false."
+    ],
+    "complexity": "O(n·m) time · O(h) space",
+    "story": "An inspector carries a small model staircase through the building and holds it against every landing, checking each step and each missing step, until one landing matches it exactly."
+  },
+  "prep-trees-is-symmetric": {
+    "recognitionCue": "Given the root of a binary tree, return true if its left subtree is a mirror image of its right subtree in shape and values. A mirror pairs each node with the one in the opposite position, so compare nodes in crossed pairs.",
+    "invariant": "mirror(a, b) is true exactly when b's subtree is the mirror image of a's: both are empty, or their values match and a.left mirrors b.right while a.right mirrors b.left.",
+    "anchor": "Outside against outside, inside against inside.",
+    "moves": [
+      "Call mirror(root, root); mirror(root.left, root.right) works too.",
+      "In mirror(a, b): both nil → true; exactly one nil, or a.val ≠ b.val → false.",
+      "Otherwise return mirror(a.left, b.right) && mirror(a.right, b.left)."
+    ],
+    "pitfall": "Comparing straight pairs (a.left with b.left): that tests whether the two subtrees are identical, so [1,2,2,null,3,null,3] passes it but is not symmetric.",
+    "edgeChecks": [
+      "Empty tree or a single node → true.",
+      "[1,2,2,3,4,4,3] → true: the outer 3s match, and so do the inner 4s.",
+      "[1,2,2,null,3,null,3] → false: the left 2's gap faces the right 2's child 3.",
+      "[1,2,2,2,null,2] → false, even though its in-order sequence 2,2,1,2,2 is a palindrome."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Two climbers walk down from the top landing as mirror images: when one turns left, the other turns right. Each pair of landings they reach must show the same number, or both be empty."
+  },
+  "prep-trees-level-order": {
+    "recognitionCue": "Given the root of a binary tree, return its values grouped by depth: one list per level, top to bottom, each read left to right. Grouping by distance from the root is breadth-first order, so drain a queue one level at a time.",
+    "invariant": "At the top of each round the queue holds exactly one level's nodes, left to right, and popping exactly that many queues exactly the next level behind them.",
+    "anchor": "Freeze the size, drain that many, and one row falls out.",
+    "moves": [
+      "Return null for an empty tree; otherwise put the root in a queue.",
+      "While the queue is not empty, read size = queue length, then pop exactly size nodes into one row.",
+      "Queue each popped node's non-null children, left before right, then append the row to the answer."
+    ],
+    "pitfall": "Re-reading the queue length inside the inner loop: the children just pushed get counted too, so [3,9,20,null,null,15,7] comes out as [[3,9],[20,15],[7]].",
+    "edgeChecks": [
+      "Empty tree → null (no levels); a single node → [[val]].",
+      "[3,9,20,null,null,15,7] → [[3],[9,20],[15,7]].",
+      "[1,2,3,4,5,6,7] → [[1],[2,3],[4,5,6,7]].",
+      "A chain of n nodes → n rows of one value each."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "On each floor an usher counts the people waiting, walks exactly that many through as one row, and each one's children join the line behind them for the next floor down."
+  },
+  "prep-trees-nary-tree-level-order": {
+    "recognitionCue": "Given an n-ary tree (node 0 is the root; each node lists its children in order), return its values level by level, left to right. Grouping by depth is breadth-first order, and the next level is every child list of this level, joined in order.",
+    "invariant": "At the start of each round, level holds exactly one depth's nodes, left to right; joining their child lists in that order gives exactly the next depth, also left to right.",
+    "anchor": "Read the row, then pour every child list into the next row.",
+    "moves": [
+      "Return null for an empty tree; otherwise start with level = [root].",
+      "While level is not empty, write its values as one row and append each node's children, in list order, to next.",
+      "Append the row to the answer, set level = next, and repeat."
+    ],
+    "pitfall": "Draining one queue while comparing against its live length: newly added children count as the current level, so the first example gives [[1,3,2],[4,5],[6]] instead of [[1],[3,2,4],[5,6]].",
+    "edgeChecks": [
+      "Empty tree → null; a single node → [[val]].",
+      "A node with no children adds nothing to the next level.",
+      "Child order is kept, not sorted: 1 → (3,2,4) gives [[1],[3,2,4],[5,6]].",
+      "A root with n − 1 children → two rows, the second holding n − 1 values."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A guide calls out everyone on the current terrace, then leads each visitor's whole family, in order, down to the next terrace, and stops when a terrace is empty."
+  },
+  "prep-trees-longest-path-with-different-adjacent-characters": {
+    "recognitionCue": "Given a tree as a parent array plus a letter per node, return the most nodes on a path whose neighbouring nodes all have different letters. A path rises to one highest node and comes back down, so join the two best child chains at every node.",
+    "invariant": "dfs(node) returns the longest valid chain that starts at node and goes down; the best path whose highest node is node has 1 + its two longest chains from children with a different letter.",
+    "anchor": "Same letter, no edge; two chains meet at a node, one chain leaves it.",
+    "moves": [
+      "Build child lists from parent, then DFS from node 0, visiting every child, even one with the same letter.",
+      "Keep the two longest chains returned by children whose letter differs from the node's (both start at 0).",
+      "Set best = max(best, top1 + top2 + 1) and return top1 + 1 to the parent."
+    ],
+    "pitfall": "Returning top1 + top2 + 1 upward instead of top1 + 1: for parent=[-1,0,1,2,2], s=\"aabcd\", node 2 hands up its whole bend (3), so node 1 reports 4 instead of 3.",
+    "edgeChecks": [
+      "A single node → 1.",
+      "Every node has the same letter → 1: no edge can be used.",
+      "parent=[-1,0,1,0,3], s=\"abcbd\" → 5: the path bends at the root (c–b–a–b–d).",
+      "parent=[-1,0,1,2,2], s=\"aabcd\" → 3: the best path lies below the barred edge 0–1."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Relatives in a family tree wear letter badges, and a relay may not pass between two people wearing the same letter. At each person, the two longest relays from below join into one path."
+  },
+  "prep-trees-lowest-common-ancestor-of-a-binary-tree": {
+    "recognitionCue": "Given a binary tree and two of its nodes p and q (array positions in the tests), return their lowest common ancestor: the deepest node whose subtree holds both. There are no parent links, so each subtree reports up what it found.",
+    "invariant": "Each call returns null if its subtree holds neither target, the target itself if it holds exactly one, and their lowest common ancestor if it holds both.",
+    "anchor": "Both hands full: you are the fork. One hand full: pass it up.",
+    "moves": [
+      "If the node is null, p or q, return it at once: a target answers for everything below it.",
+      "Recurse into the left and right children and keep both returned nodes.",
+      "If both are non-null, return this node (the fork); otherwise return the non-null one, or null when both are empty."
+    ],
+    "pitfall": "Checking for p or q only after the child calls and letting a child's hit win: for p = 5 above q = 4 that answers 4, not 5. A node that is p or q must return itself.",
+    "edgeChecks": [
+      "p = 5 is an ancestor of q = 4 → 5; the call on 5 returns at once, so 4 is never visited.",
+      "p = 5 and q = 1 sit on opposite sides of the root → the root 3.",
+      "p = 6 and q = 4 fork at 5, below the root → 5, which the root passes up unchanged.",
+      "Compare nodes by identity, not by value: two nodes may hold the same value."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Each ancestor sends a clerk down both halls of the family archive; if both clerks come back holding a record, it is the common ancestor, and if only one does, it forwards that record upstairs."
+  },
+  "prep-trees-lowest-common-ancestor-of-a-binary-tree-iii": {
+    "recognitionCue": "Given two nodes p and q of a binary tree where every node has a parent pointer but no root is passed, return their lowest common ancestor. Two upward chains that merge is the intersection-of-two-linked-lists setup.",
+    "invariant": "Walker a covers p's root path then q's, walker b covers q's then p's; both walks are equally long and share their last stretch, so the walkers stay level and first meet at the LCA.",
+    "anchor": "Fall off the top, restart at the other start: equal miles meet at the fork.",
+    "moves": [
+      "Start walker a at p and walker b at q.",
+      "Each turn, move a to its parent, or to q if a is null; move b to its parent, or to p if b is null.",
+      "Stop when a and b are the same node and return it: that node is the lowest common ancestor."
+    ],
+    "pitfall": "Stopping when a walker hits null: for p = 6 and q = 4, a falls off the root on step 3 while b stands on 3, so neither null nor 3 is the answer 5. Null means swap tracks, not stop.",
+    "edgeChecks": [
+      "p = 7, q = 8 → 3: both walkers swap tracks and meet at the root after 7 steps each.",
+      "p = 5 is an ancestor of q = 4 → 5, reached only after the swap (5 steps each).",
+      "Equal depths, e.g. 6 and 2 → the walkers climb in step and meet at 5 without swapping.",
+      "Compare node identity, not values: two nodes with equal values are not a meeting."
+    ],
+    "complexity": "O(h) time · O(1) space",
+    "story": "Two climbers start on different staircases; whoever runs out of stairs is sent to the other's first step, so both walk the same distance and bump into each other where the staircases merge."
+  },
+  "prep-trees-nary-tree-monarchy-succession": {
+    "recognitionCue": "Given 'parent child child …' lines (the first names the monarch), return the line of succession: each person, then their whole line of descent, children in birth order. That is a preorder walk of an n-ary family tree.",
+    "invariant": "The stack holds everyone still owed a turn, with the eldest unvisited heir on top, so a person's whole line of descent is listed before any younger sibling.",
+    "anchor": "Eldest line first: push the heirs youngest to eldest.",
+    "moves": [
+      "Parse each line into a map from parent to children in birth order; the parent on the first line is the monarch.",
+      "Push the monarch; pop a person, append the name, then push their children from youngest to eldest.",
+      "Repeat until the stack is empty, then return the collected names."
+    ],
+    "pitfall": "Walking level by level with a queue: for king alice bob / alice carol dave that lists king, alice, bob, carol, dave, but bob inherits only after carol and dave.",
+    "edgeChecks": [
+      "king alice bob / alice carol dave / bob erin → king, alice, carol, dave, bob, erin.",
+      "queen zed amy / amy lou / zed kai max → queen, zed, kai, max, amy, lou: never sort children.",
+      "A person with no line of their own is a leaf: listed once, nothing pushed.",
+      "Lines after the first may come in any order; the walk follows the map."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A herald reads name cards off a pile: after calling a name he lays that person's children on the pile youngest first, so the eldest heir is always the next card he reads."
+  },
+  "prep-trees-nary-tree-traversal-iteratively": {
+    "recognitionCue": "Given the root of an n-ary tree, return its preorder values (each node, then its children's subtrees left to right) without recursion. A child list of any length plus 'iteratively' calls for an explicit stack.",
+    "invariant": "The stack holds the roots of the subtrees still to visit, with the next node in preorder on top: a popped node's children sit above everything else, first child topmost.",
+    "anchor": "Pop, record, push the child list backwards.",
+    "moves": [
+      "Seed a stack with the root.",
+      "Pop a node and append its value to the result.",
+      "Push its children from last to first so the first child pops next; stop when the stack is empty."
+    ],
+    "pitfall": "Pushing the children in list order: the last child pops first, so root 1 with children 2, 3, 4 (2 owning 5, 6) gives 1, 4, 3, 2, 6, 5 instead of 1, 2, 5, 6, 3, 4.",
+    "edgeChecks": [
+      "Root 1 with children 2, 3, 4, where 2 owns 5 and 6 → [1, 2, 5, 6, 3, 4].",
+      "10 → (20, 30), 20 → 40 → (50, 60) → [10, 20, 40, 50, 60, 30]; 30 waits at the bottom.",
+      "A single node → [its value]; a leaf pushes nothing.",
+      "A node with one child cannot expose a wrong push order; test with two or more children."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "At each house a guide stacks the children's invitation cards youngest first, so the eldest's card is on top and the eldest's whole household is toured before the next sibling's."
+  },
+  "prep-trees-path-sum-to-k": {
+    "recognitionCue": "Given a binary tree and an integer k, count the downward (parent-to-child) paths, starting and ending anywhere, whose values sum to k. Any start, any end, one direction: that is subarray sum = k on every root path.",
+    "invariant": "The map counts the prefix sums of the current root-to-node path plus the empty prefix 0, so map[sum − k] is the number of paths summing to k that end at this node.",
+    "anchor": "Subarray sum = k, where the array is the path you stand on.",
+    "moves": [
+      "Seed counts[0] = 1 and walk the tree depth-first, adding each node's value to a running sum.",
+      "At each node add counts[sum − k] to the answer, then increment counts[sum] and recurse into both children.",
+      "After both children return, decrement counts[sum] so other branches never see this prefix."
+    ],
+    "pitfall": "Skipping the decrement leaves finished branches visible: in [10,5,-3,3,2,null,11] with k = 3, node 11 (sum 18) matches node 5's stale 15 and the count becomes 2 instead of 1.",
+    "edgeChecks": [
+      "[10,5,-3,3,2,null,11], k = 8 → 2: the paths 5→3 and −3→11.",
+      "[7,4,2,3,null,5], k = 7 → 3; the root alone counts only because counts[0] = 1.",
+      "Same tree as the first, k = 3 → 1: only node 3, so 5's prefix must be gone by node 11.",
+      "Zeros or negatives repeat a prefix sum (1,−1,1,−1 with k = 0 → 4), so store counts, not a set."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A hiker drops a pebble stamped with the running total at every step down the trail, counts earlier pebbles stamped total − k, and picks her pebbles back up as she climbs out of each side trail."
+  },
+  "prep-trees-populate-next-pointers-to-right": {
+    "recognitionCue": "Given the root of a perfect binary tree, point every node's next at its right neighbour on the same level (null at each level's end) and return the root. Doing it in O(1) extra space means reusing the finished level above.",
+    "invariant": "When the walk reaches a level, that level's next pointers are complete, so crossing it left to right reaches every parent needed to wire the level below.",
+    "anchor": "The finished row above wires the row below.",
+    "moves": [
+      "Return null for an empty tree; otherwise start leftmost at the root.",
+      "Walk cur across the level by next: cur.left.next = cur.right and, if cur.next exists, cur.right.next = cur.next.left.",
+      "Drop leftmost to leftmost.left and repeat while that level still has children."
+    ],
+    "pitfall": "Linking only siblings (cur.left.next = cur.right) leaves the seams open: in [1..7] the bottom row reads 4 → 5 and 6 → 7, but 5.next stays null instead of 6.",
+    "edgeChecks": [
+      "[1,2,3,4,5,6,7] → 2→3 and 4→5→6→7; nodes 1, 3 and 7 keep next = null.",
+      "[1,2,3] → only 2.next = 3 is set.",
+      "Empty tree → return null without touching root.left.",
+      "A single node has nothing to wire; its next stays null."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A lineman walks along a finished row of poles, stringing a wire between each pole's two children and another across to the next pole's first child, then climbs down to the next row."
+  },
+  "prep-trees-print-all-root-to-leaf-paths": {
+    "recognitionCue": "Given the root of a binary tree, return every root-to-leaf path as a list of values, leaves taken left to right. Needing the whole path at each leaf means carrying one path buffer through a depth-first walk.",
+    "invariant": "The path buffer holds exactly the values from the root down to the current node, because every push on entry is undone by a pop on exit.",
+    "anchor": "Push in, copy at the leaf, pop out.",
+    "moves": [
+      "On entering a node, push its value onto the path buffer.",
+      "If both children are null, append a copy of the buffer to the result; otherwise recurse left, then right.",
+      "Pop the value before returning, so the parent's other branch starts from the right prefix."
+    ],
+    "pitfall": "Appending the buffer itself instead of a copy: every entry aliases one list that later pops rewrite, so in Python [1,2,3,4,5,null,6] returns [[], [], []] instead of three paths.",
+    "edgeChecks": [
+      "[1,2,3,4,5,null,6] → [[1,2,4],[1,2,5],[1,3,6]]; node 3 has one child, so it is no leaf.",
+      "[1,2,3,4] → [[1,2,4],[1,3]]: a left-only child also keeps the path going.",
+      "A single node → [[its value]].",
+      "Empty tree → [] (no paths, not one empty path)."
+    ],
+    "complexity": "O(n·h) time · O(h) space",
+    "story": "A caver unspools a rope down each tunnel, photographs the whole rope at every dead end, and reels it back in before trying the next tunnel."
+  },
+  "prep-trees-print-leaves": {
+    "recognitionCue": "Given the root of a binary tree, return the values of its leaves (nodes with no children) from left to right. Left-to-right order across different depths calls for a depth-first walk, not a level-order sweep.",
+    "invariant": "Leaves are appended in the order a left-before-right depth-first walk meets them, so the output is always a left-to-right prefix of the leaf sequence.",
+    "anchor": "No children, no exceptions: one child means not a leaf.",
+    "moves": [
+      "Return at once on a null node.",
+      "If both children are null, append the node's value and return.",
+      "Otherwise recurse into the left child, then the right child."
+    ],
+    "pitfall": "Collecting leaves level by level with a queue: for [1,2,3,4] the shallow right leaf 3 is found before 4, giving [3, 4] instead of [4, 3].",
+    "edgeChecks": [
+      "[1,2,3,4,5,null,6] → [4, 5, 6].",
+      "[5,3,8,1,null,null,9] → [1, 9]: 3 and 8 each keep one child, so neither is a leaf.",
+      "[1,2,3,4] → [4, 3]: the deeper left leaf comes first.",
+      "A single node → [its value]; an empty tree → []."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A gardener walks every branch from left to right and picks only the bare tips; a twig that still sprouts even one shoot is walked past, never picked."
+  },
+  "prep-trees-print-side-view": {
+    "recognitionCue": "Given the root of a binary tree, return the values seen from its right side, top to bottom. The answer is one value per level, the rightmost one, so sweep the tree level by level and keep each level's last node.",
+    "invariant": "At the start of each round the queue holds exactly one whole level in left-to-right order, so the last of the sz nodes popped in that round is the level's rightmost node.",
+    "anchor": "Freeze the level size; the last one out is the one you see.",
+    "moves": [
+      "Return early for an empty tree; otherwise seed a queue with the root.",
+      "Each round, read sz = queue length once, then pop exactly sz nodes, pushing each node's left child before its right child.",
+      "When i == sz − 1, append that node's value. When the queue is empty, return the list."
+    ],
+    "pitfall": "Following only right children: for [1,2,3,4,5] that gives [1,3], but 5 hangs under the left child 2 and is still the rightmost node of its level, so the answer is [1,3,5].",
+    "edgeChecks": [
+      "Empty tree → no view; return before seeding the queue (these solutions return nil/None/null).",
+      "A single node → a one-value list with the root's value.",
+      "[1,2,3,null,5,null,4] → [1,3,4]: level 2 holds 5 then 4, and 4 is popped last.",
+      "[1,2,3,4,5] → [1,3,5]: 5 is reached through the left child 2."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A lookout stands to the right of the tree while each floor's nodes file out left to right; only the last one out of each floor is in the lookout's line of sight."
+  },
+  "prep-trees-print-vertical": {
+    "recognitionCue": "Given a binary tree's root, return its values grouped by column, leftmost column first. Each column lists nodes top to bottom, and nodes in the same row left to right. Level order gives exactly that order, so run a BFS that tags each node with its column.",
+    "invariant": "A node's column is its parent's column −1 (left child) or +1 (right child). BFS dequeues nodes row by row, left to right, so every column bucket stays in top-to-bottom, left-to-right order.",
+    "anchor": "Left −1, right +1; BFS fills the bins, sweep min to max.",
+    "moves": [
+      "Return early for an empty tree; otherwise enqueue (root, 0) and start with minCol = maxCol = 0.",
+      "Dequeue (node, col), append the value to bucket[col], widen minCol/maxCol, then enqueue (left, col − 1) and (right, col + 1).",
+      "When the queue is empty, emit bucket[c] for every c from minCol to maxCol."
+    ],
+    "pitfall": "Filling the buckets depth-first: on [3,9,8,4,1,0,7,null,null,null,2,5] the walk reaches 2 (row 3) before 8 (row 1), so column 1 comes out [2,8] instead of [8,2].",
+    "edgeChecks": [
+      "Empty tree → no columns; return before enqueuing (these solutions return nil/None/null).",
+      "A single node → one column holding the root.",
+      "[1,2,3,4,5,6,7] → [4] [2] [1,5,6] [3] [7]: 5 and 6 share row 2 of column 0, left one first.",
+      "Left chain [1,2,null,3] → [3] [2] [1]: one column per node, leftmost first."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Nodes enter the hall floor by floor, each carrying a column tag (left −1, right +1) and dropping its value into that numbered bin; at closing the bins are read from far left to far right."
+  },
+  "prep-trees-recover-binary-search-tree": {
+    "recognitionCue": "Given the root of a BST in which exactly two nodes' values were swapped, repair it in place without changing its shape. An in-order walk of a valid BST only rises, so the swap shows up as one or two dips in that walk.",
+    "invariant": "prev is always the node visited just before the current one in order; first is the prev of the first dip (prev.val > node.val), and second is the node of the latest dip seen so far.",
+    "anchor": "The first dip names the high value; the last dip names the low one.",
+    "moves": [
+      "Walk the tree in order, keeping prev = the node visited just before the current one.",
+      "Whenever prev.val > node.val, set first = prev if first is still unset, and set second = node every time.",
+      "After the walk, swap first.val and second.val; no child link changes."
+    ],
+    "pitfall": "Swapping the pair at the first dip and stopping: for in-order 1 6 3 4 5 2 7 that swaps 6 and 3, but the misplaced values are 6 and 2, and the 2 only shows up at the last dip.",
+    "edgeChecks": [
+      "Adjacent swap [3,1,2] → [2,1,3]: in-order 1 3 2 has one dip, and that pair gives both nodes.",
+      "Distant swap [4,6,2,1,3,5,7] → [4,2,6,1,3,5,7]: dips 6>3 and 5>2, so swap 6 and 2.",
+      "The root can be a swapped node, as in [3,1,2] and [2,1,4,null,3].",
+      "Only the two values move; every child pointer stays where it was."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "A watchman walks the orchard rows in order, reading nameplates that should only climb; he marks the high plate at the first dip and the low plate at the last dip, then trades just those two."
+  },
+  "prep-trees-serialize-and-deserialize": {
+    "recognitionCue": "Given a binary tree's root, turn it into a string and rebuild an identical tree from that string, returning both. A marker for every missing child pins the shape, so write the tree level by level with # for each gap.",
+    "invariant": "After the root token the rest comes in pairs, and the k-th pair holds the left and right child of the k-th real node in level order, so every # keeps the pairs aligned.",
+    "anchor": "Write every gap; each real node claims the next two tokens.",
+    "moves": [
+      "Serialize by BFS: for a real node, append its value and enqueue both children, nils included; for a nil, append #.",
+      "Join the tokens with commas. An empty tree becomes the empty string.",
+      "Deserialize: split on commas, build the root from the first token, then give each queued real node the next two tokens as its left and right child."
+    ],
+    "pitfall": "Skipping # for missing children: [1,2,3,null,null,4,5] would encode as 1,2,3,4,5, and the decoder would hand 4 and 5 to node 2 instead of node 3.",
+    "edgeChecks": [
+      "Empty tree → \"\", which decodes back to null (the solutions return (\"\", nil)).",
+      "[1,2,3] → \"1,2,3,#,#,#,#\": each leaf still writes two #.",
+      "[1,2,3,null,null,4,5] → \"1,2,3,#,#,4,5,#,#,#,#\": node 2 takes the two #, node 3 takes 4 and 5.",
+      "Values like -12 or 305 span several characters, so split on commas instead of reading one character at a time."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A clerk copies the tree floor by floor onto one tape, punching a # for every empty doorway; the builder then hands the tape out two tokens at a time to each waiting room, in the same order."
+  },
+  "prep-trees-serialize-and-deserialize-binary-tree": {
+    "recognitionCue": "Design serialize(root) → string and deserialize(string) → tree so any binary tree survives the round trip. A preorder walk that writes \"null\" for every missing child pins the shape, and one shared cursor reads it back.",
+    "invariant": "The decoder's shared cursor always points at the first token of the subtree being built, so when a call returns, the cursor sits exactly at the start of the next subtree.",
+    "anchor": "Node, then left, then right; nulls count; one cursor reads it back.",
+    "moves": [
+      "serialize: preorder DFS. Write \"val,\" for a node and \"null,\" for a missing child.",
+      "deserialize: split on commas and keep one shared index into the tokens.",
+      "Read one token: \"null\" (or an empty token) returns nil; otherwise build the node, then its left subtree, then its right subtree."
+    ],
+    "pitfall": "Passing the index by value: the right child re-reads tokens the left subtree already used, so \"1,2,null,null,3,null,null,\" comes back as 1 with children 2 and 2.",
+    "edgeChecks": [
+      "Empty tree → \"null,\" → nil.",
+      "[1,2,3,null,null,4,5] → \"1,2,null,null,3,4,null,null,5,null,null,\": 11 tokens for 5 nodes.",
+      "The trailing comma leaves an empty last token; a well-formed stream never reads it.",
+      "Values like -12 or 305 are whole tokens: parse between commas, not one character at a time."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A scribe dictates each room before its left wing and then its right, saying \"null\" at every empty door; a builder follows one bookmark through that scroll and raises the same house."
+  },
+  "prep-trees-step-by-step-directions-from-a-binary-tree-node-to-another": {
+    "recognitionCue": "Given a binary tree with distinct values and two node values, return the shortest route between the two nodes as L/R/U steps. Every such route climbs to the lowest common ancestor and then descends, so compare the two root-to-node paths.",
+    "invariant": "The longest common prefix of the root→start and root→dest turn strings is exactly the road to their lowest common ancestor. Each start turn after it is one step up, and each dest turn after it is one step down.",
+    "anchor": "Cancel the shared prefix: your leftovers turn to U, theirs stay as written.",
+    "moves": [
+      "DFS from the root twice to spell the root→start and root→dest paths as L/R strings, popping the letter when backing out of a dead end.",
+      "Skip the longest common prefix of the two strings; it leads to the lowest common ancestor.",
+      "Return one 'U' per remaining start turn, followed by the remaining dest turns unchanged."
+    ],
+    "pitfall": "Keeping the shared prefix and climbing all the way to the root: start 6, dest 4 with paths LRL and LL gives UUULL, but they share L (their LCA is node 2), so the answer is UUL.",
+    "edgeChecks": [
+      "[5,1,2,3,null,6,4], 3 → 6: paths LL and RL share nothing, so climb to the root: \"UURL\".",
+      "Start is an ancestor of dest ([2,1], 2 → 1) → \"L\", with no U at all.",
+      "Dest is an ancestor of start → only U steps, one per level between them.",
+      "[1,2,3,4,5,null,null,null,null,6,7], 6 → 4: shared prefix L → \"UUL\"."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Two travellers note their turns from the palace gate; the stretch both notes share is struck out, the start's leftover turns become 'go up', and the destination's leftovers are walked as written."
+  },
+  "prep-trees-sum-of-nodes": {
+    "recognitionCue": "Given the root of a binary tree, return the sum of all node values, or 0 for an empty tree. A subtree's total is its root's value plus its two child totals, so one recursive pass adds everything.",
+    "invariant": "Every call returns exactly the total of its own subtree, and a null subtree returns 0, so the root's return value is the whole answer.",
+    "anchor": "Null gives 0; every node hands up its value plus both child totals.",
+    "moves": [
+      "If the node is null, return 0.",
+      "Otherwise recurse into the left child and the right child to get their subtree totals.",
+      "Return node.val + left total + right total; the root's return value is the answer."
+    ],
+    "pitfall": "Keeping the total in a 32-bit int: [1000000000,999999999,999999998,null,-7] should give 2999999990, but an int sum overflows to a negative number. Use a 64-bit integer (long in Java).",
+    "edgeChecks": [
+      "Empty tree → 0 from the null base case; an iterative loop must not push a null root.",
+      "A single node → its own value.",
+      "[5,3,8,null,4,null,10] → 30: each missing child just adds 0.",
+      "Negative values count too: [1000000000,999999999,999999998,null,-7] → 2999999990."
+    ],
+    "complexity": "O(n) time · O(h) space",
+    "story": "Each treehouse keeper counts their own coins, adds the totals their two children hand up (an empty house hands up zero), and passes the sum to their parent until the root holds the whole hoard."
+  },
+  "prep-trees-vertical-order-traversal-of-a-binary-tree": {
+    "recognitionCue": "Given a binary tree's root, return its values column by column, leftmost first. Inside a column, order by row and break same-cell ties by the smaller value, so record (row, column, value) for every node and sort.",
+    "invariant": "Each recorded (row, col) is the node's true position: the root is (0, 0), and each child is one row down and one column left or right of its parent.",
+    "anchor": "Top to bottom; in a shared cell, the smaller value first.",
+    "moves": [
+      "BFS from (root, row 0, col 0), enqueuing (left, row + 1, col − 1) and (right, row + 1, col + 1).",
+      "Append (row, value) to the bucket of each node's column, and track the smallest and largest column.",
+      "For each column from min to max, sort its bucket by (row, value) and emit the values."
+    ],
+    "pitfall": "Sorting a column by value alone: on [3,9,8,4,1,0,7,null,null,null,2,5] column −1 becomes [5,9] and column 1 becomes [2,8], though 9 and 8 sit higher. Only same-row ties go by value.",
+    "edgeChecks": [
+      "[1,2,3,4,6,5,7] → [4] [2] [1,5,6] [3] [7]: 6 and 5 share row 2 of column 0, so 5 goes first.",
+      "[3,9,20,null,null,15,7] → [9] [3,15] [20] [7]: no two nodes share a cell.",
+      "Empty tree → no columns (these solutions return nil/None/null).",
+      "A single node → one column holding the root's value."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Guests are seated on a grid of rows and columns; each column's usher lets them out top row first, and when two share a seat, the one holding the smaller ticket number goes first."
+  }
+}

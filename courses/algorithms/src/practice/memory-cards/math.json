@@ -1,0 +1,743 @@
+{
+  "powx-n-core": {
+    "recognitionCue": "Given a real number x and an integer n that may be negative and as large as 2³¹ in size, return xⁿ. An exponent that big rules out n multiplies: halve the exponent while the base squares.",
+    "invariant": "At the top of every turn, result × base^exp equals xⁿ (base starts at 1/x when n < 0); an odd exp moves one base into result, then base squares and exp halves.",
+    "anchor": "Odd exponent pays one factor; every turn squares the base.",
+    "moves": [
+      "If n < 0, flip the base to 1/x and set exp = −n in a 64-bit integer; start result at 1.",
+      "While exp > 0: when exp is odd, multiply result by the base.",
+      "Square the base and halve exp with integer division; when exp reaches 0, result is xⁿ."
+    ],
+    "pitfall": "Negating n in a 32-bit int: −(−2147483648) overflows back to −2147483648, the loop never runs, and x = 2 returns 1 instead of 0. Widen n to 64 bits before negating.",
+    "edgeChecks": [
+      "n = 0 → 1 for any x: result starts at 1 and the loop body never runs.",
+      "x = 2, n = −3 → 0.125: flip the base to 0.5, then bank 0.5 × 0.25.",
+      "x = −2, n = 3 → −8: the sign comes out of the multiplies, so never take |x|.",
+      "x = 2, n = −2147483648 → 0: |n| needs 64 bits, and 0.5 squared again and again underflows to 0."
+    ],
+    "complexity": "O(log n) time · O(1) space",
+    "story": "An exponent counter halves every turn while the base squares itself; each time the counter shows an odd number, the machine drops one copy of the base into the result tray."
+  },
+  "prep-math-add-binary": {
+    "recognitionCue": "Given two binary strings a and b, return their sum as a binary string. The strings can be far longer than 64 bits, so add column by column from the right with a carry instead of parsing to an integer.",
+    "invariant": "After k columns, the buffer holds the low k bits of a + b and carry (0 or 1) is what those columns still owe the next column; a string that has run out adds 0.",
+    "anchor": "Two bits and a pebble: write sum % 2, carry sum / 2.",
+    "moves": [
+      "Put i and j on the last characters of a and b, with carry = 0 and an empty buffer.",
+      "While i ≥ 0 or j ≥ 0 or carry = 1: sum = carry + a[i] + b[j] (0 past an end), append sum % 2, carry = sum / 2, step i and j left.",
+      "Reverse the buffer, which was built lowest bit first, and return it."
+    ],
+    "pitfall": "Stopping once both strings run out: \"11\" + \"1\" leaves the last carry unwritten and returns \"00\" instead of \"100\". Keep looping while the carry is 1.",
+    "edgeChecks": [
+      "\"11\" + \"1\" → \"100\": b runs out first, and the final carry adds a new leading bit.",
+      "\"0\" + \"0\" → \"0\": the loop runs once and writes a single 0, never an empty string.",
+      "\"1010\" + \"1011\" → \"10101\": equal lengths can still end with a carry.",
+      "64 ones + \"1\" → \"1\" and 64 zeros: too wide for a 64-bit integer, so do not parse and add."
+    ],
+    "complexity": "O(max(m, n)) time · O(max(m, n)) space",
+    "story": "Two rows of bit tiles are read from the right: each column's tiles plus the pebble in hand are counted, the odd-or-even tile is set down, and a pebble moves left until none is owed."
+  },
+  "prep-math-add-two-big-string-numbers": {
+    "recognitionCue": "Given two non-negative integers as decimal digit strings, return their sum as a string. The numbers can run to thousands of digits, far past 64 bits, so add column by column from the right with a carry.",
+    "invariant": "After k columns, the buffer holds the low k digits of a + b and carry is all those columns still owe the next one; carry stays 0 or 1 because 9 + 9 + 1 = 19.",
+    "anchor": "Nine plus nine plus one is nineteen: one pebble, never two.",
+    "moves": [
+      "Put i and j on the last digits of a and b, with carry = 0 and an empty buffer.",
+      "While i ≥ 0 or j ≥ 0 or carry > 0: sum = carry + digits (0 past an end); append sum % 10, carry = sum / 10, step left.",
+      "Reverse the buffer, which was built lowest digit first, and return it."
+    ],
+    "pitfall": "Adding character codes instead of digits: '6' + '7' is 54 + 55 = 109, so \"456\" + \"77\" returns \"6389\" instead of \"533\". Subtract '0' on every read.",
+    "edgeChecks": [
+      "\"999\" + \"1\" → \"1000\": the carry ripples through every column and adds a new leading digit.",
+      "\"456\" + \"77\" → \"533\": the missing hundreds digit of b counts as 0.",
+      "\"0\" + \"0\" → \"0\": one zero digit, never an empty string.",
+      "Two 30-digit operands overflow 64-bit integers, so never parse the strings to numbers."
+    ],
+    "complexity": "O(max(m, n)) time · O(max(m, n)) space",
+    "story": "Two digit strips are read from the right: each column's digits plus the pebble in hand are summed, the ones digit is written down, and the tens pebble walks left, so 999 + 1 grows into 1000."
+  },
+  "prep-math-base-26-encoding": {
+    "recognitionCue": "Given a positive integer n, return its Excel column title (1 → A, 26 → Z, 27 → AA). The letters are base-26 digits worth 1..26 with no zero, so shift n down by one before every mod.",
+    "invariant": "At the top of each turn, the title of the original n is the title of the current n followed by the letters already emitted (read in reverse); n − 1 then names the lowest remaining letter.",
+    "anchor": "No zero column: subtract one before every mod.",
+    "moves": [
+      "While n > 0, decrement n first, so the digit values 1..26 become 0..25.",
+      "Append the letter 'A' + n % 26, then set n = n / 26.",
+      "Reverse the letters, which came out lowest column first, and return them."
+    ],
+    "pitfall": "Plain base 26 without the decrement: 26 becomes \"BA\" instead of \"Z\" and 701 becomes \"BAZ\" instead of \"ZY\", because a zero-based mod never produces Z's value 26.",
+    "edgeChecks": [
+      "n = 1 → \"A\": the loop still runs once even though n − 1 = 0.",
+      "n = 26 → \"Z\": 25 % 26 = 25 and 25 / 26 = 0, so no second letter appears.",
+      "n = 702 → \"ZZ\" and n = 703 → \"AAA\", the first three-letter title.",
+      "n = 2³¹ − 1 → \"FXSHRXW\": seven letters at most."
+    ],
+    "complexity": "O(log n) time · O(log n) space",
+    "story": "A clerk labels shelves with tiles worth 1 to 26 and no blank tile, so she hands back one unit before each remainder: 28 becomes 27, which shows B, and the 1 left over becomes 0 and shows A."
+  },
+  "prep-math-basic-calculator-ii": {
+    "recognitionCue": "Given a valid expression of non-negative integers, + - * / and spaces (no parentheses), return its value, with division truncating toward zero. Precedence without parentheses signals one scan with a stack of signed terms.",
+    "invariant": "When a number completes, every term below the stack top is final; only the top can still change, and only through the * or / that follows it. The answer is the sum of the stack.",
+    "anchor": "Push for plus, push negative for minus, fold the top for times and divide.",
+    "moves": [
+      "Scan left to right, skip spaces, and build each number as num = num × 10 + digit; the pending operator starts as '+'.",
+      "When a number ends: '+' pushes num, '-' pushes −num, '*' and '/' replace the top with top * num or top / num (toward zero).",
+      "Adopt the new operator, reset num to 0, and after the scan return the sum of the stack."
+    ],
+    "pitfall": "Floor division on a negative term: in \"14-3/2\" the top is −3, and Python's // gives −2 (answer 12), but the rule truncates toward zero to −1, so the answer is 13.",
+    "edgeChecks": [
+      "\"3+2*2\" → 7: the 2 is folded into 4 before anything is added.",
+      "\" 3/2 \" → 1: spaces are skipped anywhere, and 3 / 2 truncates to 1.",
+      "\" 3+5 / 2 \" → 5: the division binds only to the 5.",
+      "\"42*2\" → 84: digits build one number before the operator acts."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "Numbers reach a counter one by one: plus or minus sets a signed plate on the pile, times or divide grabs the top plate and reworks it at once, and at closing every plate is added up."
+  },
+  "prep-math-cinema-seat-allocation": {
+    "recognitionCue": "Given n rows of ten seats and the reserved [row, seat] pairs, return how many families of four fit in the free blocks 2–5, 4–7 or 6–9. n reaches 10⁹ while reservations are few: count 2 per row, then fix reserved rows.",
+    "invariant": "res always equals 2n minus the shortfall of the reserved rows examined so far; every row not yet examined, and every row with no reservation, still counts as 2.",
+    "anchor": "Two per row by default; only reserved rows pay.",
+    "moves": [
+      "Group the reservations by row into a 10-bit seat mask (bit s set means seat s is taken); set res = 2 × n.",
+      "For each reserved row, test the blocks 2–5, 4–7 and 6–9 against its mask.",
+      "Keep 2 if 2–5 and 6–9 are both free; else subtract 1 if any block is free, otherwise subtract 2. Return res."
+    ],
+    "pitfall": "Counting every free block as a family: row 3 of the first sample (only seats 1 and 10 taken) scores 3 and the answer becomes 5, but 4–7 overlaps both 2–5 and 6–9, so a row seats at most 2.",
+    "edgeChecks": [
+      "Seats 1 and 10 lie in no block: a row with only those reserved still seats 2.",
+      "Row with seats 4 and 7 taken → 0: all three blocks are blocked, so subtract 2.",
+      "n = 4 with reservations only in rows 1 and 4 → rows 2 and 3 still add 2 each.",
+      "n = 10⁹ → never build n rows; the answer, at most 2·10⁹, still fits in a 32-bit int."
+    ],
+    "complexity": "O(r) time · O(r) space (r = reservations)",
+    "story": "The usher counts two families for every row and walks only to rows holding reserved tickets, flipping a seat switch for each and checking whether block 2–5, 4–7 or 6–9 is still dark."
+  },
+  "prep-math-convert-decimal-to-base-n": {
+    "recognitionCue": "Given an integer n and a base from 2 to 16, return n written in that base with digits 0–9 and A–F (a leading '-' if negative, \"0\" for zero). Each n % base is the next digit, lowest first.",
+    "invariant": "After k divisions, the collected symbols are the k lowest digits of |n| in that base, lowest first, and the quotient left in n is exactly the part those digits have not written yet.",
+    "anchor": "Remainders fall out backwards; divide until nothing is left.",
+    "moves": [
+      "Return \"0\" for n = 0; otherwise remember the sign and continue with |n|.",
+      "While n > 0, append digits[n % base], then set n = n / base.",
+      "Add '-' if n was negative, reverse the symbols (they came out lowest first), and join them."
+    ],
+    "pitfall": "Skipping the reversal: 45 in base 16 comes out \"D2\" instead of \"2D\", and 13 in base 2 comes out \"1011\" (eleven) instead of \"1101\".",
+    "edgeChecks": [
+      "n = 0 → \"0\": the loop never runs, so return the zero digit explicitly.",
+      "45 in base 16 → \"2D\": remainder 13 maps to the symbol D, not the text \"13\".",
+      "-45 in base 16 → \"-2D\": convert 45, then add the sign; -45 % 16 is -13 in Go and Java.",
+      "16 in base 2 → \"10000\": the digit count is ⌊log_base n⌋ + 1."
+    ],
+    "complexity": "O(log n) time · O(log n) space",
+    "story": "A clerk divides the coin pile by the base again and again, dropping each remainder into a tray, then reads the tray from the far end: 13 in base 2 drops 1, 0, 1, 1 and reads 1101."
+  },
+  "prep-math-convert-integer-to-roman-numeral": {
+    "recognitionCue": "Given an integer from 1 to 3999, return its standard Roman numeral. A fixed descending value table that already holds the pairs CM, CD, XC, XL, IX and IV makes a largest-first greedy exact.",
+    "invariant": "The symbols emitted so far always spell original − num, and every table entry above the current one is larger than what remains, so the walk never looks back.",
+    "anchor": "Thirteen coins, biggest first, pairs already in the purse.",
+    "moves": [
+      "List the 13 values 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 beside M, CM, D, CD, C, XC, L, XL, X, IX, V, IV, I.",
+      "Walk the table from the top; while num ≥ value, append that symbol and subtract the value.",
+      "Step to the next smaller value once it no longer fits; after the last entry, return the joined symbols."
+    ],
+    "pitfall": "Leaving the subtractive pairs out of the table: 1994 becomes \"MDCCCCLXXXXIIII\" instead of \"MCMXCIV\", and 4 becomes \"IIII\" instead of \"IV\".",
+    "edgeChecks": [
+      "1994 → \"MCMXCIV\": CM, XC and IV each come from a single table entry.",
+      "3449 → \"MMMCDXLIX\": M repeats three times, then CD, XL and IX fire.",
+      "58 → \"LVIII\": no pair is used, and I repeats three times.",
+      "3999 → \"MMMCMXCIX\" is the largest input; 3888 needs the most symbols (15)."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "A cashier pays out the number with thirteen coin types from M down to I, CM and IV among them, always handing over the biggest coin that still fits: 1994 leaves as M, CM, XC, IV."
+  },
+  "prep-math-convert-string-to-integer": {
+    "recognitionCue": "Given a string, return the 32-bit integer it starts with, atoi style: skip leading spaces, take one optional sign, read digits up to the first non-digit, clamp to [−2³¹, 2³¹ − 1], and return 0 if no digit comes first.",
+    "invariant": "result always equals the value of the digits read so far and never exceeds 2³¹ − 1, because each digit is checked against (2³¹ − 1 − digit) / 10 before it is multiplied in.",
+    "anchor": "Check before you multiply; the first non-digit ends the number.",
+    "moves": [
+      "Skip spaces; if a '+' or '-' comes next, record the sign and step past that one character.",
+      "For each digit: if result > (2147483647 − digit) / 10, return 2147483647 for '+' or −2147483648 for '-'; else result = result × 10 + digit.",
+      "Stop at the first non-digit or at the end, and return sign × result."
+    ],
+    "pitfall": "Guarding only the positive bound: \"-91283472332\" then never clamps and 64-bit code returns −91283472332. The same guard must clamp negative numbers to −2147483648.",
+    "edgeChecks": [
+      "\"   -042\" → -42: spaces, one sign, then leading zeros that add nothing.",
+      "\"91283472332\" → 2147483647 and \"-91283472332\" → -2147483648.",
+      "\"words and 987\" → 0: a letter before any digit ends parsing at once.",
+      "\"4193 with words\" → 4193, and \"+-12\" → 0 because only one sign is allowed."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A clerk reads a ticket left to right: he skips the blanks, notes one plus or minus, and weighs every digit before adding it so his running tally never passes the 32-bit ceiling."
+  },
+  "prep-math-count-set-bits-in-number": {
+    "recognitionCue": "Given an integer n, return how many 1 bits its binary form has (a negative n counts its 64-bit two's-complement bits, so -1 has 64). Clearing the lowest 1 with n & (n − 1) costs one step per set bit.",
+    "invariant": "count plus the number of 1 bits still in n always equals the answer: each n &= n − 1 clears exactly the lowest 1 and never sets a new bit.",
+    "anchor": "Snuff the lowest lamp, add one, repeat until dark.",
+    "moves": [
+      "Start count at 0 (in Python, first mask n with 2⁶⁴ − 1 so a negative n can reach 0).",
+      "While n != 0, clear the lowest set bit with n &= n − 1 and add 1 to count.",
+      "When n reaches 0, return count."
+    ],
+    "pitfall": "A signed shift loop (count += n & 1; n >>= 1) never ends for n = -1: the arithmetic shift keeps copying the sign bit, so n stays -1. Use n &= n − 1 or an unsigned shift.",
+    "edgeChecks": [
+      "n = 13 (1101) → 3: 13 & 12 = 12, 12 & 11 = 8, 8 & 7 = 0.",
+      "n = 0 → 0: the loop body never runs.",
+      "n = -1 → 64: every bit of the 64-bit word is set.",
+      "n = 2³⁰ → 1: one pass, where a shift loop needs 31 steps."
+    ],
+    "complexity": "O(set bits) time · O(1) space",
+    "story": "A lamplighter snuffs the lowest burning lamp on the row with one flick of n & (n − 1), drops a pebble in the jar each time, and stops the moment the whole row is dark."
+  },
+  "prep-math-factorial-number": {
+    "recognitionCue": "Given an integer n ≤ 20, return n! = 1·2·…·n, where 0! = 1 (a negative n returns 0). One running product that absorbs each factor in turn is all the state you need.",
+    "invariant": "After multiplying in i, result is exactly i! = 1·2·…·i; before the loop the seed 1 already equals 0! and 1!.",
+    "anchor": "Seed at one, the empty product; multiply 2 through n.",
+    "moves": [
+      "Return 0 for a negative n; otherwise seed result = 1, already the answer for n = 0 and n = 1.",
+      "For i from 2 up to n, multiply result by i.",
+      "Return result, kept in a 64-bit integer so every value up to 20! stays exact."
+    ],
+    "pitfall": "Seeding result = 0 (or starting the loop at i = 0) zeroes every answer, so 5! returns 0; a 32-bit accumulator wraps from 13! on (13! comes back as 1 932 053 504).",
+    "edgeChecks": [
+      "n = 0 → 1 and n = 1 → 1: the loop from 2 never runs, so the seed is the answer.",
+      "n = 5 → 120 after four multiplies: ×2, ×3, ×4, ×5.",
+      "n = 20 → 2 432 902 008 176 640 000, the largest factorial a signed 64-bit integer holds.",
+      "n = −3 → 0: negatives are rejected before the loop."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A jar starts with one pebble, and each numbered box, 2 then 3 then 4, multiplies what the jar holds (2, 6, 24), so the jar alone always carries the product so far."
+  },
+  "prep-math-fibonacci-number": {
+    "recognitionCue": "Given an integer n (0 ≤ n ≤ 92), return F(n), where F(0) = 0, F(1) = 1 and F(n) = F(n−1) + F(n−2). Each term needs only the two before it, so two rolling variables replace the whole table.",
+    "invariant": "Before the update for i, (prev, cur) equals (F(i−2), F(i−1)); after it, (F(i−1), F(i)). So when the loop ends at i = n, cur holds F(n).",
+    "anchor": "Slide the pair: (prev, cur) becomes (cur, prev + cur).",
+    "moves": [
+      "If n ≤ 1, return n itself: F(0) = 0 and F(1) = 1.",
+      "Seed prev = 0 and cur = 1; for i from 2 to n, set (prev, cur) = (cur, prev + cur) in one step.",
+      "Return cur, which now holds F(n)."
+    ],
+    "pitfall": "Dropping the n ≤ 1 guard: for n = 0 the loop never runs and cur keeps its seed 1, so F(0) returns 1 instead of 0. Also keep 64 bits: F(47) already overflows a 32-bit int.",
+    "edgeChecks": [
+      "n = 0 → 0 and n = 1 → 1, straight from the guard.",
+      "n = 7 → 13 after six updates: cur goes 1, 2, 3, 5, 8, 13.",
+      "n = 50 → 12 586 269 025, past 32 bits (F(47) = 2 971 215 073 is the first).",
+      "n = 92 → 7 540 113 804 746 346 429, the largest that fits a signed 64-bit integer."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "A clipboard holds just two numbers; each step the older one is torn off into the bin and their sum is written below (3, 5 becomes 5, 8), so the sheet never holds more than two."
+  },
+  "prep-math-find-missing-number": {
+    "recognitionCue": "Given n distinct integers drawn from 0..n, return the one value of that range that is absent. Indices 0..n−1 plus n name every candidate once, so XOR them with the values and every present number cancels.",
+    "invariant": "acc always equals n XOR the indices folded so far XOR their values; labels 0..n and the values share every number except the gap, so the finished fold is exactly the gap.",
+    "anchor": "Seed with n, XOR each index with its value; the gap has no twin.",
+    "moves": [
+      "Seed acc = n, the one label that no index in 0..n−1 can supply.",
+      "For each index i, fold both in: acc ^= i ^ nums[i].",
+      "Return acc: every present number met its twin and cancelled, so only the missing one is left."
+    ],
+    "pitfall": "Starting acc at 0 instead of n: label n is never folded in, so [3,0,1] returns 1 (a value that is present) instead of 2.",
+    "edgeChecks": [
+      "[3,0,1] → 2: seed 3, then fold the three index-value pairs.",
+      "[2,0,1] → 3: the missing number can be n itself; only the seed survives.",
+      "[1] → 0: the missing number can be 0, a real answer rather than a 'not found' flag.",
+      "[0,1,3,4] → 2 with no running sum, so nothing can overflow."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Every numbered switch is flipped once by its shelf label and once by the value placed there; paired flips undo each other, so the only switch left on is the number nobody brought."
+  },
+  "prep-math-find-single-number": {
+    "recognitionCue": "Given an integer array where every value appears exactly twice except one, return the value that appears once. Equal values cancel under XOR (x ^ x = 0), so one pass with O(1) memory exposes the loner.",
+    "invariant": "acc is the XOR of every value folded so far, which equals the XOR of the values seen an odd number of times; after the full pass only the single value is odd.",
+    "anchor": "Zero starts it, pairs cancel, the loner survives.",
+    "moves": [
+      "Seed acc = 0, the identity for XOR.",
+      "Fold every element in one pass with acc ^= num; the order the pairs arrive in does not matter.",
+      "Return acc: each duplicated value cancelled itself, leaving the single one."
+    ],
+    "pitfall": "Seeding acc = nums[0] and still looping from index 0: nums[0] is folded twice, so [4,1,2,1,2] returns 0 instead of 4.",
+    "edgeChecks": [
+      "[4,1,2,1,2] → 4: the two 1s and the two 2s cancel.",
+      "[7,3,5,3,7] → 5: partners need not be adjacent.",
+      "[6,0,6] → 0: zero can be the answer, not a 'not found' flag.",
+      "[9] → 9: a lone element is its own answer, since 0 ^ 9 = 9."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Each value flips the bit switches where it has a 1, and its twin flips exactly those back, so once the row has passed, the switches still up spell the loner."
+  },
+  "prep-math-fizzbuzz": {
+    "recognitionCue": "Given n, return the strings for 1..n: \"FizzBuzz\" for multiples of 15, \"Fizz\" for other multiples of 3, \"Buzz\" for other multiples of 5, otherwise the number itself. One pass with an ordered divisibility chain.",
+    "invariant": "3 and 5 are coprime, so 'divisible by both' is exactly 'divisible by 15'; testing 15 first sends every i to its one correct label, and out[i−1] is final once i is classified.",
+    "anchor": "Most specific first: 15, then 3, then 5.",
+    "moves": [
+      "Loop i from 1 to n inclusive; 0 is never asked for.",
+      "Test i % 15 first for \"FizzBuzz\", then i % 3 for \"Fizz\", then i % 5 for \"Buzz\".",
+      "Otherwise store i converted to a string; return the list of n strings."
+    ],
+    "pitfall": "Testing i % 3 before i % 15: 15 takes the Fizz branch and never reaches FizzBuzz, so the list for n = 15 ends with \"Fizz\" instead of \"FizzBuzz\".",
+    "edgeChecks": [
+      "n = 1 → [\"1\"].",
+      "n = 5 → [1, 2, Fizz, 4, Buzz]: no FizzBuzz appears before 15.",
+      "n = 15 → the last entry is \"FizzBuzz\", the first number divisible by both 3 and 5.",
+      "Plain numbers are stored as strings too: \"4\", not 4."
+    ],
+    "complexity": "O(n) time · O(n) space",
+    "story": "A chalk board repeats every fifteen numbers: Fizz on 3, 6, 9, 12, Buzz on 5 and 10, and slot 15 earns both, so its FizzBuzz check is read before either single label."
+  },
+  "prep-math-hamming-distance": {
+    "recognitionCue": "Given two non-negative integers x and y, return how many bit positions differ between them. x ^ y has a 1 exactly where they disagree, so the answer is the popcount of that one number.",
+    "invariant": "After each xor &= xor − 1, count plus the 1-bits still left in xor equals popcount(x ^ y), the distance; when xor reaches 0, count is the answer.",
+    "anchor": "XOR paints the disagreements; count what stays lit.",
+    "moves": [
+      "Compute xor = x ^ y: a 1 marks each position where x and y differ.",
+      "While xor ≠ 0, clear its lowest set bit with xor &= xor − 1 and add 1 to count.",
+      "Return count once xor reaches 0."
+    ],
+    "pitfall": "Comparing popcounts instead of XORing: 1 (001) and 4 (100) each have one set bit, so their difference is 0, yet they disagree in 2 positions.",
+    "edgeChecks": [
+      "x = 1, y = 4 → 2: 001 ^ 100 = 101.",
+      "x = 3, y = 1 → 1: 011 ^ 001 = 010.",
+      "x = y → 0: the XOR is 0 and the clearing loop never runs.",
+      "x = 0, y = 2³¹ − 1 → 31, the most any in-range pair can differ."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "Two rows of switches are laid over each other; only the positions where they disagree stay lit, and each flick that turns off the lowest lit switch drops one coin in the tally."
+  },
+  "prep-math-integer-to-english-words": {
+    "recognitionCue": "Given a non-negative int num, return its English name, e.g. 1000010 → \"One Million Ten\" and 0 → \"Zero\". English reads a number in three-digit groups, each followed by its scale word.",
+    "invariant": "Each three-digit group is named on its own; only the scale word after it depends on its position, and groups are prepended so higher scales are spoken first.",
+    "anchor": "Three digits, one name, one scale word; an empty block says nothing.",
+    "moves": [
+      "Return \"Zero\" for 0; otherwise peel groups with num % 1000 and num / 1000, tracking the scale index.",
+      "Name each non-zero group: its hundreds digit + \"Hundred\", then the last two digits as one word below 20, or a tens word plus an optional unit word.",
+      "Add the group's scale (Thousand, Million, Billion), prepend it to the parts, and join them with single spaces."
+    ],
+    "pitfall": "Adding a scale word to an all-zero group: 1000010 comes out as \"One Million Thousand Ten\" instead of \"One Million Ten\". Skip zero groups entirely.",
+    "edgeChecks": [
+      "0 → \"Zero\", handled before the loop.",
+      "1000010 → \"One Million Ten\": the 000 thousands group adds nothing.",
+      "1012300050 → \"One Billion Twelve Million Three Hundred Thousand Fifty\".",
+      "15 → \"Fifteen\", never \"Ten Five\"."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "A number is shelved in three-digit crates; each crate reads out its own label, such as Two Hundred Thirty Four, gets a scale tag stapled on, and empty crates stay silent."
+  },
+  "prep-math-is-binary": {
+    "recognitionCue": "Given an integer n, return true if n is a power of two (1, 2, 4, 8, …) and false otherwise, including 0 and negatives. A positive power of two has exactly one set bit, so one AND with n − 1 decides it.",
+    "invariant": "For n > 0, n − 1 clears the lowest set bit of n and sets every bit below it, so n & (n − 1) is n minus its lowest set bit: 0 exactly when that bit was the only one.",
+    "anchor": "One lamp lit: n > 0 and n & (n − 1) == 0.",
+    "moves": [
+      "Return false unless n > 0: zero and negatives are never powers of two.",
+      "Compute n & (n − 1), which removes the lowest set bit of n.",
+      "Return true exactly when that result is 0, meaning n had a single set bit."
+    ],
+    "pitfall": "Dropping the n > 0 guard: 0 & (0 − 1) = 0 & −1 = 0, so 0 is reported as a power of two (and in 64-bit Go or Java the most negative integer passes too).",
+    "edgeChecks": [
+      "n = 8 → true: 1000 & 0111 = 0.",
+      "n = 6 → false: 110 & 101 = 100, not 0.",
+      "n = 1 → true: 1 = 2⁰ and 1 & 0 = 0.",
+      "n = 0 or n = −8 → false: the n > 0 guard answers before the AND."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "Subtracting one snuffs n's lowest lit lamp and lights every dark lamp below it; lay that row over n, and if no lamp glows in both rows, n had a single lamp."
+  },
+  "prep-math-is-odd-number": {
+    "recognitionCue": "Given an integer n, possibly negative, return true if n is odd and false if it is even. Every binary place except the 1s place is worth an even amount, so bit 0 alone decides.",
+    "invariant": "Every bit above bit 0 contributes an even amount (the two's-complement sign bit too), so n and n & 1 always have the same parity, for negative n as well.",
+    "anchor": "Only the right-hand lamp votes: n & 1.",
+    "moves": [
+      "Mask n with 1: n & 1 keeps bit 0 and clears every higher bit.",
+      "Compare that mask with 1 explicitly, (n & 1) == 1, because Go and Java do not accept an int as a condition.",
+      "Return the comparison: true for odd n, false for even n, negatives included."
+    ],
+    "pitfall": "Writing n % 2 == 1 in Go or Java: there -7 % 2 is -1, so every negative odd number is reported even. Use (n & 1) == 1 or n % 2 != 0.",
+    "edgeChecks": [
+      "n = 7 → true: 111 ends in 1.",
+      "n = 12 → false: 1100 ends in 0.",
+      "n = −7 → true: its two's complement …11111001 still ends in 1.",
+      "n = 0 → false: zero is even."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "A wall of switches spells n, but the inspector only ever checks the last switch on the right: if it is up, one nut is left without a partner, so n is odd."
+  },
+  "prep-math-is-palindromic-number": {
+    "recognitionCue": "Given an integer n, return true if its decimal digits read the same both ways (121, 1221) and false otherwise; negatives never qualify. Reversing only the back half needs no string and cannot overflow.",
+    "invariant": "rev holds the digits peeled off the back, reversed, and n holds the untouched front; the loop stops as soon as n ≤ rev, about halfway through the digits.",
+    "anchor": "Stop when the back half overtakes the front.",
+    "moves": [
+      "Return false if n < 0, or if n ends in 0 and is not 0 itself.",
+      "While n > rev: rev = rev·10 + n % 10, then n /= 10.",
+      "Return n == rev (even digit count) or n == rev / 10 (odd count: the middle digit sits in rev)."
+    ],
+    "pitfall": "Dropping the trailing-zero guard: 10 ends the loop with n = 0 and rev = 1, and 0 == 1 / 10 holds, so 10 is wrongly reported as a palindrome.",
+    "edgeChecks": [
+      "121 → true: the loop stops at n = 1, rev = 12, and 1 == 12 / 10.",
+      "1221 → true: the loop stops at n = 12, rev = 12, so n == rev.",
+      "10 → false via the trailing-zero guard, while 0 → true.",
+      "−121 → false: a minus sign never mirrors."
+    ],
+    "complexity": "O(log n) time · O(1) space",
+    "story": "The last digits step off one by one onto a mirror shelf in reverse order; once the shelf holds as much as what is left, the two halves are held up side by side and must match."
+  },
+  "prep-math-is-strobogrammatic-number": {
+    "recognitionCue": "Given a digit string, return true if it reads the same after a 180° turn (0, 1, 8 stay; 6 and 9 swap; other digits cannot turn). Position i lands on position n−1−i, so test mirrored pairs from both ends.",
+    "invariant": "Every pair outside the pointers already satisfies rotate(s[i]) == s[n−1−i], so that outer part of the string reads the same after the turn.",
+    "anchor": "6 and 9 trade places; 0, 1, 8 hold still; the rest sink.",
+    "moves": [
+      "Fix the map 0→0, 1→1, 8→8, 6→9, 9→6 and set lo = 0, hi = n − 1.",
+      "While lo ≤ hi, look up s[lo]; if it has no rotation or its rotation differs from s[hi], return false.",
+      "Move lo right and hi left; once they cross (the center digit checked against itself), return true."
+    ],
+    "pitfall": "Checking only that both digits are in the map lets \"66\" pass, though it turns into 99; looping while lo < hi skips the center, so \"868\" wrongly passes.",
+    "edgeChecks": [
+      "\"69\" → true: 6 rotates to 9, then the pointers cross.",
+      "\"962\" → false: the left 9 rotates to 6, not to the 2 on the right.",
+      "\"868\" → false: the center 6 must rotate onto itself but becomes 9; \"818\" → true.",
+      "A single digit is its own pair: \"8\" → true, \"6\" → false."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Two turtles lift tiles from both ends of 1961 and spin the left one half a turn: 1 lands as 1 and 9 lands as 6, each matching its partner, while a 2, 3, 4, 5 or 7 cannot land at all."
+  },
+  "prep-math-k-closest-points-to-origin": {
+    "recognitionCue": "Given points [x, y] and k, return the k points nearest the origin, in any order. Only the ranking by distance matters, and x² + y² ranks points exactly as the true distance does.",
+    "invariant": "Comparing x² + y² orders points exactly as √(x² + y²) does, so once the points are sorted by that score, the first k are the k nearest.",
+    "anchor": "Drop the root — the square ranks the same.",
+    "moves": [
+      "Score each point by its squared distance x·x + y·y; no square root is needed.",
+      "Sort the points by that score, smallest first.",
+      "Return the first k points; their order inside the answer does not matter."
+    ],
+    "pitfall": "Ranking by |x| + |y| instead of x² + y²: in [[3,3],[5,-1],[-2,4]] all three score 6, so with k = 2 a stable sort returns (5,-1), whose squared distance 26 is the largest.",
+    "edgeChecks": [
+      "[[1,3],[-2,2]], k = 1 → [[-2,2]]: 8 < 10, since the negative coordinate squares away.",
+      "[[3,3],[5,-1],[-2,4]], k = 2 → (3,3) and (-2,4): scores 18 and 20 beat 26.",
+      "k = n → every point is returned.",
+      "A point at (0,0) scores 0, so it always ranks first."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Professor Quest squints through his magnifier at each point card, scores it x² + y² without a square root, and files the cards nearest first, so the first k slots hold the answer."
+  },
+  "prep-math-log-two": {
+    "recognitionCue": "Given an integer n, return floor(log₂ n), or −1 when n ≤ 0. Counting how many times n halves before it reaches 1 is the same as finding the index of its highest set bit.",
+    "invariant": "After k shifts the value is n >> k, whose highest set bit sits at index floor(log₂ n) − k, so the count reaches floor(log₂ n) exactly when the value reaches 1.",
+    "anchor": "Shift until 1; the shifts paid are the exponent.",
+    "moves": [
+      "If n ≤ 0, return −1; otherwise start with bits = 0.",
+      "While n > 1, shift n right by one (halve, rounding down) and add 1 to bits.",
+      "When n reaches 1, return bits as is; n = 1 itself returns 0."
+    ],
+    "pitfall": "Looping while n > 0 pays one shift too many (16 → 5, 37 → 6), and a floating-point int(log2(n)) rounds up near powers of two: 2⁴⁹ − 1 comes back as 49 instead of 48.",
+    "edgeChecks": [
+      "n = 37 → 5: 37, 18, 9, 4, 2, 1 is five shifts.",
+      "n = 16 → 4: an exact power reaches 1 after four shifts.",
+      "n = 1 → 0 (the loop never runs); n = 0 or negative → −1.",
+      "n = 2⁴⁹ − 1 → 48: it has 49 bits, so 48 shifts."
+    ],
+    "complexity": "O(log n) time · O(1) space",
+    "story": "Ness flips one byte switch per round and the bead pile halves each time; she tallies the flips until a single bead is left, and that tally is the exponent."
+  },
+  "prep-math-maximum-number-of-visible-points": {
+    "recognitionCue": "Given points, your location and a view angle, return the most points one turnable field of view can see (edges count, and points on your spot always do). Only each point's direction matters, so it becomes a window over sorted angles.",
+    "invariant": "After the right edge stops for left edge i, the window [i, j) holds exactly the points at most angle degrees counterclockwise of angles[i]; sorting plus the +360 copies makes that set one run.",
+    "anchor": "Sort the dial, copy it past 360°, slide a wedge.",
+    "moves": [
+      "Count points equal to the location as always visible; turn every other point into atan2(dy, dx) in degrees and sort.",
+      "Append each angle + 360 so a wedge can cross the ±180° seam.",
+      "For each original angle as left edge, advance j while angles[j] − angles[i] ≤ angle (plus 1e-12, at most n cells); return widest + same."
+    ],
+    "pitfall": "Forgetting the +360 copies: from [1,1] the points at 135°, 180° and −135° fit one 90° wedge across the seam, but the raw sorted list never sees more than 2 of them together.",
+    "edgeChecks": [
+      "A point equal to the location always counts; never sort it in as atan2(0, 0) = 0°.",
+      "[[2,1],[0,2],[1,1],[0,1],[0,0]], 90° at [1,1] → 4: 135°, 180°, 225° plus the point on the spot.",
+      "angle = 0 still sees a whole ray: (2,2) and (3,3) from [1,1] → 2.",
+      "Edge points count: (2,1) and (1,3) from [0,0] are exactly 45° apart, so 45° → 2."
+    ],
+    "complexity": "O(n log n) time · O(n) space",
+    "story": "Tya slides a wooden frame around a ring of point cards laid out by their direction from the pedestal, runs a second lap to cross the seam, and pegs the most cards the frame ever held."
+  },
+  "prep-math-maximum-split-of-positive-even-integers": {
+    "recognitionCue": "Given finalSum, return as many distinct positive even integers as possible that add up to it (any order), or [] when finalSum is odd. Taking the smallest parts first leaves the most room for more parts.",
+    "invariant": "After taking 2, 4, …, 2t the running sum is t(t+1), the least any t distinct evens can add up to, so another part fits exactly when sum + next ≤ finalSum.",
+    "anchor": "Rising evens, and the leftover rides the largest.",
+    "moves": [
+      "If finalSum is odd, return an empty list: every sum of even numbers is even.",
+      "Take cur = 2, 4, 6, … while sum + cur ≤ finalSum, adding each to the list and to sum.",
+      "Add the leftover finalSum − sum to the last (largest) part and return the list."
+    ],
+    "pitfall": "Appending the leftover as a new part instead of folding it in: 14 takes 2, 4, 6 and has 2 left, so appending gives [2,4,6,2] with a repeated 2; folding gives [2,4,8].",
+    "edgeChecks": [
+      "finalSum = 7 → []: an odd sum has no even split.",
+      "finalSum = 12 → [2,4,6]: the parts use up the sum exactly, so nothing is folded.",
+      "finalSum = 14 → [2,4,8]: the leftover 2 joins the largest part.",
+      "finalSum = 2 → [2]; finalSum = 28 → [2,4,6,16]."
+    ],
+    "complexity": "O(√n) time · O(√n) space",
+    "story": "Ben lines up sacks of 2, 4, 6 and 8 while the next sack still fits under the target, then pours the leftover grain into the biggest sack instead of starting a new one."
+  },
+  "prep-math-maximum-swap": {
+    "recognitionCue": "Given a non-negative integer, return the largest value you can reach by swapping two of its digits at most once. Change the first place from the left that some bigger digit to its right can beat.",
+    "invariant": "Every position left of i holds a digit that nothing to its right beats, so swapping there cannot help; the first beatable position is the one to change.",
+    "anchor": "Biggest digit from the far right, into the first place it beats.",
+    "moves": [
+      "Record last[d], the rightmost index of each digit 0–9.",
+      "Scan left to right; at position i try d = 9 down to s[i] + 1 and stop at the first d with last[d] > i.",
+      "Swap s[i] with s[last[d]] and return the number; if no position qualifies, return num unchanged."
+    ],
+    "pitfall": "Swapping with the first copy of the biggest later digit turns 1993 into 9193 instead of 9913; trying digits upward from s[i] + 1 turns 2736 into 3726 instead of 7236.",
+    "edgeChecks": [
+      "2736 → 7236: the 7 is the biggest digit right of the leading 2.",
+      "9973 → 9973: the digits already descend, so no swap helps.",
+      "1993 → 9913: swap with the rightmost of the tied 9s.",
+      "98368 → 98863: the first beatable place is the 3 at index 2."
+    ],
+    "complexity": "O(log n) time · O(log n) space",
+    "story": "Dex files each digit's last position into ten pigeonholes, then walks 2736 from the left and pulls the rightmost biggest digit, the 7, into the first box it beats."
+  },
+  "prep-math-minimum-cost-to-set-cooking-time": {
+    "recognitionCue": "Given startAt, moveCost, pushCost and targetSeconds, return the minimum cost to type the time on a microwave that reads up to 4 digits as mm:ss. At most two mm:ss spellings can equal the target, so price both.",
+    "invariant": "Only (t/60, t%60) and (t/60 − 1, t%60 + 60) can spell t with two-digit minutes and seconds, and leading zeros only add cost, so the cheaper legal walk is the answer.",
+    "anchor": "Two spellings only; pay for moves, never for leading zeros.",
+    "moves": [
+      "Form (m, s) = (t/60, t%60) and (m − 1, s + 60); drop a pair whose minutes or seconds leave 0–99.",
+      "Spell each remaining pair as mmss without leading zeros.",
+      "Walk each spelling from startAt, adding moveCost when the key changes and pushCost per digit; return the smaller total."
+    ],
+    "pitfall": "Padding to four digits: 76 s from key 0 (move 1, push 2) costs 10 as 0076 but 6 as 76. Skipping the 0–99 check lets an illegal 100:00 or 0:100 undercut the answer.",
+    "edgeChecks": [
+      "600 s, start 1, move 2, push 1 → 6: 1000 costs 6 and 960 costs 9.",
+      "76 s, start 0, move 1, push 2 → 6: 76 beats 116, which costs 8.",
+      "6000 s → only 99:60 is legal, since 100:00 needs three minute digits.",
+      "100 s → only 1:40 is legal, since 0:100 needs three second digits."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "Dex chalks the two spellings of 90 seconds, 130 and 90, walks a finger from key 1 across each paying 2 coins per move and 1 per press, and keeps the lighter jar: 6 beats 7."
+  },
+  "prep-math-minimum-moves-to-equal-array-elements": {
+    "recognitionCue": "Given an integer array, return the fewest moves to make all elements equal, where one move adds 1 to all but one element. Raising all but one is the same as lowering that one, so count the height above the minimum.",
+    "invariant": "Each move lowers Σ(v − min) by at most 1 (exactly 1 when it skips a largest element), and the array is equal exactly when that sum is 0, so the answer is sum − n·min.",
+    "anchor": "Raising the rest is lowering one; pay the height above the floor.",
+    "moves": [
+      "Reframe: adding 1 to all but one element changes the gaps exactly as subtracting 1 from that one would.",
+      "Scan once for the sum and the minimum, seeding min with nums[0] and replacing it whenever a smaller value appears.",
+      "Return sum − n·min, keeping the sum in 64 bits."
+    ],
+    "pitfall": "Aiming at the maximum instead: for [1,1,2,4], n·max − sum = 8, but 4 moves suffice. Never updating the seed min = nums[0] breaks [5,-3,2], which needs 13.",
+    "edgeChecks": [
+      "[1,2,3] → 3: 6 − 3·1.",
+      "[1,1,2,4] → 4: 8 − 4·1, and the two 1s cost nothing.",
+      "[5,-3,2] → 13: the minimum −3 is not first; 4 − 3·(−3) = 13.",
+      "All equal, like [5,5,5], or a single element → 0."
+    ],
+    "complexity": "O(n) time · O(1) space",
+    "story": "Bruno presses every post down to the shortest, 1, and the height he pushes away (1 from the 2, 2 from the 3) is the 3 moves the chalkboard writes as 6 − 3 × 1."
+  },
+  "prep-math-multiply-string-numbers": {
+    "recognitionCue": "Given two non-negative integers as digit strings (up to 200 digits), return their product as a string. The values overflow 64-bit integers, so multiply digit by digit into an m + n slot buffer.",
+    "invariant": "Digit i of num1 times digit j of num2 is worth 10^(m+n−2−i−j), so it always belongs in slot i + j + 1, with its carry in slot i + j, of an m + n buffer.",
+    "anchor": "i + j + 1 keeps the units; i + j takes the carry.",
+    "moves": [
+      "Return \"0\" if either input is \"0\"; otherwise allocate m + n zero slots.",
+      "For i, j from the right: sum = num1[i]·num2[j] + slot[i+j+1]; slot[i+j+1] = sum % 10; slot[i+j] += sum / 10.",
+      "Skip leading zero slots, always keeping the last one, and join the rest into the answer."
+    ],
+    "pitfall": "Converting to int64 overflows past 19 digits (float64 drops digits sooner). Landing products at slot i + j, carry at i + j − 1, shifts every digit left: \"12\" × \"34\" reads 4080 in Python, and Go or Java panic on slot −1.",
+    "edgeChecks": [
+      "\"12\" × \"34\" → \"408\": the four slots end as 0, 4, 0, 8.",
+      "\"99\" × \"99\" → \"9801\": all m + n slots are used.",
+      "\"0\" × \"52\" → \"0\", never an empty string.",
+      "20 nines × \"9\" → \"899999999999999999991\", far past 64 bits."
+    ],
+    "complexity": "O(m·n) time · O(m + n) space",
+    "story": "The turtle drops each digit pair of 12 and 34 into slot i + j + 1 of a four-slot tray, 1×4 and 2×3 both into slot 2, passes every overflow one slot left, and reads 408 behind an empty first slot."
+  },
+  "prep-math-multiply-strings": {
+    "recognitionCue": "Given two non-negative integers as strings, return their product as a string without big-integer libraries. An m-digit times an n-digit number has at most m + n digits, so one m + n slot buffer holds it.",
+    "invariant": "An m-digit number times an n-digit number has m + n − 1 or m + n digits, so after the pair loop the m + n buffer holds the product with at most one leading zero.",
+    "anchor": "m + n slots, at most one wasted.",
+    "moves": [
+      "If either operand is \"0\", return \"0\" before touching the buffer.",
+      "For each digit pair from the right, add num1[i]·num2[j] to pos[i+j+1], keep the units there and carry the tens into pos[i+j].",
+      "Append the pos digits left to right, skipping zeros until the first non-zero one."
+    ],
+    "pitfall": "Returning the buffer as is prints \"05535\" for 123 × 45; dropping the early \"0\" check lets this strip erase an all-zero buffer, so \"0\" × \"12345\" returns an empty string.",
+    "edgeChecks": [
+      "\"123\" × \"45\" → \"5535\": five slots, one leading zero skipped.",
+      "\"0\" × \"12345\" → \"0\" through the early return.",
+      "\"99\" × \"99\" → \"9801\": every slot is used, nothing to skip.",
+      "20 nines × \"99\" → a 22-digit product, far past 64 bits."
+    ],
+    "complexity": "O(m·n) time · O(m + n) space",
+    "story": "The turtle drops every digit pair of 99 and 9 into a buffer tray, lets each overflow ripple one slot left, and hands over the tiles 8, 9, 1 once any leading blank is skipped."
+  },
+  "prep-math-next-greater-element-iii": {
+    "recognitionCue": "Given a positive 32-bit integer n, return the smallest integer greater than n made of exactly the same digits, or −1 if there is none or it passes 2³¹ − 1. 'Next larger rearrangement' signals next permutation.",
+    "invariant": "At the moment the pivot is found, every digit to its right is non-increasing, so that tail is already its largest arrangement and the smallest larger number must raise the pivot itself.",
+    "anchor": "Last rise, swap in the next-bigger digit, flip the tail.",
+    "moves": [
+      "Scan right to left for the first i with d[i] < d[i+1]; if there is none, the digits are already their largest arrangement, so return −1.",
+      "Scan from the right end for the first digit greater than d[i], the smallest such digit in the tail, and swap it with d[i].",
+      "Reverse the tail after i so it reads low to high, then return −1 if the value exceeds 2³¹ − 1, else the value."
+    ],
+    "pitfall": "Skipping the 32-bit check: with Go's 64-bit int or Python's big ints, n = 2147483486 returns its next permutation 2147483648 instead of −1.",
+    "edgeChecks": [
+      "12443322 → 13222344: pivot 2 (index 1) swaps with the 3 at index 5, then the tail 443222 flips to 222344.",
+      "21, 11 and any single digit → −1: no digit is smaller than the one after it.",
+      "2147483486 → −1: its next permutation 2147483648 is one past 2³¹ − 1.",
+      "2147483476 → 2147483647: landing exactly on 2³¹ − 1 still fits."
+    ],
+    "complexity": "O(d) time · O(d) space",
+    "story": "Reading the digits from the right, you stop at the first one smaller than its right neighbor, trade it for the smallest bigger digit behind it, then flip that tail to read low to high."
+  },
+  "prep-math-power-two": {
+    "recognitionCue": "Given an integer n, return true if n is a power of two (n = 2^k, k ≥ 0), else false. A power of two is a positive number with exactly one set bit, so test the bits instead of dividing.",
+    "invariant": "n − 1 turns n's lowest set bit to 0 and every bit below it to 1, so n & (n − 1) is n with that bit removed: zero exactly when it was the only set bit.",
+    "anchor": "One lamp lit: n & (n − 1) switches it off and leaves darkness.",
+    "moves": [
+      "Return false when n ≤ 0: zero and negative numbers are never powers of two.",
+      "Compute n & (n − 1), which clears n's lowest set bit.",
+      "Return true exactly when that result is 0, meaning the cleared bit was the only one."
+    ],
+    "pitfall": "Dropping the n > 0 guard: 0 & (0 − 1) = 0 & −1 = 0, so n = 0 is reported as a power of two (with 32-bit ints, so is −2³¹).",
+    "edgeChecks": [
+      "n = 16 (10000) → true: 16 & 15 = 0.",
+      "n = 6 (110) → false: 6 & 5 = 4, a second set bit survives.",
+      "n = 1 → true: 1 = 2⁰ and 1 & 0 = 0.",
+      "n = 0 or any negative n → false, decided by the guard."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "A row of light switches: turn off the lowest lit one with n & (n − 1); if the whole row goes dark, exactly one switch was on and n is a power of two."
+  },
+  "prep-math-power-x-of-y": {
+    "recognitionCue": "Given integers base and exp, return base^exp as a 64-bit integer (1 when exp = 0, 0 when exp < 0). An exponent too big to multiply out one step at a time signals binary exponentiation: O(log exp) multiplies.",
+    "invariant": "Before every turn, result × base^exp equals the original base^exp: an odd turn moves one base into result, and squaring base while halving exp keeps the product unchanged.",
+    "anchor": "Odd bit? Bank the base. Every turn: square it and halve exp.",
+    "moves": [
+      "Return 0 if exp < 0; otherwise start with result = 1.",
+      "While exp > 0: if its low bit is 1, multiply result by base; then square base and shift exp right by one.",
+      "When exp reaches 0, return result: the product of exactly the squares base^(2^k) whose bit k is set."
+    ],
+    "pitfall": "Looping while exp > 1 never uses the highest bit: 3^5 stops with result = 3 and base = 81 unused, returning 3 instead of 243.",
+    "edgeChecks": [
+      "2^10 → 1024: 10 = 1010 in binary, so result = 4 × 256.",
+      "3^5 → 243: 5 = 101 in binary, so result = 3 × 81.",
+      "exp = 0 → 1 for every base, 0^0 included: the loop never runs.",
+      "exp < 0 → 0 by the rule; 3^20 = 3486784401 already needs 64-bit integers."
+    ],
+    "complexity": "O(log exp) time · O(1) space",
+    "story": "Read the exponent's bits from the right like a row of switches: each step the base squares itself, and every switch that is on multiplies that square into the result."
+  },
+  "prep-math-prime-number": {
+    "recognitionCue": "Given an integer n, return true if n is prime (an integer ≥ 2 divisible only by 1 and itself), else false. Divisors pair up around √n, so trial division only has to reach the square root.",
+    "invariant": "When the loop reaches i, no number from 2 to i − 1 divides n; once i × i > n, any divisor would need a partner smaller than i, so none exists and n is prime.",
+    "anchor": "Divisors come in pairs; the small one hides below the root.",
+    "moves": [
+      "Return false for n < 2; for an even n, return whether n == 2.",
+      "Try odd i = 3, 5, 7, … while i * i ≤ n; if n % i == 0, return false.",
+      "If the loop ends without finding a divisor, return true."
+    ],
+    "pitfall": "Writing the bound as i * i < n: for 49 the loop stops after 5, never tries 7, and calls 49 prime. Perfect squares need i * i <= n.",
+    "edgeChecks": [
+      "29 → true: 3 and 5 fail, and 7 × 7 = 49 > 29 ends the loop.",
+      "91 → false: 7 divides it (91 = 7 × 13), found below √91 ≈ 9.54.",
+      "49 → false: i = 7 is still tested because 7 × 7 ≤ 49.",
+      "1, 0 and negatives → false; 2 → true, the only even prime."
+    ],
+    "complexity": "O(√n) time · O(1) space",
+    "story": "Lift the lids of the odd boxes 3, 5, 7… one by one and stop once the box number squared passes n; any box that divides n evenly proves it is not prime."
+  },
+  "prep-math-random-number": {
+    "recognitionCue": "Given bounds minVal and maxVal (in either order) and a seed, return an integer drawn uniformly from the inclusive range between them with a seeded generator. Inclusive range + uniform draw signals lo + Intn(hi − lo + 1).",
+    "invariant": "After the swap lo ≤ hi, and each value in [lo, hi] is lo plus exactly one offset in [0, span), so a uniform offset gives a uniform pick with no value favored.",
+    "anchor": "Count both ends, draw an offset, slide it by min.",
+    "moves": [
+      "If minVal > maxVal, swap them so that lo ≤ hi.",
+      "Compute span = hi − lo + 1, the number of values with both ends included.",
+      "Seed the generator with seed and return lo + rng.Intn(span)."
+    ],
+    "pitfall": "Dropping the +1: lo + rng.Intn(hi − lo) can never return hi, so on [3, 8] the value 8 is never picked (and on an unswapped [10, 4] Intn gets −6 and panics).",
+    "edgeChecks": [
+      "[3, 8], seed 7 → 5 with Go's math/rand: Intn(6) = 2 and 3 + 2 = 5.",
+      "[10, 4], seed 42 → swap to [4, 10]; Intn(7) = 5, so the pick is 9.",
+      "minVal == maxVal → span 1, the offset is always 0, return minVal.",
+      "Another generator may pick a different value for the same seed, but it must stay in range."
+    ],
+    "complexity": "O(1) time · O(1) space",
+    "story": "Number the cubbies from min to max with both ends included; a seeded deck deals one offset card, and the cubby that many steps past min is the pick."
+  },
+  "prep-math-random-number-not-in-array": {
+    "recognitionCue": "Given maxVal, a blocked list and a seed, return a uniformly random integer in [0, maxVal] that is not blocked, or −1 if none is free. Drawing a rank among only the free values means you never re-roll.",
+    "invariant": "Numbered in increasing order, the free values get ranks 0 … available − 1, so a uniform rank k names exactly one free value and each free value is equally likely.",
+    "anchor": "Renumber the seats without the gaps, then draw a seat rank.",
+    "moves": [
+      "Put the distinct blocked values inside [0, maxVal] in a set; available = maxVal + 1 − its size; return −1 if available ≤ 0.",
+      "Seed the generator and draw a rank k = rng.Intn(available).",
+      "Walk v = 0 … maxVal, skipping blocked values and counting k down; return the free v reached when k is 0."
+    ],
+    "pitfall": "Counting blocked values outside [0, maxVal]: maxVal = 0 with blocked = [5] then looks full and returns −1 although 0 is free, and the top free values can never be drawn.",
+    "edgeChecks": [
+      "max 6, blocked [1,3,5], seed 2: Intn(4) = 2 over free 0, 2, 4, 6 → 4.",
+      "max 4, blocked [0,2], seed 3: Intn(3) = 1 over free 1, 3, 4 → 3.",
+      "max 3, blocked [1,1,7,−2]: only 1 counts, so 0, 2 and 3 stay free.",
+      "max 1, blocked [0,1]: available = 0 → −1 without drawing."
+    ],
+    "complexity": "O(max + b) time · O(b) space",
+    "story": "Hooks 0 to max hang on a board with the blocked ones tagged X; a seeded card names a rank k, and you walk past k untagged hooks to the one you hand back."
+  },
+  "prep-math-reverse-number": {
+    "recognitionCue": "Given an integer n, return the integer whose digits are those of n in reverse order, keeping the sign (1234 → 4321, −507 → −705). Peeling digits with % 10 and / 10 rebuilds the number back to front.",
+    "invariant": "rev holds the reversal of the digits already peeled off and n holds exactly the digits still to peel, so every digit of |n| is in exactly one of the two.",
+    "anchor": "Pop the ones digit of n, push it into the ones digit of rev.",
+    "moves": [
+      "Remember whether n is negative and work with |n|; start rev at 0.",
+      "While n > 0: rev = rev × 10 + n % 10, then n = n / 10.",
+      "Return rev, negated if n was negative."
+    ],
+    "pitfall": "Peeling a negative n directly: Python's −507 % 10 is 3, not 7, and a Go or Java loop written while n > 0 never runs and returns 0. Strip the sign first.",
+    "edgeChecks": [
+      "1234 → 4321; −507 → −705 (the loop only sees 507).",
+      "1200 → 21: trailing zeros become leading zeros and vanish.",
+      "0 → 0: the loop never runs.",
+      "1534236469 → 9646324351, past 2³¹ − 1, so rev must be 64-bit."
+    ],
+    "complexity": "O(log |n|) time · O(1) space",
+    "story": "Digits hop one at a time off the right end of n and drop into the ones place of rev, pushing earlier digits left, so n's last digit ends up first."
+  },
+  "prep-math-square-root": {
+    "recognitionCue": "Given a non-negative integer x, return ⌊√x⌋, the largest integer whose square is at most x, without a floating-point sqrt. The largest value that still passes a monotone test signals binary search on the answer.",
+    "invariant": "The recorded ans always satisfies ans² ≤ x, every candidate above hi is known to square past x, and every candidate below lo is known to fit.",
+    "anchor": "Two stakes; bank the last mid that fits.",
+    "moves": [
+      "Return x when x < 2; otherwise set lo = 1, hi = x / 2 and ans = 1.",
+      "While lo ≤ hi: mid = lo + (hi − lo) / 2; if mid ≤ x / mid, set ans = mid and lo = mid + 1, else hi = mid − 1.",
+      "Return ans once lo passes hi."
+    ],
+    "pitfall": "Testing mid * mid ≤ x in 32-bit ints: for x = 2147395599 the first probe 536848900 squares to a wrapped 484528144, passes, and the search returns 1073697799.",
+    "edgeChecks": [
+      "x = 16 → 4: an exact square, banked when the probe at 4 passes.",
+      "x = 8 → 2: 3² = 9 overshoots, so the answer is the floor, not the nearest integer.",
+      "x = 0 → 0 and x = 1 → 1, straight from the guard.",
+      "x = 2147395599 → 46339, because 46340² = 2147395600."
+    ],
+    "complexity": "O(log x) time · O(1) space",
+    "story": "Two stakes bracket the candidate roots; every probe that fits is banked and lifts the low stake, and every probe that squares too far pulls the high stake down."
+  },
+  "prep-math-sum-of-digits": {
+    "recognitionCue": "Given an integer n, return the sum of its decimal digits, ignoring the sign (12345 → 15, −908 → 17). Reading the ones digit with % 10 and deleting it with / 10 visits every digit once.",
+    "invariant": "sum plus the digit sum of what is still in n always equals the digit sum of the original |n|: each turn moves exactly one digit from n into sum.",
+    "anchor": "% 10 banks the last digit; / 10 throws it away.",
+    "moves": [
+      "Replace n by |n|, kept in a 64-bit integer, and start sum at 0.",
+      "While n > 0: add n % 10 to sum, then set n = n / 10.",
+      "Return sum once n reaches 0."
+    ],
+    "pitfall": "Skipping the absolute value: with while n > 0, −908 never enters the loop and returns 0; with n != 0, Go and Java peel −8, 0, −9 and return −17.",
+    "edgeChecks": [
+      "12345 → 15: the sum grows 5, 9, 12, 14, 15.",
+      "−908 → 17: the sign is dropped and the 0 adds nothing.",
+      "0 → 0: the loop body never runs.",
+      "−2147483648 → 47, but only if n is 64-bit when it is negated."
+    ],
+    "complexity": "O(log |n|) time · O(1) space",
+    "story": "Digits drop one at a time off the right end of the number into a glass whose level rises by each digit's face value, until the number is empty."
+  }
+}

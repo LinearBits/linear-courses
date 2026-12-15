@@ -1,0 +1,564 @@
+{
+  "lru-cache-core": {
+    "recognitionCue": "Given a positive capacity and a series of get(key)/put(key, value) calls, return each get's value or −1, evicting the least recently used key when a new key meets a full cache. O(1) lookup plus O(1) reordering signals a map over a linked list.",
+    "invariant": "Between calls, the map and the list hold exactly the same keys, and the list runs from most to least recently used, so the node at tail.prev is always the key to evict.",
+    "anchor": "The map finds the node; the list ranks it; a touch moves it to the front.",
+    "moves": [
+      "get(key): look the key up in the map. On a miss return −1; on a hit unlink its node, relink it right behind head, and return its value.",
+      "put(key, value) on a key already in the map: overwrite the node's value and move the node behind head. The size does not change.",
+      "put on a new key: if the map already holds capacity keys, unlink tail.prev and delete its key from the map, then link a new node behind head."
+    ],
+    "pitfall": "Unlinking the evicted node but keeping its key in the map: with capacity 2, put(1,1), put(2,2), get(1), put(3,3), get(2) returns 2 from a detached node instead of −1.",
+    "edgeChecks": [
+      "Capacity 2: put(1,1), put(2,2), put(1,9), put(3,3). The update refreshed key 1, so key 2 is evicted and get(1) = 9.",
+      "An update at capacity evicts nothing: put(1,1), put(2,2), put(2,20), then get(1) still returns 1.",
+      "Capacity 1: every put of a new key evicts the only key held, so a get on the old key returns −1.",
+      "A get miss returns −1 and changes nothing: the size and the recency order stay as they were."
+    ],
+    "complexity": "O(1) time per get/put · O(capacity) space",
+    "story": "At the open cache machine, each numbered key tag points to the same-numbered clasped chain node. A touch moves that node to the left head ring; a new put at capacity releases the right tail node and its tag into the bin."
+  },
+  "prep-design-amount-of-new-area-painted-each-day": {
+    "recognitionCue": "Given paint[i] = [start, end), the stretch painted on day i, return how much of each day's stretch no earlier day covered. Every unit is counted once across overlapping days, so old paint must be hopped over, not rescanned.",
+    "invariant": "Between days, jump[i] = 0 exactly for bare cells, and every cell in [i, jump[i]) is painted, so a hop never skips a bare cell and each cell is counted by the first day to reach it.",
+    "anchor": "Bare cells eat paint; painted cells hand you a pointer past the paint.",
+    "moves": [
+      "Size jump[] by the largest end. Cell i is the unit [i, i + 1), and jump[i] = 0 marks it bare.",
+      "For day [s, e), walk i from s while i < e: a bare cell is counted, gets jump[i] = i + 1, and i moves to i + 1.",
+      "A painted cell is hopped: save nxt = jump[i], set jump[i] = e, and continue from nxt. Once i reaches or passes e, record the day's count."
+    ],
+    "pitfall": "Leaping straight to the day's end from a painted cell: in [[1,4],[2,5]], day 2 jumps from cell 2 to 5, skips bare cell 4, and the answer becomes [3, 0] instead of [3, 1].",
+    "edgeChecks": [
+      "Touching days share no cell: [[1,4],[4,7]] → [3, 3].",
+      "Only the first day pays for overlap: [[1,4],[2,5]] → [3, 1].",
+      "A day wholly on old paint adds 0: [[1,4],[5,8],[2,7],[3,6]] → [3, 3, 1, 0]."
+    ],
+    "complexity": "O((n + C) log C) time · O(C) space (n days, C = largest end): each hop either at least doubles its cell's pointer or halves the distance left to the day's end, and a day shortens at most one pointer",
+    "story": "A painter walks a fence board by board: a bare board gets paint and a chalk arrow to the next board, and each painted board he crosses has its arrow redrawn to the end of today's stretch."
+  },
+  "prep-design-design-in-memory-file-system": {
+    "recognitionCue": "Given ls, mkdir, addContentToFile and readContentFromFile calls on absolute paths, return each ls (a file's own name, or a directory's entries in lexicographic order) and each read's content; add creates the file or appends to it. Slash-split paths signal a trie.",
+    "invariant": "Each node is one path segment, so every path is exactly one walk from the root; a node becomes a file once content is written to it, and it keeps every appended piece in order.",
+    "anchor": "One segment, one drawer; ls sorts, add appends.",
+    "moves": [
+      "Split the path on \"/\" and skip empty pieces, so \"/\" is the root itself; walk one child per segment.",
+      "mkdir and addContentToFile walk in create mode, making missing nodes; add then appends its content to the last node and marks it a file.",
+      "ls walks to the node: a file returns [its name], a directory its child names sorted; read returns the file's content."
+    ],
+    "pitfall": "Listing a file node's own children: ls(\"/docs/readme\") returns [] instead of [\"readme\"]. Overwriting instead of appending turns \"hello\" + \" world\" into \" world\".",
+    "edgeChecks": [
+      "ls(\"/\") on a fresh system returns [], an empty list rather than null.",
+      "mkdir on a path that already exists changes nothing and keeps the subtree beneath it.",
+      "An empty file still lists its own name: addContentToFile(\"/a/b/c\", \"\") then ls(\"/a/b/c\") returns [\"c\"].",
+      "Entries created as zoo, apple, m list as [\"apple\", \"m\", \"zoo\"]."
+    ],
+    "complexity": "O(p + k log k) per ls, O(p) per mkdir, O(p + L) per add or read (L = file length) · O(path segments + content) space",
+    "story": "A cabinet opened one path segment at a time: missing drawers are cut on the way, new pages slide in behind old ones, a folder lists its labels alphabetically, and a lone sheet lists only itself."
+  },
+  "prep-design-design-parking-system": {
+    "recognitionCue": "Given the numbers of big, medium and small spaces, answer each addCar(carType) with whether a car of that size (1, 2 or 3) can take a free space of its own size. Fixed sizes and yes/no answers signal three counters.",
+    "invariant": "slots[t] always equals the free spaces of size t: it starts at its capacity, drops by one on each successful park, and never goes below 0.",
+    "anchor": "Three counters, not cars: spend one or refuse.",
+    "moves": [
+      "Store the capacities as slots[1..3] = big, medium, small, so carType indexes its own counter.",
+      "addCar(t): if slots[t] is 0, return false and change nothing.",
+      "Otherwise decrement slots[t] and return true; a car never takes a space of another size."
+    ],
+    "pitfall": "Guarding with slots[t] >= 0: with capacities 1, 1, 0, addCar(3) passes 0 ≥ 0, returns true instead of false, and leaves the small counter at −1.",
+    "edgeChecks": [
+      "Capacities 1, 1, 0 with cars 1, 2, 1, 3 → [true, true, false, false].",
+      "A spent size refuses its cars while other sizes have room: 1, 0, 2 with cars 3, 1, 1 → [true, true, false].",
+      "All capacities 0: every addCar returns false and no counter moves.",
+      "There is no removeCar, so a size that fills up stays full."
+    ],
+    "complexity": "O(1) time per addCar · O(1) space",
+    "story": "A lot keeper keeps three chalk tallies for big, medium and small: each arriving car checks only its own tally, rubs out one mark to park, and is waved off when that tally is empty."
+  },
+  "prep-design-design-tic-tac-toe": {
+    "recognitionCue": "Design an n × n Tic-Tac-Toe where move(row, col, player) returns that player once the move completes a full row, column or diagonal of their marks, else 0. Only whole lines matter, so keep one running total per line.",
+    "invariant": "rows[r], cols[c], diag and anti each equal (player-1 marks − player-2 marks) on that line, so a line is entirely one player's exactly when its total is ±n.",
+    "anchor": "Lines, not cells: +1 for one player, −1 for the other, ±n wins.",
+    "moves": [
+      "Set d = +1 for player 1 and −1 for player 2, then add d to rows[row] and cols[col].",
+      "Add d to diag when row == col and to anti when row + col == n − 1; the center of an odd board takes both.",
+      "If |rows[row]|, |cols[col]|, |diag| or |anti| equals n, return player; otherwise return 0."
+    ],
+    "pitfall": "Testing the anti-diagonal as row + col == n instead of n − 1: on 3×3 it tracks (1,2) and (2,1), so player 2's win on (0,2), (1,1), (2,0) returns 0.",
+    "edgeChecks": [
+      "Row win: P1 (0,0), P2 (1,0), P1 (0,1), P2 (1,1), P1 (0,2) → [0, 0, 0, 0, 1].",
+      "A line holding marks from both players has |total| ≤ n − 2, so it can never reach ±n.",
+      "2×2 anti-diagonal: P1 (0,1), P2 (0,0), P1 (1,0) → [0, 0, 1]."
+    ],
+    "complexity": "O(1) time per move · O(n) space",
+    "story": "Around the board stand 2n + 2 abacus rods, one per row, column and diagonal: player 1 slides a bead up, player 2 slides one down, and a rod that reaches n either way ends the game."
+  },
+  "prep-design-detect-squares": {
+    "recognitionCue": "Design add(point) and count(point): count returns how many ways three stored points (duplicates counted separately) form an axis-aligned square of positive area with the query. The query is one corner, so a diagonal corner pins the rest.",
+    "invariant": "cnt[(x, y)] always equals how many times (x, y) was added, so each diagonal corner p contributes cnt[p] × cnt[(px, qy)] × cnt[(qx, py)] squares.",
+    "anchor": "Pick the diagonal corner; the other two are forced, so multiply the counts.",
+    "moves": [
+      "add(p): increment cnt[(x, y)]; a repeated point raises its count instead of being ignored.",
+      "count(q): walk the distinct stored points and keep those with px ≠ qx and |px − qx| = |py − qy| as diagonal corners.",
+      "Add cnt[p] × cnt[(px, qy)] × cnt[(qx, py)] for each diagonal corner (a missing corner counts 0) and return the sum."
+    ],
+    "pitfall": "Dropping the px ≠ qx guard: with (0,0), (0,1), (1,0) and (1,1) stored, count(1,1) pairs the query with itself as a side-0 square and returns 2 instead of 1.",
+    "edgeChecks": [
+      "Two copies of (0,0) plus (0,1) and (1,0): count(1,1) → 2.",
+      "The query need not be stored: add (0,0), (0,1), (1,0); count(1,1) → 1.",
+      "Other sides count too: stored (3,3), (3,1), (1,3) add a side-2 square to count(1,1).",
+      "A diagonal with a missing corner adds 0: (2,0) needs (2,1), which was never added."
+    ],
+    "complexity": "O(1) add, O(p) count over p distinct points · O(p) space",
+    "story": "A pegboard keeps a tally tag on every peg: to count squares at the query peg, pick a peg diagonal to it, read the tags on the two pegs that close the square, and multiply the three tallies."
+  },
+  "prep-design-dictionary-and-spell": {
+    "recognitionCue": "Design a dictionary with addWord(word), search(word) for an exact stored word, and suggest(prefix, limit) returning the lexicographically smallest limit stored words with that prefix. Prefix queries over shared stems signal a trie.",
+    "invariant": "Every added word is a root-to-node path whose last node carries a word flag, so the words starting with a prefix are exactly the flagged nodes in that prefix node's subtree.",
+    "anchor": "Landing means typed, flag means stored, letter-order subtree means suggested.",
+    "moves": [
+      "addWord walks one node per letter, creating missing children, and flags the node where the word ends.",
+      "search walks the word: a missing child means false; otherwise return the last node's word flag.",
+      "suggest walks to the prefix node ([] if missing), then runs a DFS over children in letter order, collecting flagged paths until it holds limit words."
+    ],
+    "pitfall": "Walking children in insertion order and sorting afterwards: with cat, cats, car, card stored, suggest(\"ca\", 3) keeps cat, cats, car and returns [car, cat, cats] instead of [car, card, cat].",
+    "edgeChecks": [
+      "search(\"ca\") → false with cat, cats, car, card stored: a prefix is not a word.",
+      "suggest(\"bat\", 5) with bat stored → [\"bat\"]: the prefix word itself counts.",
+      "suggest(\"c\", 2) when no word starts with c → [].",
+      "Adding a word twice stores it once, so it is suggested once."
+    ],
+    "complexity": "O(L) add/search, O(P + K·L²) suggest · O(total chars) space",
+    "story": "A cabinet of letter drawers: each word is a trail of nested drawers with a bell on the last one, and suggest opens the prefix drawer and searches inside from a to z until enough bells ring."
+  },
+  "prep-design-dot-product-of-two-sparse-vectors": {
+    "recognitionCue": "Design a SparseVector from an integer array plus dotProduct(other), returning the dot product of two equal-length vectors that are mostly zeros. Mostly-zero input signals storing only the nonzero (index, value) pairs.",
+    "invariant": "Each vector keeps its nonzero (index, value) pairs in increasing index order, and every pair behind either cursor has already been multiplied or shown to have no partner.",
+    "anchor": "Equal indices multiply; the smaller index steps alone.",
+    "moves": [
+      "Construct: scan nums left to right and keep (i, nums[i]) for every nonzero entry, so the pairs come out sorted by index.",
+      "dotProduct: put a cursor on each pair list; when the indices are equal, add the product of the values and advance both.",
+      "When the indices differ, advance only the cursor on the smaller index; stop once either list runs out and return the sum."
+    ],
+    "pitfall": "Zipping the two pair lists by position: [1,0,0,2,3] · [0,3,0,4,0] pairs 0:1 with 1:3 and 3:2 with 3:4 and returns 11 instead of 8.",
+    "edgeChecks": [
+      "[2,3,0,5,0] · [0,4,0,6,7] → 42: indices 1 and 3 match; 0 and 4 have no partner.",
+      "An all-zero vector has no pairs, so the result is 0.",
+      "Disjoint nonzero indices, e.g. [1,0] · [0,3], give 0 without a single multiplication.",
+      "Advancing both cursors on a mismatch skips real matches: it returns 0 on the 42 example."
+    ],
+    "complexity": "O(a + b) time per dotProduct after O(n) construction · O(a + b) space",
+    "story": "Two strings of lit bulbs hang side by side, each bulb tagged with its socket number; you slide along both, and only where the tags agree do the two bulbs multiply into the sum."
+  },
+  "prep-design-exclusive-time-of-functions": {
+    "recognitionCue": "Given n functions and a time-ordered log of id:start:t / id:end:t entries from a single-threaded CPU (an end includes tick t), return each function's exclusive running time. Properly nested calls signal a call stack.",
+    "invariant": "Every tick before prev that ran while the stack was non-empty has been credited to exactly one function, the call on top during that tick; idle ticks, spent with an empty stack, are credited to none.",
+    "anchor": "The top frame owns the gap; ends are inclusive, starts are not.",
+    "moves": [
+      "On id:start:t, if the stack is non-empty, credit t − prev to the function on top; then push id and set prev = t.",
+      "On id:end:t, credit t − prev + 1 to the function on top (tick t is work), pop it, and set prev = t + 1.",
+      "After the last log, return the totals; a paused caller simply owns the ticks again once its child is popped."
+    ],
+    "pitfall": "Reading an end as a boundary (credit t − prev, then prev = t): on 0:start:0, 1:start:2, 1:end:5, 0:end:6 function 1 gets 3 ticks, and the answer is [3, 3] instead of [3, 4].",
+    "edgeChecks": [
+      "A recursive call pushes the same id again: function 0 calling itself over ticks 0–7 totals [8].",
+      "Idle ticks between top-level calls go to nobody: 0:start:0, 0:end:1, 1:start:4, 1:end:4 → [2, 1].",
+      "A start and end on the same tick is one tick of work: 0:start:3, 0:end:3 → [1]."
+    ],
+    "complexity": "O(m) time for m logs · O(n + m) space",
+    "story": "One CPU clock and a stack of paused calls: at each log the call on top is paid for the ticks since the last log, and a call that ends also keeps the tick its end names."
+  },
+  "prep-design-design-an-expression-tree-with-evaluate-function": {
+    "recognitionCue": "Given the postfix tokens of an arithmetic expression (integers and + − × ÷), build its binary expression tree and return what evaluate() computes, with division truncating toward zero. Postfix order signals a stack build.",
+    "invariant": "Every node on the builder's stack is a finished subtree, so an operator always finds its right operand on top and its left operand just below it.",
+    "anchor": "Numbers push, operators pop two; the second pop is the left one.",
+    "moves": [
+      "Scan the tokens left to right; a number becomes a leaf node pushed onto the stack.",
+      "An operator pops right = first pop and left = second pop, then pushes a node holding the operator over them.",
+      "The last node left is the root; evaluate() returns a leaf's value or applies the operator to both children's results."
+    ],
+    "pitfall": "Taking the first pop as the left child: on 10 2 / 3 + the tree computes 2 / 10 = 0, adds 3, and returns 3 instead of 8.",
+    "edgeChecks": [
+      "A single token [\"7\"] is one leaf and evaluates to 7.",
+      "3 4 2 * + is 3 + (4 × 2) = 11, while 3 4 + 2 * is (3 + 4) × 2 = 14.",
+      "Division truncates toward zero: 7 10 - 2 / is −3 / 2 = −1, not −2.",
+      "A zero operand is fine except as a divisor: 4 0 * evaluates to 0."
+    ],
+    "complexity": "O(n) time to build and evaluate · O(n) space",
+    "story": "A carver stacks finished pieces; when a sign arrives he lifts the top two, sets the lower one on the left and the upper one on the right, and joins them under the sign."
+  },
+  "prep-design-find-median-from-data-stream": {
+    "recognitionCue": "Given a stream of integers, support addNum(num) and findMedian(), the middle value or the mean of the two middles, after every add. Asking for the median of a still-growing stream signals two heaps split at the middle.",
+    "invariant": "low (a max-heap) holds the smaller half and high (a min-heap) the larger: every low value ≤ every high value, and low holds as many values as high or exactly one more.",
+    "anchor": "In the low door, out the high door, then even the sizes.",
+    "moves": [
+      "addNum: push num onto the max-heap low, then pop low's top and push it onto the min-heap high.",
+      "If high now holds more values than low, pop high's top and push it back onto low.",
+      "findMedian: return low's top when low is larger, else (low.top + high.top) / 2 computed as a float."
+    ],
+    "pitfall": "Evening sizes without the cross-over pass: pushing into low and moving a top only when low is two ahead leaves 3 on low's top after 1, 2, 3, so findMedian returns 3, not 2.",
+    "edgeChecks": [
+      "One value: sizes are 1 and 0, so findMedian returns low's top ([5] → 5), never an average.",
+      "Even count averages as a float: [1, 2] → 1.5; integer division would return 1.",
+      "Falling [4, 1, -2, -5, -7] → 4, 2.5, 1, -0.5, -2: every new value has to end up in low.",
+      "Duplicates [2, 2, 2] → 2, 2, 2: the split may cut through a run of equal values."
+    ],
+    "complexity": "O(log n) per addNum, O(1) per findMedian time · O(n) space",
+    "story": "Each new stone drops into the left dome, whose biggest stone rolls across to the right dome; if the right dome now holds more, its smallest rolls back, and the median sits on the two tops."
+  },
+  "prep-design-find-servers-that-handled-most-number-of-requests": {
+    "recognitionCue": "Given k servers and timed requests (arrival, load), request i takes the first free server at or after i mod k, wrapping, or is dropped; return every busiest server. Expiring jobs plus a next-free-id search signal a busy heap and a ranked free set.",
+    "invariant": "Before request i is placed, every server whose end time is ≤ its arrival is back in the free set, and the Fenwick tree counts exactly the free ids, so one rank query finds the first free id at or after i mod k.",
+    "anchor": "Start at i mod k, walk forward, wrap once; nothing free, nothing counted.",
+    "moves": [
+      "Pop every busy server whose end time ≤ arrival[i] off the min-heap and mark its id free in the Fenwick tree.",
+      "before = free ids below i mod k; take free id #(before+1), or #1 when before equals the free total; skip the request if none is free.",
+      "Mark that server busy until arrival + load and bump handled[id]; at the end return every id whose count equals the maximum."
+    ],
+    "pitfall": "Releasing only servers with end < arrival: for k = 3, arrivals 1–6 and loads 4,4,3,1,2,1, server 0 ends at 5 as request 4 arrives, so it is dropped and the answer is [0], not [0,2].",
+    "edgeChecks": [
+      "An end time equal to the arrival frees the server: busy until 5 can take a request arriving at 5.",
+      "All k servers busy → the request is dropped and no count changes (request 4 at t=5 in the first sample).",
+      "Wrap: target 1 with only server 0 free → server 0 takes the request."
+    ],
+    "complexity": "O(k + n log k) time · O(k) space",
+    "story": "A turntable of k hooks points at hook i mod k; the clerk first rehangs every job tag whose clock ran out, then turns forward to the first empty hook, wrapping past the end, and adds a tally mark."
+  },
+  "prep-design-guess-the-word": {
+    "recognitionCue": "Given a word list containing a hidden secret and master.guess(word), which returns how many positions match exactly, find the secret within 10 guesses. Match-count feedback signals guessing the word that splits the survivors best, then filtering by the reply.",
+    "invariant": "Every surviving candidate matches each past guess in exactly as many positions as the secret did, so the secret is never filtered out and the candidate list only shrinks.",
+    "anchor": "Guess the best splitter; keep only the equally scored.",
+    "moves": [
+      "For each candidate, group the candidates by how many positions they share with it; guess the one whose largest group is smallest (earliest on ties).",
+      "Read its score m from master.guess; if m equals the word length (6), that guess was the secret, so stop.",
+      "Otherwise keep only words w ≠ guess with exactly m same-position matches against the guess, and repeat for at most 10 guesses."
+    ],
+    "pitfall": "Filtering by shared letters instead of same positions drops the secret (acckzz vs abcczz: 5 shared letters, score 4). Always guessing the first survivor overruns 10 guesses in about 1 of 15 random 100-word games.",
+    "edgeChecks": [
+      "Secret acckzz: it splits the other words into groups of one (scores 3, 2, 4), so it is guessed first and scores 6.",
+      "Secret abcczz: acckzz scores 4 and only abcczz also scores 4 against it → found on guess 2.",
+      "A score of 0 still prunes: every word sharing any position with the guess is dropped.",
+      "Two survivors left: each leaves groups of one, so the earlier is guessed; a wrong guess leaves the other."
+    ],
+    "complexity": "O(G · n² · L) time · O(n) space (G ≤ 10 guesses)",
+    "story": "A codebreaker slides in the card whose worst reply leaves the fewest cards standing, reads how many positions light up, and sweeps away every card that would light a different count."
+  },
+  "prep-design-insert-delete-getrandom-o1": {
+    "recognitionCue": "Design a set with insert(val) and remove(val), each returning whether the set changed, plus getRandom() uniform over current members, all O(1) on average. O(1) random access plus O(1) delete signals a dense array paired with a value→index map.",
+    "invariant": "The array holds each live value exactly once with no holes, and the map records every value's slot (pos[array[i]] == i), so a uniform random index is a uniform random member.",
+    "anchor": "Delete by hauling the tail into the hole.",
+    "moves": [
+      "insert(v): if pos already has v return false; otherwise set pos[v] = len(array), append v and return true.",
+      "remove(v): if v is absent return false; i = pos[v]; copy the last value into slot i and set its pos to i; pop the tail, delete pos[v].",
+      "getRandom(): return array[rand(0, len − 1)], which is fair because the array has no holes."
+    ],
+    "pitfall": "Moving the last value into the hole without updating its map entry: after removing 2 from [1,2,3], pos[3] still says 2, so remove(3) writes past the end of the 2-slot array (a Go panic).",
+    "edgeChecks": [
+      "Inserting a present value returns false and changes nothing: insert 1 twice → true, false.",
+      "Removing an absent value returns false: remove(4) on {1} → false.",
+      "Removing the value in the last slot is a self-copy: remove(3) on [1, 3] just pops and deletes pos[3].",
+      "One live value: getRandom always returns it ([1] → 1)."
+    ],
+    "complexity": "O(1) average per operation time · O(n) space",
+    "story": "A bench of numbered cubbies with no gaps: when a part leaves, the part from the last cubby is carried into the empty one and its tag re-pinned, so a blind grab always lands on a live part."
+  },
+  "prep-design-load-balancer": {
+    "recognitionCue": "Given a server list and a stream of next/add/remove calls, hand out servers in round-robin order and keep the turn order fair as the pool changes. Cycling through a list with a wrapping cursor signals index = (index + 1) % len.",
+    "invariant": "While the list is non-empty, index names the server that answers the next call and stays in [0, len); every advance is taken modulo the length the list has at that moment.",
+    "anchor": "Serve, then step — and step modulo now, not modulo then.",
+    "moves": [
+      "nextServer: if the pool is empty return nothing; else take servers[index], then set index = (index + 1) % len.",
+      "addServer: append the name unless it is already present; the cursor does not move.",
+      "removeServer: delete the name at position i; if i < index, decrement index; if index ≥ len, reset it to 0."
+    ],
+    "pitfall": "Advancing before reading: for [A, B] the calls answer B, A, B instead of A, B, A, so the first server never takes the first request.",
+    "edgeChecks": [
+      "One server: every call answers it, because (0 + 1) % 1 = 0.",
+      "Empty pool: nextServer returns nothing instead of computing % 0.",
+      "[A, B, C] after answering A, B: removing A moves index from 2 to 1, so C still answers next.",
+      "[A, B, C] after answering A, B: add D, and the next three calls answer C, D, A — D joins the end of this lap."
+    ],
+    "complexity": "O(1) per nextServer, O(n) per add/remove time · O(n) space",
+    "story": "A lazy susan of server name cards turns under one fixed pointer: hand out the card beneath it, click one notch on, and when a card ahead of the pointer is lifted out, the rest close the gap."
+  },
+  "prep-design-log-analyzer": {
+    "recognitionCue": "Given log lines fed to ingest(line), report() must return TOTAL plus a count per level, where the level is a line's first token upper-cased without its trailing colon. Counting lines by a derived key signals a running total plus a hash map.",
+    "invariant": "total equals the number of lines ingested, and byLevel[L] equals the number of non-blank lines whose normalized first token is L; the lines themselves are never kept.",
+    "anchor": "Split once, upper the key, add one.",
+    "moves": [
+      "ingest: total++, then split the line on whitespace and stop if it has no token.",
+      "level = first token upper-cased with one trailing ':' removed; byLevel[level]++.",
+      "report: return {TOTAL: total} plus every byLevel entry."
+    ],
+    "pitfall": "Keying by the raw first token keeps its colon: the sample reports \"INFO:\" 2 instead of INFO 2, and \"INFO retry ok\" lands in a separate INFO bucket.",
+    "edgeChecks": [
+      "Blank line: TOTAL grows by one and no level changes ([\"\"] → {TOTAL: 1}).",
+      "\"warn: disk\" and \"Warn: disk\" both count as WARN.",
+      "\"ERROR: db: timeout\" counts as ERROR; only the first token matters.",
+      "A level never seen has no key in the report (no DEBUG: 0)."
+    ],
+    "complexity": "O(total characters) time · O(distinct levels) space",
+    "story": "A sorter reads only the first stamp on each slip, clicks the grand counter once, and drops the slip into the bin labeled with that stamp in capitals, colon rubbed off."
+  },
+  "prep-design-logger-rate-limiter": {
+    "recognitionCue": "Given (timestamp, message) calls in time order, return true when a message may print, i.e. it has not printed in the last 10 seconds. A per-key cooldown checked in O(1) signals a hash map from message to its last printed time.",
+    "invariant": "logs[m] is the timestamp of m's last printed call, which refused calls never change, so a call prints exactly when m is absent or timestamp ≥ logs[m] + 10.",
+    "anchor": "Stamp only what you print.",
+    "moves": [
+      "Look up the message's last printed time t in the map.",
+      "If t exists and timestamp < t + 10, return false and leave the map unchanged.",
+      "Otherwise store logs[message] = timestamp and return true."
+    ],
+    "pitfall": "Restamping on a refused call: foo prints at 1 and is refused at 10 but restamped to 10, so the call at 11 is refused too (11 − 10 < 10) instead of printing.",
+    "edgeChecks": [
+      "The boundary is inclusive: printed at 1, the same message prints again at exactly 11.",
+      "Messages never block each other: bar at 11 prints while foo is still cooling down.",
+      "A first sighting always prints, even at timestamp 0.",
+      "foo at 1, 10, 11, 20, 21 → true, false, true, false, true."
+    ],
+    "complexity": "O(1) average per call time · O(m) space",
+    "story": "Every message owns a stamp pad: the clerk prints a message only when its last stamp is at least ten ticks old, and inks the pad only when the message actually prints."
+  },
+  "prep-design-meeting-rooms-iii": {
+    "recognitionCue": "Given n rooms and meetings [start, end), assign each by start time to the lowest free room or delay it (same length) into the room that frees first, then return the most-booked room (lowest on ties). Lowest-free plus soonest-free signals two min-heaps.",
+    "invariant": "Before meeting [s, e) is placed, every room whose booking ends at or before s is back in the free heap, and the busy heap orders the remaining rooms by (end, room).",
+    "anchor": "Free rooms go by number, busy rooms go by clock.",
+    "moves": [
+      "Sort meetings by start; push rooms 0..n−1 into a free min-heap; a busy min-heap holds (end, room).",
+      "For [s, e): move every busy room with end ≤ s back to free; if one is free, pop the lowest and book it until e.",
+      "Otherwise pop the (end, room) minimum and book it until end + (e − s); count each booking and return the lowest room with the max count."
+    ],
+    "pitfall": "Ending a delayed meeting at its original end instead of keeping its length: [2,7] delayed to 5 frees room 1 at 7, so [3,4] lands there too and the answer becomes 1 instead of 0.",
+    "edgeChecks": [
+      "Count ties go to the lower room: counts [2, 2] → room 0.",
+      "Release-time ties go to the lower room: both rooms free at 10, so [3,4] takes room 0.",
+      "end ≤ start frees a room: [0,5], [1,3], [5,6] on 2 rooms → [5,6] takes room 0 → answer 0.",
+      "Stacked delays push end times past 2³¹, so keep them in 64-bit integers."
+    ],
+    "complexity": "O(m log m + m log n) time · O(n) space",
+    "story": "A front desk keeps two key racks: free keys by room number, busy keys by checkout time; a guest takes the lowest free key or waits for the first checkout and still stays the full booking."
+  },
+  "prep-design-my-calendar-i": {
+    "recognitionCue": "Given book(start, end) calls for half-open intervals, return true and keep the booking only if it overlaps no accepted booking; touching ends are fine. Accepting or rejecting against a growing set of intervals signals a strict pairwise overlap test.",
+    "invariant": "Accepted bookings are pairwise disjoint, so a new booking is legal exactly when start < otherEnd && otherStart < end is false for every stored booking.",
+    "anchor": "Share a middle, lose the booking; touch an end, keep it.",
+    "moves": [
+      "Keep every accepted booking in a list.",
+      "For book(start, end), test each stored [s, e) with start < e && s < end; on the first hit return false.",
+      "If nothing clashes, append [start, end) and return true."
+    ],
+    "pitfall": "Using ≤ in the overlap test: 20 ≤ 20 makes [20,30) clash with [10,20), so the example returns true, false, false instead of true, false, true.",
+    "edgeChecks": [
+      "Touching ends both book: [10,20) then [20,30) → true, true.",
+      "Containment is overlap: [12,15) inside [10,20) and [5,25) around it are both refused.",
+      "A booking that exactly fills a gap, [20,30) between [10,20) and [30,40), is accepted.",
+      "The first booking on an empty calendar always succeeds."
+    ],
+    "complexity": "O(n) per booking time · O(n) space",
+    "story": "A clerk lays each new booking strip against every strip on the board; if any pair shares even a sliver of middle the new strip goes back, but strips that only kiss at an edge both stay pinned."
+  },
+  "prep-design-phone-directory": {
+    "recognitionCue": "Given addContact/lookup/suggest calls with each number added once, return a contact's name by exact number and, in the order they were added, the names of every contact whose number starts with a prefix. Exact lookup plus prefix queries over digit strings signals a hash map beside a digit trie.",
+    "invariant": "Every trie node, the root included, lists in insertion order the names of all contacts whose number passes through it, so suggest(prefix) is exactly the list at the prefix's node.",
+    "anchor": "The map answers one; the digit node already holds the many.",
+    "moves": [
+      "addContact: map[number] = name, then append name at the root and at every node along the number's digits, creating missing children.",
+      "lookup: read map[number]; the trie is never touched.",
+      "suggest: walk the prefix digits from the root and return a copy of that node's names, or [] when a digit child is missing."
+    ],
+    "pitfall": "Appending the name only at the last digit node: suggest(\"12\") then returns [] although Alice (123) and Bob (124) both sit below it.",
+    "edgeChecks": [
+      "suggest(\"556\") when no number starts with 556 → []: the walk hits a missing child.",
+      "suggest(\"\") → every name in the order added (Dana, Fay, Eli), since the root lies on every number's path.",
+      "lookup of an unknown number returns nothing."
+    ],
+    "complexity": "O(d) add, O(p + k) suggest, O(1) lookup time · O(total digits) space",
+    "story": "A clerk files each contact by walking a hallway of numbered doors and pinning the name on every door passed, so whoever stops at door 12 reads Alice and Bob off it at once."
+  },
+  "prep-design-random-pick-index": {
+    "recognitionCue": "Given an array with duplicates, build pick(target) that returns an index i with nums[i] == target, every such index equally likely — a uniform choice over an unknown number of matches signals reservoir sampling.",
+    "invariant": "After the scan has met k matches, res holds each of those k indices with probability exactly 1/k — which is why the k-th match takes the seat with probability 1/k.",
+    "anchor": "The k-th match wins the seat one time in k.",
+    "moves": [
+      "Start each pick with cnt = 0 and res = -1, then scan nums left to right, skipping every value that is not the target.",
+      "On a match at i, increment cnt and draw rand(cnt); when it is 0 (probability 1/cnt), set res = i.",
+      "When the scan ends, return res — one pass, O(1) extra space, nothing stored between picks."
+    ],
+    "pitfall": "Replacing the held index on a coin flip instead of with probability 1/cnt: on [1,2,3,3,3] with target 3, index 4 comes back half the time instead of one time in three.",
+    "edgeChecks": [
+      "Target occurs once → that index every time: a draw from 0..0 is always 0.",
+      "[1,2,3,3,3], pick(3) → 2, 3 or 4, each with probability 1/3.",
+      "Every element equals the target → each of the n indices with probability 1/n.",
+      "Target absent (the statement rules it out) → the scan returns the initial −1."
+    ],
+    "complexity": "O(n) per pick time · O(1) extra space",
+    "story": "One guest chair by the door: the k-th guest wearing the target badge sits only if a k-sided die shows 1, so every badge-wearer ends up seated equally often."
+  },
+  "prep-design-random-pick-with-weight": {
+    "recognitionCue": "Given positive weights w, implement pickIndex() returning index i with probability w[i] / sum(w) — static weights plus a proportional draw signal prefix sums searched with a random ticket.",
+    "invariant": "prefix[i] = w[0] + … + w[i], so index i owns exactly the tickets prefix[i−1]+1 … prefix[i]: the ranges tile 1..total once, each as wide as its weight.",
+    "anchor": "Stack the weights into a ruler; the ticket stops at the first mark it cannot pass.",
+    "moves": [
+      "Constructor: build the prefix sums once — w = [1,3] gives prefix = [1,4], and total = prefix[last] = 4.",
+      "pickIndex(): draw an integer ticket uniformly from 1..total (rand(total) + 1).",
+      "Lower-bound binary search: return the first index i with prefix[i] ≥ ticket."
+    ],
+    "pitfall": "Drawing the ticket from 0..total−1 but keeping the prefix[i] ≥ ticket search: on w = [1,3], tickets 0 and 1 both map to index 0, so it comes back half the time instead of a quarter.",
+    "edgeChecks": [
+      "w = [5] → prefix [5]; every ticket 1..5 returns index 0.",
+      "w = [1,3] → ticket 1 → index 0; tickets 2, 3, 4 → index 1 (probability 3/4).",
+      "A ticket equal to a prefix entry (4 on [1,4]) belongs to that index — search ≥, not >.",
+      "w = [2,5,3] → index 1 on about half of the picks (5/10)."
+    ],
+    "complexity": "O(n) build, O(log n) per pick time · O(n) space",
+    "story": "The weights are ribbons laid end to end along a ruler; a raffle ticket numbered 1 to the total drops onto it and stops at the first ribbon end it cannot pass."
+  },
+  "prep-design-range-module": {
+    "recognitionCue": "Implement addRange, queryRange and removeRange over half-open ranges [left, right) with endpoints up to 10⁹, where queryRange asks whether every point is tracked — coverage of huge ranges signals a sorted list of merged intervals.",
+    "invariant": "The intervals stay sorted, disjoint and non-touching, so [l, r) is tracked exactly when one single interval contains all of it.",
+    "anchor": "Absorb on add, clip on remove, never let two segments touch.",
+    "moves": [
+      "addRange(l, r): copy intervals ending before l, absorb every next one starting ≤ r into [min(start, l), max(end, r)), copy the rest.",
+      "queryRange(l, r): binary-search the first interval whose end > l; answer true only if it starts ≤ l and ends ≥ r.",
+      "removeRange(l, r): keep intervals outside [l, r); cut an overlapping one down to its non-empty pieces [start, l) and [r, end)."
+    ],
+    "pitfall": "Answering query(12,18) true because both ends are tracked: after add(10,20), add(15,25), remove(14,16) the intervals are [10,14) and [16,25), and the hole [14,16) makes it false.",
+    "edgeChecks": [
+      "add(10,20), add(20,30) → one interval [10,30); query(15,25) is true.",
+      "remove(14,16) inside [10,25) → [10,14) and [16,25): a remove can add an interval.",
+      "query before any add → false: the search finds no interval.",
+      "remove(5,12) on [10,14) trims it to [12,14)."
+    ],
+    "complexity": "O(n) add/remove, O(log n) query time · O(n) space",
+    "story": "A tailor keeps strips of tape on a long ruler: a new strip is glued into any strip it overlaps or touches, scissors snip holes out, and a span counts only if one strip covers it end to end."
+  },
+  "prep-design-read-n-characters-given-read4-ii-call-multiple-times": {
+    "recognitionCue": "Given read4(buf4), which reads up to 4 characters of a file, implement read(buf, n) returning how many characters it copied — and read is called many times, so characters fetched past n must survive to the next call.",
+    "invariant": "Between calls buf4 holds read4's last delivery with i4 of its n4 characters handed out, so every character read4 produced is either already returned or waiting in buf4[i4:n4].",
+    "anchor": "Drain the tin before refilling it; whatever is left stays in the tin.",
+    "moves": [
+      "Keep buf4, i4 and n4 as fields, not locals, so unread characters survive between read calls.",
+      "While fewer than n characters are copied: if i4 == n4, set n4 = read4(buf4) and i4 = 0, and stop when n4 is 0.",
+      "Copy buf[copied++] = buf4[i4++]; return copied — anything left in buf4 waits for the next call."
+    ],
+    "pitfall": "Calling read4 at the start of every read: over the file abc, read(1) then read(3) overwrites the tin still holding b and c with read4's empty result, so the second call returns 0, not 2.",
+    "edgeChecks": [
+      "File abc, reads 1, 3, 1 → 1 (a), 2 (bc), 0.",
+      "File abcd, reads 3, 2 → 3 (abc), then 1: d comes from buf4 before read4 returns 0.",
+      "File abcde, reads 3, 3 → 3 (abc), then 2 (de): drain d, refill with e, stop at end of file.",
+      "read(buf, 500) on a 3-character file → 3; every later read → 0."
+    ],
+    "complexity": "O(n) per read time · O(1) space",
+    "story": "A clerk keeps a four-slot tin beside the file cabinet: each request is served from the tin first, the tin is refilled only once it is empty, and leftovers wait there for the next customer."
+  },
+  "prep-design-rle-iterator": {
+    "recognitionCue": "Given a run-length encoding [count, value, …], implement next(n) that consumes the next n elements and returns the last one, or -1 if fewer than n remain — counts up to 10⁹ mean you walk the pairs and never expand them.",
+    "invariant": "The pair under idx still owns encoding[idx] unconsumed copies of encoding[idx+1], and every pair before idx is fully spent — one index plus one decremented count record all progress.",
+    "anchor": "Spend whole pairs, bite into one; the bitten pair stays put.",
+    "moves": [
+      "While idx is in range and n > encoding[idx]: n -= encoding[idx] and idx += 2 — that pair is fully spent.",
+      "If idx ran off the end, return -1: the stream is exhausted and stays exhausted.",
+      "Otherwise subtract n from encoding[idx] and return encoding[idx+1], leaving idx on that pair."
+    ],
+    "pitfall": "Moving idx past a pair that only partly covered the call: next(4) on [3,0,2,2,1,1] then drops the leftover 2, so the following next(2) returns -1 instead of 1.",
+    "edgeChecks": [
+      "[3,0,2,2,1,1]: next(4) → 2, next(2) → 1, a third next(1) → -1.",
+      "[3,8,0,9,2,5]: next(2), next(1), next(1) → 8, 8, 5; the 0 × 9 pair never answers.",
+      "next(3) on [3,0,2,2,1,1] → 0: a pair used up exactly still answers the call.",
+      "[2,7,0,4,1,3]: next(1) → 7, next(3) → -1 (only 2 left), then next(1) → -1."
+    ],
+    "complexity": "O(pairs + calls) total time · O(1) extra space",
+    "story": "A projectionist pulls film off labeled reels: whole reels drop into the bin, the last reel is snipped mid-way and stays on the spindle, and the frame left in the gate is the answer."
+  },
+  "prep-design-sequentially-ordinal-rank-tracker": {
+    "recognitionCue": "Implement add(name, score) and get(), where the i-th get returns the i-th best location added so far (higher score first, smaller name on ties) — a rank that only moves down while adds keep coming signals two heaps split at that rank.",
+    "invariant": "After i gets, a worst-first heap holds the best i + 1 locations (all of them while fewer exist) and a best-first heap holds all the others, so the worst-first root is always the next answer.",
+    "anchor": "The left root is the next answer; every get moves the border one place right.",
+    "moves": [
+      "Rank by score descending, then name ascending; keep selected (worst-first), candidates (best-first) and a get counter.",
+      "add: if selected holds fewer than gets + 1, push there; else if the newcomer beats its root, swap them (root → candidates); else push to candidates.",
+      "get: read selected's root name, count the get, move candidates' top into selected, and return the name."
+    ],
+    "pitfall": "Popping the best location off a single heap on each get: after gets have served branta, alps and bradford, orlando (score 3) arrives and the 4th get returns orlando instead of bradford.",
+    "edgeChecks": [
+      "Equal scores → smaller name first: branta 3 and alameda 3 make the first get return alameda.",
+      "A name can come back: after get #1 returns alameda, add(aardvark, 5) makes get #2 return alameda again.",
+      "add bradford 2, branta 3, get → branta; add alps 2, get → alps (names break the tie at 2)."
+    ],
+    "complexity": "O(log n) per add and per get time · O(n) space",
+    "story": "A doorman guards a rope at rank i: the guest just inside the rope answers the next call, a better newcomer pushes the weakest insider back out, and each call lets the best outsider step in."
+  },
+  "prep-design-snapshot-array": {
+    "recognitionCue": "Implement an array with set(index, val), snap() returning a snapshot id, and get(index, snapId) returning the value at that snapshot — many snapshots of a big, mostly unchanged array signal a per-index history searched by id.",
+    "invariant": "Each index keeps (snapId, value) pairs in strictly increasing snapId order, the first one stamped 0 (seeded as (0, 0)), so its value at snapshot s is the last pair stamped ≤ s.",
+    "anchor": "Stamp the write, then hunt the last stamp that is not too new.",
+    "moves": [
+      "Seed every index with the pair (0, 0) and keep a current snap id sid = 0.",
+      "set(i, v): if index i's last pair is stamped sid, overwrite its value; otherwise append (sid, v). snap(): return sid, then sid++.",
+      "get(i, s): binary-search index i's pairs for the last one stamped ≤ s and return its value."
+    ],
+    "pitfall": "Searching for an exact snapId: after set(0,5), snap(), snap(), index 0 has no pair stamped 1, so get(0,1) misses the answer 5 — take the last pair stamped ≤ s.",
+    "edgeChecks": [
+      "set(0,5), snap() → 0, set(0,6), get(0,0) → 5.",
+      "An index never set answers 0 for every snapshot — its seed pair (0, 0).",
+      "Two sets before one snap: set(0,4), set(0,7), snap(), get(0,0) → 7 (one pair, overwritten)."
+    ],
+    "complexity": "O(1) set and snap, O(log k) get for k pairs on that index time · O(n + sets) space",
+    "story": "A notary stamps each index's ledger when it is written in a new snapshot session, reuses the same line within a session, and answers a past date by flipping back to the last stamp not after it."
+  },
+  "prep-design-stock-price-fluctuation": {
+    "recognitionCue": "Process update(timestamp, price) records where a repeated timestamp corrects its price, and answer current(), maximum() and minimum() — corrections that silently invalidate old prices signal a timestamp map plus lazy heaps.",
+    "invariant": "The timestamp → price map is the truth; a heap slip (price, t) is live exactly when map[t] still equals price, so a confirmed heap top is the true maximum or minimum.",
+    "anchor": "The map is the truth; the heaps hold slips until the map disowns them.",
+    "moves": [
+      "update(t, p): set map[t] = p and latest = max(latest, t), then push (p, t) onto both the max-heap and the min-heap.",
+      "maximum/minimum: while map[top.t] ≠ top.price, pop the stale top; return the first top the map confirms.",
+      "current(): return map[latest] — the price at the largest timestamp, corrections included."
+    ],
+    "pitfall": "Returning the heap top without checking the map: after update(1,10), update(2,5) and the correction update(1,3), maximum still answers 10 instead of 5.",
+    "edgeChecks": [
+      "update(1,10), update(2,5) → current 5, maximum 10, minimum 5.",
+      "Then update(1,3) → current stays 5, maximum 5 (ghost 10@1 popped), minimum 3.",
+      "Correcting the latest timestamp moves current: update(2,8) makes current 8.",
+      "Two timestamps may share a price; each slip is checked against its own map[t]."
+    ],
+    "complexity": "O(log n) update, amortized O(log n) maximum/minimum, O(1) current time · O(n) space",
+    "story": "A trading-floor clerk writes each price in a ledger by timestamp and drops a copy slip into two jars; asked for the high or the low, she tosses top slips the ledger no longer backs."
+  },
+  "prep-design-tiny-url": {
+    "recognitionCue": "Design a URL shortener: encode(longUrl) returns a short link host/<code> (the same link for a repeated URL) and decode(shortUrl) returns the original — unique, collision-free codes signal a counter written in base 62.",
+    "invariant": "The counter only climbs, so every new URL gets a code no URL has held, and toShort (long → link) and toLong (link → long) stay exact inverses.",
+    "anchor": "One counter, two maps, base62 in between.",
+    "moves": [
+      "encode: if toShort already holds the URL, return that link — a repeat never burns an id.",
+      "Otherwise nextID++, write it in base 62 after host + \"/\", and store toShort[long] = link and toLong[link] = long.",
+      "decode: return toLong[shortUrl], or nothing (Go ok = false, None, null) when that link was never issued."
+    ],
+    "pitfall": "Hashing the long URL into its code instead of counting: two URLs can land on the same code, the second write overwrites the first, and decode sends the first link to the wrong page.",
+    "edgeChecks": [
+      "encode(A), encode(B) → host/1 and host/2; decode(host/1) → A.",
+      "encode(A) twice → the same link, and the counter stays at 1.",
+      "decode of a link that was never issued → nothing, never some other URL.",
+      "A host given with a trailing \"/\" still yields host/1, not host//1."
+    ],
+    "complexity": "O(1) per encode and decode (plus hashing the URL) time · O(urls) space",
+    "story": "A cloakroom attendant hands out numbered tags in order, writes each tag against its coat in one ledger and the coat against the tag in another, and a returning coat gets its old tag back."
+  },
+  "prep-design-version-control-snapshot": {
+    "recognitionCue": "Implement set(key, value), which creates the next version (version 0 is the empty map, so the k-th set makes version k), get(key, version), which returns (value, true) as of that version or (0, false), and currentVersion(). Reading any past version signals immutable whole-map snapshots.",
+    "invariant": "history[v] is the complete map after the v-th set (history[0] is empty) and never changes once appended, so get(k, v) reads exactly one page.",
+    "anchor": "Copy the top page, write on the copy, staple it on.",
+    "moves": [
+      "Start with history = [{}]: version 0 is the empty map, and the k-th set creates version k.",
+      "set(k, v): copy history[last], write k = v in the copy, and append it; currentVersion() is len(history) − 1.",
+      "get(k, ver): out of range → (0, false); otherwise (history[ver][k], true), or (0, false) when k is absent there."
+    ],
+    "pitfall": "Appending the same map object instead of a copy: every version shares one map, so after set(a,1), set(b,2) the call get(b, 1) answers (2, true) instead of (0, false).",
+    "edgeChecks": [
+      "set(a,1), set(b,2) → get(a, 0) and get(b, 1) both miss with (0, false).",
+      "set(a,1), set(a,9) → get(a, 1) = (1, true) and get(a, 2) = (9, true).",
+      "After three sets, get(a, 4) → (0, false), not the latest value."
+    ],
+    "complexity": "O(keys) per set, O(1) average get time · O(versions × keys) space",
+    "story": "A clerk keeps a binder of full pages: every change is made on a fresh copy of the last page and filed at the back, and a lookup opens exactly the page it names."
+  }
+}

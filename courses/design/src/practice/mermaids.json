@@ -1,0 +1,602 @@
+{
+  "prep-design-design-parking-system": {
+    "title": "Parking System",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is one class owning three countdown counters — no spot objects.",
+        "source": "classDiagram\n  direction LR\n  class ParkingSystem {\n    -slots int[4]\n    +ParkingSystem(big, medium, small)\n    +addCar(carType) bool\n  }\n  class Slots {\n    <<state>>\n    slots[0] unused\n    slots[1] big remaining\n    slots[2] medium remaining\n    slots[3] small remaining\n  }\n  ParkingSystem *-- Slots : owns\n  note for Slots \"carType 1 | 2 | 3 indexes straight into its counter\""
+      },
+      {
+        "tab": "addCar flow",
+        "caption": "addCar checks the one counter the carType addresses, then decrements it.",
+        "source": "flowchart LR\n  in([\"addCar(carType)\"]) --> chk{\"slots[carType] > 0 ?\"}\n  chk -- yes --> dec[\"slots[carType]--\"]\n  dec --> ok([\"return true\"])\n  chk -- no --> fail([\"return false\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "ParkingSystem(1, 1, 0): each success ticks a counter down; empty counters refuse.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant P as ParkingSystem(1, 1, 0)\n  C->>P: addCar(1) big\n  P-->>C: true — big 1 to 0\n  C->>P: addCar(2) medium\n  P-->>C: true — medium 1 to 0\n  C->>P: addCar(3) small\n  P-->>C: false — small already 0\n  C->>P: addCar(1) big again\n  P-->>C: false — big already 0"
+      }
+    ]
+  },
+  "prep-design-amount-of-new-area-painted-each-day": {
+    "title": "Amount of New Area Painted Each Day",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owns a jump array indexed by cell coordinate; the array index is the cell — no map.",
+        "source": "classDiagram\n  direction LR\n  class PaintTracker {\n    -jump int[]\n    -answer int[]\n    +amountPainted(paint) int[]\n    -paintDay(l, r) int\n  }\n  class Jump {\n    <<state>>\n    zero means cell unpainted\n    i plus 1 means fresh paint\n    r means compressed skip\n  }\n  PaintTracker *-- Jump : owns\n  note for Jump \"array index is the cell coordinate — direct addressing, no map\""
+      },
+      {
+        "tab": "paintDay flow",
+        "caption": "Walk from l to r; fresh cells count once, filled cells compress to r and jump forward.",
+        "source": "flowchart TD\n  in([\"paintDay(l, r)\"]) --> init[\"i = l, cnt = 0\"]\n  init --> chk{\"i < r ?\"}\n  chk -- no --> ret([\"return cnt\"])\n  chk -- yes --> filled{\"jump[i] == 0 ?\"}\n  filled -- yes --> fresh[\"jump[i] = i+1, cnt++, i++\"]\n  filled -- no --> skip[\"nxt = jump[i], jump[i] = r, i = nxt\"]\n  fresh --> chk\n  skip --> chk"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "paint [[1,4],[2,5]] gives [3, 1] — day two skips the already-filled cells 2 and 3.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant T as PaintTracker\n  C->>T: paintDay 1 to 4\n  T-->>C: 3 new — cells 1 2 3\n  C->>T: paintDay 2 to 5\n  T-->>C: 1 new — only cell 4, 2 and 3 skipped"
+      }
+    ]
+  },
+  "prep-design-design-in-memory-file-system": {
+    "title": "In-Memory File System",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A trie of FsNodes — each path segment maps to a child, and one node type serves both dirs and files.",
+        "source": "classDiagram\n  direction LR\n  class FileSystem {\n    -root FsNode\n    +FileSystem()\n    +ls(path) string[]\n    +mkdir(path) void\n    +addContentToFile(path, content) void\n    +readContentFromFile(path) string\n  }\n  class FsNode {\n    +children map segment to FsNode\n    +content string\n    +isFile bool\n  }\n  FileSystem *-- FsNode : root\n  FsNode *-- FsNode : children\n  note for FsNode \"one type — isFile flips a dir into a file\""
+      },
+      {
+        "tab": "walk flow",
+        "caption": "One shared walk drives every operation — create mode mints missing nodes, read mode returns null on the first miss.",
+        "source": "flowchart TD\n  s([\"walk(path, create)\"]) --> init[\"node = root\"]\n  init --> loop{\"next segment ?\"}\n  loop -- none --> done([\"return node\"])\n  loop -- seg --> has{\"seg in children ?\"}\n  has -- yes --> desc[\"node = children[seg]\"]\n  has -- no --> cr{\"create mode ?\"}\n  cr -- no --> nul([\"return null\"])\n  cr -- yes --> mk[\"children[seg] = new FsNode\"]\n  mk --> desc\n  desc --> loop"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "mkdir and add walk in create mode; ls and read walk read-only and each append grows the file content.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant F as FileSystem\n  C->>F: mkdir /a/b\n  F-->>C: created a then b\n  C->>F: addContentToFile /a/b/c hello\n  F-->>C: file c now holds hello\n  C->>F: addContentToFile /a/b/c space world\n  F-->>C: append — hello world\n  C->>F: ls /a/b\n  F-->>C: [c]\n  C->>F: readContentFromFile /a/b/c\n  F-->>C: hello world"
+      }
+    ]
+  },
+  "prep-design-design-tic-tac-toe": {
+    "title": "Design Tic-Tac-Toe",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is signed line sums — no board matrix is stored.",
+        "source": "classDiagram\n  direction LR\n  class TicTacToe {\n    -rows int[n]\n    -cols int[n]\n    -diag int\n    -antiDiag int\n    -n int\n    +TicTacToe(n)\n    +move(row, col, player) int\n  }\n  class LineSums {\n    <<state>>\n    rows[r] signed sum of row r\n    cols[c] signed sum of column c\n    diag main diagonal sum\n    antiDiag anti-diagonal sum\n  }\n  TicTacToe *-- LineSums : owns\n  note for LineSums \"player 1 adds +1, player 2 adds -1 — abs sum n wins\""
+      },
+      {
+        "tab": "move flow",
+        "caption": "move adds a signed delta to its row, its column and any diagonal the cell sits on, then compares the totals against n.",
+        "source": "flowchart TD\n  in([\"move(row, col, player)\"]) --> d[\"delta = player 1 ? +1 : -1\"]\n  d --> upd[\"rows[row] += delta — cols[col] += delta\"]\n  upd --> dg{\"row == col ?\"}\n  dg -- yes --> ad1[\"diag += delta\"]\n  dg -- no --> ad2{\"row + col == n-1 ?\"}\n  ad1 --> ad2\n  ad2 -- yes --> anti[\"antiDiag += delta\"]\n  ad2 -- no --> chk{\"any touched sum abs == n ?\"}\n  anti --> chk\n  chk -- yes --> win([\"return player\"])\n  chk -- no --> none([\"return 0\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "3 by 3, player 1 fills row 0 — the third stone drives rows[0] to 3 and wins.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant T as TicTacToe\n  C->>T: move(0, 0, player 1)\n  T-->>C: 0 — rows[0] to 1\n  C->>T: move(1, 0, player 2)\n  T-->>C: 0 — cols[0] to 0\n  C->>T: move(0, 1, player 1)\n  T-->>C: 0 — rows[0] to 2\n  C->>T: move(1, 1, player 2)\n  T-->>C: 0 — no line full\n  C->>T: move(0, 2, player 1)\n  T-->>C: 1 — rows[0] to 3 equals n"
+      }
+    ]
+  },
+  "prep-design-detect-squares": {
+    "title": "Detect Squares",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A frequency map keyed by point powers both operations — no square is ever stored.",
+        "source": "classDiagram\n  direction LR\n  class DetectSquares {\n    -cnt Map\n    +add(x, y) void\n    +count(x, y) int\n  }\n  class Point {\n    +x int\n    +y int\n  }\n  DetectSquares *-- Point : keys cnt\n  note for DetectSquares \"cnt maps each x,y point to a frequency so duplicate adds multiply\""
+      },
+      {
+        "tab": "count flow",
+        "caption": "count scans every distinct stored point, keeps only diagonal partners, and adds its frequency times the counts of the two completing corners.",
+        "source": "flowchart TD\n  s([\"count(qx, qy)\"]) --> init[\"res = 0\"]\n  init --> loop{\"more points in cnt ?\"}\n  loop -- no --> ret([\"return res\"])\n  loop -- yes --> pick[\"p, f = next stored point and its count\"]\n  pick --> chk{\"px not qx and |dx| == |dy| ?\"}\n  chk -- no --> loop\n  chk -- yes --> mul[\"res += f * cnt[px,qy] * cnt[qx,py]\"]\n  mul --> loop"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "Three corners added, then count at 1,1 finds the one square the stored diagonal completes.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant D as DetectSquares\n  C->>D: add 0 0\n  C->>D: add 0 1\n  C->>D: add 1 0\n  C->>D: count 1 1\n  D-->>C: 1 — partner 0,0 completes corners 0,1 and 1,0"
+      }
+    ]
+  },
+  "prep-design-dictionary-and-spell": {
+    "title": "Dictionary + Spell Suggest",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One trie owns every word; each node carries a word flag marking where a complete entry ends.",
+        "source": "classDiagram\n  direction LR\n  class Trie {\n    -root TrieNode\n    +addWord(word) void\n    +search(word) bool\n    +suggest(prefix, limit) words\n  }\n  class TrieNode {\n    +children charToNode\n    +word bool\n  }\n  Trie *-- TrieNode : root\n  TrieNode *-- TrieNode : children\n  note for TrieNode \"word flag true marks a complete dictionary entry\""
+      },
+      {
+        "tab": "search flow",
+        "caption": "search walks one path per character, then the terminal word flag decides — the path existing is not enough.",
+        "source": "flowchart TD\n  s([\"search(word)\"]) --> init[\"node = root\"]\n  init --> loop{\"more chars ?\"}\n  loop -- yes --> has{\"child for ch ?\"}\n  has -- no --> f([\"return false\"])\n  has -- yes --> step[\"node = child — advance\"]\n  step --> loop\n  loop -- no --> flag{\"node.word ?\"}\n  flag -- yes --> t([\"return true\"])\n  flag -- no --> f2([\"return false — prefix only\"])"
+      },
+      {
+        "tab": "suggest flow",
+        "caption": "suggest anchors on the prefix node, then a DFS over children in letter order collects complete words until the limit is hit, so the smallest words come back sorted.",
+        "source": "flowchart TD\n  s([\"suggest(prefix, limit)\"]) --> walk[\"walk prefix to anchor node\"]\n  walk --> miss{\"prefix path exists ?\"}\n  miss -- no --> empty([\"return empty list\"])\n  miss -- yes --> dfs[\"DFS from anchor node\"]\n  dfs --> chk{\"out size >= limit ?\"}\n  chk -- yes --> ret([\"return out\"])\n  chk -- no --> col[\"if node.word push path — recurse children in letter order\"]\n  col --> ret"
+      }
+    ]
+  },
+  "prep-design-dot-product-of-two-sparse-vectors": {
+    "title": "Dot Product of Sparse Vectors",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "Each vector keeps only its non-zero index-value pairs, sorted by index — never the full dense array.",
+        "source": "classDiagram\n  direction LR\n  class SparseVector {\n    -pairs List~IndexValue~\n    +SparseVector(nums int[])\n    +dotProduct(other SparseVector) int\n  }\n  class IndexValue {\n    <<state>>\n    +index int\n    +value int\n  }\n  SparseVector *-- IndexValue : keeps only non-zeros\n  note for SparseVector \"pairs built by scanning nums left to right, so already sorted by index\""
+      },
+      {
+        "tab": "dotProduct flow",
+        "caption": "Two pointers merge-walk both sorted lists, multiplying only when indices match and advancing the smaller index otherwise.",
+        "source": "flowchart LR\n  start([\"dotProduct(other)\"]) --> init[\"i = 0, j = 0, sum = 0\"]\n  init --> chk{\"i < L and j < R ?\"}\n  chk -- no --> done([\"return sum\"])\n  chk -- yes --> cmp{\"A[i].index vs B[j].index\"}\n  cmp -- equal --> mul[\"sum += A[i].value * B[j].value\"]\n  mul --> adv[\"i++ and j++\"]\n  adv --> chk\n  cmp -- A smaller --> ai[\"i++\"]\n  ai --> chk\n  cmp -- B smaller --> bj[\"j++\"]\n  bj --> chk"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "A = 1,0,0,2,3 and B = 0,3,0,4,0 — only shared index 3 contributes, giving 2 times 4 equals 8.",
+        "source": "sequenceDiagram\n  autonumber\n  participant W as Walker\n  participant A as Vector A pairs 0-1 3-2 4-3\n  participant B as Vector B pairs 1-3 3-4\n  W->>A: read i0 index 0\n  W->>B: read j0 index 1\n  W-->>W: 0 less than 1 so advance i\n  W->>A: read i1 index 3\n  W-->>W: 3 greater than 1 so advance j\n  W->>B: read j1 index 3\n  W-->>W: match at index 3 — add 2 times 4, sum is 8\n  W-->>W: list B exhausted — return 8"
+      }
+    ]
+  },
+  "prep-design-exclusive-time-of-functions": {
+    "title": "Exclusive Time of Functions",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A call stack tracks the running function while res[n] accumulates exclusive time, gated by one prev timestamp.",
+        "source": "classDiagram\n  class ExclusiveTime {\n    -stack List~int~\n    -res List~int~\n    -prev int\n    +exclusiveTime(n, logs) List~int~\n  }\n  class Stack {\n    <<state>>\n    top is the running fn id\n    LIFO nesting of active calls\n  }\n  class Res {\n    <<state>>\n    exclusive ticks per fn\n  }\n  ExclusiveTime *-- Stack : owns\n  ExclusiveTime *-- Res : owns\n  note for Stack \"start pushes, end pops — prev holds the first tick not yet credited\""
+      },
+      {
+        "tab": "Process log",
+        "caption": "Each log either pauses the parent and pushes, or credits self inclusively and pops.",
+        "source": "flowchart TD\n  ev([\"next log id:kind:ts\"]) --> typ{\"kind == start ?\"}\n  typ -- start --> ne{\"stack non-empty ?\"}\n  ne -- yes --> cr[\"res[top] += ts - prev\"]\n  ne -- no --> psh[\"push id\"]\n  cr --> psh\n  psh --> sp[\"prev = ts\"]\n  typ -- end --> ce[\"res[top] += ts - prev + 1\"]\n  ce --> pop[\"pop stack\"]\n  pop --> ep[\"prev = ts + 1\"]"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "n=2, logs 0:start:0, 1:start:2, 1:end:5, 0:end:6 — f0 gets 3 ticks, f1 gets 4.",
+        "source": "sequenceDiagram\n  autonumber\n  participant L as Log\n  participant E as ExclusiveTime\n  L->>E: 0:start:0\n  E-->>L: push 0, prev=0\n  L->>E: 1:start:2\n  E-->>L: res[0] += 2, push 1, prev=2\n  L->>E: 1:end:5\n  E-->>L: res[1] += 4, pop, prev=6\n  L->>E: 0:end:6\n  E-->>L: res[0] += 1, pop — res is 3 and 4"
+      }
+    ]
+  },
+  "prep-design-design-an-expression-tree-with-evaluate-function": {
+    "title": "Expression Tree",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One uniform node — a leaf carries a number, an operator node owns left and right subtrees.",
+        "source": "classDiagram\n  direction LR\n  class ExprNode {\n    +val string\n    +left ExprNode\n    +right ExprNode\n    +evaluate() int\n  }\n  class TreeBuilder {\n    +buildTree(postfix) ExprNode\n  }\n  TreeBuilder ..> ExprNode : builds\n  ExprNode --> ExprNode : left\n  ExprNode --> ExprNode : right\n  note for ExprNode \"leaf has null children; operator holds left and right\""
+      },
+      {
+        "tab": "Build flow",
+        "caption": "One stack pass — numbers push leaves, operators pop two nodes and push the combined subtree.",
+        "source": "flowchart LR\n  in([\"next postfix token\"]) --> chk{\"is operator ?\"}\n  chk -- no --> leaf[\"push leaf node — val is token\"]\n  chk -- yes --> pop[\"r = pop then l = pop\"]\n  pop --> node[\"push node token with l and r\"]\n  leaf --> loop([\"repeat until tokens exhausted\"])\n  node --> loop\n  loop --> root([\"last node on stack is the root\"])"
+      },
+      {
+        "tab": "Evaluate flow",
+        "caption": "Post-order recursion — a leaf returns its int, an operator applies to evaluated children.",
+        "source": "flowchart TD\n  ev([\"evaluate(n)\"]) --> chk{\"n.left is null ?\"}\n  chk -- yes --> ret([\"return parseInt of n.val\"])\n  chk -- no --> rec[\"l = evaluate n.left then r = evaluate n.right\"]\n  rec --> app([\"return apply n.val to l and r — division truncates toward zero\"])"
+      }
+    ]
+  },
+  "prep-design-find-median-from-data-stream": {
+    "title": "Median from Data Stream",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owns two heaps split at the median — a max-heap for the lower half, a min-heap for the upper half.",
+        "source": "classDiagram\n  direction LR\n  class MedianFinder {\n    -low MaxHeap\n    -high MinHeap\n    +MedianFinder()\n    +addNum(num) void\n    +findMedian() double\n  }\n  class MaxHeap {\n    <<max-heap>>\n    +top() int\n  }\n  class MinHeap {\n    <<min-heap>>\n    +top() int\n  }\n  MedianFinder *-- MaxHeap : low\n  MedianFinder *-- MinHeap : high\n  note for MaxHeap \"top = largest of the lower half\"\n  note for MinHeap \"top = smallest of the upper half\"\n  note for MedianFinder \"Invariant: every low value ≤ every high value and sizes differ by at most 1\""
+      },
+      {
+        "tab": "addNum flow",
+        "caption": "Every value enters low, low hands its max to high, then a single move rebalances if high outgrows low.",
+        "source": "flowchart TD\n  in([\"addNum(x)\"]) --> p[\"low.pushMax(x)\"]\n  p --> mv[\"high.pushMin(low.popMax())\"]\n  mv --> chk{\"high.size > low.size ?\"}\n  chk -- yes --> rb[\"low.pushMax(high.popMin())\"]\n  chk -- no --> done([\"heaps balanced\"])\n  rb --> done"
+      },
+      {
+        "tab": "findMedian flow",
+        "caption": "The median is read straight off the heap tops — the size invariant decides which branch.",
+        "source": "flowchart TD\n  q([\"findMedian()\"]) --> chk{\"low.size > high.size ?\"}\n  chk -- yes --> odd([\"return low.top\"])\n  chk -- no --> even([\"return (low.top + high.top) / 2\"])"
+      }
+    ]
+  },
+  "prep-design-find-servers-that-handled-most-number-of-requests": {
+    "title": "Servers Handling Most Requests",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A sorted free-set picks the next server by id; a min-heap frees busy ones by end time; a count array tallies the load.",
+        "source": "classDiagram\n  direction LR\n  class ServerScheduler {\n    -free sorted set of server ids\n    -busy min-heap keyed by freeTime\n    -cnt one integer per server\n    +busiestServers(k, arrival, load) List\n  }\n  class SortedFreeSet {\n    <<state>>\n    +ceiling(target) id\n    +removeSmallest() id\n    +add(id)\n  }\n  class BusyHeap {\n    <<state>>\n    +peek() endTimeId\n    +pop() endTimeId\n    +push(freeTime, id)\n  }\n  ServerScheduler *-- SortedFreeSet : free ids\n  ServerScheduler *-- BusyHeap : busy by freeTime\n  note for SortedFreeSet \"request i prefers ceiling of i mod k — wrap to smallest\""
+      },
+      {
+        "tab": "Assign flow",
+        "caption": "Release every server whose freeTime passed, then assign the first free id at or after i mod k and push it back as busy.",
+        "source": "flowchart TD\n  in([\"request i at arrival t\"]) --> rel{\"busy.top.freeTime <= t ?\"}\n  rel -- yes --> pop[\"free.add(busy.pop().id)\"]\n  pop --> rel\n  rel -- no --> chk{\"free empty ?\"}\n  chk -- yes --> skip([\"skip request\"])\n  chk -- no --> pick[\"s = free.ceiling(i mod k) or free.min\"]\n  pick --> take[\"free.remove(s); cnt[s]++\"]\n  take --> push[\"busy.push(t + load[i], s)\"]\n  push --> done([\"next request\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "k=3, arrival 1..5, load 5,1,4,3,2 — server1 handles two requests and wins; the last request finds all servers busy.",
+        "source": "sequenceDiagram\n  autonumber\n  participant R as Requests\n  participant S as Scheduler\n  R->>S: req0 arrives t1 load5\n  S-->>R: server0 busy until t6 — cnt0 is 1\n  R->>S: req1 arrives t2 load1\n  S-->>R: server1 busy until t3 — cnt1 is 1\n  R->>S: req2 arrives t3 load4\n  S-->>R: server1 frees then server2 busy until t7\n  R->>S: req3 arrives t4 load3\n  S-->>R: server1 busy until t7 — cnt1 is 2\n  R->>S: req4 arrives t5\n  S-->>R: all servers busy so skip\n  Note over S: busiest is server1 with 2 requests"
+      }
+    ]
+  },
+  "prep-design-guess-the-word": {
+    "title": "Guess the Word",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A single shrinking candidate list plus the match-count feedback from the Master — no auxiliary index.",
+        "source": "classDiagram\n  direction LR\n  class Solver {\n    -cands string[]\n    +findSecretWord(words, master) void\n    -match(a, b) int\n  }\n  class Master {\n    <<interface>>\n    +guess(word) int\n  }\n  class Candidates {\n    <<state>>\n    +size int\n  }\n  Solver *-- Candidates : owns\n  Solver --> Master : guesses\n  note for Candidates \"match count from Master keeps only consistent words; shrinks each round\""
+      },
+      {
+        "tab": "Round flow",
+        "caption": "Guess the survivor whose largest same-score group is smallest, read its match count, then keep only candidates with the same positional match count.",
+        "source": "flowchart TD\n  in([\"g = candidate with the smallest largest match-count group\"]) --> ask[\"m = master.guess(g)\"]\n  ask --> chk{\"m == len(g) ?\"}\n  chk -- yes --> win([\"stop — g is the secret\"])\n  chk -- no --> filt[\"keep w where w != g and match(w, g) == m\"]\n  filt --> loop([\"repeat with smaller cands\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "Secret abcczz: acckzz splits the others into groups of one (scores 3, 2, 4), so it is guessed first; its reply prunes the pool to one survivor, and the next guess confirms it.",
+        "source": "sequenceDiagram\n  autonumber\n  participant S as Solver\n  participant M as Master\n  S->>S: acckzz largest group 1 · ccbazz 2 · eiowzz 3 · abcczz 2\n  S->>M: guess acckzz\n  M-->>S: 4 matches\n  S->>S: keep words with exactly 4 aligned matches — only abcczz\n  S->>M: guess abcczz\n  M-->>S: 6 matches — full length\n  S->>S: secret found"
+      }
+    ]
+  },
+  "prep-design-insert-delete-getrandom-o1": {
+    "title": "Insert Delete GetRandom O(1)",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owning a dense array plus a value-to-index map — the array gives O(1) random access, the map gives O(1) locate.",
+        "source": "classDiagram\n  direction LR\n  class RandomizedSet {\n    -vals Array~int~\n    -idx Map\n    +RandomizedSet()\n    +insert(val) bool\n    +remove(val) bool\n    +getRandom() int\n  }\n  note for RandomizedSet \"idx maps each value to its slot in vals — the array is kept gap-free\""
+      },
+      {
+        "tab": "remove flow",
+        "caption": "remove locates the victim through the map, overwrites it with the last element, patches that element's index, then pops.",
+        "source": "flowchart TD\n  in([\"remove(val)\"]) --> chk{\"val in idx ?\"}\n  chk -- no --> f([\"return false\"])\n  chk -- yes --> loc[\"i = idx[val]\"]\n  loc --> sw[\"vals[i] = last element\"]\n  sw --> fix[\"idx[last] = i\"]\n  fix --> pop[\"pop tail; delete idx[val]\"]\n  pop --> ok([\"return true\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "insert 1,2,3 then remove 2 then getRandom — remove swaps the tail 3 into slot 1 so the array stays dense.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant R as RandomizedSet\n  C->>R: insert 1\n  R-->>C: true — vals 1\n  C->>R: insert 2\n  R-->>C: true — vals 1 2\n  C->>R: insert 3\n  R-->>C: true — vals 1 2 3\n  C->>R: remove 2\n  R-->>C: true — swap tail 3 into slot 1 then pop\n  C->>R: getRandom\n  R-->>C: uniform pick from vals"
+      }
+    ]
+  },
+  "prep-design-load-balancer": {
+    "title": "Round-Robin Load Balancer",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is one class owning an indexable server array and a single wrapping cursor.",
+        "source": "classDiagram\n  direction LR\n  class LoadBalancer {\n    -servers List~string~\n    -index int\n    +LoadBalancer(servers)\n    +nextServer() string\n    +addServer(name) void\n    +removeServer(name) void\n  }\n  class Cursor {\n    <<state>>\n    -index int\n  }\n  LoadBalancer *-- Cursor : owns\n  note for LoadBalancer \"servers[index] is the pick — index rotates by (index+1) mod n\""
+      },
+      {
+        "tab": "nextServer flow",
+        "caption": "Each pick reads the slot the cursor addresses, then advances the cursor modulo n.",
+        "source": "flowchart TD\n  in([\"nextServer()\"]) --> chk{\"pool empty ?\"}\n  chk -- yes --> fail([\"return empty, false\"])\n  chk -- no --> pick[\"s = servers[index]\"]\n  pick --> adv[\"index = (index+1) mod n\"]\n  adv --> ok([\"return s, true\"])"
+      },
+      {
+        "tab": "removeServer flow",
+        "caption": "Removal splices the server out, steps the cursor back if the removed slot was before it, then wraps the cursor to 0 if it now points past the end.",
+        "source": "flowchart TD\n  in([\"removeServer(name)\"]) --> find{\"name in pool ?\"}\n  find -- no --> done([\"no-op\"])\n  find -- yes --> splice[\"servers.splice(i, 1)\"]\n  splice --> shift{\"i < index ?\"}\n  shift -- yes --> back[\"index = index - 1\"]\n  shift -- no --> clamp{\"index >= size ?\"}\n  back --> clamp\n  clamp -- yes --> reset[\"index = 0\"]\n  clamp -- no --> keep[\"keep index\"]\n  reset --> out([\"pool updated\"])\n  keep --> out"
+      }
+    ]
+  },
+  "prep-design-log-analyzer": {
+    "title": "Log Analyzer",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owning a total counter and a level-keyed count map — no lines are ever stored.",
+        "source": "classDiagram\n  direction LR\n  class LogAnalyzer {\n    -total int\n    -byLevel Map~string,int~\n    +ingest(line string) void\n    +report() Summary\n  }\n  class Summary {\n    +total int\n    +byLevel Map~string,int~\n  }\n  LogAnalyzer --> Summary : report returns\n  note for LogAnalyzer \"first token uppercased is the map key\""
+      },
+      {
+        "tab": "ingest flow",
+        "caption": "ingest bumps total, parses the level from the first token, and increments that one bucket.",
+        "source": "flowchart LR\n  in([\"ingest(line)\"]) --> tot[\"total++\"]\n  tot --> tok[\"lvl = upper(firstToken)\"]\n  tok --> strip[\"strip trailing colon\"]\n  strip --> chk{\"level parsed ?\"}\n  chk -- yes --> bump[(\"byLevel[lvl]++\")]\n  chk -- no --> skip[\"leave byLevel\"]\n  bump --> done([\"done\"])\n  skip --> done"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "INFO WARN ERROR INFO: total climbs by one each line while the matching level bucket ticks up.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant L as LogAnalyzer\n  C->>L: ingest INFO started\n  L-->>C: total 1 — INFO 1\n  C->>L: ingest WARN slow query\n  L-->>C: total 2 — WARN 1\n  C->>L: ingest ERROR timeout\n  L-->>C: total 3 — ERROR 1\n  C->>L: ingest INFO retry ok\n  L-->>C: total 4 — INFO 2\n  C->>L: report\n  L-->>C: total 4 with INFO 2 WARN 1 ERROR 1"
+      }
+    ]
+  },
+  "prep-design-logger-rate-limiter": {
+    "title": "Logger Rate Limiter",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is one class owning a map from message to its last printed timestamp.",
+        "source": "classDiagram\n  direction LR\n  class Logger {\n    -logs Map\n    +Logger()\n    +shouldPrintMessage(ts, msg) bool\n  }\n  class Logs {\n    <<state>>\n    key message string\n    value last printed ts\n  }\n  Logger *-- Logs : owns\n  note for Logs \"An absent key means never printed — so it is always allowed\""
+      },
+      {
+        "tab": "shouldPrint flow",
+        "caption": "Suppress if the message is still inside its 10-second window; otherwise store the new time and print.",
+        "source": "flowchart LR\n  in([\"shouldPrintMessage(ts, msg)\"]) --> chk{\"msg in logs and ts < logs[msg] + 10 ?\"}\n  chk -- yes --> block([\"return false — suppress\"])\n  chk -- no --> store[\"logs[msg] = ts\"]\n  store --> print([\"return true — print\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "foo prints at 1, bar is a fresh key so it prints at 5, then foo is blocked at 8 and 9 inside its window.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant L as Logger\n  C->>L: shouldPrintMessage 1 foo\n  L-->>C: true — first foo, store 1\n  C->>L: shouldPrintMessage 5 bar\n  L-->>C: true — first bar, store 5\n  C->>L: shouldPrintMessage 8 foo\n  L-->>C: false — 8 < 1 plus 10\n  C->>L: shouldPrintMessage 9 foo\n  L-->>C: false — 9 < 1 plus 10"
+      }
+    ]
+  },
+  "prep-design-lru-cache": {
+    "title": "LRU Cache",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A hash map locates nodes in O(1); a doubly linked list between two sentinels orders them by recency, MRU at head.next, LRU at tail.prev.",
+        "source": "classDiagram\n  direction LR\n  class LRUCache {\n    -map keyToNode\n    -head DLLNode\n    -tail DLLNode\n    -cap int\n    +LRUCache(capacity)\n    +get(key) int\n    +put(key, val) void\n  }\n  class DLLNode {\n    +key int\n    +val int\n    +prev DLLNode\n    +next DLLNode\n  }\n  LRUCache *-- DLLNode : owns list\n  LRUCache --> DLLNode : map points to\n  note for LRUCache \"head and tail are sentinels — head.next is the MRU node, tail.prev is the LRU eviction target\""
+      },
+      {
+        "tab": "put flow",
+        "caption": "put updates and re-fronts an existing key; a new key first evicts tail.prev when the cache is full, then a fresh node goes in behind head.",
+        "source": "flowchart TD\n  in([\"put(key, val)\"]) --> hit{\"key in map ?\"}\n  hit -- yes --> upd[\"update val — move node to head\"]\n  upd --> done([\"done\"])\n  hit -- no --> full{\"size == cap ?\"}\n  full -- yes --> evict[\"unlink tail.prev — delete its key from map\"]\n  full -- no --> ins[\"insert node at head — map[key] = node\"]\n  evict --> ins\n  ins --> done"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "Capacity 2: get 1 re-fronts key 1, so the next put evicts key 2 and a later get 2 misses.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant L as LRUCache\n  C->>L: put 1 val 1\n  L-->>C: list 1\n  C->>L: put 2 val 2\n  L-->>C: list 2 then 1\n  C->>L: get 1\n  L-->>C: 1 — move 1 to front\n  C->>L: put 3 val 3\n  L-->>C: evict 2 — list 3 then 1\n  C->>L: get 2\n  L-->>C: -1 — 2 was evicted"
+      }
+    ]
+  },
+  "prep-design-meeting-rooms-iii": {
+    "title": "Meeting Rooms III",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A free min-heap holds room ids, a busy min-heap holds endTime and room, and count tallies bookings per room.",
+        "source": "classDiagram\n  direction LR\n  class Scheduler {\n    -free MinHeap_roomIds\n    -busy MinHeap_endTime_room\n    -count int_array_size_n\n    +mostBooked(n, meetings) int\n  }\n  class Free {\n    <<state>>\n    min-heap of room numbers\n    pops the lowest free id\n  }\n  class Busy {\n    <<state>>\n    min-heap of endTime then room\n    pops the soonest to free\n  }\n  class Count {\n    <<state>>\n    bookings tallied per room\n  }\n  Scheduler *-- Free : lowest id\n  Scheduler *-- Busy : soonest end\n  Scheduler *-- Count : tallies\n  note for Busy \"when a room end reaches start it moves back into Free\""
+      },
+      {
+        "tab": "Operations",
+        "caption": "Sort by start, release rooms that have ended, then assign the lowest free room or delay onto the soonest-ending one.",
+        "source": "flowchart TD\n  in([\"next meeting s to e\"]) --> rel{\"busy.top.end <= s ?\"}\n  rel -- yes --> pop[\"free.push(busy.pop().room)\"]\n  pop --> rel\n  rel -- no --> chk{\"free empty ?\"}\n  chk -- no --> a1[\"r = free.popMin(); end = e\"]\n  chk -- yes --> a2[\"oldEnd,r = busy.popMin(); end = oldEnd + e - s\"]\n  a1 --> tally[\"count[r]++; busy.push(end, r)\"]\n  a2 --> tally\n  tally --> done([\"next meeting\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "n=2 with meetings 0-10, 1-5, 2-7, 3-4: both rooms tie at two bookings, so the lowest id wins.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant S as Scheduler\n  C->>S: meeting 0 to 10\n  S-->>C: room 0 free — count 1 and 0\n  C->>S: meeting 1 to 5\n  S-->>C: room 1 free — count 1 and 1\n  C->>S: meeting 2 to 7\n  S-->>C: all busy — reuse room 1 ends at 10\n  C->>S: meeting 3 to 4\n  S-->>C: all busy — reuse room 0 ends at 11\n  C->>S: mostBooked\n  S-->>C: tie 2 and 2 — return room 0"
+      }
+    ]
+  },
+  "prep-design-my-calendar-i": {
+    "title": "My Calendar I",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owns a list of disjoint half-open intervals — nothing per minute.",
+        "source": "classDiagram\n  direction LR\n  class MyCalendar {\n    -events List\n    +MyCalendar()\n    +book(start, end) bool\n  }\n  class Interval {\n    <<state>>\n    +start int\n    +end int\n  }\n  MyCalendar *-- Interval : owns many\n  note for Interval \"kept in append order, all disjoint; clash when start before other end and end after other start\""
+      },
+      {
+        "tab": "book flow",
+        "caption": "book tests the new interval against every stored booking, then appends it when none clashes.",
+        "source": "flowchart TD\n  in([\"book(start, end)\"]) --> more{\"another stored booking e ?\"}\n  more -- yes --> c1{\"start < e.end and e.start < end ?\"}\n  c1 -- yes --> no([\"return false\"])\n  c1 -- no --> more\n  more -- no --> ins[\"append start to end\"]\n  ins --> ok([\"return true\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "10 to 20 books, 15 to 25 overlaps and is refused, 20 to 30 only touches so it books.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant M as MyCalendar\n  C->>M: book 10 20\n  M-->>C: true — first interval stored\n  C->>M: book 15 25\n  M-->>C: false — overlaps 10 to 20\n  C->>M: book 20 30\n  M-->>C: true — touches 20 no overlap"
+      }
+    ]
+  },
+  "prep-design-phone-directory": {
+    "title": "Phone Directory Autocomplete",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owns two structures — a hash map for exact lookup and a digit trie whose nodes each carry a pre-filled names bucket.",
+        "source": "classDiagram\n  direction LR\n  class PhoneDirectory {\n    -contacts HashMap\n    -root PhoneNode\n    +add(number, name) void\n    +lookup(number) string\n    +suggest(prefix) string[]\n  }\n  class PhoneNode {\n    -children Map\n    -names string[]\n  }\n  PhoneDirectory *-- PhoneNode : owns root\n  PhoneNode *-- PhoneNode : digit children\n  note for PhoneDirectory \"hash map answers exact lookup — digit trie answers prefix suggest\""
+      },
+      {
+        "tab": "add flow",
+        "caption": "add writes twice — the exact number into the map, then the name into the root and every node along its digit path.",
+        "source": "flowchart TD\n  in([\"add(number, name)\"]) --> m[\"map[number] = name\"]\n  m --> init[\"node = root, root.names.push(name)\"]\n  init --> loop{\"more digits ?\"}\n  loop -- yes --> desc[\"descend to child[digit], create if missing\"]\n  desc --> push[\"node.names.push(name)\"]\n  push --> loop\n  loop -- no --> done([\"stored in map and trie\"])"
+      },
+      {
+        "tab": "suggest flow",
+        "caption": "suggest just walks the prefix and reads the node names — no subtree DFS, because add already collected them.",
+        "source": "flowchart TD\n  in([\"suggest(prefix)\"]) --> init[\"node = root\"]\n  init --> loop{\"more prefix digits ?\"}\n  loop -- yes --> step{\"child[digit] exists ?\"}\n  step -- no --> empty([\"return empty list\"])\n  step -- yes --> adv[\"node = child[digit]\"]\n  adv --> loop\n  loop -- no --> ret([\"return node.names\"])"
+      }
+    ]
+  },
+  "prep-design-random-pick-index": {
+    "title": "Random Pick Index",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is the immutable array plus a size-1 reservoir built fresh on each pick — no stored index lists.",
+        "source": "classDiagram\n  direction LR\n  class Solution {\n    -nums int[]\n    +Solution(nums int[])\n    +pick(target int) int\n  }\n  class Reservoir {\n    <<state>>\n    +cnt int\n    +res int\n  }\n  Solution ..> Reservoir : builds per pick\n  note for Reservoir \"cnt is matches seen so far — res is the current chosen index\"\n  note for Solution \"nums stored once, never mutated — pick re-scans it\""
+      },
+      {
+        "tab": "pick flow",
+        "caption": "pick scans matching indices, counting them, and swaps in the current index with probability 1 over cnt.",
+        "source": "flowchart TD\n  in([\"pick(target)\"]) --> init[\"cnt = 0, res = -1\"]\n  init --> loop{\"more indices ?\"}\n  loop -- no --> out([\"return res\"])\n  loop -- yes --> chk{\"nums[i] == target ?\"}\n  chk -- no --> loop\n  chk -- yes --> inc[\"cnt++\"]\n  inc --> coin{\"rand(0, cnt-1) == 0 ?\"}\n  coin -- yes --> set[\"res = i\"]\n  coin -- no --> loop\n  set --> loop"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "pick(3) on [1,2,3,3,3]: three matches at indices 2, 3, 4 each end up chosen with probability one third.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant S as Solution\n  C->>S: pick target 3\n  Note over S: index 2 match — cnt 1 — res 2\n  Note over S: index 3 match — cnt 2 — maybe res 3\n  Note over S: index 4 match — cnt 3 — maybe res 4\n  S-->>C: one of 2 3 4 uniformly"
+      }
+    ]
+  },
+  "prep-design-random-pick-with-weight": {
+    "title": "Random Pick with Weight",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owns the weights and a cumulative prefix array built once at construction.",
+        "source": "classDiagram\n  direction LR\n  class Solution {\n    -prefix int[]\n    +Solution(w int[])\n    +pickIndex() int\n  }\n  class Prefix {\n    <<state>>\n    +prefix cumulative weight through each index\n    +total last prefix entry\n  }\n  Solution *-- Prefix : builds once\n  note for Prefix \"weights are static after the constructor — prefix is built once and never updated\""
+      },
+      {
+        "tab": "pickIndex flow",
+        "caption": "Draw a random point in 1 to total, then lower-bound binary search the prefix array for its bucket.",
+        "source": "flowchart TD\n  in([\"pickIndex()\"]) --> r[\"target = rand(1, total)\"]\n  r --> init[\"lo = 0, hi = n\"]\n  init --> chk{\"lo < hi ?\"}\n  chk -- no --> ret([\"return lo\"])\n  chk -- yes --> mid[\"mid = (lo + hi) / 2\"]\n  mid --> cmp{\"prefix[mid] < target ?\"}\n  cmp -- yes --> up[\"lo = mid + 1\"]\n  cmp -- no --> down[\"hi = mid\"]\n  up --> chk\n  down --> chk"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "Weights 1 and 3 build prefix 1 and 4; target 1 lands in bucket 0, target 4 lands in bucket 1.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant S as Solution\n  C->>S: construct with weights 1 and 3\n  S-->>C: prefix is 1 then 4, total 4\n  C->>S: pickIndex draws target 1\n  S-->>C: index 0 — mass 1 to 1\n  C->>S: pickIndex draws target 4\n  S-->>C: index 1 — mass 2 to 4"
+      }
+    ]
+  },
+  "prep-design-range-module": {
+    "title": "Range Module",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is one class owning a sorted list of disjoint intervals — no per-integer storage.",
+        "source": "classDiagram\n  direction LR\n  class RangeModule {\n    -intervals List~Pair~\n    +addRange(left, right)\n    +queryRange(left, right) bool\n    +removeRange(left, right)\n  }\n  class Pair {\n    <<state>>\n    +start int\n    +end int\n  }\n  RangeModule *-- Pair : owns sorted list\n  note for RangeModule \"intervals stay sorted and disjoint after every operation\""
+      },
+      {
+        "tab": "addRange flow",
+        "caption": "addRange skips intervals ending before left, absorbs every interval that overlaps, and inserts one merged span.",
+        "source": "flowchart TD\n  s([\"addRange(left, right)\"]) --> skip[\"copy intervals with end < left\"]\n  skip --> merge{\"next interval start <= right ?\"}\n  merge -- yes --> grow[\"left = min(left, start); right = max(right, end); drop it\"]\n  grow --> merge\n  merge -- no --> push[\"push merged span [left, right]\"]\n  push --> tail[\"append the remaining intervals\"]\n  tail --> done([\"sorted disjoint list\"])"
+      },
+      {
+        "tab": "queryRange flow",
+        "caption": "queryRange binary-searches for the one interval that could hold left, then checks it covers the whole span.",
+        "source": "flowchart TD\n  q([\"queryRange(left, right)\"]) --> bs[\"binary search first interval with end > left\"]\n  bs --> chk{\"found and start <= left and end >= right ?\"}\n  chk -- yes --> t([\"return true\"])\n  chk -- no --> f([\"return false\"])"
+      }
+    ]
+  },
+  "prep-design-read-n-characters-given-read4-ii-call-multiple-times": {
+    "title": "Read N Chars Given Read4 II",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One reader owns a fixed 4-char buffer plus two indices that persist between calls.",
+        "source": "classDiagram\n  direction LR\n  class Reader {\n    -buf4 char array of 4\n    -i4 int\n    -n4 int\n    +read(buf, n) int\n    -read4(buf4) int\n  }\n  class State {\n    <<state>>\n    buf4 holds leftover chars\n    i4 next unread position\n    n4 valid char count\n  }\n  Reader *-- State : persists between calls\n  note for State \"refill only when i4 == n4\""
+      },
+      {
+        "tab": "read flow",
+        "caption": "Drain buf4 first; refill via read4 only when empty; stop at n chars or EOF.",
+        "source": "flowchart TD\n  in([\"read(buf, n)\"]) --> chk{\"copied < n ?\"}\n  chk -- no --> done([\"return copied\"])\n  chk -- yes --> empty{\"i4 == n4 ?\"}\n  empty -- no --> copy[\"buf[copied++] = buf4[i4++]\"]\n  empty -- yes --> rf[\"n4 = read4(buf4); i4 = 0\"]\n  rf --> eof{\"n4 == 0 ?\"}\n  eof -- yes --> done\n  eof -- no --> copy\n  copy --> chk"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "file abcd, reads 3 then 2: the d leftover from call one is served first in call two.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant R as Reader\n  participant S as read4 source\n  C->>R: read n is 3\n  R->>S: read4 — buffer empty\n  S-->>R: returns abcd — n4 is 4\n  R-->>C: 3 chars abc — d kept in buf4\n  C->>R: read n is 2\n  R-->>C: leftover d copied first\n  R->>S: read4 — buffer drained\n  S-->>R: returns 0 — EOF\n  R-->>C: 1 char d — stopped early"
+      }
+    ]
+  },
+  "prep-design-rle-iterator": {
+    "title": "RLE Iterator",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is the encoding array plus one integer cursor that walks it in place.",
+        "source": "classDiagram\n  direction LR\n  class RLEIterator {\n    -enc int[]\n    -i int\n    +RLEIterator(encoding)\n    +next(n) int\n  }\n  class Encoding {\n    <<state>>\n    count is enc at i\n    value is enc at i plus 1\n    i advances by 2\n  }\n  RLEIterator *-- Encoding : owns\n  note for Encoding \"one pair count,value stands for count repeats — never expanded\""
+      },
+      {
+        "tab": "next flow",
+        "caption": "next(n) skips fully consumed runs, then decrements the current count and returns its paired value.",
+        "source": "flowchart TD\n  in([\"next(n)\"]) --> chk{\"i < len ?\"}\n  chk -- no --> eof([\"return -1\"])\n  chk -- yes --> fit{\"enc[i] >= n ?\"}\n  fit -- yes --> take[\"enc[i] -= n\"]\n  take --> ret([\"return enc[i+1]\"])\n  fit -- no --> adv[\"n -= enc[i]; i += 2\"]\n  adv --> chk"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "encoding 3,0,2,2,1,1: next(4) skips the 3,0 run then takes 1 from 2,2; next(2) finishes it then takes 1 from 1,1.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant R as RLEIterator\n  C->>R: next 4\n  R-->>C: 2 — skip run 3,0 then take 1 from run 2,2\n  C->>R: next 2\n  R-->>C: 1 — finish run 2,2 then take 1 from run 1,1"
+      }
+    ]
+  },
+  "prep-design-sequentially-ordinal-rank-tracker": {
+    "title": "Sequentially Ordinal Rank Tracker",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One class owns two heaps that split the ranking at the current rank, plus a count of gets.",
+        "source": "classDiagram\n  direction LR\n  class SORTracker {\n    -selected Heap~Loc~\n    -candidates Heap~Loc~\n    -queries int\n    +SORTracker()\n    +add(name String, score int) void\n    +get() String\n  }\n  class Loc {\n    +name String\n    +score int\n  }\n  SORTracker *-- Loc : two heaps\n  note for SORTracker \"selected is worst-first and holds the best queries + 1; candidates is best-first and holds the rest\""
+      },
+      {
+        "tab": "add flow",
+        "caption": "add keeps selected holding the best queries + 1 locations, swapping out its worst root when the newcomer ranks higher.",
+        "source": "flowchart TD\n  in([\"add(name, score)\"]) --> room{\"selected size < queries + 1 ?\"}\n  room -- yes --> push[\"push into selected\"]\n  room -- no --> beat{\"newcomer beats selected root ?\"}\n  beat -- yes --> swap[\"move the root to candidates, push newcomer into selected\"]\n  beat -- no --> cand[\"push newcomer into candidates\"]"
+      },
+      {
+        "tab": "get flow",
+        "caption": "get returns the worst-first root — the next ordinal rank — then promotes the best candidate.",
+        "source": "flowchart LR\n  g([\"get()\"]) --> read[\"r = selected root name\"]\n  read --> inc[\"queries = queries + 1\"]\n  inc --> any{\"candidates empty ?\"}\n  any -- no --> move[\"move the candidates top into selected\"]\n  any -- yes --> ret([\"return r\"])\n  move --> ret"
+      }
+    ]
+  },
+  "prep-design-snapshot-array": {
+    "title": "Snapshot Array",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "Each index owns a snapId-sorted list of (snapId, val) pairs; snap is just a counter.",
+        "source": "classDiagram\n  direction LR\n  class SnapshotArray {\n    -sid int\n    +SnapshotArray(length)\n    +set(index, val) void\n    +snap() int\n    +get(index, snapId) int\n  }\n  class Pair {\n    <<record>>\n    +snapId int\n    +val int\n  }\n  SnapshotArray *-- Pair : each index owns a snapId-sorted list\n  note for SnapshotArray \"snap only bumps sid; history grows per changed index\""
+      },
+      {
+        "tab": "set flow",
+        "caption": "set updates the tail pair when its snapId matches, otherwise appends a new pair.",
+        "source": "flowchart TD\n  in([\"set(index, val)\"]) --> tail[\"look at last pair of hist[index]\"]\n  tail --> chk{\"tail.snapId == sid ?\"}\n  chk -- yes --> upd[\"tail.val = val — coalesce\"]\n  chk -- no --> app[\"append pair (sid, val)\"]\n  upd --> done([\"done\"])\n  app --> done"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "set 5, snap, set 6, then get at snap 0 — binary search returns the pre-snap value 5.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant S as SnapshotArray\n  C->>S: set index 0 to 5\n  Note over S: sid 0 so update tail val to 5\n  C->>S: snap\n  S-->>C: returns 0 and sid becomes 1\n  C->>S: set index 0 to 6\n  Note over S: sid 1 so append pair 1 6\n  C->>S: get index 0 at snap 0\n  S-->>C: binary search finds val 5"
+      }
+    ]
+  },
+  "prep-design-stock-price-fluctuation": {
+    "title": "Stock Price Fluctuation",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "A map is the source of truth; two lazy heaps answer max and min, each entry carrying its timestamp.",
+        "source": "classDiagram\n  direction LR\n  class StockPrice {\n    -records Map\n    -latestTime int\n    -maxHeap Heap\n    -minHeap Heap\n    +update(timestamp, price) void\n    +current() int\n    +maximum() int\n    +minimum() int\n  }\n  class Records {\n    <<state>>\n    key is timestamp\n    value is latest price\n  }\n  class LazyHeaps {\n    <<state>>\n    maxHeap ordered by price desc\n    minHeap ordered by price asc\n    every entry holds price and ts\n  }\n  StockPrice *-- Records : source of truth\n  StockPrice *-- LazyHeaps : answers extremes\n  note for LazyHeaps \"stale entries linger until a query pops them\""
+      },
+      {
+        "tab": "maximum flow",
+        "caption": "maximum pops heap tops that disagree with the map, then returns the first still-valid top.",
+        "source": "flowchart TD\n  s([\"maximum()\"]) --> chk{\"records[top.ts] == top.price ?\"}\n  chk -- \"no — stale\" --> pop[\"maxHeap.pop()\"]\n  pop --> chk\n  chk -- yes --> ret([\"return top.price\"])"
+      },
+      {
+        "tab": "Example trace",
+        "caption": "update writes the map and pushes both heaps; queries read the validated top or the latest ts.",
+        "source": "sequenceDiagram\n  autonumber\n  participant C as Client\n  participant S as StockPrice\n  C->>S: update 1 10\n  S-->>C: records[1]=10, push heaps, latest=1\n  C->>S: update 2 5\n  S-->>C: records[2]=5, push heaps, latest=2\n  C->>S: maximum\n  S-->>C: 10 — top valid, no stale pop\n  C->>S: minimum\n  S-->>C: 5\n  C->>S: current\n  S-->>C: 5 — price at latest ts 2"
+      }
+    ]
+  },
+  "prep-design-tiny-url": {
+    "title": "Tiny URL (Bijective Base62)",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "One service owns two mirrored maps plus a monotonic id counter — no hashing.",
+        "source": "classDiagram\n  direction LR\n  class TinyUrl {\n    -toShort Map~string, string~\n    -toLong Map~string, string~\n    -nextID int\n    -host string\n    +encode(longUrl) string\n    +decode(shortUrl) string\n    -base62(id) string\n  }\n  class Maps {\n    <<state>>\n    toShort long to short\n    toLong short to long\n    nextID only increments\n  }\n  TinyUrl *-- Maps : owns\n  note for Maps \"toShort dedups repeats; toLong answers decode\""
+      },
+      {
+        "tab": "encode flow",
+        "caption": "encode reuses a cached short on a repeat, else numbers the URL and stores both directions.",
+        "source": "flowchart TD\n  st([\"encode(longUrl)\"]) --> chk{\"longUrl in toShort ?\"}\n  chk -- yes --> hit([\"return toShort[longUrl]\"])\n  chk -- no --> inc[\"nextID += 1\"]\n  inc --> b62[\"code = base62(nextID)\"]\n  b62 --> mk[\"short = host + / + code\"]\n  mk --> store[\"toShort[longUrl] = short\\ntoLong[short] = longUrl\"]\n  store --> out([\"return short\"])"
+      },
+      {
+        "tab": "decode flow",
+        "caption": "decode is a single reverse lookup — miss returns nothing, hit returns the long URL.",
+        "source": "flowchart LR\n  st([\"decode(short)\"]) --> look{\"short in toLong ?\"}\n  look -- yes --> ok([\"return toLong[short]\"])\n  look -- no --> miss([\"return nothing, Go ok = false\"])"
+      }
+    ]
+  },
+  "prep-design-version-control-snapshot": {
+    "title": "Version Control Snapshot",
+    "pages": [
+      {
+        "tab": "Structure",
+        "caption": "The whole design is an append-only array of immutable map snapshots — the version number is the array index.",
+        "source": "classDiagram\n  direction LR\n  class VersionControl {\n    -history Snapshots\n    +VersionControl()\n    +set(key, value) void\n    +get(key, version) valueAndFound\n    +currentVersion() int\n  }\n  class Snapshot {\n    <<immutable>>\n    +Map keyToValue\n    +int version\n  }\n  VersionControl *-- Snapshot : owns many\n  note for Snapshot \"history[0] is the empty map — set copies the latest map and appends; version is the index\""
+      },
+      {
+        "tab": "set flow",
+        "caption": "set spreads the latest snapshot, writes the one key, and pushes it — the new version is just the array length minus one.",
+        "source": "flowchart LR\n  in([\"set(key, value)\"]) --> cur[\"cur = history[last]\"]\n  cur --> copy[\"next = spread cur then key = value\"]\n  copy --> push[\"history.push(next)\"]\n  push --> ver([\"version = history.length - 1\"])"
+      },
+      {
+        "tab": "get flow",
+        "caption": "get indexes straight to the snapshot, then distinguishes an invalid version from a key absent in that layer.",
+        "source": "flowchart TD\n  in([\"get(key, version)\"]) --> vchk{\"0 <= version < history.length ?\"}\n  vchk -- no --> bad([\"return (0, false) — no such version\"])\n  vchk -- yes --> read[\"m = history[version]\"]\n  read --> kchk{\"key in m ?\"}\n  kchk -- yes --> ok([\"return (m[key], true)\"])\n  kchk -- no --> miss([\"return (0, false) — key not set in this version\"])"
+      }
+    ]
+  }
+}

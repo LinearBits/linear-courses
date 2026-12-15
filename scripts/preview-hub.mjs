@@ -1,0 +1,165 @@
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, extname, join, relative, resolve, isAbsolute, sep } from 'node:path';
+import { MONOREPO_ROOT, discoverCourses } from './lib/courses.mjs';
+import { renderHubHtml } from './lib/preview-html.mjs';
+
+const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const HUB_DIR = join(MONOREPO_ROOT, 'preview');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+};
+
+export function buildPreviewHub() {
+  const courses = discoverCourses(MONOREPO_ROOT);
+  for (const course of courses) {
+    console.log(`\n=== [${course.packageName}] pages:build ===`);
+    execFileSync(npmBin, ['run', 'pages:build', '-w', course.packageName], {
+      cwd: MONOREPO_ROOT,
+      stdio: 'inherit',
+    });
+  }
+
+  installPreviewHub(courses, HUB_DIR);
+  console.log(`\n✓ Built unified preview hub for ${courses.length} courses at ${HUB_DIR}`);
+}
+
+export function installPreviewHub(courses, destination) {
+  if (!courses.length) throw new Error('No course previews to publish');
+  const parent = dirname(destination);
+  const stage = mkdtempSync(join(parent, '.preview-new-'));
+  let previous;
+  try {
+    for (const course of courses) {
+      const source = join(course.dir, 'preview');
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(course.slug)) throw new Error(`Invalid course slug: ${course.slug}`);
+      const target = join(stage, course.slug);
+      if (existsSync(target)) throw new Error(`Duplicate course preview: ${course.slug}`);
+      cpSync(source, target, {
+        recursive: true,
+        filter(path) {
+          if (lstatSync(path).isSymbolicLink()) throw new Error(`Linked preview entry: ${path}`);
+          return true;
+        },
+      });
+      const index = join(target, 'index.html');
+      if (!existsSync(index) || !statSync(index).isFile() || !readFileSync(index, 'utf8').trim()) {
+        throw new Error(`Missing course preview: ${course.slug}`);
+      }
+    }
+    writeFileSync(join(stage, 'index.html'), renderHubHtml(courses), 'utf8');
+    if (existsSync(destination)) {
+      if (!lstatSync(destination).isDirectory()) throw new Error('Expected a preview directory');
+      previous = mkdtempSync(join(parent, '.preview-old-'));
+      renameSync(destination, join(previous, 'hub'));
+    }
+    try {
+      renameSync(stage, destination);
+    } catch (error) {
+      if (previous) renameSync(join(previous, 'hub'), destination);
+      throw error;
+    }
+    if (previous) rmSync(previous, { recursive: true, force: true });
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+function insidePreview(root, file) {
+  const rel = relative(realpathSync(root), realpathSync(file));
+  return !isAbsolute(rel) && rel.split(sep)[0] !== '..';
+}
+
+export function previewServer(root = HUB_DIR) {
+  return createServer((req, res) => {
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(405, { Allow: 'GET, HEAD' });
+      return res.end();
+    }
+    let route;
+    try {
+      route = decodeURIComponent((req.url ?? '/').split('?')[0]);
+      if (!route.startsWith('/') || route.includes('\0')) throw new Error();
+    } catch {
+      res.writeHead(400);
+      return res.end('Bad Request');
+    }
+    let file = resolve(root, `.${route}`);
+    const rel = relative(root, file);
+    if (isAbsolute(rel) || rel.split(sep)[0] === '..') {
+      res.writeHead(403);
+      return res.end('Forbidden');
+    }
+    try {
+      if (!insidePreview(root, file)) throw new Error();
+      if (statSync(file).isDirectory()) {
+        if (!route.endsWith('/')) {
+          const search = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+          res.writeHead(308, { Location: './' + encodeURIComponent(route.split('/').at(-1)) + '/' + search });
+          return res.end();
+        }
+        file = join(file, 'index.html');
+        if (!insidePreview(root, file)) throw new Error();
+      }
+      const info = statSync(file);
+      if (!info.isFile()) throw new Error();
+      const bytes = req.method === 'HEAD' ? undefined : readFileSync(file);
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+        'Content-Length': bytes?.length ?? info.size,
+      });
+      res.end(bytes);
+    } catch {
+      res.writeHead(404);
+      res.end('Not Found');
+    }
+  });
+}
+
+function servePreviewHub(port) {
+  const server = previewServer();
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`LinearBits Courses Preview Hub listening at http://127.0.0.1:${server.address().port}/`);
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const mode = process.argv[2] ?? 'build';
+  if (mode === 'build') {
+    buildPreviewHub();
+  } else if (mode === 'preview') {
+    const portIndex = process.argv.indexOf('--port');
+    const raw = portIndex >= 0 ? process.argv[portIndex + 1] : '4173';
+    if (!/^\d+$/.test(raw) || Number(raw) > 65535) throw new Error('Invalid preview port');
+    const port = Number(raw);
+    buildPreviewHub();
+    servePreviewHub(port);
+  } else {
+    console.error('Usage: node scripts/preview-hub.mjs [build|preview] [--port <port>]');
+    process.exit(1);
+  }
+}

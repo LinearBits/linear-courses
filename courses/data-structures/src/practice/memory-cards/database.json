@@ -1,0 +1,211 @@
+{
+  "department-salaries-core": {
+    "recognitionCue": "Given Employee(id, name, salary, departmentId) and Department(id, name), return every employee whose salary is among the three highest distinct salaries of their department. Top N per group with ties kept signals DENSE_RANK.",
+    "invariant": "A row's DENSE_RANK is 1 plus the number of distinct higher salaries in its own department, so rank ≤ 3 keeps exactly the employees on that department's top three distinct salaries, ties included.",
+    "anchor": "Partition by department, dense-rank the salaries, keep ranks 1–3: three numbers, not rows.",
+    "moves": [
+      "In a subquery, add DENSE_RANK() OVER (PARTITION BY departmentId ORDER BY salary DESC) AS rnk to every Employee row.",
+      "Join the ranked rows to Department on departmentId = id to pick up the department name.",
+      "In the outer query keep rows with rnk <= 3 and select Department, Employee and Salary."
+    ],
+    "pitfall": "Using ROW_NUMBER or RANK: in Example 1 the tied 85000 pair pushes Will's 70000 to number 4, so he is cut and 5 rows come back instead of 6. Only DENSE_RANK keeps him at 3.",
+    "edgeChecks": [
+      "IT salaries 90000, 85000, 85000, 70000, 69000 → 4 rows: ranks 1, 2, 2, 3 stay; 69000 is rank 4.",
+      "A department with fewer than three distinct salaries returns everyone (Sales: Henry and Sam).",
+      "Tie on the third salary: 300, 200, 100, 100, 50 → 4 rows, since both 100s are rank 3.",
+      "A department with no employees adds no row; a LEFT JOIN would add one with a NULL employee."
+    ],
+    "complexity": "O(e log e + d log d) time · O(e + d) space for e employees and d departments",
+    "story": "Professor Quest walks two roped-off rows of statues, one per department, chalking a rank on each pedestal — equal heights share a number — and keeps every statue marked 1, 2 or 3."
+  },
+  "prep-database-customer-order-counts": {
+    "recognitionCue": "Given Customer(id, name) and Orders(id, customerId), return Customer and OrderCount for every customer, those with zero orders included. Keeping every left row while counting only real matches signals LEFT JOIN plus COUNT(o.id).",
+    "invariant": "After the LEFT JOIN each c.id group holds one row per matching order, or one NULL-padded row if none, so COUNT(o.id) is that customer's real order count, 0 included.",
+    "anchor": "Keep every customer; count order ids, not rows",
+    "moves": [
+      "LEFT JOIN Orders AS o ON o.customerId = c.id from Customer AS c; an orderless customer keeps one NULL-padded row.",
+      "GROUP BY c.id, c.name so each customer becomes exactly one group, even when two customers share a name.",
+      "SELECT c.name AS Customer and COUNT(o.id) AS OrderCount; COUNT skips the NULL order id, so Cy gets 0."
+    ],
+    "pitfall": "Using COUNT(*) instead of COUNT(o.id): it counts Cy's NULL-padded row, so Example 1 returns Cy with OrderCount 1 instead of 0 (Ada 2 and Ben 1 still look right).",
+    "edgeChecks": [
+      "Orders empty, customers Dee and Eve → Dee 0, Eve 0: each keeps one NULL-padded row and COUNT(o.id) skips it.",
+      "Two customers named Ada (ids 1, 2), one order for id 1 → Ada 1 and Ada 0: grouping by c.id keeps them apart.",
+      "An order for missing customer 9 → counted nowhere: the LEFT JOIN starts from Customer, so it forms no group.",
+      "Customer table empty → no rows, even if Orders has rows."
+    ],
+    "complexity": "O(c + o) time · O(c + o) space for c customers and o orders (hash join and grouping)",
+    "story": "A clerk sets one tray per customer card along the counter, drops each order slip into its owner's tray, then counts slips, not trays, so Cy's empty tray still sits there reading 0."
+  },
+  "prep-database-customers-above-average-spend": {
+    "recognitionCue": "Given Customer(id, name) and Orders(id, customerId, amount), return Customer and Total for customers whose total is strictly above the average customer total, zero spenders counted. Aggregate, then compare signals a totals CTE.",
+    "invariant": "Each totals row is one customer with total = COALESCE(SUM(o.amount), 0), so AVG(total) divides by every customer, zero spenders included, and total > that average is the whole filter.",
+    "anchor": "Total per customer first, then beat the average",
+    "moves": [
+      "In CTE totals, FROM Customer AS c LEFT JOIN Orders AS o ON o.customerId = c.id, GROUP BY c.id, c.name.",
+      "Select COALESCE(SUM(o.amount), 0) AS total, so a customer with no orders carries 0 instead of NULL.",
+      "SELECT name, total FROM totals WHERE total > (SELECT AVG(total) FROM totals), a strict comparison."
+    ],
+    "pitfall": "Using INNER JOIN (or SUM without COALESCE): with Ada 100, Ben 60 and orderless Cy, Cy leaves the average, it rises from 53.3 to 80, and Ben is lost: 1 row instead of 2.",
+    "edgeChecks": [
+      "No orders at all, Dee and Eve → no rows: both totals are 0, equal to the average 0, and > is strict.",
+      "Example 1: totals Ada 100, Ben 20, Cy 0 → Ada 100 only: Cy's 0 pulls the average down to 40.",
+      "Totals 60, 30, 0 → only the 60: Ben's 30 equals the average 30, which is not strictly above.",
+      "A single customer with orders 5 and 7 → no rows: a lone total 12 is its own average."
+    ],
+    "complexity": "O(c + o) time · O(c) space for c customers and o orders (hash join and grouping)",
+    "story": "A bookkeeper pours each customer's receipts into one labelled jar, sets an empty jar for anyone with none, chalks the average fill line across all jars, and keeps jars strictly above it."
+  },
+  "prep-database-customers-without-orders": {
+    "recognitionCue": "Given Customer(id, name) and Orders(id, customerId), return the Customer name of every customer with no order, one row per customer id even when names repeat. \"No matching row exists\" signals a NOT EXISTS anti join.",
+    "invariant": "A customer row c survives exactly when the correlated probe SELECT 1 FROM Orders WHERE o.customerId = c.id finds nothing, so each output row is one customer id with zero orders.",
+    "anchor": "Probe Orders for my id; keep if empty",
+    "moves": [
+      "Scan FROM Customer AS c; the outer query emits at most one row per customer, so repeated names stay separate.",
+      "For each c run the correlated probe SELECT 1 FROM Orders AS o WHERE o.customerId = c.id; one hit is enough.",
+      "Keep c only where NOT EXISTS (probe) is true, and SELECT c.name AS Customer."
+    ],
+    "pitfall": "Using c.id NOT IN (SELECT customerId FROM Orders): one order with customerId NULL makes every NOT IN unknown, so Example 1 returns 0 rows instead of Ben and Cy.",
+    "edgeChecks": [
+      "Example 1: only Ada has an order → Ben, Cy; Example 2, where everyone ordered → no rows.",
+      "Orders empty → every customer is returned: the probe never finds a row.",
+      "Two customers named Ben (ids 2, 3), neither ordered → Ben twice: rows are per customer id, not per name.",
+      "An extra order with customerId NULL → still Ben, Cy: NULL = c.id never matches, so the probe ignores it."
+    ],
+    "complexity": "O(c + o) time · O(c + o) space for c customers and o orders (hash anti join)",
+    "story": "A porter walks the guest ledger and checks each room number against the parcel shelf; a single parcel for that number skips the guest, and only guests whose shelf slot is bare get a tag."
+  },
+  "prep-database-duplicate-active-emails": {
+    "recognitionCue": "Given Users(id, email, isActive), return Email and Count for every non-blank email shared by at least two active users, compared exactly, case included. Row filters plus a group-size threshold signal WHERE, GROUP BY, then HAVING.",
+    "invariant": "Only rows with isActive = TRUE and a non-blank email reach GROUP BY, so each group's COUNT(*) is the number of active users on that exact email, and HAVING keeps counts of 2 or more.",
+    "anchor": "Filter rows, group by email, HAVING two",
+    "moves": [
+      "WHERE isActive = TRUE AND email <> '' drops inactive users and blank emails before any group exists.",
+      "GROUP BY email, so each exact email string, case included, becomes one group of active users.",
+      "HAVING COUNT(*) >= 2 keeps shared emails; SELECT email AS Email, COUNT(*) AS Count."
+    ],
+    "pitfall": "Grouping before filtering (no WHERE): Example 1 returns a@example.com, b@example.com and the blank email, each with Count 2, instead of a@example.com alone.",
+    "edgeChecks": [
+      "Every user inactive → no rows: WHERE empties the table before grouping.",
+      "Two active users with blank emails → no row: the blank email is filtered out before counting.",
+      "x@example.org and X@example.org, both active → no row: exact comparison makes two groups of 1.",
+      "Three active users on a@example.com → one row with Count 3: the test is ≥ 2, not = 2."
+    ],
+    "complexity": "O(u) time · O(u) space for u users (hash aggregation)",
+    "story": "A postmaster first sets aside letters from closed boxes and envelopes with no address, sorts the rest into pigeonholes by the exact address, and flags only holes holding two or more."
+  },
+  "prep-database-employee-department-roster": {
+    "recognitionCue": "Given Employee(id, name, departmentId) and Department(id, name), return Employee and Department for each employee whose departmentId matches a department; strays and empty departments add nothing. Matches only signals INNER JOIN.",
+    "invariant": "Every output row is one (e, d) pair with d.id = e.departmentId; as Department.id is a primary key, each employee yields at most one row, and an unmatched key yields none.",
+    "anchor": "Foreign key meets primary key; strays vanish",
+    "moves": [
+      "Start FROM Employee AS e, so the result grain is at most one row per employee.",
+      "INNER JOIN Department AS d ON d.id = e.departmentId, pairing each foreign key with its primary-key row.",
+      "SELECT e.name AS Employee, d.name AS Department; unmatched rows never formed, so nothing needs filtering."
+    ],
+    "pitfall": "Using LEFT JOIN Department: Cy, whose departmentId 9 has no row, survives with Department NULL, so Example 1 returns 3 rows instead of Ava and Ben only.",
+    "edgeChecks": [
+      "Department table empty → no rows: no employee key can match.",
+      "Example 2: Dee and Eve both in 30 → two Operations rows; Legal (40) has no employee and adds none.",
+      "Example 1: Cy points to missing department 9 → dropped, leaving Ava–Engineering and Ben–Sales.",
+      "An employee with departmentId NULL → no row: NULL = d.id is never true."
+    ],
+    "complexity": "O(e + d) time · O(e + d) space for e employees and d departments (hash join)",
+    "story": "A clerk holds each employee badge up to a wall of numbered department hooks; a badge that fits a hook hangs under its sign, and a badge with no matching hook goes back in the drawer."
+  },
+  "prep-database-latest-order-per-customer": {
+    "recognitionCue": "Given Orders(id, customerId, placedAt) with ISO dates, return CustomerId, OrderId and PlacedAt of each customer's latest order, a same-day tie going to the larger id. Exactly one row per group signals ROW_NUMBER = 1.",
+    "invariant": "Within each customerId partition rn numbers rows by placedAt DESC, id DESC, so rn = 1 is the newest date's largest-id order, and every customer has exactly one rn = 1.",
+    "anchor": "Number each customer's orders newest first; keep one",
+    "moves": [
+      "In CTE ranked, open one window per customer with PARTITION BY customerId over every Orders row.",
+      "Add ROW_NUMBER() OVER (... ORDER BY placedAt DESC, id DESC) AS rn; id DESC breaks same-day ties.",
+      "Outside the CTE keep WHERE rn = 1 and select CustomerId, OrderId, PlacedAt; rn cannot be filtered inside."
+    ],
+    "pitfall": "Using RANK() ordered by placedAt alone: Example 1's orders 11 and 12 share 2026-01-03, both get rank 1, and customer 1 returns 2 rows instead of only order 12.",
+    "edgeChecks": [
+      "Orders empty → no rows: a customer with no order has no partition.",
+      "Example 1: orders 11 and 12 both on 2026-01-03 → order 12 for customer 1: id DESC breaks the tie.",
+      "Example 2: order 99 on 2025-12-31, order 3 on 2026-01-01 → order 3: date wins, id only breaks ties.",
+      "A customer with one order → that order: it is rn = 1 in its own partition."
+    ],
+    "complexity": "O(o log o) time · O(o) space for o orders (sorting each partition)",
+    "story": "A clerk sorts each customer's receipt pile newest date on top, a same-day pair stacked larger number above, stamps 1 on the top slip only, and files just the stamped slips."
+  },
+  "prep-database-managers-with-two-reports": {
+    "recognitionCue": "Given Employee(id, name, managerId), 0 meaning no manager, return Manager and ReportCount for managers with at least two direct reports, grandchildren excluded. A table pointing at itself plus a threshold signals self JOIN and HAVING.",
+    "invariant": "Each joined row pairs manager m with one direct report r where r.managerId = m.id, so COUNT(r.id) per m.id is m's direct-report count; indirect reports never match m.id.",
+    "anchor": "Join report to boss, count per boss",
+    "moves": [
+      "Self-join FROM Employee AS m JOIN Employee AS r ON r.managerId = m.id: one row per direct-report edge.",
+      "GROUP BY m.id, m.name, so each manager's edges collapse into one group, even when names repeat.",
+      "HAVING COUNT(r.id) >= 2 keeps big enough groups; SELECT m.name AS Manager, COUNT(r.id) AS ReportCount."
+    ],
+    "pitfall": "Reversing the join to ON m.managerId = r.id: each m row now finds its own boss, every group has size 1, and Example 1 returns no rows instead of Ada with 2.",
+    "edgeChecks": [
+      "Example 1: Ben and Cy report to Ada, Dee to Ben → Ada 2 only: Dee is not Ada's direct report.",
+      "Example 2 chain Eve → Fox → Gia → no rows: each manager has just one direct report.",
+      "Two managers both named Ada, one report each → no rows: GROUP BY m.id keeps them apart.",
+      "Ada with three direct reports → Ada 3: the test is ≥ 2, not = 2."
+    ],
+    "complexity": "O(e) time · O(e) space for e employees (hash self-join and grouping)",
+    "story": "A foreman ties a string from every worker's badge to the badge of the boss it names, counts the strings hanging from each boss badge, and keeps bosses holding two or more."
+  },
+  "prep-database-monthly-payment-totals": {
+    "recognitionCue": "Given Payments(id, month, status, amount) with status paid, refunded or pending, return Month, PaidTotal and RefundedTotal for every month present, pending-only months as 0, 0. Several sums split by status signal conditional aggregation.",
+    "invariant": "Each output row is one month group; PaidTotal sums amount over its paid rows and RefundedTotal over its refunded rows, because each CASE adds amount to its own bucket and 0 otherwise.",
+    "anchor": "One row per month, one CASE per bucket",
+    "moves": [
+      "Read FROM Payments with no WHERE, so a month whose rows are all pending still forms a group.",
+      "GROUP BY month and compute SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) AS PaidTotal.",
+      "Add the twin SUM(CASE WHEN status = 'refunded' THEN amount ELSE 0 END) AS RefundedTotal, then SELECT month."
+    ],
+    "pitfall": "Filtering WHERE status <> 'pending' before grouping: Example 2's pending-only March loses its only row, so 0 rows come back instead of 2026-03 with 0 and 0.",
+    "edgeChecks": [
+      "Payments empty → no rows: months come only from existing payments.",
+      "Example 2: only a pending 70 in 2026-03 → 2026-03, 0, 0: the month still forms a group.",
+      "Example 1 February: paid 20, pending 50 → 20, 0: RefundedTotal is 0, not NULL, thanks to ELSE 0.",
+      "January paid 100 and 20, refunded 30 → 120, 30: both paid rows land in the same bucket."
+    ],
+    "complexity": "O(p) time · O(m) space for p payments and m distinct months (hash aggregation)",
+    "story": "A cashier sets one tray per month with a paid jar and a refunded jar; each slip drops its coins into the jar its status names, pending slips drop none, yet their tray stays out."
+  },
+  "prep-database-reporting-hierarchy-depth": {
+    "recognitionCue": "Given an acyclic Employee(id, name, managerId) forest with managerId = 0 for roots, return Employee and Depth for everyone reachable from a root, roots at 0. Parent-child links of unknown depth signal a WITH RECURSIVE CTE.",
+    "invariant": "Every hierarchy row (id, name, depth) is an employee reachable from a root by exactly depth manager edges; the anchor adds depth 0 and recursive pass k adds precisely the depth-k employees.",
+    "anchor": "Roots at zero; each pass one level deeper",
+    "moves": [
+      "Anchor member: SELECT id, name, 0 AS depth FROM Employee WHERE managerId = 0 seeds every root.",
+      "UNION ALL the recursive member: Employee AS e JOIN hierarchy AS h ON e.managerId = h.id, depth h.depth + 1.",
+      "Repeat until a pass adds no rows, then SELECT name AS Employee, depth AS Depth FROM hierarchy."
+    ],
+    "pitfall": "Dropping WHERE managerId = 0 from the anchor seeds everyone at depth 0: Example 1 returns 9 rows instead of 4, with orphan Eve at 0 and Dee listed three times.",
+    "edgeChecks": [
+      "No employee with managerId = 0 → no rows: the anchor seeds nothing, so nobody is reachable.",
+      "Example 1: Eve points to missing manager 99 → absent; Ada 0, Ben 1, Cy 1, Dee 2.",
+      "Example 2: two roots Erin and Gia → both depth 0, Fox depth 1: each root seeds its own tree.",
+      "Employee table empty → no rows."
+    ],
+    "complexity": "O(n · h) time · O(n) space for n employees and h levels (one Employee scan per pass)",
+    "story": "A surveyor plants a 0 flag on every boss-free tower, then each round runs ladders from the newest flags down to the huts that name them, flagging each one higher, until no new hut is reached."
+  },
+  "prep-database-second-highest-distinct-salary": {
+    "recognitionCue": "Given Employee(id, salary), return one Salary row holding the second highest distinct salary, or no rows when fewer than two distinct salaries exist. \"Distinct\" plus \"second\" signals the largest value strictly below MAX.",
+    "invariant": "WHERE keeps exactly the rows with salary < the overall MAX, so their MAX(salary) is the second distinct value; HAVING COUNT(*) > 0 drops the lone NULL row when none remain.",
+    "anchor": "Largest salary strictly under the top",
+    "moves": [
+      "The scalar subquery (SELECT MAX(salary) FROM Employee) finds the top salary, however many rows tie on it.",
+      "WHERE salary < that maximum removes every top-tied row; MAX(salary) over the survivors is the answer.",
+      "HAVING COUNT(*) > 0 suppresses the NULL aggregate row when no survivor exists; alias it AS Salary."
+    ],
+    "pitfall": "Using ORDER BY salary DESC LIMIT 1 OFFSET 1 without DISTINCT: Example 1's tied 100s fill the first two places, so it returns 100 instead of 80.",
+    "edgeChecks": [
+      "Employee empty → no rows: MAX is NULL, no row passes, and HAVING drops the NULL row.",
+      "Example 2: 40, 40 → no rows; without HAVING the query would return one NULL row.",
+      "Example 1: 100, 100, 80, 50 → 80: the tied 100s count as one distinct salary.",
+      "Tie in second place, 100, 80, 80 → one row, 80: MAX returns a single value."
+    ],
+    "complexity": "O(n) time · O(1) space for n employees (two scans)",
+    "story": "A clerk finds the tallest coin stack on the shelf, sweeps every stack of that exact height aside, and reads the tallest one left; if the shelf is now bare, she writes nothing at all."
+  }
+}

@@ -1,0 +1,363 @@
+{
+  "heap-operations": {
+    "recognitionCue": "Given a script of insert(value) and extract-min calls on an empty min-heap, return what each extract returns, in order. Needing the current minimum again and again while values keep arriving signals a binary heap.",
+    "invariant": "Every parent is ≤ its children, so the root is the minimum; during a repair only edges touching the moving value can be out of order, and each sift fixes them along one root-to-leaf path.",
+    "anchor": "Append and climb; pop the root, drop the last in, sink to the smaller child.",
+    "moves": [
+      "insert: append the value at the end, then swap it with its parent at (i − 1) / 2 while it is smaller.",
+      "extract: save the root, move the last element to index 0, and shrink the array by one.",
+      "Sift that value down — swap with the smaller child (2i + 1 or 2i + 2) while that child is smaller — then return the saved root."
+    ],
+    "pitfall": "Swapping with the first child that is smaller rather than the smaller child: after inserting 1, 4, 2, 3, the extracts return 1 then 3 instead of 1 then 2, because 3 ends up above 2.",
+    "edgeChecks": [
+      "insert 5, 3, 8, 1, 4, extract twice → [1, 3]; the heap left is [4, 5, 8].",
+      "insert 1, 4, 2, 3, extract twice → [1, 2]: the new root 4 must trade with the smaller child 2.",
+      "insert 7, extract → [7]: the heap is now empty, so there is nothing to move or sift.",
+      "Equal values: insert 3 twice, extract twice → [3, 3]."
+    ],
+    "complexity": "O(log n) time per operation · O(n) space",
+    "story": "Tya slides trophy 2 into the last open slot and it climbs one shelf line, trading places with each larger trophy above it, until the smallest trophy stands on top — the one extract hands out."
+  },
+  "sorted-matrix-search-core": {
+    "recognitionCue": "Given a matrix whose rows and columns are each sorted ascending and a key, return the key's 0-based [row, col] or [-1, -1] — order on both axes means one corner comparison can rule out a whole row or column.",
+    "invariant": "If the key is present, it lies in the live rectangle of rows i.. and columns ..j: every row above i and every column right of j has been proven not to hold it.",
+    "anchor": "Top-right corner: too big, step left; too small, step down.",
+    "moves": [
+      "Return [-1, -1] for an empty matrix; otherwise start at the top-right cell: i = 0, j = cols − 1.",
+      "While i < rows and j ≥ 0, compare mat[i][j] with the key and return [i, j] on a match.",
+      "If mat[i][j] > key, drop column j (j--); otherwise drop row i (i++). Leaving the grid means the key is absent: return [-1, -1]."
+    ],
+    "pitfall": "Starting at the top-left: both neighbors are larger, so a greedy 'right while smaller, else down' walk misses keys — key 2 in [[1, 4], [2, 5]] ends at [-1, -1].",
+    "edgeChecks": [
+      "Key smaller than mat[0][0]: every step goes left and the walk exits at j = -1 → [-1, -1].",
+      "Key larger than every value: every step goes down and the walk exits at i = rows → [-1, -1].",
+      "Key in the bottom-left corner (21 in the 4×4 example) needs the full zigzag and the j ≥ 0 guard → [3, 0].",
+      "Single row [[1, 3, 5]], key 3: 5 is too big, step left, match → [0, 1]."
+    ],
+    "complexity": "O(rows + cols) time · O(1) space",
+    "story": "A scout starts on the top-right tile: a tile too big seals its whole column behind her, one too small seals its whole row, so each step shrinks the board until she stands on the key or walks off."
+  },
+  "prep-matrices-battleships-in-a-board": {
+    "recognitionCue": "Given a board of 'X' ship cells and '.' water, where ships are straight lines that never touch, return how many ships there are — every ship has exactly one top-left cell, so count those in a single pass.",
+    "invariant": "After scanning any prefix of the board in row order, the count equals the number of ships whose top-left cell lies in that prefix.",
+    "anchor": "Count the bow, never the boat: no X above, no X to the left.",
+    "moves": [
+      "Scan the board row by row, left to right, skipping every '.' cell.",
+      "At an X, look at the cell above and the cell to the left; a missing neighbor on row 0 or column 0 counts as water.",
+      "If neither neighbor is an X, this is a ship's top-left cell: add one; otherwise its ship was already counted. Return the count."
+    ],
+    "pitfall": "Checking only one neighbor: with just the 'above' test every cell of a horizontal ship is counted (a row X X X gives 3); with just the 'left' test a vertical ship is counted once per cell.",
+    "edgeChecks": [
+      "A one-cell ship has no X above or to its left, so it counts once: [[\"X\"]] → 1.",
+      "A board with no X → 0.",
+      "Row 0 and column 0 have no neighbor above/left: treat it as water instead of indexing −1.",
+      "A vertical ship down the last column, (0,3)–(2,3), is counted once, at (0,3)."
+    ],
+    "complexity": "O(rows × cols) time · O(1) space",
+    "story": "A harbor clerk walks the board row by row and rings the bell only at a ship's bow — an X with open water above it and to its left — so every straight ship rings exactly once."
+  },
+  "prep-matrices-check-if-word-can-be-placed-in-crossword": {
+    "recognitionCue": "Given a crossword board (' ' empty, '#' blocked, letters) and a word, return whether the word fits a row or column in either direction, filling a whole wall-to-wall run — '#' cells cut each line into fixed-length slots.",
+    "invariant": "A slot is a maximal run of non-'#' cells in one row or column; the word fits it only if the run is exactly word-long and every cell is blank or holds the matching letter.",
+    "anchor": "Walls fix the slot length; then read the word both ways.",
+    "moves": [
+      "Walk each row, then each column, collecting non-'#' cells into a segment until a '#' or the board edge ends it.",
+      "When a segment ends, skip it unless its length equals the word length.",
+      "Compare it with the word forward and reversed (blank = any letter, letters must match); return true on a fit, false after all lines."
+    ],
+    "pitfall": "Checking only forward (or only rows) misses legal placements: in board #t# / # # / #c#, \"cat\" fits column 1 only bottom to top, so a forward-only or rows-only scan returns false.",
+    "edgeChecks": [
+      "A run longer than the word never fits: \"ac\" against a row of three blanks → false.",
+      "Pre-filled letters must match: \"cat\" against row \"t a\" clashes both ways → false.",
+      "A one-letter word needs a one-cell slot boxed in by '#' or the board edge.",
+      "Board edges act as walls: \"abc\" fits row \"  c\" left to right → true."
+    ],
+    "complexity": "O(rows × cols) time · O(max(rows, cols)) space",
+    "story": "A tiler only fills gaps boxed in by walls: when a gap is exactly word-long she lays the tiles left to right, then right to left, and blanks take any tile while painted cells must match."
+  },
+  "prep-matrices-diagonal-traverse": {
+    "recognitionCue": "Given an m × n matrix, return its elements in zigzag diagonal order — up-right along one anti-diagonal, down-left along the next — a cursor that bounces off the borders visits every cell once.",
+    "invariant": "The cursor moves along the current anti-diagonal (i + j fixed) in the current direction; when a border blocks it, it steps onto the next diagonal (i + j + 1) and flips direction.",
+    "anchor": "Up-right, bounce, down-left, bounce: right edge before top, bottom before left.",
+    "moves": [
+      "Start at (0, 0) moving up-right and repeat rows × cols times: append mat[r][c], then pick the next cell.",
+      "Moving up-right: on the last column step down, else on row 0 step right (both flip to down-left); otherwise r − 1, c + 1.",
+      "Moving down-left: on the last row step right, else on column 0 step down (both flip to up-right); otherwise r + 1, c − 1."
+    ],
+    "pitfall": "Testing r = 0 before c = n − 1 when moving up-right: at the top-right corner the cursor steps right off the grid (index out of range on a 3×3). Likewise test r = m − 1 before c = 0.",
+    "edgeChecks": [
+      "[[1,2],[3,4]] → [1, 2, 3, 4].",
+      "2×3 [[1,2,3],[4,5,6]] → [1, 2, 4, 5, 3, 6]: bound r by rows and c by columns.",
+      "Single row [[1,2,3]] → [1, 2, 3]; a single column comes out top to bottom.",
+      "1×1 [[5]] → [5]."
+    ],
+    "complexity": "O(rows × cols) time · O(1) extra space besides the output",
+    "story": "A ball zigzags across the tiled floor: it rolls up-right until it hits a wall, hops one tile along that wall, then rolls back down-left, touching every tile exactly once."
+  },
+  "prep-matrices-fill-rows-and-columns-with-1s": {
+    "recognitionCue": "Given a 0/1 matrix, set every row and column that holds a 1 to all 1s in place with O(1) extra space — row 0 and column 0 can store the 'fill this line' markers.",
+    "invariant": "After the marking pass, for i, j ≥ 1, mat[i][0] = 1 exactly when row i must fill and mat[0][j] = 1 exactly when column j must fill; the saved row0/col0 flags answer for the border lines.",
+    "anchor": "Borrow the borders as marker lanes, but bank their own verdict first.",
+    "moves": [
+      "Save row0 = (row 0 holds a 1) and col0 = (column 0 holds a 1) before any marker is written.",
+      "For each inner cell (i, j ≥ 1) holding 1, set mat[i][0] and mat[0][j] to 1; then set each inner cell whose row or column marker is 1.",
+      "Last, fill row 0 if row0 and column 0 if col0 — doing it earlier would switch on markers the inner pass still reads."
+    ],
+    "pitfall": "Filling row 0 from its flag before the inner pass switches on every column marker, so all inner cells fill: with a lone 1 at (0,2) in a 4×4, columns 1 and 3 wrongly fill too.",
+    "edgeChecks": [
+      "A 1 in column 0: [[0,0],[1,0],[0,0]] → [[1,0],[1,1],[1,0]].",
+      "A 1 only in row 0 fills row 0 through the saved flag, never through a marker.",
+      "No 1s anywhere → the matrix is unchanged.",
+      "Single row [[0,1,0]] → [[1,1,1]]."
+    ],
+    "complexity": "O(rows × cols) time · O(1) extra space",
+    "story": "The foreman first notes whether the border row and column hold a 1, then lets inner 1s chalk marks on the border, paints the interior from the chalk, and paints the border last."
+  },
+  "prep-matrices-find-path-between-cells": {
+    "recognitionCue": "Given a 0/1 grid (1 = wall), a start and a destination, return any list of 4-adjacent open cells linking them, or null — any path will do, so a backtracking DFS that keeps its live chain fits.",
+    "invariant": "The path list always holds a chain of distinct, open, 4-adjacent cells from the start to the cell being explored; a cell is pushed on entry and popped when all four directions fail.",
+    "anchor": "Push, branch, pop: the list is the live chain, not a visit log.",
+    "moves": [
+      "dfs(i, j): return false if (i, j) is off the grid, a wall or already visited; otherwise push it, and return true if it is the destination.",
+      "Mark (i, j) visited and call dfs on its right, down, left and up neighbors, returning true as soon as one succeeds.",
+      "If all four fail, pop (i, j) and return false. Return the path if dfs(start) succeeded, else null."
+    ],
+    "pitfall": "Forgetting to pop on failure: the list keeps dead-end cells — in the spur test (0,2), (0,3), (1,3) stay in it — so the returned 'path' is no longer a chain from start to destination.",
+    "edgeChecks": [
+      "Start equals the (open) destination → [[sx, sy]], a one-cell path.",
+      "Start boxed in by walls (the 3×3 test) → null.",
+      "A wall on the start or the destination → null.",
+      "The DFS path need not be the shortest; any valid chain is correct."
+    ],
+    "complexity": "O(rows × cols) time · O(rows × cols) space",
+    "story": "A badger tunnels through the hedge maze, dropping a pebble on every square; at a dead end it backs up and erases that stretch of trail but leaves the pebbles, so the trail that remains is the path."
+  },
+  "prep-matrices-longest-increasing-path": {
+    "recognitionCue": "Given an m×n integer matrix, return the length of the longest path whose values strictly increase, stepping only up, down, left or right. Strict increase rules out cycles, so each cell’s best climb can be cached.",
+    "invariant": "Once dfs(i, j) returns, memo[i][j] is the length of the longest strictly increasing path starting at (i, j); it depends only on the cell, never on the route that reached it.",
+    "anchor": "Each cell caches how far it can climb.",
+    "moves": [
+      "dfs(i, j): if memo[i][j] is set, return it; otherwise start best at 1, the cell alone.",
+      "For each in-bounds up/down/left/right neighbor with a strictly larger value, best = max(best, 1 + dfs(neighbor)); store memo[i][j] = best.",
+      "Run dfs from every cell and return the largest value any call returns."
+    ],
+    "pitfall": "Adding a flood-fill visited flag that skips seen cells: a finished neighbor is skipped instead of read from memo, so [[9,9,4],[6,6,8],[2,1,1]] returns 2 instead of 4.",
+    "edgeChecks": [
+      "All values equal → 1: an equal neighbor is never a step.",
+      "A single cell → 1.",
+      "[[5,4,3,2,1]] → 5: the path may run right to left.",
+      "[[1,2,3,4],[8,7,6,5]] → 8: the path turns at 4 and runs back left."
+    ],
+    "complexity": "O(m·n) time · O(m·n) space",
+    "story": "A climber on each tile asks only its taller neighbors how far they can climb, adds one step, and chalks the total on the tile so nobody ever has to ask that tile again."
+  },
+  "prep-matrices-longest-increasing-path-in-a-matrix": {
+    "recognitionCue": "Given an m×n integer matrix, return the length of the longest strictly increasing path using up/down/left/right steps. Stepping only to a larger neighbor makes the grid a DAG, so memoized DFS solves each cell once.",
+    "invariant": "Every step goes to a strictly larger value, so no path returns to a cell; memo[r][c], written when dfs(r, c) returns, is final and never changes.",
+    "anchor": "Strictly uphill means no loops, so one cache per cell.",
+    "moves": [
+      "dfs(r, c): return memo[r][c] if it is already positive; otherwise set mx = 1.",
+      "For each in-bounds neighbor whose value is strictly greater, mx = max(mx, 1 + dfs(neighbor)); then save memo[r][c] = mx.",
+      "Call dfs on every cell and return the maximum result."
+    ],
+    "pitfall": "Testing ≥ instead of >: two equal neighbors call each other before either memo entry is written, so the recursion never ends and overflows the stack on [[9,9,4],[6,6,8],[2,1,1]].",
+    "edgeChecks": [
+      "A 1×1 matrix → 1.",
+      "[[5,4,3,2,1]] → 5: a path may start anywhere and move left.",
+      "All values equal → 1: equal neighbors are not edges.",
+      "[[3,4,5],[3,2,6],[2,2,1]] → 4 via 3→4→5→6."
+    ],
+    "complexity": "O(m·n) time · O(m·n) space",
+    "story": "Every step climbs strictly uphill, so no walk can loop: each tile gets a brass plate stamped with its longest climb the first time the walker returns from it, and the biggest plate wins."
+  },
+  "prep-matrices-longest-line-of-consecutive-one-in-matrix": {
+    "recognitionCue": "Given an m×n 0/1 matrix, return the length of the longest straight run of consecutive 1s: horizontal, vertical, diagonal or anti-diagonal. A run ending at a cell extends one neighbor’s run, so four DP counters per cell suffice.",
+    "invariant": "After cell (i, j) is processed, its four counters hold the lengths of the horizontal, vertical, diagonal and anti-diagonal runs of 1s ending exactly there; all four are 0 at a 0 cell.",
+    "anchor": "Four arrows land on every 1: left, up, up-left, up-right.",
+    "moves": [
+      "Sweep row by row into a fresh row nd; a 0 cell leaves all four of its counters at 0.",
+      "At a 1: hor = nd[j−1].hor+1, ver = dp[j].ver+1, diag = dp[j−1].diag+1, anti = dp[j+1].anti+1, using 1 where that neighbor is off the grid.",
+      "Raise the answer with all four counters, set dp = nd after each row, and return the answer."
+    ],
+    "pitfall": "Skipping the anti-diagonal, or reading it from dp[j−1] instead of dp[j+1], misses runs that go up-right to down-left: [[0,0,0,1],[0,0,1,0],[1,1,0,0]] returns 2, not 3.",
+    "edgeChecks": [
+      "All zeros → 0; a single 1 anywhere → 1.",
+      "[[0,1,1,0],[0,1,1,0],[0,0,0,1]] → 3 along the diagonal (0,1), (1,2), (2,3).",
+      "A 1 in the last column has no up-right parent, so its anti-diagonal count is 1.",
+      "[[1,1,1,0],[0,1,0,1],[1,0,0,1]] → 3: row 0 and the anti-diagonal tie."
+    ],
+    "complexity": "O(m·n) time · O(n) space",
+    "story": "Every lit floor tile shoots four arrows (left, up, up-left, up-right), each one tile longer than the arrow of the tile it points to, and a peg on the wall marks the longest arrow so far."
+  },
+  "prep-matrices-max-region": {
+    "recognitionCue": "Given a 0/1 matrix, return the size of the largest region of 1s, where a cell connects to all 8 neighbors, diagonals included. Sizing connected components means a flood fill from every unvisited 1.",
+    "invariant": "A 1 is sunk (set to 0) the moment dfs enters it, so it is counted in exactly one region; dfs(i, j) returns 1 plus the cells first reached through its neighbors.",
+    "anchor": "Eight ways out: sink, count, keep the biggest.",
+    "moves": [
+      "Scan every cell; each 1 still left in the grid starts a new region.",
+      "dfs(i, j): return 0 if off the grid or not a 1; otherwise set it to 0 and return 1 + the sum of dfs over all 8 neighbors.",
+      "Keep the largest area any seed returns; it stays 0 when the grid has no 1."
+    ],
+    "pitfall": "Skipping diagonal neighbors splits corner-joined regions: [[0,0,0,1,1],[0,0,1,0,0],[0,1,0,0,1]] answers 2 instead of 4 with 4 neighbors, and [[1,0,0],[1,0,1],[0,1,0]] answers 3, not 4, with only the two downward diagonals.",
+    "edgeChecks": [
+      "All zeros → 0; a single 1 → 1.",
+      "[[1,1,0,0],[0,1,1,0],[0,0,1,0],[1,0,0,1]] → 6: (2,2) and (3,3) join at a corner.",
+      "An all-ones m×n grid → m·n, and the recursion gets as deep as the whole grid.",
+      "[[1,0,0,1],[1,0,1,1],[0,0,0,1]] → 4; the left region has only 2 cells."
+    ],
+    "complexity": "O(m·n) time · O(m·n) space",
+    "story": "A badger tunnels from a lit tile to every lit tile touching it, even at a corner, sinking each tile as it counts it, then chalks the biggest single dig on the wall."
+  },
+  "prep-matrices-min-distance-of-meeting-point": {
+    "recognitionCue": "Given a 0/1 grid of homes, return the smallest total Manhattan distance from every home to one meeting cell. Manhattan cost splits into a row sum plus a column sum, and each is minimized at its median.",
+    "invariant": "On a sorted axis list, the outer pair (a[lo], a[hi]) costs exactly a[hi] − a[lo] for any meeting line between them, so adding pairs while stepping inward totals the median’s cost.",
+    "anchor": "Two 1-D medians: pinch each sorted axis from both ends.",
+    "moves": [
+      "Scan the grid and append the row and the column of every 1 to two lists.",
+      "Sort each list; while lo < hi, add a[hi] − a[lo], then move lo up and hi down.",
+      "Return the row total plus the column total."
+    ],
+    "pitfall": "Meeting at the mean instead of the median: one far home drags it away. [[1,0,0,0,0,0],[1,0,0,0,0,0],[1,0,0,0,0,1]] costs 10 at the mean cell (1,1) but 8 at a median cell.",
+    "edgeChecks": [
+      "A single home → 0.",
+      "[[1,0,0],[0,0,1],[0,1,0]] → 4: rows 0,1,2 cost 2 and columns 0,1,2 cost 2.",
+      "Even count: rows 0,2,3,3 cost 4 whether everyone meets at row 2 or row 3.",
+      "A row-major scan yields columns unsorted, e.g. [0,2,1]; sort them before pinching."
+    ],
+    "complexity": "O(m·n + P log P) time · O(P) space for P homes",
+    "story": "A long-armed mover reaches for the two outermost boxes on each sorted shelf, banks the gap between them, and steps both hands inward until they meet; the two shelf totals add up to the answer."
+  },
+  "prep-matrices-nearest-bikes": {
+    "recognitionCue": "Given a grid of workers 'Y' and bikes 'X', return the smallest Manhattan distance between any worker and any bike. Nothing blocks the walk, so each pair costs exactly |Δrow| + |Δcol| and no search is needed.",
+    "invariant": "best is the smallest |Δrow| + |Δcol| over every worker-bike pair compared so far; it only falls, and once the last pair is compared it is the answer.",
+    "anchor": "City blocks, not crow flight: |Δrow| + |Δcol|.",
+    "moves": [
+      "Scan the grid once, appending each 'Y' cell to workers and each 'X' cell to bikes.",
+      "For every worker and every bike, compute |Δrow| + |Δcol| and keep the minimum in best.",
+      "Return best, which starts at the largest integer (the sentinel if either list is empty)."
+    ],
+    "pitfall": "Choosing the bike by straight-line distance: from (0,0), the bike at (2,2) is closer as the crow flies (√8) than the one at (3,0), yet it costs 4 blocks, not 3.",
+    "edgeChecks": [
+      "[\"Y.....\",\"....YX\",\"X.Y...\"] → 1: only the middle worker is next to a bike.",
+      "[\"....\",\".Y..\",\"...X\",\"X...\"] → 3, reached through either bike.",
+      "Ties are harmless: only the distance is returned, not which bike.",
+      "No worker or no bike → no pair; the code returns its largest-integer sentinel."
+    ],
+    "complexity": "O(m·n + W·B) time · O(W + B) space for W workers, B bikes",
+    "story": "A professor with a magnifying glass paces every worker-to-bike walk along the tile seams, rows plus columns, and lowers the posted record each time a walk comes out shorter."
+  },
+  "prep-matrices-print-matrix-in-spiral-order": {
+    "recognitionCue": "Given an m × n matrix, return all of its elements in clockwise spiral order from the top-left cell — peeling ring after ring means four bounds that each move inward the moment their side is walked.",
+    "invariant": "At the top of every lap, rows startR..endR × columns startC..endC are exactly the cells not yet printed; each finished side moves its own bound one step inward.",
+    "anchor": "Walk a wall, then retire it: right, down, left, up.",
+    "moves": [
+      "Set startR = 0, endR = m − 1, startC = 0, endC = n − 1; loop while startR ≤ endR and startC ≤ endC.",
+      "Print row startR left → right, then startR++; print column endC top → bottom, then endC--.",
+      "If startR ≤ endR, print row endR right → left and endR--; if startC ≤ endC, print column startC bottom → top and startC++."
+    ],
+    "pitfall": "Dropping the startC ≤ endC re-check before the up leg: a single column [[1], [2], [3], [4]] prints [1, 2, 3, 4, 3, 2], because that leg re-reads rows the right leg already printed.",
+    "edgeChecks": [
+      "Single row [[1, 2, 3]] → [1, 2, 3]: the startR ≤ endR re-check skips the return leg.",
+      "Single column [[1], [2], [3], [4]] → [1, 2, 3, 4]: the startC ≤ endC re-check skips the up leg.",
+      "3 × 3 → [1, 2, 3, 6, 9, 8, 7, 4, 5]: the center 5 comes out as a one-cell top row.",
+      "3 × 4 → [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]: the last lap prints only its top leg (6, 7)."
+    ],
+    "complexity": "O(m·n) time · O(1) extra space beyond the output",
+    "story": "A tiler lays a floor's border clockwise — top, right side, bottom, left side — and pulls each guide rope one tile inward the moment its side is laid, until the ropes cross."
+  },
+  "prep-matrices-remove-all-ones-with-row-and-column-flips": {
+    "recognitionCue": "Given a binary matrix where one move flips a whole row or column, return whether every cell can become 0 — flips never turn a mixed row into a copy or complement of row 0, so compare each row with row 0.",
+    "invariant": "Rows 1..i−1 are each identical to row 0 or its complement; for row i, same stays true only while no column differs from row 0, and inv only while no column matches it.",
+    "anchor": "Same or opposite — never a mix.",
+    "moves": [
+      "Use row 0 as the reference; for each later row i, start with same = true and inv = true.",
+      "For each column j, grid[i][j] ≠ grid[0][j] clears same and grid[i][j] == grid[0][j] clears inv.",
+      "If both flags end false, return false; after the last row return true (flip each inverse row, then each column where row 0 has a 1)."
+    ],
+    "pitfall": "Accepting only rows identical to row 0: [[0, 1], [1, 0]] is clearable (flip row 1, then column 1), yet an equality-only check answers false.",
+    "edgeChecks": [
+      "One row [[1, 0, 1]] → true: flip columns 0 and 2.",
+      "Single column [[1], [0], [1]] → true: every row equals row 0 or its complement.",
+      "[[1, 1, 0], [0, 0, 0], [0, 0, 0]] → false: row 1 matches row 0 in column 2 only.",
+      "[[0, 1, 1], [1, 0, 0], [1, 1, 0]] → false: only the last row breaks, so every row must be checked."
+    ],
+    "complexity": "O(m·n) time · O(1) space",
+    "story": "A stencil cut from row 0 is laid over each row below: the row must show through exactly or exactly inverted, since every flip moves a whole row or column and can never mend a partial mismatch."
+  },
+  "prep-matrices-rotate-matrix-by-90-degrees": {
+    "recognitionCue": "Given an n × n matrix, rotate it 90° clockwise in place — cell (r, c) must end at (c, n − 1 − r), and without a second matrix that means cycling four cells at a time, ring by ring.",
+    "invariant": "Rings never trade cells: once offset j of ring i is cycled, its four cells hold their final values and are never written again; every cell not yet cycled still holds its original value.",
+    "anchor": "One temp, four seats: top ← left ← bottom ← right ← temp.",
+    "moves": [
+      "For ring i = 0 while i < n / 2, run offset j from i up to n − i − 2.",
+      "Save tmp = mat[i][j]; then mat[i][j] ← mat[n−1−j][i], mat[n−1−j][i] ← mat[n−1−i][n−1−j], mat[n−1−i][n−1−j] ← mat[j][n−1−i].",
+      "Close the cycle with mat[j][n−1−i] ← tmp; an odd center is never touched."
+    ],
+    "pitfall": "Running j up to n − i − 1 instead of n − i − 2 cycles the ring's four corners twice, turning them 180°: [[1, 2], [3, 4]] comes out [[4, 3], [2, 1]] instead of [[3, 1], [4, 2]].",
+    "edgeChecks": [
+      "1 × 1: n / 2 = 0 rings, so nothing moves.",
+      "2 × 2 [[1, 2], [3, 4]] → [[3, 1], [4, 2]]: one ring, one cycle.",
+      "3 × 3 → [[7, 4, 1], [8, 5, 2], [9, 6, 3]]: two cycles on one ring; the center 5 stays put.",
+      "4 × 4: ring 0 runs j = 0, 1, 2 and ring 1 runs j = 1 — four cycles cover all 16 cells."
+    ],
+    "complexity": "O(n²) time · O(1) space",
+    "story": "Four porters stand on the sides of a square yard: one sets his crate on a bench, the others each pass theirs one side clockwise, and the bench crate fills the last gap — then the next ring steps up."
+  },
+  "prep-matrices-search-a-2d-matrix-ii": {
+    "recognitionCue": "Given a matrix whose rows and columns each ascend and a target, return whether the target occurs — the top-right cell is the largest in its row and the smallest in its column, so one comparison drops a row or a column.",
+    "invariant": "If the target is in the matrix, it lies in rows r..m−1 and columns 0..c: every row above r and every column right of c has already been proven not to hold it.",
+    "anchor": "Top-right: too big, step left; too small, step down.",
+    "moves": [
+      "Start at the top-right cell: r = 0, c = n − 1.",
+      "While r < m and c ≥ 0, return true if matrix[r][c] equals the target.",
+      "If matrix[r][c] > target, c-- (everything below it is larger); else r++ (everything left of it is smaller). Leaving the grid means false."
+    ],
+    "pitfall": "Binary-searching the flattened matrix: row [2, 5, 8, 12] starts below the 11 that ends row 0, so the flat order is unsorted and target 5 in the sample is missed (false).",
+    "edgeChecks": [
+      "Target 10 at the bottom-left needs the full zigzag 11 → 7 → 8 → 9 → 14 → 13 → 10 → true.",
+      "Target 15 (between 14 and 16) walks off the bottom at r = 4, c = 2 → false.",
+      "Target 0, below matrix[0][0], steps left four times and exits at c = −1 → false.",
+      "Single row [[1, 3, 5]], target 3: 5 is too big, step left, 3 matches → true."
+    ],
+    "complexity": "O(m + n) time · O(1) space",
+    "story": "A scout enters a terraced field at its top-right tile: a tile too high means all below it is higher still, so she steps left; a tile too low means all to its left is lower, so she steps down."
+  },
+  "prep-matrices-spiral-matrix": {
+    "recognitionCue": "Given an m × n matrix, return its elements in clockwise spiral order from the top-left — the walk circles ring by ring, so keep top, bot, left and right bounds and retire each side as soon as it is emitted.",
+    "invariant": "After every leg, rows top..bot × columns left..right are exactly the cells not yet emitted, so the output holds m·n minus that block — the walk is done when the block is empty, even mid-lap.",
+    "anchor": "Count cells, not laps: the last lap may stop halfway.",
+    "moves": [
+      "Emit row top from left to right, then top++; emit column right from top to bot, then right--.",
+      "If top ≤ bot, emit row bot from right to left and bot--; if left ≤ right, emit column left from bot up to top and left++.",
+      "Repeat while top ≤ bot and left ≤ right; the result then holds all m·n values."
+    ],
+    "pitfall": "Skipping the two mid-lap re-checks: a last block that is one row or column gets walked again, so the 3 × 4 example ends …, 5, 6, 7, 6 and the 5 × 3 example ends …, 5, 8, 11, 8.",
+    "edgeChecks": [
+      "5 × 3 (1..15) → [1, 2, 3, 6, 9, 12, 15, 14, 13, 10, 7, 4, 5, 8, 11]; left ≤ right blocks a second 8.",
+      "Single row [[1, 2, 3, 4, 5]]: one leg emits all five, then top > bot refuses the return leg.",
+      "2 × 4 → [1, 2, 3, 4, 8, 7, 6, 5]: three legs emit everything; the fourth leg's range is empty.",
+      "3 × 3 → [1, 2, 3, 6, 9, 8, 7, 4, 5]: the last lap emits only the center 5."
+    ],
+    "complexity": "O(m·n) time · O(1) extra space beyond the output",
+    "story": "Four surveyors' ropes fence the unread block; each time a side is paced off, its rope moves one row or column inward, and the survey ends the moment the ropes cross — even halfway round."
+  },
+  "prep-matrices-word-search-on-board": {
+    "recognitionCue": "Given a letter grid and a word, return whether the word can be spelled along up/down/left/right neighbors using each cell at most once — a path that may have to back up and retry calls for DFS with mark and unmark.",
+    "invariant": "On entry to dfs(i, j, idx), the visited cells are exactly the path that spells word[0..idx−1]; a call that fails leaves visited exactly as it found it.",
+    "anchor": "Mark, branch four, unmark on failure.",
+    "moves": [
+      "dfs(i, j, idx): return true if idx == len(word); return false if (i, j) is off the board, visited, or board[i][j] ≠ word[idx].",
+      "Mark (i, j), call dfs on the four neighbors with idx + 1 and return true as soon as one does; otherwise unmark (i, j) and return false.",
+      "Call dfs(i, j, 0) from every cell; return true on the first success and false after the last start."
+    ],
+    "pitfall": "Not unmarking when a branch fails: EEDA is the sample's bottom row read right to left, but the failed start at E(2,2) leaves E(2,3) marked, so the true start is refused → false.",
+    "edgeChecks": [
+      "ABCCED on ABCE/SFCS/ADEE → true; ABCB → false, because the only B is already on the path.",
+      "[[A]] with word A → true: the idx == len(word) test runs before the bounds test.",
+      "EEDA → true: only the third E in scan order, (2,3), starts a working path.",
+      "A word longer than rows × cols can never fit → false."
+    ],
+    "complexity": "O(m·n·4^s) time · O(m·n) space",
+    "story": "A spelunker spells the word stone by stone, chalking each stone she stands on; at a dead end she rubs the chalk off as she backs up, so the next route may cross those stones again."
+  }
+}

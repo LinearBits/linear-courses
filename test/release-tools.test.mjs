@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { installPreviewHub, previewServer } from '../scripts/preview-hub.mjs';
+import { planCoursePack } from '../scripts/new-course-pack.mjs';
+
+test('bad or partial selections never start a pack', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'selection-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const out = join(root, 'packs');
+  for (const only of [' ', 'math,wrong', 'math,']) {
+    const result = spawnSync(process.execPath, ['scripts/pack-tarballs.mjs', '--only', only, '--out', out]);
+    assert.notEqual(result.status, 0);
+    assert.equal(existsSync(out), false);
+  }
+});
+
+test('validate scaffold metadata before writing a pack', () => {
+  for (const args of [[123], ['a'.repeat(201)], ['go', '   '], ['go', 'Hi', { section: ' ' }], ['go', 'Hi', { version: '1' }]]) {
+    assert.throws(() => planCoursePack(...args));
+  }
+  assert.ok(JSON.parse(planCoursePack('test')['package.json']).files.includes('NOTICE'));
+});
+
+test('preview serves nested links and recovers from malformed paths', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'preview-'));
+  mkdirSync(join(root, 'math'));
+  writeFileSync(join(root, 'math/index.html'), 'page');
+  const server = previewServer(root).listen(0, '127.0.0.1');
+  t.after(() => { server.close(); rmSync(root, { recursive: true, force: true }); });
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  for (const path of ['/%', '/%00']) assert.equal((await fetch(base + path)).status, 400);
+  assert.equal((await fetch(base + '/math/', { method: 'POST' })).status, 405);
+  assert.equal((await fetch(base + '/missing')).status, 404);
+  const result = await fetch(base + '/math?lesson=1');
+  assert.equal(result.url, base + '/math/?lesson=1');
+  assert.equal(await result.text(), 'page');
+  assert.equal((await fetch(base + '/math/', { method: 'HEAD' })).headers.get('content-length'), '4');
+});
+
+test('external packs carry the legal files and scaffolding rejects mismatched workspace paths', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'standalone-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = (...args) => spawnSync(process.execPath, ['scripts/new-course-pack.mjs', 'example', '--out', ...args]);
+  const out = join(root, 'example');
+  assert.equal(run(out).status, 0);
+  assert.ok(existsSync(join(out, 'NOTICE')) && existsSync(join(out, 'LICENSE')));
+  assert.notEqual(run(out).status, 0);
+  for (const bad of ['  ', 'courses/wrong', 'courses/group/example']) {
+    assert.notEqual(run(bad, '--dry-run').status, 0);
+  }
+});
+
+test('a failed course build preserves the previous preview and replaces stale files on success', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'publish-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const destination = join(dir, 'hub');
+  const source = join(dir, 'preview');
+  mkdirSync(destination);
+  mkdirSync(source);
+  writeFileSync(join(destination, 'stale'), 'original');
+  writeFileSync(join(source, 'index.html'), '   ');
+  const entry = { dir, slug: 'math', title: 'Math', packageName: '@linearbits/course-math', version: '1.0.0' };
+  assert.throws(() => installPreviewHub([], destination), /No course/);
+  assert.throws(() => installPreviewHub([entry], destination), /Missing course/);
+  writeFileSync(join(source, 'index.html'), 'replacement');
+  assert.throws(() => installPreviewHub([entry, entry], destination), /Duplicate/);
+  assert.equal(readFileSync(join(destination, 'stale'), 'utf8'), 'original');
+  installPreviewHub([entry], destination);
+  assert.equal(readFileSync(join(destination, 'math/index.html'), 'utf8'), 'replacement');
+  assert.equal(existsSync(join(destination, 'stale')), false);
+});
+
+test('linked previews cannot expose content outside the hub through a directory or its index', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-link-'));
+  const root = join(dir, 'preview');
+  mkdirSync(join(root, 'course'), { recursive: true });
+  const outside = join(dir, 'outside.html');
+  writeFileSync(outside, 'external');
+  symlinkSync(outside, join(root, 'course/index.html'));
+  symlinkSync(dir, join(root, 'linked'), 'dir');
+  const server = previewServer(root).listen(0, '127.0.0.1');
+  t.after(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
+  await once(server, 'listening');
+  for (const path of ['/course/', '/linked/outside.html']) {
+    const reply = await fetch(`http://127.0.0.1:${server.address().port}${path}`);
+    assert.equal(reply.status, 404);
+  }
+  assert.throws(() => installPreviewHub([{ dir, slug: 'math' }], join(dir, 'hub')), /Linked preview/);
+});
