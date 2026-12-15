@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BitSet packs dense boolean flags into word-level operations</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-bits-math-strings.html">Bits, Math &amp; Strings</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-bitset-compact-state">Open in Learn</a></nav><h1>BitSet packs dense boolean flags into word-level operations</h1>
+          <p>Set, intersect, count, and scan hundreds of boolean flags in 64-bit chunks with BitSet.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-io-exceptions-tests.html">Input, exceptions, cleanup, and tiny checks</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “BitSet packs dense boolean flags into word-level operations”.</li><li>BitSet stores one bit per index inside dense 64-bit long words.</li><li>Clone first whenever the original BitSet must survive an and/or/xor call.</li></ul></section><p>When a universe exceeds 64 indices, a single <code>long</code> mask runs out of bits and <code>HashSet&lt;Integer&gt;</code> wastes heap headers per element. <code>BitSet</code> packs flags into an internal <code>long[]</code> so <code>and</code>, <code>or</code>, <code>xor</code>, <code>cardinality</code>, and <code>nextSetBit</code> process 64 positions per CPU instruction.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>bits.set(index)</code></td><td>Mark a non-negative bit index true.</td></tr><tr><td><code>BitSet copy = (BitSet) bits.clone();</code></td><td>Clone before an in-place word operation.</td></tr><tr><td><code>copy.and(other)</code></td><td>Intersect two bit sets in place across 64-bit words.</td></tr><tr><td><code>copy.cardinality()</code></td><td>Count set bits across all words.</td></tr><tr><td><code>copy.nextSetBit(from)</code></td><td>Find the next set index &gt;= from, or -1.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>BitSet packs dense boolean flags into word-level operations · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        BitSet morning = new BitSet();
+        morning.set(1);
+        morning.set(4);
+        morning.set(9);
+
+        BitSet evening = new BitSet();
+        evening.set(4);
+        evening.set(7);
+        evening.set(9);
+
+        BitSet overlap = (BitSet) morning.clone();
+        overlap.and(evening);
+
+        List&lt;Integer&gt; shared = new ArrayList&lt;&gt;();
+        for (int bit = overlap.nextSetBit(0); bit &gt;= 0; bit = overlap.nextSetBit(bit + 1)) {
+            shared.add(bit);
+        }
+
+        System.out.println(overlap.cardinality());
+        System.out.println(shared);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>2
+[4, 9]
+</code></pre></div>
+  </div></div></details>
+        <p>Compute the symmetric difference with <code>xor</code> and print every channel active in exactly one shift.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in sieve primes, reachable-set DP, common-neighbor counting, subset-sum reachability, and compact bloom state.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>flip(fromIndex, toIndex)</code> to invert a half-open span of flags at once.</li><li>Use <code>intersects(other)</code> when you only need a boolean overlap test without mutating either set.</li><li>Check <code>bit == Integer.MAX_VALUE</code> if index <code>Integer.MAX_VALUE</code> can be set during a <code>nextSetBit(bit + 1)</code> loop.</li></ul><aside><strong>Semantic trap</strong><p><code>BitSet.and</code>, <code>or</code>, and <code>xor</code> mutate the receiver in place, and <code>length()</code> returns highestSetBit + 1 rather than the population count (<code>cardinality()</code>).</p></aside><section><h2>Key points</h2><ul><li>BitSet stores one bit per index inside dense 64-bit long words.</li><li>Clone first whenever the original BitSet must survive an and/or/xor call.</li><li>Use cardinality() for population count and nextSetBit() to skip empty 64-bit words.</li></ul></section><section><h2>WORD-PACKED BITS</h2><ul><li>bits.set(index)</li><li>overlap.and(other)</li><li>overlap.cardinality()</li><li>overlap.nextSetBit(0)</li></ul></section><details><summary>Anatomy of word-level BitSet intersection</summary><div><table><tbody><tr><td>BitSet morning = new BitSet();</td><td>growable long[] words</td></tr><tr><td>morning.set(1); morning.set(4);</td><td>1 bit per index</td></tr><tr><td>BitSet overlap = (BitSet) morning.clone();</td><td>copy before mutating!</td></tr><tr><td>overlap.and(evening);</td><td>64-bit word AND in place</td></tr><tr><td>for (int bit = overlap.nextSetBit(0); bit &gt;= 0; bit = overlap.nextSetBit(bit + 1))</td><td>skips zero words fast</td></tr></tbody></table><p>BitSet processes 64 flags per long instruction — clone first when the input set is reused.</p></div></details><details><summary>Intersecting {1, 4, 9} with {4, 7, 9}</summary><div><pre><code>clone → and → cardinality → nextSetBit</code></pre><table><tbody><tr><td>clone()</td><td>preserve morning {1, 4, 9}</td><td>overlap = {1, 4, 9}</td></tr><tr><td>and()</td><td>{1, 4, 9} &amp; {4, 7, 9}</td><td>overlap = {4, 9}</td></tr><tr><td>scan</td><td>cardinality() + nextSetBit</td><td>2 → [4, 9]</td></tr></tbody></table><pre><code>2 · [4, 9]</code></pre><p>Word-level AND intersects whole 64-flag blocks in one bitwise operation.</p></div></details><details><summary>Three ways to ask &quot;how big?&quot;</summary><div><div class="cards"><article><p>Set one bit at index 9 and asked for length() — wait, TEN flags?!</p><pre><code>BitSet b = new BitSet(); b.set(9); b.length()</code></pre><pre><code>10</code></pre></article><article><p>length() is highestBit + 1 and size() is allocated bits — cardinality() counts ones!</p><pre><code>b.cardinality() // 1 (size=64, length=10)</code></pre><pre><code>1</code></pre></article></div></div></details><section><h2>Animation</h2><p><strong>BitSet</strong> stores one bit per index inside <code>long[]</code> words. Cloning preserves <code>morning</code> before <strong>and</strong> mutates in place.</p><p><strong>cardinality()</strong> counts remaining ones and <strong>nextSetBit</strong> jumps straight to set positions.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="morning sets bits {1, 4, 9}; evening sets bits {4, 7, 9}."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;BitSet clone, word AND, and nextSetBit scan&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;morn&quot;,&quot;values&quot;:[0,1,0,0,1,0,0,0,0,1]},{&quot;label&quot;:&quot;even&quot;,&quot;values&quot;:[0,0,0,0,1,0,0,1,0,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;morning sets bits {1, 4, 9}; evening sets bits {4, 7, 9}.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:0,&quot;from&quot;:4,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:0,&quot;from&quot;:9,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:7,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:9,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;morning&quot;,&quot;value&quot;:&quot;{1, 4, 9}&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;evening&quot;,&quot;value&quot;:&quot;{4, 7, 9}&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>morning sets bits {1, 4, 9}; evening sets bits {4, 7, 9}.</figcaption>
+      <ul><li>morning: {1, 4, 9}</li><li>evening: {4, 7, 9}</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="clone() copies morning, then and(evening) keeps only positions set in both."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;BitSet clone, word AND, and nextSetBit scan&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;morn&quot;,&quot;values&quot;:[0,1,0,0,1,0,0,0,0,1]},{&quot;label&quot;:&quot;even&quot;,&quot;values&quot;:[0,0,0,0,1,0,0,1,0,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;clone() copies morning, then and(evening) keeps only positions set in both.&quot;,&quot;values&quot;:[[0,1,0,0,1,0,0,0,0,1],[0,0,0,0,1,0,0,0,0,1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:9,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;overlap&quot;,&quot;value&quot;:&quot;{4, 9}&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>clone() copies morning, then and(evening) keeps only positions set in both.</figcaption>
+      <ul><li>overlap: {4, 9}</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="nextSetBit(0) lands on 4; nextSetBit(5) jumps past zeros to 9."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;BitSet clone, word AND, and nextSetBit scan&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;morn&quot;,&quot;values&quot;:[0,1,0,0,1,0,0,0,0,1]},{&quot;label&quot;:&quot;even&quot;,&quot;values&quot;:[0,0,0,0,1,0,0,1,0,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;nextSetBit(0) lands on 4; nextSetBit(5) jumps past zeros to 9.&quot;,&quot;values&quot;:[[0,1,0,0,1,0,0,0,0,1],[0,0,0,0,1,0,0,0,0,1]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:4,&quot;label&quot;:&quot;hit1&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;row&quot;:1,&quot;at&quot;:9,&quot;label&quot;:&quot;hit2&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;hops&quot;:[{&quot;row&quot;:1,&quot;from&quot;:4,&quot;to&quot;:9,&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;next&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cardinality&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>nextSetBit(0) lands on 4; nextSetBit(5) jumps past zeros to 9.</figcaption>
+      <ul><li>cardinality: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="nextSetBit(10) returns -1, ending the scan with [4, 9]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;BitSet clone, word AND, and nextSetBit scan&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;morn&quot;,&quot;values&quot;:[0,1,0,0,1,0,0,0,0,1]},{&quot;label&quot;:&quot;even&quot;,&quot;values&quot;:[0,0,0,0,1,0,0,1,0,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;nextSetBit(10) returns -1, ending the scan with [4, 9].&quot;,&quot;values&quot;:[[0,1,0,0,1,0,0,0,0,1],[0,0,0,0,1,0,0,0,0,1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:9,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;shared&quot;,&quot;value&quot;:&quot;[4, 9]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;64 flags per long, zero boxed Integers.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>nextSetBit(10) returns -1, ending the scan with [4, 9].</figcaption>
+      <ul><li>shared: [4, 9]</li><li>64 flags per long, zero boxed Integers.</li></ul>
+    </figure></div><p>length() returns highestSetBit + 1; always call cardinality() when counting active flags.</p></section><section><h2>BitSet packs dense boolean flags into…</h2><p>BitSet processes 64 flags per long instruction — clone first when the input…</p><details><summary>Recognize the pattern</summary><div><p>Set, intersect, count, and scan hundreds of boolean flags in 64-bit chunks with BitSet.</p><div class="cards"><article><strong>Concept</strong><ul><li>WORD-PACKED BITS</li></ul></article><article><strong>Examples</strong><ul><li>bits.set(index)</li><li>overlap.and(other)</li><li>overlap.cardinality…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>growable long[] words</p><p>1 bit per index</p><div class="cards"><article><strong>Line 1</strong><ul><li>BitSet morning = ne…</li><li>growable long[]…</li></ul></article><article><strong>Line 2</strong><ul><li>morning.set(1); mor…</li><li>1 bit per index</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Set one bit at index 9 and asked for length() — wait, TEN flags?!</p><p>length() is highestBit + 1 and size() is allocated bits — cardinality() counts ones!</p><div class="cards"><article><strong>First example</strong><ul><li>BitSet b = new BitS…</li><li>10</li></ul></article><article><strong>Second example</strong><ul><li>b.cardinality() //…</li><li>1</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Compute the symmetric difference with <code>xor</code> and print every channel active in exactly one shift.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>2</li><li>[4, 9]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        BitSet morning = new BitSet();
+        morning.set(1);
+        morning.set(4);
+        morning.set(9);
+
+        BitSet evening = new BitSet();
+        evening.set(4);
+        evening.set(7);
+        evening.set(9);
+
+        BitSet overlap = (BitSet) morning.clone();
+        overlap.and(evening);
+
+        List&lt;Integer&gt; shared = new ArrayList&lt;&gt;();
+        for (int bit = overlap.nextSetBit(0); bit &gt;= 0; bit = overlap.nextSetBit(bit + 1)) {
+            shared.add(bit);
+        }
+
+        System.out.println(overlap.cardinality());
+        System.out.println(shared);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A BitSet has only bit 9 set. What do cardinality() and length() return?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>1 and 10</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>9 and 10</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>10 and 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>1 and 64</span>
+      </label>
+      <p class="answer-note" hidden>cardinality() counts set bits (1), while logical length() is the index of the highest set bit plus one (9 + 1 = 10).</p></fieldset><fieldset><legend>Why did the lab write BitSet overlap = (BitSet) morning.clone() before overlap.and(evening)?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>clone() sorts the set bits before intersecting</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>BitSet.and throws if called on a non-cloned instance</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>and() mutates its receiver in place, which would overwrite morning</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>evening is cleared by and()</span>
+      </label>
+      <p class="answer-note" hidden>All bulk BitSet operations (and, or, xor, andNot) modify the target BitSet directly.</p></fieldset><fieldset><legend>What does overlap.nextSetBit(fromIndex) return when no set bit exists at or after fromIndex?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Integer.MAX_VALUE</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>overlap.length()</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>-1</span>
+      </label>
+      <p class="answer-note" hidden>nextSetBit returns -1 once the scan passes the last true bit, terminating the bit &gt;= 0 loop.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-shift-flags.html">Toggle the Shift Flags</a></li><li><a href="../items/ext-java-meter-tokens.html">Meter Log Cleanup</a></li><li><a href="../items/ext-java-sensor-overlap.html">Shared Sensor Channels</a></li><li><a href="../items/ext-java-drone-zones.html">Drone Zone Assignment</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/bitwise">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-bitset-compact-state" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-bitset-compact-state">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-bitset-compact-state">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-bitset-compact-state">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-bitset-compact-state" hidden>
+      <label for="note-java-micro-bitset-compact-state">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-bitset-compact-state" rows="4" data-note-input="java-micro-bitset-compact-state" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-io-exceptions-tests.html">← Input, exceptions, cleanup, and tiny checks</a>
+      <a data-next-item href="ext-java-shift-flags.html">Toggle the Shift Flags →</a>
+    </nav>
+  </div></main>
+</html>

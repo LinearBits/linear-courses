@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary exponentiation by squaring</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/math.html">Math</a><a href="../topics/math/math--math-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=math-binary-exponentiation">Open in Learn</a></nav><h1>Binary exponentiation by squaring</h1><p>Use the exponent’s bits to reduce repeated multiplication from linear to logarithmic.</p></header><section><h2>Learning objectives</h2><ul><li>Decompose an exponent into powers of two.</li><li>Square the base while halving the remaining exponent.</li><li>Handle zero and negative exponents without losing the logarithmic bound.</li></ul></section><p>Every non-negative integer exponent is a sum of powers of two. Repeatedly square the base to produce those powers, and multiply only when the current exponent bit is one.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>After any negative exponent is converted to a reciprocal base and a nonnegative magnitude, <code>result × base^remaining</code> equals the requested power. Consuming one exponent bit preserves that equality while halving the remaining work.</p></aside><ol><li><strong>Normalize</strong> For a negative exponent, invert the base and compute its unsigned magnitude without negating the minimum int.</li><li><strong>Take odd bits</strong> Multiply the result when the remaining exponent is odd.</li><li><strong>Square and halve</strong> Square the base and shift the exponent right.</li></ol><figure><figcaption>The loop runs once per bit of the exponent.</figcaption>
+        <pre><code>func pow(x float64, n int) float64 {
+	exp := uint64(n)
+	if n &lt; 0 {
+		x = 1 / x
+		exp = uint64(-(n + 1)) + 1
+	}
+	result := 1.0
+	for exp &gt; 0 {
+		if exp&amp;1 == 1 { result *= x }
+		x *= x
+		exp &gt;&gt;= 1
+	}
+	return result
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;x&quot;:2.0,&quot;n&quot;:10}</code></pre></div>
+    <div><h3>Output</h3><pre><code>1024</code></pre></div>
+  </div></div></details>
+        <p>Make <code>n</code> negative and predict the printed value before re-running.</p></figure><aside><strong>Interview edge</strong><p>On a 64-bit Go system, converting <code>int</code> to <code>int64</code> does not widen it. Negating the minimum int can overflow; compute <code>uint64(-(n+1)) + 1</code> instead. A zero base with a negative exponent is undefined and needs its own input contract.</p></aside><aside><strong>Watch out</strong><p>Use the current power before squaring it: multiply result by x when the low bit is set, then square x. Squaring first shifts every power up one bit.</p></aside><section><h2>Key points</h2><ul><li>Exponent bits select which squared powers contribute to the result.</li><li>The product invariant proves every square, multiply, and shift is safe.</li><li>Binary exponentiation uses O(log(|n|+1)) multiplications and O(1) space.</li></ul></section><aside><a href="powx-n-core.html">Pow(x, n)</a><p>Handle positive, zero, negative, and minimum-range exponents.</p></aside><section><h2>SQUARE AND HALVE</h2><ul><li>if exp&amp;1 == 1 { result *= x }</li><li>x *= x</li><li>exp &gt;&gt;= 1</li></ul></section><details><summary>Anatomy of fast exponentiation</summary><div><table><tbody><tr><td>exp, result := uint64(n), 1.0</td><td>keep result·x^exp == x^n</td></tr><tr><td>if n &lt; 0 {</td><td>x^-n = (1/x)^n</td></tr><tr><td>  x, exp = 1/x, uint64(-(n+1))+1</td><td>no overflow at the minimum int</td></tr><tr><td>}</td><td></td></tr><tr><td>for ; exp &gt; 0; exp &gt;&gt;= 1 {</td><td>one pass per exponent bit</td></tr><tr><td>  if exp&amp;1 == 1 { result *= x }</td><td>low bit set: this power counts</td></tr><tr><td>  x *= x</td><td>x, x², x⁴, x⁸, …</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Each pass multiplies only on a 1 bit, squares x, and halves exp, so result × x^exp still equals the answer.</p></div></details><details><summary>The early square</summary><div><div class="cards"><article><p>Square first, then check the bit. Order inside the loop can’t matter for pow(2, 10)!</p><pre><code>x *= x
+if exp&amp;1 == 1 { result *= x }</code></pre><pre><code>1.048576e+06</code></pre></article><article><p>Squaring early shifted every power up one bit: 2^20. Use x before squaring it: 1024.</p><pre><code>if exp&amp;1 == 1 { result *= x }
+x *= x</code></pre><pre><code>1024</code></pre></article></div></div></details><section><h2>Animation</h2><p>In binary, <code>10 = 1010₂ = 8 + 2</code>, so <code>2¹⁰ = 2⁸ × 2²</code>. Instead of 10 multiplies, each pass checks <code>exp &amp; 1</code>, multiplies <code>result *= x</code> <strong>only on a 1-bit</strong>, then squares <code>x *= x</code> and shifts <code>exp &gt;&gt;= 1</code>!</p><p>Watch invariant <strong>result × x^exp = 1024</strong> hold across all 4 bits (<code>2¹, 2², 2⁴, 2⁸</code>), picking <code>4 × 256 = 1024</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Pass 0 (exp=10, bit 0): skip multiply (res=1), square x: 2 -&gt; 4, exp: 10 -&gt; 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, 10): bits 0, 1, 0, 1 (LSB -&gt; MSB)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;exp&amp;1&quot;,&quot;values&quot;:[0,1,0,1]},{&quot;label&quot;:&quot;x pow&quot;,&quot;values&quot;:[2,4,16,256]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pass 0 (exp=10, bit 0): skip multiply (res=1), square x: 2 -&gt; 4, exp: 10 -&gt; 5.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;bit 0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;res*x^exp&quot;,&quot;value&quot;:&quot;1 * 4^5 = 1024&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pass 0 (exp=10, bit 0): skip multiply (res=1), square x: 2 -&gt; 4, exp: 10 -&gt; 5.</figcaption>
+      <ul><li>result: 1</li><li>res*x^exp: 1 * 4^5 = 1024</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pass 1 (exp=5, bit 1!): result *= 4 -&gt; 4, then square x: 4 -&gt; 16, exp: 5 -&gt; 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, 10): bits 0, 1, 0, 1 (LSB -&gt; MSB)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;exp&amp;1&quot;,&quot;values&quot;:[0,1,0,1]},{&quot;label&quot;:&quot;x pow&quot;,&quot;values&quot;:[2,4,16,256]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pass 1 (exp=5, bit 1!): result *= 4 -&gt; 4, then square x: 4 -&gt; 16, exp: 5 -&gt; 2.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;bit 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;4 (took 2^2)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;res*x^exp&quot;,&quot;value&quot;:&quot;4 * 16^2 = 1024&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pass 1 (exp=5, bit 1!): result *= 4 -&gt; 4, then square x: 4 -&gt; 16, exp: 5 -&gt; 2.</figcaption>
+      <ul><li>result: 4 (took 2^2)</li><li>res*x^exp: 4 * 16^2 = 1024</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pass 2 (exp=2, bit 0): skip 16 (res=4), square x: 16 -&gt; 256, exp: 2 -&gt; 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, 10): bits 0, 1, 0, 1 (LSB -&gt; MSB)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;exp&amp;1&quot;,&quot;values&quot;:[0,1,0,1]},{&quot;label&quot;:&quot;x pow&quot;,&quot;values&quot;:[2,4,16,256]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pass 2 (exp=2, bit 0): skip 16 (res=4), square x: 16 -&gt; 256, exp: 2 -&gt; 1.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;bit 0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;res*x^exp&quot;,&quot;value&quot;:&quot;4 * 256^1 = 1024&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pass 2 (exp=2, bit 0): skip 16 (res=4), square x: 16 -&gt; 256, exp: 2 -&gt; 1.</figcaption>
+      <ul><li>result: 4</li><li>res*x^exp: 4 * 256^1 = 1024</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pass 3 (exp=1, bit 1!): result *= 256 -&gt; 1024, exp -&gt; 0 -&gt; done in 4 steps!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, 10): bits 0, 1, 0, 1 (LSB -&gt; MSB)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;exp&amp;1&quot;,&quot;values&quot;:[0,1,0,1]},{&quot;label&quot;:&quot;x pow&quot;,&quot;values&quot;:[2,4,16,256]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pass 3 (exp=1, bit 1!): result *= 256 -&gt; 1024, exp -&gt; 0 -&gt; done in 4 steps!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;bit 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;4 * 256&quot;,&quot;value&quot;:&quot;1024&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;passes&quot;,&quot;value&quot;:&quot;4 (log2 10)&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;10^9 exponent takes only 30 passes instead of a billion!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pass 3 (exp=1, bit 1!): result *= 256 -&gt; 1024, exp -&gt; 0 -&gt; done in 4 steps!</figcaption>
+      <ul><li>4 * 256: 1024</li><li>passes: 4 (log2 10)</li><li>10^9 exponent takes only 30 passes instead of a billion!</li></ul>
+    </figure></div><p>Multiply into result BEFORE squaring x, or every selected power shifts up by one bit!</p></section><section><h2>Binary exponentiation by squaring</h2><p>Read the exponent one bit at a time while squaring the base in O(log n)</p><details><summary>Exponent bits pick squared powers</summary><div><p>Every integer <code>n</code> is a sum of powers of two (<code>n = ∑ b_k · 2^k</code>), so <code>x^n</code> is the product of <code>x^(2^k)</code> wherever bit <code>b_k == 1</code>.</p><p>Squaring <code>x</code> generates <code>x, x², x⁴, x⁸, …</code> in <code>O(log n)</code> steps with <code>O(1)</code> memory.</p><div class="cards"><article><strong>Invariant</strong><ul><li>result * x^exp == x^n</li><li>starts 1 * x^n</li><li>ends result * x^0</li></ul></article><article><strong>MinInt64 safe</strong><ul><li>if n &lt; 0: x = 1/x</li><li>uint64(-(n+1)) + 1</li><li>avoids -MinInt64 bug</li></ul></article></div></div></details><details><summary>Test bit, multiply, THEN square</summary><div><p>At the start of pass <code>k</code>, <code>x</code> holds <code>x₀^(2^k)</code> matching <code>exp</code>’s current low bit (<code>exp &amp; 1</code>).</p><p>Use <code>x</code> when <code>exp &amp; 1 == 1</code>, then square <code>x</code> and shift <code>exp &gt;&gt;= 1</code> together for pass <code>k + 1</code>.</p><div class="cards"><article><strong>1. Odd bit</strong><ul><li>if exp&amp;1 == 1 {</li><li>  result *= x</li><li>} // consume 1 exp</li></ul></article><article><strong>2. Halve exp</strong><ul><li>x *= x</li><li>exp &gt;&gt;= 1</li><li>(x^2)^(exp/2) == x^exp</li></ul></article></div></div></details><details><summary>pow(2, -3) flips base to 0.5, runs 3 = 11₂</summary><div><p>Watch <code>pow(2, -3)</code>: invert <code>x = 0.5, exp = 3 (11₂)</code>, then multiply <code>0.5 × 0.25 = 0.125</code> across two <code>1</code>-bits!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="n = -3 &lt; 0: flip x = 1/2 = 0.5 and exp = 3 (binary 11)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, -3) -&gt; pow(0.5, 3): bits [1, 1]&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;bit&quot;,&quot;values&quot;:[1,1]},{&quot;label&quot;:&quot;x&quot;,&quot;values&quot;:[&quot;0.5&quot;,&quot;0.25&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;n = -3 &lt; 0: flip x = 1/2 = 0.5 and exp = 3 (binary 11).&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;setup&quot;,&quot;value&quot;:&quot;x=0.5, exp=3&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>n = -3 &lt; 0: flip x = 1/2 = 0.5 and exp = 3 (binary 11).</figcaption>
+      <ul><li>setup: x=0.5, exp=3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Bit 0 is 1: result *= 0.5 -&gt; 0.5; square x -&gt; 0.25, exp -&gt; 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, -3) -&gt; pow(0.5, 3): bits [1, 1]&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;bit&quot;,&quot;values&quot;:[1,1]},{&quot;label&quot;:&quot;x&quot;,&quot;values&quot;:[&quot;0.5&quot;,&quot;0.25&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Bit 0 is 1: result *= 0.5 -&gt; 0.5; square x -&gt; 0.25, exp -&gt; 1.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;0.5&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Bit 0 is 1: result *= 0.5 -&gt; 0.5; square x -&gt; 0.25, exp -&gt; 1.</figcaption>
+      <ul><li>result: 0.5</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Bit 1 is 1: result *= 0.25 -&gt; 0.125 (1/8), exp -&gt; 0 -&gt; done!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pow(2, -3) -&gt; pow(0.5, 3): bits [1, 1]&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;bit&quot;,&quot;values&quot;:[1,1]},{&quot;label&quot;:&quot;x&quot;,&quot;values&quot;:[&quot;0.5&quot;,&quot;0.25&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Bit 1 is 1: result *= 0.25 -&gt; 0.125 (1/8), exp -&gt; 0 -&gt; done!&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pow(2,-3)&quot;,&quot;value&quot;:&quot;0.125&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Bit 1 is 1: result *= 0.25 -&gt; 0.125 (1/8), exp -&gt; 0 -&gt; done!</figcaption>
+      <ul><li>pow(2,-3): 0.125</li></ul>
+    </figure></div></div></details><details><summary>The early square</summary><div><p>Squaring <code>x</code> <strong>before</strong> checking <code>exp &amp; 1</code> multiplies <code>2⁴ × 2¹⁶ = 2²⁰ = 1,048,576</code> instead of <code>2² × 2⁸ = 1,024</code>!</p><div class="cards"><article><strong>Square first</strong><ul><li>x *= x before if</li><li>shifts powers up x^2</li><li>returns 2^20 ≈ 1.05e6</li></ul><p>1048576</p></article><article><strong>Check bit first</strong><ul><li>if exp&amp;1==1: res *= x</li><li>then x *= x</li><li>returns 2^10 = 1024</li></ul><p>1024</p></article></div></div></details><details><summary>Overflow-safe pow(x, n) in Go</summary><div><p><code>uint64(-(n + 1)) + 1</code> safely negates even <code>math.MinInt64</code> without signed overflow.</p><pre><code>func pow(x float64, n int) float64 {
+	exp := uint64(n)
+	if n &lt; 0 {
+		x = 1 / x
+		exp = uint64(-(n + 1)) + 1
+	}
+	result := 1.0
+	for exp &gt; 0 {
+		if exp&amp;1 == 1 { result *= x }
+		x *= x
+		exp &gt;&gt;= 1
+	}
+	return result
+}</code></pre><ul><li>exp = uint64(-(n + 1)) + 1 — overflow-safe |n| for MinInt64</li><li>if exp&amp;1 == 1 { result *= x } — multiply on 1-bit BEFORE square</li><li>x *= x — advance x -&gt; x^2 for next bit</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Computing x^13, where 13 is 1101 in binary. Which powers multiply into result?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>x^1, x^4, and x^8</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>x^13 only</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>x^2, x^4, and x^8</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>x^1, x^2, x^4, and x^8</span>
+      </label>
+      <p class="answer-note" hidden>The set bits of 1101 are worth 8, 4, and 1, so result = x^8 · x^4 · x^1 = x^13.</p></fieldset><fieldset><legend>How many loop passes does pow(x, n) make for n = 1000?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>32</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>10</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>500</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>1000</span>
+      </label>
+      <p class="answer-note" hidden>Each pass shifts exp right by one bit; 1000 needs 10 bits, so the loop runs 10 times instead of 1000.</p></fieldset><fieldset><legend>Why compute uint64(-(n+1)) + 1 instead of uint64(-n) for a negative n?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>uint64 cannot hold any value of -n</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Negating the minimum int overflows; -(n+1) never does</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It rounds the exponent up to an even number</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It keeps the result positive</span>
+      </label>
+      <p class="answer-note" hidden>For n = math.MinInt, -n wraps back to itself; -(n+1) is the maximum int, and adding 1 in uint64 gives the true magnitude.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bitwise">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="powx-n-core.html">Pow(x, n)</a></li></ul></section><div class="item-study-controls" data-item-controls="math-binary-exponentiation" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="math-binary-exponentiation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="math-binary-exponentiation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="math-binary-exponentiation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="math-binary-exponentiation" hidden>
+      <label for="note-math-binary-exponentiation">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-math-binary-exponentiation" rows="4" data-note-input="math-binary-exponentiation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="math-complexity-analysis.html">← Complexity analysis: counting the work that grows</a>
+      <a data-next-item href="math-number-theory-modular.html">GCD, primes, and modular arithmetic →</a>
+    </nav>
+  </div></main>
+</html>

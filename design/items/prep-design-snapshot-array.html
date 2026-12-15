@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snapshot Array</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-snapshot-array">Open in Learn</a></nav><h1>Snapshot Array</h1><p>Record versioned writes per index and binary-search snapshot ids to read historical values.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-snapshot-array">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-snapshot-array&amp;anim=prep-design-snapshot-array">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>Each index stores a sorted list of (snapId, value) pairs — only on change.</p><div class="cards"><article><strong>data[i]</strong><ul><li>[(snapId, val), …]</li><li>sorted by snapId</li></ul></article><article><strong>snapId counter</strong><ul><li>increments on snap()</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>set overwrites or appends one pair; get binary-searches for the latest entry ≤ snapId.</p><div class="cards"><article><strong>set(i, val)</strong><ul><li>same snapId on top? overwrite</li><li>else append (snapId, val)</li></ul></article><article><strong>snap()</strong><ul><li>return snapId++</li></ul></article><article><strong>get(i, snapId)</strong><ul><li>bsearch ≤ snapId</li></ul></article><article><strong>value at snap</strong></article></div><ul><li>get(i, snapId) → value at snap</li></ul></div></details><details><summary>Complexity</summary><div><p>set and snap are O(1); get is O(log s) where s is the number of snapshots.</p><div class="cards"><article><strong>set / snap</strong><ul><li>O(1)</li></ul></article><article><strong>get</strong><ul><li>O(log s)</li></ul></article><article><strong>Space</strong><ul><li>O(total writes)</li></ul></article></div><ul><li>Copy-on-write: only changed indices grow</li></ul></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>Each index owns a snapId-sorted list of (snapId, val) pairs; snap is just a counter.</p><pre><code>classDiagram
+  direction LR
+  class SnapshotArray {
+    -sid int
+    +SnapshotArray(length)
+    +set(index, val) void
+    +snap() int
+    +get(index, snapId) int
+  }
+  class Pair {
+    &lt;&lt;record&gt;&gt;
+    +snapId int
+    +val int
+  }
+  SnapshotArray *-- Pair : each index owns a snapId-sorted list
+  note for SnapshotArray &quot;snap only bumps sid; history grows per changed index&quot;</code></pre></div></details><details><summary>set flow</summary><div><p>set updates the tail pair when its snapId matches, otherwise appends a new pair.</p><pre><code>flowchart TD
+  in([&quot;set(index, val)&quot;]) --&gt; tail[&quot;look at last pair of hist[index]&quot;]
+  tail --&gt; chk{&quot;tail.snapId == sid ?&quot;}
+  chk -- yes --&gt; upd[&quot;tail.val = val — coalesce&quot;]
+  chk -- no --&gt; app[&quot;append pair (sid, val)&quot;]
+  upd --&gt; done([&quot;done&quot;])
+  app --&gt; done</code></pre></div></details><details><summary>Example trace</summary><div><p>set 5, snap, set 6, then get at snap 0 — binary search returns the pre-snap value 5.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant S as SnapshotArray
+  C-&gt;&gt;S: set index 0 to 5
+  Note over S: sid 0 so update tail val to 5
+  C-&gt;&gt;S: snap
+  S--&gt;&gt;C: returns 0 and sid becomes 1
+  C-&gt;&gt;S: set index 0 to 6
+  Note over S: sid 1 so append pair 1 6
+  C-&gt;&gt;S: get index 0 at snap 0
+  S--&gt;&gt;C: binary search finds val 5</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the API that forces it.</p><details><summary>Between two snaps only a few indices are set — most cells never change</summary><div><p>Keep a change-log per index, not a copy per snapshot</p><p>A full array copy per snap pays O(length) for untouched cells; a per-cell history only grows the indices actually written.</p></div></details><details><summary>snap() returns an integer id, never a copy of the array</summary><div><p>The snapshot is one monotonic counter</p><p>The id is just a timestamp — increment sid and stamp it onto later writes in O(1), moving no data.</p></div></details><details><summary>get(index, snapId) asks for a past value and each cell&#39;s pairs are appended in snapId order</summary><div><p>Binary search the index history for the largest id at or below snapId</p><p>The history is already sorted by snapId, so an upper-bound search finds the live value at that snap in O(log entries).</p></div></details><details><summary>set can run many times on one index before the next snap()</summary><div><p>Overwrite the tail entry when its snapId matches, else append</p><p>Two writes in the same snapshot are indistinguishable to any get, so keep one pair per (index, sid) — update in place instead of duplicating.</p></div></details><details><summary>Deep-copy the whole array into a list on every snap()</summary><div><p>snap() only hands back an id, and most indices are unchanged — copying length elements per snap burns O(length x snaps) to store cells nobody touched.</p></div></details><details><summary>A balanced BST keyed by snapId for each index</summary><div><p>Writes already arrive in increasing snapId order, so a plain appended array is sorted for free — a tree pays log-time inserts and pointer overhead for an ordering the input hands you.</p></div></details><details><summary>Solution insight</summary><div><p>You are not snapshotting an array — you are timestamping each cell and time-traveling with binary search.</p><pre><code>set(i, v): if hist[i].tail.id == sid: hist[i].tail.v = v; else append (sid, v)
+snap():    return sid++
+get(i, s): j = upperBound(hist[i] by id, s); return hist[i][j-1].v</code></pre><p>get O(log writes) time · set/snap O(1) · O(total writes) space</p></div></details></section><section><h2>Memory card</h2><p>Implement an array with set(index, val), snap() returning a snapshot id, and get(index, snapId) returning the value at that snapshot — many snapshots of a big, mostly unchanged array signal a per-index history searched by id.</p><p><strong>Stamp the write, then hunt the last stamp that is not too new.</strong></p><p>Each index keeps (snapId, value) pairs in strictly increasing snapId order, the first one stamped 0 (seeded as (0, 0)), so its value at snapshot s is the last pair stamped ≤ s.</p><ul><li>Seed every index with the pair (0, 0) and keep a current snap id sid = 0.</li><li>set(i, v): if index i&#39;s last pair is stamped sid, overwrite its value; otherwise append (sid, v). snap(): return sid, then sid++.</li><li>get(i, s): binary-search index i&#39;s pairs for the last one stamped ≤ s and return its value.</li></ul><p>Searching for an exact snapId: after set(0,5), snap(), snap(), index 0 has no pair stamped 1, so get(0,1) misses the answer 5 — take the last pair stamped ≤ s.</p><ul><li>set(0,5), snap() → 0, set(0,6), get(0,0) → 5.</li><li>An index never set answers 0 for every snapshot — its seed pair (0, 0).</li><li>Two sets before one snap: set(0,4), set(0,7), snap(), get(0,0) → 7 (one pair, overwritten).</li></ul><p>O(1) set and snap, O(log k) get for k pairs on that index time · O(n + sets) space</p><p>A notary stamps each index&#39;s ledger when it is written in a new snapshot session, reuses the same line within a session, and answers a past date by flipping back to the last stamp not after it.</p></section><section><h2>Memory Room</h2><p>Ness opens an earlier family photo and still finds the old toy although the real cubby has been rearranged.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-snapshot-array&amp;memroom=prep-design-snapshot-array">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>With length=3, set(0,5), snap(), set(0,6), what does get(0, snap_id=0) return?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>An invalid snapshot error</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>6</span>
+      </label>
+      <p class="answer-note" hidden>Snapshot 0 retains the value written before it, even after a later update.</p></fieldset><fieldset><legend>What is stored per array index to avoid copying the whole array on every snapshot?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>A history of (snapshot ID, value) changes</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>A full array copy for every get call</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>An unordered set of all values ever written</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Only the latest value with no version</span>
+      </label>
+      <p class="answer-note" hidden>Versioned per-index history supports historical lookups.</p></fieldset><fieldset><legend>Which historical entry answers get(index, snap_id)?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The entry with value closest to snap_id</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The latest entry across all snapshots</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The earliest entry after snap_id</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>The latest entry whose snapshot ID is at most snap_id</span>
+      </label>
+      <p class="answer-note" hidden>Binary search finds the version active at that snapshot.</p></fieldset><fieldset><legend>Why does set(0,6) after snap() leave get(0,0) equal to 5?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>get always returns the first value ever written</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>Index 0 cannot be changed twice</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>The later write is silently rejected</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>Writes after a snapshot belong to later state</span>
+      </label>
+      <p class="answer-note" hidden>Snapshots fix a historical view while later writes continue on the current version.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-range-module.html">Range Module</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-snapshot-array" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-snapshot-array">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-snapshot-array">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-snapshot-array">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-snapshot-array" hidden>
+      <label for="note-prep-design-snapshot-array">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-snapshot-array" rows="4" data-note-input="prep-design-snapshot-array" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-rle-iterator.html">← RLE Iterator</a>
+      <a data-next-item href="prep-design-tiny-url.html">Tiny URL →</a>
+    </nav>
+  </div></main>
+</html>

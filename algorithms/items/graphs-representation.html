@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storing a graph: adjacency list, matrix, or edge list</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/graphs.html">Graphs</a><a href="../topics/graphs/graphs--traversal-coloring.html">Traversal &amp; coloring</a><a href="https://linearbits.com/learn/studio?item=graphs-representation">Open in Learn</a></nav><h1>Storing a graph: adjacency list, matrix, or edge list</h1><p>Pick the layout that makes your most frequent question cheap: neighbors, edge tests, or a sweep over every edge.</p></header><aside><strong>Do first</strong><ul><li><a href="graphs-modeling.html">Modeling a problem as a graph</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Compare adjacency lists, adjacency matrices, and edge lists by memory and by the cost of edge tests, neighbor scans, and insertions.</li><li>Store directed, undirected, weighted, and implicit graphs correctly, and pick the layout an algorithm needs.</li></ul></section><p>Once you have named the nodes and edges, you still have to hold them in memory. The same graph fits three layouts, and each one makes a different question cheap. Number the nodes <code>0</code> to <code>V − 1</code> and let <code>E</code> be the number of edges.</p><h2>Three layouts for one graph</h2><p>The running example has <code>V = 5</code> nodes and the undirected edges <code>[0,1]</code>, <code>[0,2]</code>, <code>[1,2]</code>, <code>[2,3]</code>. Node 4 touches no edge, and that matters: an edge list alone cannot tell you node 4 exists, so always carry <code>V</code> beside it.</p><ul><li><strong>Edge list</strong> — <code>edges [][2]int</code>, one pair per edge. Most problem inputs arrive in this form.</li><li><strong>Adjacency list</strong> — <code>adj [][]int</code>, where <code>adj[u]</code> holds the neighbors of <code>u</code>.</li><li><strong>Adjacency matrix</strong> — <code>mat [][]bool</code> of size <code>V × V</code>, where <code>mat[u][v]</code> says whether <code>u–v</code> is an edge.</li></ul><table><tbody><tr><th>Layout</th><th>Memory</th><th>Is u–v an edge?</th><th>List the neighbors of u</th><th>Add an edge</th></tr><tr><td>Edge list</td><td>O(E)</td><td>O(E) scan</td><td>O(E) scan</td><td>O(1) append</td></tr><tr><td>Adjacency list</td><td>O(V + E)</td><td>O(deg(u)) scan</td><td>O(deg(u))</td><td>O(1) amortized append</td></tr><tr><td>Adjacency matrix</td><td>O(V²)</td><td>O(1)</td><td>O(V): the whole row</td><td>O(1)</td></tr></tbody></table><p>A traversal lists the neighbors of every node once, so the fourth column decides what BFS and DFS cost: O(V + E) on an adjacency list, O(V²) on a matrix, and O(V · E) on a bare edge list that is rescanned for every node.</p><aside><strong>Count the cells before you allocate</strong><p>A matrix pays for every pair, edge or not. With V = 100,000 a <code>[][]bool</code> matrix holds 10^10 cells, about 10 GB, even if the graph has only 200,000 edges. The adjacency list for that graph stores 2E = 400,000 entries.</p></aside><h2>Direction and weight</h2><ul><li><strong>Undirected</strong> — write each edge into both endpoint lists and set both <code>mat[u][v]</code> and <code>mat[v][u]</code>, so the matrix is symmetric; the edge list keeps the edge once. Then <code>len(adj[u])</code> is the degree of <code>u</code>, and the lengths sum to <code>2E</code>.</li><li><strong>Directed</strong> — write <code>u → v</code> only. <code>len(adj[u])</code> is now the out-degree; the in-degree of <code>v</code> needs a pass over every list, or a second list built in reverse. In a matrix, row <code>u</code> holds the edges leaving <code>u</code> and column <code>v</code> the edges entering <code>v</code>.</li><li><strong>Weighted</strong> — store <code>struct{ to, w int }</code> in the list, <code>[u, v, w]</code> triples in the edge list, and the weight itself in the matrix. Mark a missing matrix edge with a sentinel such as a large INF, never 0, because 0 can be a real weight.</li></ul><h2>Implicit graphs</h2><p>A grid or a puzzle state already knows its edges: the neighbors of cell <code>(r, c)</code> come from its coordinates, so you store no edges at all and pay only O(V) for <code>visited</code> or <code>dist</code>. Flatten <code>(r, c)</code> to <code>r*cols + c</code> when you want those as one slice. Each cell has at most 4 neighbors, so E is at most 2V and a traversal costs O(V).</p><h2>Which layout wins</h2><ul><li><strong>Adjacency list</strong> — the default, for sparse graphs (E far below V²) and anything that walks neighbors: BFS, DFS and topological sort run in O(V + E) on it, and Dijkstra reads it edge by edge.</li><li><strong>Adjacency matrix</strong> — for dense graphs (E close to V²), many edge tests, or small V. Floyd–Warshall’s all-pairs distance table is itself a matrix, so it starts from one.</li><li><strong>Edge list</strong> — when the algorithm sweeps every edge regardless of where it starts: Kruskal sorts it by weight, and Bellman–Ford relaxes all of it once per round.</li></ul><h2>Build all three and compare</h2><figure><figcaption>One edge list, three layouts: degrees, a neighbor query, and two edge tests</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	n := 5 // node 4 has no edges, so n must travel with the edge list
+	edges := [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 3}}
+
+	adj := make([][]int, n)
+	mat := make([][]bool, n)
+	for i := range mat {
+		mat[i] = make([]bool, n)
+	}
+	for _, e := range edges {
+		u, v := e[0], e[1]
+		adj[u] = append(adj[u], v)
+		adj[v] = append(adj[v], u) // undirected: store both directions
+		mat[u][v] = true
+		mat[v][u] = true
+	}
+
+	fmt.Println(&quot;edge list:&quot;, edges)
+	for u := 0; u &lt; n; u++ {
+		fmt.Printf(&quot;node %d: adj %v, matrix row %s\n&quot;, u, adj[u], row(mat[u]))
+	}
+
+	fromList := make([]int, n)
+	fromMatrix := make([]int, n)
+	fromEdges := make([]int, n)
+	for u := 0; u &lt; n; u++ {
+		fromList[u] = len(adj[u])
+		for v := 0; v &lt; n; v++ {
+			if mat[u][v] {
+				fromMatrix[u]++
+			}
+		}
+	}
+	for _, e := range edges {
+		fromEdges[e[0]]++
+		fromEdges[e[1]]++
+	}
+	fmt.Println(&quot;degrees: list&quot;, fromList, &quot;matrix&quot;, fromMatrix, &quot;edges&quot;, fromEdges)
+
+	u := 2
+	var viaMatrix, viaEdges []int
+	for v := 0; v &lt; n; v++ {
+		if mat[u][v] {
+			viaMatrix = append(viaMatrix, v)
+		}
+	}
+	for _, e := range edges {
+		if e[0] == u {
+			viaEdges = append(viaEdges, e[1])
+		} else if e[1] == u {
+			viaEdges = append(viaEdges, e[0])
+		}
+	}
+	fmt.Printf(&quot;neighbors of %d: list %v reads=%d, matrix %v reads=%d, edges %v reads=%d\n&quot;,
+		u, adj[u], len(adj[u]), viaMatrix, n, viaEdges, len(edges))
+
+	for _, q := range [][2]int{{1, 3}, {3, 2}} {
+		a, b := q[0], q[1]
+		inList, listReads := false, 0
+		for _, v := range adj[a] {
+			listReads++
+			if v == b {
+				inList = true
+				break
+			}
+		}
+		inEdges, edgeReads := false, 0
+		for _, e := range edges {
+			edgeReads++
+			if (e[0] == a &amp;&amp; e[1] == b) || (e[0] == b &amp;&amp; e[1] == a) {
+				inEdges = true
+				break
+			}
+		}
+		fmt.Printf(&quot;edge %d-%d? list %v reads=%d, matrix %v reads=1, edges %v reads=%d\n&quot;,
+			a, b, inList, listReads, mat[a][b], inEdges, edgeReads)
+	}
+}
+
+func row(cells []bool) string {
+	s := &quot;&quot;
+	for _, c := range cells {
+		if c {
+			s += &quot;1&quot;
+		} else {
+			s += &quot;0&quot;
+		}
+	}
+	return s
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>edge list: [[0 1] [0 2] [1 2] [2 3]]
+node 0: adj [1 2], matrix row 01100
+node 1: adj [0 2], matrix row 10100
+node 2: adj [0 1 3], matrix row 11010
+node 3: adj [2], matrix row 00100
+node 4: adj [], matrix row 00000
+degrees: list [2 2 3 1 0] matrix [2 2 3 1 0] edges [2 2 3 1 0]
+neighbors of 2: list [0 1 3] reads=3, matrix [0 1 3] reads=5, edges [0 1 3] reads=4
+edge 1-3? list false reads=2, matrix false reads=1, edges false reads=4
+edge 3-2? list true reads=1, matrix true reads=1, edges true reads=4
+</code></pre></div>
+  </div></div></details>
+        <p>Delete <code>adj[v] = append(adj[v], u)</code> and <code>mat[v][u] = true</code> to make the graph directed, then predict which answers stop agreeing with the edge-list column before re-running.</p></figure><aside><strong>Read the reads</strong><p>The <code>reads=</code> counts are the table in miniature. The matrix answers an edge test in 1 read but needs V = 5 reads to list neighbors; the adjacency list needs only <code>deg(u)</code> reads for either; the edge list rescans all E = 4 pairs for both.</p></aside><section><h2>Key points</h2><ul><li>Memory: edge list O(E), adjacency list O(V + E), adjacency matrix O(V²).</li><li>A matrix tests an edge in O(1) but lists neighbors in O(V); an adjacency list does both in O(deg(u)).</li><li>Store an undirected edge in both lists and both matrix cells; in a directed list, len(adj[u]) is only the out-degree.</li><li>Default to an adjacency list; use a matrix for dense graphs or Floyd–Warshall, and an edge list for Kruskal or Bellman–Ford.</li></ul></section><aside><a href="imp-22-find-degree-of-vertex.html">Find Degree of Vertex</a><p>Read a degree straight off the adjacency list, and add the in-edges when the graph is directed.</p></aside><aside><a href="imp-0-04-graph-traversal.html">Graph Traversal</a><p>Walk an adjacency list depth-first and breadth-first; each list is read once, so both run in O(V + E).</p></aside><section><h2>LIST, MATRIX, EDGE LIST</h2><ul><li>adj[u] = append(adj[u], v)</li><li>mat[u][v] = true</li><li>for _, e := range edges {</li></ul></section><details><summary>Anatomy of building all three layouts</summary><div><table><tbody><tr><td>edges := [][2]int{{0, 1}, {0, 2}}</td><td>the input: O(E), V kept beside it</td></tr><tr><td>adj := make([][]int, n)</td><td>one row per node: O(V + E)</td></tr><tr><td>mat[i] = make([]bool, n)</td><td>V cells per row: O(V²)</td></tr><tr><td>for _, e := range edges {</td><td></td></tr><tr><td>  adj[u] = append(adj[u], v)</td><td>add v → u too if undirected</td></tr><tr><td>  mat[u][v], mat[v][u] = true, true</td><td>symmetric when undirected</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>One O(E) pass fills both the list and the matrix, but the matrix costs O(V²) before the first edge arrives.</p></div></details><details><summary>The ten-gigabyte road map</summary><div><div class="cards"><article><p>A matrix answers every road test in O(1), so I will allocate one for the whole country!</p><pre><code>mat := make([][]bool, n) // n = 100000</code></pre><pre><code>10^10 cells, about 10 GB</code></pre></article><article><p>Only 200,000 roads exist: the list stores 400,000 entries and BFS stays O(V + E).</p><pre><code>adj := make([][]int, n) // E = 200000</code></pre><pre><code>2E = 400000 entries</code></pre></article></div></div></details><section><h2>Animation</h2><p>The edge list <code>[0,1] [0,2] [1,2] [2,3]</code> with <code>V = 5</code> becomes an <strong>adjacency list</strong> and a <code>5 × 5</code> <mark>matrix</mark>. Node 4 has no edge, yet both layouts still give it a row.</p><p>Then the same questions hit all three layouts: list the neighbors of node 2, and test whether <code>1–3</code> is an edge. Count the reads each one needs.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Edge list [0,1] [0,2] [1,2] [2,3] with V = 5: node 4 has no edge, but needs a row."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Same edges, different costs per question&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:46,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:52},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:88,&quot;y&quot;:18}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge list [0,1] [0,2] [1,2] [2,3] with V = 5: node 4 has no edge, but needs a row.&quot;,&quot;nodes&quot;:{&quot;4&quot;:&quot;dim&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;value&quot;:&quot;4 pairs&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;V&quot;,&quot;value&quot;:&quot;5 nodes&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The pairs alone forget node 4: keep V.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Edge list [0,1] [0,2] [1,2] [2,3] with V = 5: node 4 has no edge, but needs a row.</figcaption>
+      <ul><li>edges: 4 pairs</li><li>V: 5 nodes</li><li>The pairs alone forget node 4: keep V.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="One pass fills adj (2E = 8 entries) and the matrix (25 cells, 8 of them set)."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Same edges, different costs per question&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:46,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:52},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:88,&quot;y&quot;:18}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;One pass fills adj (2E = 8 entries) and the matrix (25 cells, 8 of them set).&quot;,&quot;tags&quot;:{&quot;0&quot;:&quot;1,2&quot;,&quot;1&quot;:&quot;0,2&quot;,&quot;2&quot;:&quot;0,1,3&quot;,&quot;3&quot;:&quot;2&quot;,&quot;4&quot;:&quot;-&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;adj list&quot;,&quot;value&quot;:&quot;8 entries&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;matrix&quot;,&quot;value&quot;:&quot;25 cells&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>One pass fills adj (2E = 8 entries) and the matrix (25 cells, 8 of them set).</figcaption>
+      <ul><li>adj list: 8 entries</li><li>matrix: 25 cells</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Neighbors of 2: adj[2] takes 3 reads, row 2 of the matrix 5, the edge list 4."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Same edges, different costs per question&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:46,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:52},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:88,&quot;y&quot;:18}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Neighbors of 2: adj[2] takes 3 reads, row 2 of the matrix 5, the edge list 4.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;frontier&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;frontier&quot;,&quot;4&quot;:&quot;dim&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;0,1,3&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;adj list&quot;,&quot;value&quot;:&quot;3 reads&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;matrix&quot;,&quot;value&quot;:&quot;5 reads&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;edge list&quot;,&quot;value&quot;:&quot;4 reads&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Neighbors of 2: adj[2] takes 3 reads, row 2 of the matrix 5, the edge list 4.</figcaption>
+      <ul><li>adj list: 3 reads</li><li>matrix: 5 reads</li><li>edge list: 4 reads</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Is 1–3 an edge? mat[1][3] answers in 1 read, adj[1] in 2, the edge list in 4."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Same edges, different costs per question&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:46,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:52},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:88,&quot;y&quot;:18}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Is 1–3 an edge? mat[1][3] answers in 1 read, adj[1] in 2, the edge list in 4.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;dim&quot;,&quot;1&quot;:&quot;current&quot;,&quot;3&quot;:&quot;current&quot;,&quot;4&quot;:&quot;dim&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;0,2&quot;,&quot;3&quot;:&quot;2&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;matrix&quot;,&quot;value&quot;:&quot;1 read&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;adj list&quot;,&quot;value&quot;:&quot;2 reads&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;edge list&quot;,&quot;value&quot;:&quot;4 reads&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;No: 1 and 3 only meet through node 2.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Is 1–3 an edge? mat[1][3] answers in 1 read, adj[1] in 2, the edge list in 4.</figcaption>
+      <ul><li>matrix: 1 read</li><li>adj list: 2 reads</li><li>edge list: 4 reads</li><li>No: 1 and 3 only meet through node 2.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Degrees are len(adj[u]): 2, 2, 3, 1, 0. They sum to 8 = 2E, two ends per edge."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Same edges, different costs per question&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:46,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:52},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:88,&quot;y&quot;:18}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Degrees are len(adj[u]): 2, 2, 3, 1, 0. They sum to 8 = 2E, two ends per edge.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;dim&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=2&quot;,&quot;1&quot;:&quot;d=2&quot;,&quot;2&quot;:&quot;d=3&quot;,&quot;3&quot;:&quot;d=1&quot;,&quot;4&quot;:&quot;d=0&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;degree sum&quot;,&quot;value&quot;:&quot;8 = 2E&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;agree&quot;,&quot;value&quot;:&quot;all three&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Degrees are len(adj[u]): 2, 2, 3, 1, 0. They sum to 8 = 2E, two ends per edge.</figcaption>
+      <ul><li>degree sum: 8 = 2E</li><li>agree: all three</li></ul>
+    </figure></div><p>Matrix: O(1) edge test, O(V) neighbor scan. Adjacency list: O(deg(u)) for both. Edge list: O(E) for both.</p></section><section><h2>Storing a graph</h2><p>Edge list, adjacency list, or matrix: pick by the question you ask most</p><details><summary>Same edges, different memory bills</summary><div><p>An <strong>edge list</strong> keeps the pairs as given, an <strong>adjacency list</strong> groups them by node, and a <strong>matrix</strong> spends one cell on every pair <code>(u, v)</code>.</p><p>Memory follows: <mark>O(V + E)</mark> for the list and <mark>O(V²)</mark> for the matrix, while the bare edge list needs only O(E).</p><div class="cards"><article><strong>Adjacency list</strong><ul><li>adj[u] = neighbors</li><li>O(V + E) memory</li><li>BFS, DFS, Dijkstra</li></ul></article><article><strong>Matrix</strong><ul><li>mat[u][v] is a bool</li><li>O(V²) memory</li><li>Floyd–Warshall</li></ul></article></div><p>The edge list cannot see isolated nodes; keep V next to it.</p></div></details><details><summary>What each question costs</summary><div><p>An edge test is 1 read in a matrix, <code>deg(u)</code> reads in an adjacency list, and up to <code>E</code> reads in an edge list.</p><p>Listing neighbors flips the matrix’s luck: it must read all <code>V</code> cells of row <code>u</code>, zeros included.</p><div class="cards"><article><strong>Is u–v an edge?</strong><ul><li>matrix: O(1)</li><li>adj list: O(deg(u))</li><li>edge list: O(E)</li></ul></article><article><strong>Neighbors of u</strong><ul><li>adj list: O(deg(u))</li><li>matrix: O(V)</li><li>edge list: O(E)</li></ul></article></div></div></details><details><summary>Direction changes what a row means</summary><div><p>Store the same pairs as one-way edges: <code>0→1</code>, <code>0→2</code>, <code>1→2</code>, <code>2→3</code>. Each edge now lands in <strong>one</strong> list, so the lists hold <code>E = 4</code> entries.</p><p><code>len(adj[u])</code> becomes the <mark>out-degree</mark>; the in-degree needs a pass over every list.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Store u → v only: adj[0] = [1 2], adj[1] = [2], adj[2] = [3], adj[3] = []."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Out-degree is one row, in-degree is every row&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:52}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;directed&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Store u → v only: adj[0] = [1 2], adj[1] = [2], adj[2] = [3], adj[3] = [].&quot;,&quot;tags&quot;:{&quot;0&quot;:&quot;1,2&quot;,&quot;1&quot;:&quot;2&quot;,&quot;2&quot;:&quot;3&quot;,&quot;3&quot;:&quot;-&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;entries&quot;,&quot;value&quot;:&quot;4 = E&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;undirected&quot;,&quot;value&quot;:&quot;would be 8&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Store u → v only: adj[0] = [1 2], adj[1] = [2], adj[2] = [3], adj[3] = [].</figcaption>
+      <ul><li>entries: 4 = E</li><li>undirected: would be 8</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Out-degree of 2 is len(adj[2]) = 1, a single read."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Out-degree is one row, in-degree is every row&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:52}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;directed&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Out-degree of 2 is len(adj[2]) = 1, a single read.&quot;,&quot;nodes&quot;:{&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;out=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;out(2)&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Out-degree of 2 is len(adj[2]) = 1, a single read.</figcaption>
+      <ul><li>out(2): 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="In-degree of 2 needs every list: 2 sits in adj[0] and adj[1], so in(2) = 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Out-degree is one row, in-degree is every row&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:14,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:52},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:52}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;directed&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;In-degree of 2 needs every list: 2 sits in adj[0] and adj[1], so in(2) = 2.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;frontier&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;dim&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;in=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;in(2)&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;lists read&quot;,&quot;value&quot;:&quot;all 4&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A reversed list makes in-degree one read too.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>In-degree of 2 needs every list: 2 sits in adj[0] and adj[1], so in(2) = 2.</figcaption>
+      <ul><li>in(2): 2</li><li>lists read: all 4</li><li>A reversed list makes in-degree one read too.</li></ul>
+    </figure></div></div></details><details><summary>The matrix that never fit</summary><div><p><code>V = 100,000</code> towns with <code>E = 200,000</code> roads: a <code>[][]bool</code> matrix needs <strong>10^10</strong> cells, about 10 GB, before the first road.</p><p>The adjacency list stores <code>2E = 400,000</code> entries and keeps BFS at O(V + E).</p><div class="cards"><article><strong>Matrix</strong><ul><li>make([][]bool, n)</li><li>10^10 cells</li><li>about 10 GB</li></ul><p>O(V²)</p></article><article><strong>Adjacency list</strong><ul><li>make([][]int, n)</li><li>400,000 entries</li><li>fits easily</li></ul><p>O(V + E)</p></article></div></div></details><details><summary>Build all three and count reads</summary><div><p>The lab builds the list and the matrix from one edge list, checks that all three give the same degrees, then counts the reads for a neighbor query and two edge tests.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	n := 5 // node 4 has no edges, so n must travel with the edge list
+	edges := [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 3}}
+
+	adj := make([][]int, n)
+	mat := make([][]bool, n)
+	for i := range mat {
+		mat[i] = make([]bool, n)
+	}
+	for _, e := range edges {
+		u, v := e[0], e[1]
+		adj[u] = append(adj[u], v)
+		adj[v] = append(adj[v], u) // undirected: store both directions
+		mat[u][v] = true
+		mat[v][u] = true
+	}
+
+	fmt.Println(&quot;edge list:&quot;, edges)
+	for u := 0; u &lt; n; u++ {
+		fmt.Printf(&quot;node %d: adj %v, matrix row %s\n&quot;, u, adj[u], row(mat[u]))
+	}
+
+	fromList := make([]int, n)
+	fromMatrix := make([]int, n)
+	fromEdges := make([]int, n)
+	for u := 0; u &lt; n; u++ {
+		fromList[u] = len(adj[u])
+		for v := 0; v &lt; n; v++ {
+			if mat[u][v] {
+				fromMatrix[u]++
+			}
+		}
+	}
+	for _, e := range edges {
+		fromEdges[e[0]]++
+		fromEdges[e[1]]++
+	}
+	fmt.Println(&quot;degrees: list&quot;, fromList, &quot;matrix&quot;, fromMatrix, &quot;edges&quot;, fromEdges)
+
+	u := 2
+	var viaMatrix, viaEdges []int
+	for v := 0; v &lt; n; v++ {
+		if mat[u][v] {
+			viaMatrix = append(viaMatrix, v)
+		}
+	}
+	for _, e := range edges {
+		if e[0] == u {
+			viaEdges = append(viaEdges, e[1])
+		} else if e[1] == u {
+			viaEdges = append(viaEdges, e[0])
+		}
+	}
+	fmt.Printf(&quot;neighbors of %d: list %v reads=%d, matrix %v reads=%d, edges %v reads=%d\n&quot;,
+		u, adj[u], len(adj[u]), viaMatrix, n, viaEdges, len(edges))
+
+	for _, q := range [][2]int{{1, 3}, {3, 2}} {
+		a, b := q[0], q[1]
+		inList, listReads := false, 0
+		for _, v := range adj[a] {
+			listReads++
+			if v == b {
+				inList = true
+				break
+			}
+		}
+		inEdges, edgeReads := false, 0
+		for _, e := range edges {
+			edgeReads++
+			if (e[0] == a &amp;&amp; e[1] == b) || (e[0] == b &amp;&amp; e[1] == a) {
+				inEdges = true
+				break
+			}
+		}
+		fmt.Printf(&quot;edge %d-%d? list %v reads=%d, matrix %v reads=1, edges %v reads=%d\n&quot;,
+			a, b, inList, listReads, mat[a][b], inEdges, edgeReads)
+	}
+}
+
+func row(cells []bool) string {
+	s := &quot;&quot;
+	for _, c := range cells {
+		if c {
+			s += &quot;1&quot;
+		} else {
+			s += &quot;0&quot;
+		}
+	}
+	return s
+}
+</code></pre><ul><li>adj[v] = append(adj[v], u) — undirected: store both directions</li><li>mat[i] = make([]bool, n) — V cells per row: O(V²)</li><li>fromEdges[e[0]]++ — edge list: one pass over E</li><li>for _, v := range adj[a] { — edge test reads deg(a) entries</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A road map has V = 100,000 towns and E = 200,000 roads. Why store it as an adjacency list rather than a matrix?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>BFS requires each neighbor list to be sorted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>A list answers “is u–v a road?” in O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Only a list can store a two-way road</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>A matrix needs 10^10 cells for 200,000 roads</span>
+      </label>
+      <p class="answer-note" hidden>A matrix pays V² cells whether or not an edge exists; the list pays one entry per edge end, 2E = 400,000 here. The O(1) edge test is the matrix’s advantage, not the list’s.</p></fieldset><fieldset><legend>In an adjacency matrix, what does it cost to list every neighbor of u?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>O(deg(u))</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>O(E)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>O(V)</span>
+      </label>
+      <p class="answer-note" hidden>Row u has V cells and the matrix cannot skip the empty ones, so even a node with one neighbor costs V reads.</p></fieldset><fieldset><legend>A directed graph is stored as lists of out-edges. How do you get the in-degree of v?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>len(adj[v]), in O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Count v across every list, O(V + E)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>len(adj[v]) / 2, in O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Scan adj[v] and count entries equal to v</span>
+      </label>
+      <p class="answer-note" hidden>Out-lists record only the edges leaving v. Every edge into v sits in some other node’s list, so you count v across all of them, or keep a reversed list.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bfs-flood">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="imp-22-find-degree-of-vertex.html">Find Degree of Vertex</a></li><li><a href="imp-0-04-graph-traversal.html">Graph Traversal</a></li></ul></section><div class="item-study-controls" data-item-controls="graphs-representation" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="graphs-representation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="graphs-representation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="graphs-representation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="graphs-representation" hidden>
+      <label for="note-graphs-representation">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-graphs-representation" rows="4" data-note-input="graphs-representation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="graphs-modeling.html">← Modeling a problem as a graph</a>
+      <a data-next-item href="graphs-bfs-vs-dfs.html">BFS vs DFS: which to reach for →</a>
+    </nav>
+  </div></main>
+</html>

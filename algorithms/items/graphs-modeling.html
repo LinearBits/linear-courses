@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modeling a problem as a graph</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/graphs.html">Graphs</a><a href="../topics/graphs/graphs--traversal-coloring.html">Traversal &amp; coloring</a><a href="https://linearbits.com/learn/studio?item=graphs-modeling">Open in Learn</a></nav><h1>Modeling a problem as a graph</h1><p>Spot the nodes and edges hiding inside a word problem.</p></header><section><h2>Learning objectives</h2><ul><li>Translate entities and relationships into nodes, edges, and a suitable representation.</li></ul></section><p>Most &quot;graph&quot; problems never mention graphs. The skill is recognizing that some set of <strong>things</strong> are connected by some <strong>relationship</strong> — that is all a graph is: nodes joined by edges.</p><h2>Name the nodes and the edges</h2><p>Before writing any code, answer two questions in plain language:</p><ol><li>What is a <strong>node</strong>? (a cell, a city, a course, a person, a board state)</li><li>When are two nodes joined by an <strong>edge</strong>? (adjacent, has-a-flight, is-a-prerequisite, differs-by-one-move)</li></ol><aside><strong>Grids are graphs</strong><p>An m×n grid is a graph with up to 4 edges per cell (its neighbors). You rarely build an explicit adjacency list — the neighbors are computed on the fly.</p></aside><h2>Pick a representation</h2><ul><li><strong>Adjacency list</strong> — <code>map[node] -&gt; []node</code>. Best default; O(V+E) space.</li><li><strong>Adjacency matrix</strong> — <code>grid[i][j]</code>. Only for dense graphs or O(1) edge lookups.</li><li><strong>Implicit</strong> — neighbors derived from the node itself (grid deltas, one-letter word changes).</li></ul><figure><figcaption>Build an adjacency list from an edge list</figcaption>
+        <pre><code>adj := make(map[int][]int)
+for _, e := range edges {
+	adj[e[0]] = append(adj[e[0]], e[1])
+	adj[e[1]] = append(adj[e[1]], e[0]) // omit for a directed graph
+}</code></pre>
+        
+        </figure><aside><strong>Watch out</strong><p>An undirected edge is two directed edges. Append v to adj[u] and u to adj[v], or a search can never leave a node through the half you skipped.</p></aside><h2>Build it both ways</h2><figure><figcaption>Skip the reverse append and node 3 has no way out: a search from it reaches only itself.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func buildAdj(edges [][]int, directed bool) map[int][]int {
+	adj := make(map[int][]int)
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], e[1])
+		if !directed {
+			adj[e[1]] = append(adj[e[1]], e[0])
+		}
+	}
+	return adj
+}
+
+// reachable counts the nodes a search that starts at src can visit.
+func reachable(adj map[int][]int, src int) int {
+	seen := map[int]bool{src: true}
+	stack := []int{src}
+	for len(stack) &gt; 0 {
+		u := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, v := range adj[u] {
+			if !seen[v] {
+				seen[v] = true
+				stack = append(stack, v)
+			}
+		}
+	}
+	return len(seen)
+}
+
+func main() {
+	n := 4
+	edges := [][]int{{0, 1}, {1, 2}, {1, 3}, {2, 3}}
+	for _, directed := range []bool{false, true} {
+		adj := buildAdj(edges, directed)
+		fmt.Println(&quot;directed:&quot;, directed)
+		for u := 0; u &lt; n; u++ { // map order is random, so print by node id
+			fmt.Printf(&quot;  adj[%d] = %v\n&quot;, u, adj[u])
+		}
+		fmt.Println(&quot;  reachable from 3:&quot;, reachable(adj, 3))
+	}
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>directed: false
+  adj[0] = [1]
+  adj[1] = [0 2 3]
+  adj[2] = [1 3]
+  adj[3] = [1 2]
+  reachable from 3: 4
+directed: true
+  adj[0] = [1]
+  adj[1] = [2 3]
+  adj[2] = [3]
+  adj[3] = []
+  reachable from 3: 1
+</code></pre></div>
+  </div></div></details>
+        <p>Add the edge <code>{3, 0}</code> and predict what the directed run reports as reachable from 3 before re-running.</p></figure><section><h2>Key points</h2><ul><li>A graph = nodes + a rule for when two nodes are connected.</li><li>Grids and state-spaces are graphs with implicit edges.</li><li>Reach for an adjacency list unless the graph is dense.</li></ul></section><aside><a href="number-of-islands.html">Number of Islands</a><p>Try modeling this grid as a graph before you read the solution.</p></aside><section><h2>NODES AND EDGES</h2><ul><li>adj := make(map[int][]int)</li><li>adj[u] = append(adj[u], v)</li><li>nr, nc := r+d[0], c+d[1]</li></ul></section><details><summary>Anatomy of an adjacency list</summary><div><table><tbody><tr><td>adj := make(map[int][]int)</td><td>node → its neighbors</td></tr><tr><td>for _, e := range edges {</td><td>one pass over the edge list</td></tr><tr><td>  u, v := e[0], e[1]</td><td>an edge joins two nodes</td></tr><tr><td>  adj[u] = append(adj[u], v)</td><td>record u → v</td></tr><tr><td>  adj[v] = append(adj[v], u)</td><td>undirected: add v → u too</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Store only the edges that exist: O(V+E) space, and a node’s neighbors are one map lookup away.</p></div></details><details><summary>The one-way street</summary><div><div class="cards"><article><p>Roads 0–1 and 1–2 run both ways, but one append per edge is plenty!</p><pre><code>adj[u] = append(adj[u], v)
+fmt.Println(adj[2])</code></pre><pre><code>[]</code></pre></article><article><p>Add the reverse edge too — now node 2 can see neighbor 1, and a search can leave it.</p><pre><code>adj[v] = append(adj[v], u)
+fmt.Println(adj[2])</code></pre><pre><code>[1]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Word problems hide graphs in plain sight: cities, grid cells, or states become <strong>nodes</strong>, and legal moves become <mark>edges</mark>. An adjacency list stores only real connections in <strong>O(V + E)</strong> memory.</p><p>Watch undirected edges <code>[0,1]</code>, <code>[1,2]</code>, <code>[1,3]</code>, <code>[2,3]</code> populate <code>adj</code>: every edge appends <strong>both directions</strong> so a search entering <mark>node 2</mark> can also leave it.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start with 4 isolated nodes and raw edge list [[0,1], [1,2], [1,3], [2,3]]."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Undirected edges fill both neighbor lists&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:26},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:78,&quot;y&quot;:26},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:60,&quot;y&quot;:76}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start with 4 isolated nodes and raw edge list [[0,1], [1,2], [1,3], [2,3]].&quot;,&quot;tags&quot;:{&quot;0&quot;:&quot;[]&quot;,&quot;1&quot;:&quot;[]&quot;,&quot;2&quot;:&quot;[]&quot;,&quot;3&quot;:&quot;[]&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;value&quot;:&quot;4 pairs&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;adj size&quot;,&quot;value&quot;:&quot;0 links&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Nodes exist; now wire each pair both ways.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>Start with 4 isolated nodes and raw edge list [[0,1], [1,2], [1,3], [2,3]].</figcaption>
+      <ul><li>edges: 4 pairs</li><li>adj size: 0 links</li><li>Nodes exist; now wire each pair both ways.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Read [0,1]: append 1 to adj[0] and 0 to adj[1] so travel works either way."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Undirected edges fill both neighbor lists&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:26},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:78,&quot;y&quot;:26},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:60,&quot;y&quot;:76}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read [0,1]: append 1 to adj[0] and 0 to adj[1] so travel works either way.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;,&quot;1&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;[1]&quot;,&quot;1&quot;:&quot;[0]&quot;,&quot;2&quot;:&quot;[]&quot;,&quot;3&quot;:&quot;[]&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;edge&quot;,&quot;value&quot;:&quot;[0, 1]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;adj[1]&quot;,&quot;value&quot;:&quot;[0]&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Two appends per undirected edge.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Read [0,1]: append 1 to adj[0] and 0 to adj[1] so travel works either way.</figcaption>
+      <ul><li>edge: [0, 1]</li><li>adj[1]: [0]</li><li>Two appends per undirected edge.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Read [1,2] and [1,3]: hub node 1 collects [0,2,3] while 2 and 3 record [1]."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Undirected edges fill both neighbor lists&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:26},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:78,&quot;y&quot;:26},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:60,&quot;y&quot;:76}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read [1,2] and [1,3]: hub node 1 collects [0,2,3] while 2 and 3 record [1].&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;visited&quot;,&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;[1]&quot;,&quot;1&quot;:&quot;0,2,3&quot;,&quot;2&quot;:&quot;[1]&quot;,&quot;3&quot;:&quot;[1]&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;hub 1&quot;,&quot;value&quot;:&quot;deg 3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;stored&quot;,&quot;value&quot;:&quot;6 half-edges&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Read [1,2] and [1,3]: hub node 1 collects [0,2,3] while 2 and 3 record [1].</figcaption>
+      <ul><li>hub 1: deg 3</li><li>stored: 6 half-edges</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Read [2,3]: triangle 1-2-3 closes; every neighbor slice is one O(1) lookup away."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Undirected edges fill both neighbor lists&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:26},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:78,&quot;y&quot;:26},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:60,&quot;y&quot;:76}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read [2,3]: triangle 1-2-3 closes; every neighbor slice is one O(1) lookup away.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;[1]&quot;,&quot;1&quot;:&quot;0,2,3&quot;,&quot;2&quot;:&quot;1,3&quot;,&quot;3&quot;:&quot;1,2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;space&quot;,&quot;value&quot;:&quot;O(V + E)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;2E entries&quot;,&quot;value&quot;:&quot;8 ints&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Ready for BFS or DFS from any start node.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Read [2,3]: triangle 1-2-3 closes; every neighbor slice is one O(1) lookup away.</figcaption>
+      <ul><li>space: O(V + E)</li><li>2E entries: 8 ints</li><li>Ready for BFS or DFS from any start node.</li></ul>
+    </figure></div><p>Undirected road u—v means two directed appends: adj[u] gets v and adj[v] gets u.</p></section><section><h2>Modeling problems as graphs</h2><p>Spot the states as nodes, wire legal moves as edges, store neighbors sparsely</p><details><summary>Name the things and connections</summary><div><p>Every graph model answers two questions: what is a <strong>node</strong>, and when are two nodes <mark>connected</mark>?</p><p>Explicit edge lists use <code>map[int][]int</code>; grids compute <code>(nr, nc)</code> neighbors on the fly without allocating edges.</p><div class="cards"><article><strong>Explicit list</strong><ul><li>adj := map[int][]int</li><li>adj[u] = append(..., v)</li><li>O(V+E) sparse RAM</li></ul></article><article><strong>Implicit grid</strong><ul><li>cell (r,c) is a node</li><li>nr, nc := r+dr, c+dc</li><li>4-dir move = edge</li></ul></article></div><p>Adjacency lists skip missing edges, beating V×V matrices on sparse graphs.</p></div></details><details><summary>Inside the adjacency-list builder</summary><div><p>Allocate <code>adj</code> once, then sweep <code>edges</code> in a single <strong>O(E)</strong> pass unpacking <code>u, v := e[0], e[1]</code>.</p><p>For an undirected graph, <mark>u → v</mark> and <mark>v → u</mark> both go into <code>adj</code>; omit the second line only for one-way links.</p><div class="cards"><article><strong>Map of slices</strong><ul><li>make(map[int][]int)</li><li>key: node id u</li><li>val: neighbor slice</li></ul></article><article><strong>Symmetric add</strong><ul><li>adj[u] = append(..., v)</li><li>adj[v] = append(..., u)</li><li>both ways walkable</li></ul></article></div></div></details><details><summary>Why missing reverse edges trap walks</summary><div><p>Suppose roads <code>0—1</code> and <code>1—2</code> run both ways, yet we only execute <code>adj[u] = append(adj[u], v)</code>.</p><p>Node <code>2</code> ends up with <code>adj[2] = []</code> — a search starting at <code>2</code> sees <mark>zero neighbors</mark> until we add the reverse arrows.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Single append records 0→1 and 1→2 only; adj[2] is still empty []."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;One-way bug vs two-way fix on 0—1—2&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:18,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:82,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true,&quot;directed&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true,&quot;directed&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Single append records 0→1 and 1→2 only; adj[2] is still empty [].&quot;,&quot;nodes&quot;:{&quot;2&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;[1]&quot;,&quot;1&quot;:&quot;[2]&quot;,&quot;2&quot;:&quot;[]&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;adj[2]&quot;,&quot;value&quot;:&quot;[]&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;bug&quot;,&quot;value&quot;:&quot;one-way trap&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Single append records 0→1 and 1→2 only; adj[2] is still empty [].</figcaption>
+      <ul><li>adj[2]: []</li><li>bug: one-way trap</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Start a search at node 2: with adj[2] == [], it cannot even reach neighbor 1!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;One-way bug vs two-way fix on 0—1—2&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:18,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:82,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true,&quot;directed&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true,&quot;directed&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start a search at node 2: with adj[2] == [], it cannot even reach neighbor 1!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;dim&quot;,&quot;1&quot;:&quot;dim&quot;,&quot;2&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;2&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;stuck&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;value&quot;:&quot;node 2&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;reached&quot;,&quot;value&quot;:&quot;only {2}&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Undirected road vanished in reverse!&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Start a search at node 2: with adj[2] == [], it cannot even reach neighbor 1!</figcaption>
+      <ul><li>start: node 2</li><li>reached: only {2}</li><li>Undirected road vanished in reverse!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Append adj[v] = append(adj[v], u) too: 2→1 and 1→0 unlock the whole component."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;One-way bug vs two-way fix on 0—1—2&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:18,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:82,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;directed&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true,&quot;directed&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true,&quot;directed&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Append adj[v] = append(adj[v], u) too: 2→1 and 1→0 unlock the whole component.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;[1]&quot;,&quot;1&quot;:&quot;0,2&quot;,&quot;2&quot;:&quot;[1]&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;adj[2]&quot;,&quot;value&quot;:&quot;[1]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;reached&quot;,&quot;value&quot;:&quot;{2, 1, 0}&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Append adj[v] = append(adj[v], u) too: 2→1 and 1→0 unlock the whole component.</figcaption>
+      <ul><li>adj[2]: [1]</li><li>reached: {2, 1, 0}</li></ul>
+    </figure></div></div></details><details><summary>The one-way street bug</summary><div><p>Appending once per undirected edge quietly turns every road into a <strong>one-way street</strong> pointing from <code>e[0]</code> to <code>e[1]</code>.</p><p>Adding the mirror append restores symmetry so every node sees all of its incident edges.</p><div class="cards"><article><strong>Half-wired</strong><ul><li>adj[u] = append(..., v)</li><li>adj[2] prints []</li><li>search trapped at 2</li></ul><p>adj[2]=[]</p></article><article><strong>Both directions</strong><ul><li>also append u to adj[v]</li><li>adj[2] prints [1]</li><li>full graph reachable</li></ul><p>adj[2]=[1]</p></article></div></div></details><details><summary>Adjacency list in five lines</summary><div><p>Here is the idiomatic Go builder: one map, one loop, and explicit two-way wiring.</p><p>Delete the second <code>append</code> line <strong>only</strong> when edges represent one-way dependencies or directed routes.</p><pre><code>adj := make(map[int][]int)
+for _, e := range edges {
+	adj[e[0]] = append(adj[e[0]], e[1])
+	adj[e[1]] = append(adj[e[1]], e[0]) // omit for a directed graph
+}</code></pre><ul><li>make(map[int][]int) — sparse neighbor map</li><li>adj[e[0]] = append — forward edge u -&gt; v</li><li>adj[e[1]] = append — reverse edge v -&gt; u</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A maze is an m×n grid of open and blocked cells. What are the nodes and edges?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Walls are nodes; edges join walls that touch</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Rows are nodes; columns are edges</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Open cells are nodes; edges join open cells sharing a side</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only the start and the exit are nodes</span>
+      </label>
+      <p class="answer-note" hidden>Each open cell is a state you can stand on, and a move to an adjacent open cell is an edge, computed on the fly.</p></fieldset><fieldset><legend>Why is an adjacency list the default for a sparse graph?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>It stores only existing edges, so space is O(V+E)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It answers “is u–v an edge?” in O(1) for any pair</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It is the only representation BFS can traverse</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It keeps every neighbor list sorted automatically</span>
+      </label>
+      <p class="answer-note" hidden>A matrix pays O(V²) even when E is tiny; a list pays per edge. The O(1) pair test is the matrix’s one advantage.</p></fieldset><fieldset><legend>From edges [[0,1],[1,2]] you store only adj[u] = append(adj[u], v). What breaks for an undirected graph?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Nothing — adjacency lists are directed by nature</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>A walk can reach 2, but no stored edge leads out of 2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The map panics on the missing key</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Node 0 loses its only neighbor</span>
+      </label>
+      <p class="answer-note" hidden>An undirected edge must be stored in both directions; with one append adj[2] stays empty, so a search from 2 stalls.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bfs-flood">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="number-of-islands.html">Number of Islands</a></li></ul></section><div class="item-study-controls" data-item-controls="graphs-modeling" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="graphs-modeling">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="graphs-modeling">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="graphs-modeling">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="graphs-modeling" hidden>
+      <label for="note-graphs-modeling">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-graphs-modeling" rows="4" data-note-input="graphs-modeling" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="backtracking-pattern-quest.html">← Backtracking Pattern Quest</a>
+      <a data-next-item href="graphs-representation.html">Storing a graph: adjacency list, matrix, or edge list →</a>
+    </nav>
+  </div></main>
+</html>

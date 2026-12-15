@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Tally Workers</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=ext-go-word-tally-workers">Open in Learn</a></nav><h1>Word Tally Workers</h1>
+          </header><p>Read n, w and k, then n lowercase words. Send every word on one jobs channel, start w worker goroutines that receive from it and count each word in a single map guarded by a sync.Mutex, close the channel once every word is sent, and wait for the workers with a sync.WaitGroup. Then print the k most frequent words, one word count pair per line, most frequent first and ties in alphabetical order; print every distinct word if there are fewer than k. 1 ≤ n ≤ 200,000, 1 ≤ w ≤ 8, 1 ≤ k ≤ n, and each word has 1 to 20 letters from a to z.</p><section><h2>Example</h2><div class="example">
+    <div><h3>Input</h3><pre><code>9 3 2
+red blue red jade blue red teal blue gold
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>blue 3
+red 3
+</code></pre></div>
+  </div></section><section><h2>Replay</h2><details><summary>Start the workers</summary><div><p>Three goroutines range over the unbuffered jobs channel. Each one blocks until main hands it a word.</p><table><tbody><tr><td>workers</td><td>3</td></tr><tr><td>words</td><td>9</td></tr></tbody></table></div></details><details><summary>Feed every word</summary><div><p>main sends the nine words in order. Whichever worker is idle receives the next one, so the split between workers can change from run to run.</p><table><tbody><tr><td>jobs</td><td>red</td><td>blue</td><td>red</td><td>jade</td><td>blue</td><td>red</td><td>teal</td><td>blue</td><td>gold</td></tr></tbody></table></div></details><details><summary>Count under the lock</summary><div><p>Each worker locks the shared mutex, adds one to the word&#39;s count and unlocks. The totals never depend on which worker counted which word.</p><table><tbody><tr><td>word</td><td>red</td><td>blue</td><td>jade</td><td>teal</td><td>gold</td></tr><tr><td>count</td><td>3</td><td>3</td><td>1</td><td>1</td><td>1</td></tr></tbody></table></div></details><details><summary>Close and wait</summary><div><p>close(jobs) ends every worker&#39;s range loop, and wg.Wait() returns after the last Done. Only now is it safe to read the map without the lock.</p><table><tbody><tr><td>done</td><td>3</td></tr><tr><td>distinct</td><td>5</td></tr></tbody></table></div></details><details><summary>Sort count, then word</summary><div><p>Higher counts come first. blue and red tie at 3, so they sort alphabetically, and the three words seen once follow.</p><table><tbody><tr><td>word</td><td>blue</td><td>red</td><td>gold</td><td>jade</td><td>teal</td></tr><tr><td>count</td><td>3</td><td>3</td><td>1</td><td>1</td><td>1</td></tr></tbody></table></div></details><details><summary>Print the top two</summary><div><p>k is 2, so print the first two sorted words with their counts: blue 3, then red 3.</p><table><tbody><tr><td>k</td><td>2</td></tr><tr><td>answer</td><td>blue</td><td>red</td></tr></tbody></table></div></details></section><section><h2>Word Tally Workers</h2><p>Fan words out to worker goroutines and count them in one mutex-guarded map.</p><details><summary>Start the workers</summary><div><p>Three goroutines range over the unbuffered jobs channel. Each one blocks until main hands it a word.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start the workers"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;workers&quot;,&quot;values&quot;:[3]},{&quot;label&quot;:&quot;words&quot;,&quot;values&quot;:[9]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start the workers&quot;}]}"></canvas>
+      <figcaption>Start the workers</figcaption>
+      
+    </figure></div></div></details><details><summary>Feed every word</summary><div><p>main sends the nine words in order. Whichever worker is idle receives the next one, so the split between workers can change from run to run.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Feed every word"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[&quot;red&quot;,&quot;blue&quot;,&quot;red&quot;,&quot;jade&quot;,&quot;blue&quot;,&quot;red&quot;,&quot;teal&quot;,&quot;blue&quot;,&quot;gold&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Feed every word&quot;}]}"></canvas>
+      <figcaption>Feed every word</figcaption>
+      
+    </figure></div></div></details><details><summary>Count under the lock</summary><div><p>Each worker locks the shared mutex, adds one to the word&#39;s count and unlocks. The totals never depend on which worker counted which word.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Count under the lock"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;word&quot;,&quot;values&quot;:[&quot;red&quot;,&quot;blue&quot;,&quot;jade&quot;,&quot;teal&quot;,&quot;gold&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[3,3,1,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Count under the lock&quot;}]}"></canvas>
+      <figcaption>Count under the lock</figcaption>
+      
+    </figure></div></div></details><details><summary>Close and wait</summary><div><p>close(jobs) ends every worker&#39;s range loop, and wg.Wait() returns after the last Done. Only now is it safe to read the map without the lock.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Close and wait"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;values&quot;:[3]},{&quot;label&quot;:&quot;distinct&quot;,&quot;values&quot;:[5]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Close and wait&quot;}]}"></canvas>
+      <figcaption>Close and wait</figcaption>
+      
+    </figure></div></div></details><details><summary>Sort count, then word</summary><div><p>Higher counts come first. blue and red tie at 3, so they sort alphabetically, and the three words seen once follow.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Sort count, then word"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;word&quot;,&quot;values&quot;:[&quot;blue&quot;,&quot;red&quot;,&quot;gold&quot;,&quot;jade&quot;,&quot;teal&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[3,3,1,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sort count, then word&quot;}]}"></canvas>
+      <figcaption>Sort count, then word</figcaption>
+      
+    </figure></div></div></details><details><summary>Print the top two</summary><div><p>k is 2, so print the first two sorted words with their counts: blue 3, then red 3.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Print the top two"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;k&quot;,&quot;values&quot;:[2]},{&quot;label&quot;:&quot;answer&quot;,&quot;values&quot;:[&quot;blue&quot;,&quot;red&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Print the top two&quot;}]}"></canvas>
+      <figcaption>Print the top two</figcaption>
+      
+    </figure></div></div></details><details><summary>Read the reference solution</summary><div><p>The reference program reads the sample input and prints blue 3
+red 3.</p><pre><code>package main
+
+import (
+	&quot;bufio&quot;
+	&quot;fmt&quot;
+	&quot;os&quot;
+	&quot;sort&quot;
+	&quot;sync&quot;
+)
+
+type tally struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func (t *tally) add(word string) {
+	t.mu.Lock()
+	t.counts[word]++
+	t.mu.Unlock()
+}
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+
+	var n, workers, k int
+	fmt.Fscan(in, &amp;n, &amp;workers, &amp;k)
+	words := make([]string, n)
+	for i := range words {
+		fmt.Fscan(in, &amp;words[i])
+	}
+
+	jobs := make(chan string)
+	shared := &amp;tally{counts: make(map[string]int)}
+	var wg sync.WaitGroup
+	for w := 0; w &lt; workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for word := range jobs {
+				shared.add(word)
+			}
+		}()
+	}
+	for _, word := range words {
+		jobs &lt;- word
+	}
+	close(jobs)
+	wg.Wait()
+
+	distinct := make([]string, 0, len(shared.counts))
+	for word := range shared.counts {
+		distinct = append(distinct, word)
+	}
+	sort.Slice(distinct, func(i, j int) bool {
+		a, b := distinct[i], distinct[j]
+		if shared.counts[a] != shared.counts[b] {
+			return shared.counts[a] &gt; shared.counts[b]
+		}
+		return a &lt; b
+	})
+	if k &gt; len(distinct) {
+		k = len(distinct)
+	}
+	for _, word := range distinct[:k] {
+		fmt.Fprintln(out, word, shared.counts[word])
+	}
+}
+</code></pre></div></details></section><section><h2>Reference solutions</h2><details><summary>main.go</summary><div><pre><code>package main
+
+import (
+	&quot;bufio&quot;
+	&quot;fmt&quot;
+	&quot;os&quot;
+	&quot;sort&quot;
+	&quot;sync&quot;
+)
+
+type tally struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func (t *tally) add(word string) {
+	t.mu.Lock()
+	t.counts[word]++
+	t.mu.Unlock()
+}
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+
+	var n, workers, k int
+	fmt.Fscan(in, &amp;n, &amp;workers, &amp;k)
+	words := make([]string, n)
+	for i := range words {
+		fmt.Fscan(in, &amp;words[i])
+	}
+
+	jobs := make(chan string)
+	shared := &amp;tally{counts: make(map[string]int)}
+	var wg sync.WaitGroup
+	for w := 0; w &lt; workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for word := range jobs {
+				shared.add(word)
+			}
+		}()
+	}
+	for _, word := range words {
+		jobs &lt;- word
+	}
+	close(jobs)
+	wg.Wait()
+
+	distinct := make([]string, 0, len(shared.counts))
+	for word := range shared.counts {
+		distinct = append(distinct, word)
+	}
+	sort.Slice(distinct, func(i, j int) bool {
+		a, b := distinct[i], distinct[j]
+		if shared.counts[a] != shared.counts[b] {
+			return shared.counts[a] &gt; shared.counts[b]
+		}
+		return a &lt; b
+	})
+	if k &gt; len(distinct) {
+		k = len(distinct)
+	}
+	for _, word := range distinct[:k] {
+		fmt.Fprintln(out, word, shared.counts[word])
+	}
+}
+</code></pre></div></details></section><details><summary>Reference test cases</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>3 2 5
+ab ab cd
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>ab 2
+cd 1
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>6 1 3
+zeta alpha mid alpha zeta mid
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>alpha 2
+mid 2
+zeta 2
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>4 8 1
+solo solo solo solo
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>solo 4
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>5 2 2
+b a c a b
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>a 2
+b 2
+</code></pre></div>
+  </div></div></details><section><h2>Similar</h2><ul><li><a href="../items/ext-go-batch-checksums.html">Parallel Batch Checksums</a></li><li><a href="../items/ext-go-top-request.html">Most Requested Song</a></li><li><a href="../items/ext-go-bounded-mailbox.html">Bounded Mailbox</a></li></ul></section><div class="item-study-controls" data-item-controls="ext-go-word-tally-workers" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="ext-go-word-tally-workers">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="ext-go-word-tally-workers">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="ext-go-word-tally-workers">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="ext-go-word-tally-workers" hidden>
+      <label for="note-ext-go-word-tally-workers">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-ext-go-word-tally-workers" rows="4" data-note-input="ext-go-word-tally-workers" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="ext-go-bounded-mailbox.html">← Bounded Mailbox</a>
+      <a data-next-item href="ext-go-cancel-cascade.html">Cancel Cascade →</a>
+    </nav>
+  </div></main>
+</html>

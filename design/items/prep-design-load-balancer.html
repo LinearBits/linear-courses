@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load Balancer</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-load-balancer">Open in Learn</a></nav><h1>Load Balancer</h1><p>Hand out servers in round-robin order with a wrapping cursor, keeping the rotation fair as servers are added or removed.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-load-balancer">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-load-balancer&amp;anim=prep-design-load-balancer">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A ring of server addresses plus an integer cursor.</p><div class="cards"><article><strong>servers[n]</strong><ul><li>s0, s1, s2, …</li></ul></article><article><strong>ptr int</strong><ul><li>current index</li></ul></article></div><ul><li>servers[n] → ptr int</li></ul></div></details><details><summary>Operations</summary><div><p>Each pick advances the cursor modulo n, wrapping back to 0.</p><div class="cards"><article><strong>incoming request</strong></article><article><strong>next()</strong><ul><li>srv = servers[ptr]</li><li>ptr = (ptr+1) % n</li></ul></article><article><strong>server sₖ</strong></article></div><ul><li>incoming request → next()</li><li>next() → server sₖ · route</li></ul></div></details><details><summary>Complexity</summary><div><p>O(1) per request; no state beyond the counter.</p><div class="cards"><article><strong>Time</strong><ul><li>O(1) per pick</li></ul></article><article><strong>Space</strong><ul><li>O(n) servers list</li></ul></article><article><strong>Variant: weighted RR</strong><ul><li>repeat server n_i times</li><li>or virtual ring</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>The whole design is one class owning an indexable server array and a single wrapping cursor.</p><pre><code>classDiagram
+  direction LR
+  class LoadBalancer {
+    -servers List~string~
+    -index int
+    +LoadBalancer(servers)
+    +nextServer() string
+    +addServer(name) void
+    +removeServer(name) void
+  }
+  class Cursor {
+    &lt;&lt;state&gt;&gt;
+    -index int
+  }
+  LoadBalancer *-- Cursor : owns
+  note for LoadBalancer &quot;servers[index] is the pick — index rotates by (index+1) mod n&quot;</code></pre></div></details><details><summary>nextServer flow</summary><div><p>Each pick reads the slot the cursor addresses, then advances the cursor modulo n.</p><pre><code>flowchart TD
+  in([&quot;nextServer()&quot;]) --&gt; chk{&quot;pool empty ?&quot;}
+  chk -- yes --&gt; fail([&quot;return empty, false&quot;])
+  chk -- no --&gt; pick[&quot;s = servers[index]&quot;]
+  pick --&gt; adv[&quot;index = (index+1) mod n&quot;]
+  adv --&gt; ok([&quot;return s, true&quot;])</code></pre></div></details><details><summary>removeServer flow</summary><div><p>Removal splices the server out, steps the cursor back if the removed slot was before it, then wraps the cursor to 0 if it now points past the end.</p><pre><code>flowchart TD
+  in([&quot;removeServer(name)&quot;]) --&gt; find{&quot;name in pool ?&quot;}
+  find -- no --&gt; done([&quot;no-op&quot;])
+  find -- yes --&gt; splice[&quot;servers.splice(i, 1)&quot;]
+  splice --&gt; shift{&quot;i &lt; index ?&quot;}
+  shift -- yes --&gt; back[&quot;index = index - 1&quot;]
+  shift -- no --&gt; clamp{&quot;index &gt;= size ?&quot;}
+  back --&gt; clamp
+  clamp -- yes --&gt; reset[&quot;index = 0&quot;]
+  clamp -- no --&gt; keep[&quot;keep index&quot;]
+  reset --&gt; out([&quot;pool updated&quot;])
+  keep --&gt; out</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the round-robin load balancer that forces it.</p><details><summary>nextServer takes no load, latency, or capacity argument — it just hands back the next server</summary><div><p>One integer cursor is the whole scheduler</p><p>Fairness here is positional, not load-based, so a single index rotating through the pool captures the entire policy.</p></div></details><details><summary>After a pick, index becomes (index + 1) % servers.length</summary><div><p>Treat the array as a ring via modulo wrap</p><p>The mod folds the last slot straight back to 0, so nextServer never needs a bounds branch.</p></div></details><details><summary>addServer appends to the end and nextServer reads servers[index] by position</summary><div><p>Keep the pool as a plain indexable array</p><p>Append is a push and servers[index] is O(1), so a bare array serves both the mutation and the pick.</p></div></details><details><summary>removeServer can delete any server, including one that sits before the cursor</summary><div><p>Step the cursor back for an earlier removal, then wrap it to 0 if it overflows</p><p>A splice slides every later server down one slot, so index − 1 still names the server that was due; resetting to 0 when index ≥ length keeps it legal.</p></div></details><details><summary>Min-heap of servers by current load</summary><div><p>No load or finish-time is ever tracked — every server is chosen purely by rotation, so ordering by load is imaginary work.</p></div></details><details><summary>Queue you dequeue and re-enqueue to rotate</summary><div><p>It just re-implements (index+1) mod n with pointer churn, and named removal still forces an O(n) scan anyway.</p></div></details><details><summary>Solution insight</summary><div><p>You are not balancing load — you are spinning a cursor around a ring.</p><pre><code>next():
+  if n == 0: return (&quot;&quot;, false)
+  s = servers[index]
+  index = (index + 1) % n
+  return (s, true)</code></pre><p>nextServer · O(1) time · O(n) space</p></div></details></section><section><h2>Memory card</h2><p>Given a server list and a stream of next/add/remove calls, hand out servers in round-robin order and keep the turn order fair as the pool changes. Cycling through a list with a wrapping cursor signals index = (index + 1) % len.</p><p><strong>Serve, then step — and step modulo now, not modulo then.</strong></p><p>While the list is non-empty, index names the server that answers the next call and stays in [0, len); every advance is taken modulo the length the list has at that moment.</p><ul><li>nextServer: if the pool is empty return nothing; else take servers[index], then set index = (index + 1) % len.</li><li>addServer: append the name unless it is already present; the cursor does not move.</li><li>removeServer: delete the name at position i; if i &lt; index, decrement index; if index ≥ len, reset it to 0.</li></ul><p>Advancing before reading: for [A, B] the calls answer B, A, B instead of A, B, A, so the first server never takes the first request.</p><ul><li>One server: every call answers it, because (0 + 1) % 1 = 0.</li><li>Empty pool: nextServer returns nothing instead of computing % 0.</li><li>[A, B, C] after answering A, B: removing A moves index from 2 to 1, so C still answers next.</li><li>[A, B, C] after answering A, B: add D, and the next three calls answer C, D, A — D joins the end of this lap.</li></ul><p>O(1) per nextServer, O(n) per add/remove time · O(n) space</p><p>A lazy susan of server name cards turns under one fixed pointer: hand out the card beneath it, click one notch on, and when a card ahead of the pointer is lifted out, the rest close the gap.</p></section><section><h2>Memory Room</h2><p>H lifts one empty work tray from a family turntable; the next waiting tray still sits under the fixed serving pointer.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-load-balancer&amp;memroom=prep-design-load-balancer">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>Starting with servers A and B, next(), next(), next(), add(C), next() yields what assignments?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>A, B, A, B</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>A, B, C, A</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>B, A, B, C</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A, A, A, C</span>
+      </label>
+      <p class="answer-note" hidden>The round-robin cursor advances through the existing order; adding C does not retroactively change earlier picks.</p></fieldset><fieldset><legend>What state is needed to choose the next server in round-robin order?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The previous request payload only</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>A heap ordered by server name</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>An ordered server list and a cursor into that list</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A map of request durations</span>
+      </label>
+      <p class="answer-note" hidden>The cursor cycles through the current server list.</p></fieldset><fieldset><legend>After selecting the last server in a nonempty list, where does the cursor move?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>To the server with the longest name</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Past the list forever</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Back to the first server</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It stays on the last server</span>
+      </label>
+      <p class="answer-note" hidden>Modulo the number of servers wraps the cursor.</p></fieldset><fieldset><legend>Adding server C after three assignments to A and B changes which result?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The current request is assigned to every server</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>A and B are removed immediately</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="true">
+        <span>A later assignment can eventually select C</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>The three prior assignments are recalculated</span>
+      </label>
+      <p class="answer-note" hidden>Changing the pool affects future cursor cycles only.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-guess-the-word.html">Guess the Word</a></li><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-load-balancer" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-load-balancer">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-load-balancer">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-load-balancer">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-load-balancer" hidden>
+      <label for="note-prep-design-load-balancer">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-load-balancer" rows="4" data-note-input="prep-design-load-balancer" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-insert-delete-getrandom-o1.html">← Insert Delete GetRandom O(1)</a>
+      <a data-next-item href="prep-design-log-analyzer.html">Log Analyzer →</a>
+    </nav>
+  </div></main>
+</html>

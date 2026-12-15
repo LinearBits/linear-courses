@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blob storage, CDNs, and versioned URLs</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-cdn-blob-storage">Open in Learn</a></nav><h1>Blob storage, CDNs, and versioned URLs</h1><p>Keep large files in object storage and their metadata in a database, hand clients presigned URLs, and let a CDN cache bytes that never change under their key.</p></header><aside><strong>Do first</strong><ul><li><a href="design-storage-engines.html">B-trees, LSM trees, and the write-ahead log</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Store large objects in object storage and their metadata in a database row that points at the key.</li><li>Hand out presigned upload and download URLs scoped to one key and a short expiry.</li><li>Choose between TTLs, purges, and versioned URLs, and use cache keys, origin shields, and range requests at the edge.</li></ul></section><p>A photo, a video, or a backup is too large for a database row. Put the bytes in object storage, a flat namespace of keys such as Amazon S3 or Google Cloud Storage that stores whole objects durably and cheaply, and put a small metadata row in the database: owner, size, content type, status, and the object key. Downloads then go through a CDN, a network of edge caches near users that answers repeat requests without reaching your servers.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>An object key names one set of bytes forever: new content gets a new key, and the database row says which key is current. Then any cache can keep a key&#39;s bytes for as long as it likes, and changing a file is one row update instead of a cache purge.</p></aside><ol><li><strong>Ask</strong> The client asks the API to upload; the API writes a pending row and returns a presigned PUT URL for a fresh key.</li><li><strong>Upload</strong> The client sends the bytes straight to object storage with that URL, so your servers never carry them.</li><li><strong>Confirm</strong> The client or a storage event reports the upload; the API checks the object&#39;s size and type and marks the row ready.</li><li><strong>Serve</strong> Reads return a CDN URL for the current key; the edge serves its cached copy or fetches the object from the origin once.</li></ol><figure><figcaption>The API handles small metadata requests; the bytes move directly between the client, object storage, and the CDN.</figcaption>
+        <pre><code>startUpload(user, type, size):
+  key = &quot;photos/&quot; + newId()                  // fresh key, never reused
+  db.insert(photo{key, user, type, size, status: &quot;pending&quot;})
+  return presign(&quot;PUT&quot;, key, expires: 15m)   // the client holds no credentials
+
+finishUpload(key):
+  check the stored object&#39;s size and type
+  db.update(key, status: &quot;ready&quot;)
+
+photoUrl(id):
+  row = db.get(id)                           // the row names the current key
+  return cdnHost + &quot;/&quot; + row.key             // safe to cache for a year</code></pre>
+        
+        </figure><table><tbody><tr><th>Strategy</th><th>How a change reaches users</th><th>Trade-off</th></tr><tr><td>Same URL, short TTL</td><td>each edge refetches once its copy expires</td><td>users see old bytes for up to the TTL, and a shorter TTL means more origin traffic</td></tr><tr><td>Same URL, purge on change</td><td>an invalidation asks every edge to drop the URL</td><td>edges drop their copies one by one, and browsers that cached the old bytes keep them</td></tr><tr><td>Versioned URL, long TTL</td><td>the page links to a new URL; old URLs age out</td><td>no staleness and no purges, but whatever names the URL, such as the HTML or the API response, must itself be fresh</td></tr></tbody></table><h2>Versioned keys versus TTLs</h2><p>The lab runs one edge cache against both schemes. With one mutable URL and a 60-second TTL, a deploy at t=30 is invisible until the cached copy expires, so the request at t=40 gets the old file. With content-addressed URLs the name includes a hash of the bytes, so the deploy changes the URL itself: the next request misses, fetches v2, and the one-year TTL is safe because the bytes behind a URL can never change.</p><figure><figcaption>One edge cache: a mutable URL with a TTL vs content-addressed URLs · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;hash/fnv&quot;
+)
+
+type copyAt struct {
+	body    string
+	expires int
+}
+
+// edge is one CDN cache: it serves a stored copy until its TTL passes.
+type edge struct {
+	store   map[string]copyAt
+	fetches int
+}
+
+func (e *edge) get(url string, now, ttl int, origin map[string]string) (string, string) {
+	if c, ok := e.store[url]; ok &amp;&amp; now &lt; c.expires {
+		return c.body, &quot;hit&quot;
+	}
+	e.fetches++
+	e.store[url] = copyAt{origin[url], now + ttl}
+	return origin[url], &quot;miss&quot;
+}
+
+// versionedURL names the bytes themselves: new content, new URL.
+func versionedURL(body string) string {
+	h := fnv.New32a()
+	h.Write([]byte(body))
+	return fmt.Sprintf(&quot;/app.%08x.js&quot;, h.Sum32())
+}
+
+func main() {
+	const year = 365 * 24 * 3600
+	times := []int{0, 20, 40, 70}
+
+	fmt.Println(&quot;same URL /app.js, ttl 60s, v2 deployed at t=30&quot;)
+	cdn := &amp;edge{store: map[string]copyAt{}}
+	origin := map[string]string{&quot;/app.js&quot;: &quot;v1&quot;}
+	for _, t := range times {
+		if t &gt;= 30 {
+			origin[&quot;/app.js&quot;] = &quot;v2&quot;
+		}
+		body, how := cdn.get(&quot;/app.js&quot;, t, 60, origin)
+		stale := &quot;&quot;
+		if body != origin[&quot;/app.js&quot;] {
+			stale = &quot;  STALE&quot;
+		}
+		fmt.Printf(&quot;t=%-3d %s (%s)%s\n&quot;, t, body, how, stale)
+	}
+	fmt.Println(&quot;origin fetches:&quot;, cdn.fetches)
+
+	fmt.Println(&quot;versioned URLs, ttl 1 year, v2 deployed at t=30&quot;)
+	cdn = &amp;edge{store: map[string]copyAt{}}
+	origin = map[string]string{}
+	current := &quot;v1&quot;
+	for _, t := range times {
+		if t &gt;= 30 {
+			current = &quot;v2&quot;
+		}
+		url := versionedURL(current) // the HTML page names the current URL
+		origin[url] = current
+		body, how := cdn.get(url, t, year, origin)
+		fmt.Printf(&quot;t=%-3d %s %s (%s)\n&quot;, t, url, body, how)
+	}
+	fmt.Println(&quot;origin fetches:&quot;, cdn.fetches)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>same URL /app.js, ttl 60s, v2 deployed at t=30
+t=0   v1 (miss)
+t=20  v1 (hit)
+t=40  v1 (hit)  STALE
+t=70  v2 (miss)
+origin fetches: 2
+versioned URLs, ttl 1 year, v2 deployed at t=30
+t=0   /app.944a4668.js v1 (miss)
+t=20  /app.944a4668.js v1 (hit)
+t=40  /app.974a4b21.js v2 (miss)
+t=70  /app.974a4b21.js v2 (hit)
+origin fetches: 2
+</code></pre></div>
+  </div></div></details>
+        <p>Cut the mutable URL&#39;s TTL to 15 seconds and predict which requests miss, whether any is stale, and how many origin fetches it costs.</p></figure><h2>Cache keys, shields, and large media</h2><p>An edge finds its copy by a cache key, usually the host and path plus whichever query parameters you choose to include. Leave out a parameter that changes the response and users get the wrong variant; include one that does not, such as a tracking tag, and the same file is cached once per tag value and the hit rate falls. An origin shield is one more cache layer between the edges and the origin: every edge misses into the shield, so a new object costs the origin one fetch instead of one per edge location.</p><p>Large media moves in pieces. A client sends a Range header such as bytes=0-1048575, which covers the first 1 MiB because HTTP byte ranges include both ends, and the server answers 206 Partial Content with just those bytes. Video players seek this way, interrupted downloads resume from the last byte received, and many CDNs fetch and cache large objects in chunks so a seek pulls only the chunk it needs. Large uploads use the mirror image, a multipart upload that sends parts in parallel and retries only a part that failed.</p><aside><strong>Interview edge</strong><p>A presigned URL carries the server&#39;s signature over the method, the key, and an expiry, made with credentials the client never sees. Keep it short-lived and scoped to one key, and remember that the client still chooses the bytes it sends, so check the stored object&#39;s size and type before marking the row ready.</p></aside><aside><strong>Watch out</strong><p>Overwriting an object under the same key while the CDN caches it for a day serves the old bytes for up to a day, and different edges can serve different versions at the same moment. Write new content to a new key, update the database row, and let the old key age out.</p></aside><section><h2>Key points</h2><ul><li>Bytes go to object storage; a metadata row in the database points at the current key.</li><li>Presigned URLs let clients upload and download directly, scoped to one key and a short expiry.</li><li>Never change the bytes behind a key: versioned or content-addressed URLs cache for a year with no purges.</li><li>Keep cache keys minimal, shield the origin, and serve large media with range requests.</li></ul></section><aside><a href="prep-design-tiny-url.html">Tiny URL</a><p>An issued short code always maps to the same long URL, so its redirect can be cached at the edge for as long as you like.</p></aside><aside><a href="lru-cache-core.html">LRU Cache</a><p>An edge has finite disk; when it fills, LRU-style eviction decides which cached objects stay.</p></aside><aside><a href="prep-design-read-n-characters-given-read4-ii-call-multiple-times.html">Read N Characters Given Read4 II - Call Multiple Times</a><p>A ranged download reads a large object in fixed-size chunks and resumes where it stopped, the same carried-over state read4 II keeps between calls.</p></aside><section><h2>NEW BYTES, NEW KEY</h2><ul><li>key := &quot;photos/&quot; + newID()</li><li>presign(&quot;PUT&quot;, key, 15*min)</li><li>Cache-Control: max-age=31536000</li></ul></section><details><summary>Anatomy of a direct upload</summary><div><table><tbody><tr><td>key := &quot;photos/&quot; + newID()</td><td>a fresh key, never reused</td></tr><tr><td>db.Insert(Photo{Key: key, Status: &quot;pending&quot;})</td><td>the metadata row comes first</td></tr><tr><td>url := presign(&quot;PUT&quot;, key, 15*time.Minute)</td><td>signed, scoped, short-lived</td></tr><tr><td>return url</td><td>the client uploads straight to storage</td></tr><tr><td>// later, in finishUpload(key):</td><td></td></tr><tr><td>db.Update(key, &quot;ready&quot;)</td><td>after checking size and type</td></tr></tbody></table><p>The API moves only metadata; the bytes travel from the client to object storage, and from there through the CDN.</p></div></details><details><summary>The overwrite</summary><div><div class="cards"><article><p>Same name, new picture. The CDN will pick it up!</p><pre><code>store.Put(&quot;logo.png&quot;, newBytes)</code></pre><pre><code>edges: logo.png = old bytes until the TTL</code></pre></article><article><p>The edges cached the old one for a day. New bytes need a new key!</p><pre><code>store.Put(&quot;logo.3f9a.png&quot;, newBytes)</code></pre><pre><code>page links logo.3f9a.png: new bytes now</code></pre></article></div></div></details><section><h2>Animation</h2><p>One edge cache, two schemes. <code>/app.js</code> is cached for <code>60</code> s; the hashed scheme names each file by a hash of its bytes and caches it for a year. Version v2 is deployed at <code>t=30</code>.</p><p>At <code>t=40</code> the mutable URL still serves <mark>stale v1</mark>, while the page already links the new hashed URL, so that edge misses once and serves v2. Both schemes fetch from the origin twice.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="t=0: both edges are cold, so both miss and fetch v1 from the origin"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Requests at t = 0, 20, 40, 70; v2 deployed at t = 30&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[0,20,40,70],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;/app.js&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hashed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=0: both edges are cold, so both miss and fetch v1 from the origin&quot;,&quot;values&quot;:[[0,20,40,70],[&quot;v1&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;v1&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;/app.js&quot;,&quot;value&quot;:&quot;miss, ttl 60 s&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;hashed&quot;,&quot;value&quot;:&quot;miss, ttl 1 year&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Both edges start cold&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>t=0: both edges are cold, so both miss and fetch v1 from the origin</figcaption>
+      <ul><li>/app.js: miss, ttl 60 s</li><li>hashed: miss, ttl 1 year</li><li>Both edges start cold</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="t=20: both serve v1 from the edge without touching the origin"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Requests at t = 0, 20, 40, 70; v2 deployed at t = 30&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[0,20,40,70],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;/app.js&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hashed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=20: both serve v1 from the edge without touching the origin&quot;,&quot;values&quot;:[[0,20,40,70],[&quot;v1&quot;,&quot;v1&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;v1&quot;,&quot;v1&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;both&quot;,&quot;value&quot;:&quot;hit&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Hits cost the origin nothing&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>t=20: both serve v1 from the edge without touching the origin</figcaption>
+      <ul><li>both: hit</li><li>Hits cost the origin nothing</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="t=40: /app.js still hits stale v1; the page links a new hashed URL, which misses"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Requests at t = 0, 20, 40, 70; v2 deployed at t = 30&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[0,20,40,70],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;/app.js&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hashed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=40: /app.js still hits stale v1; the page links a new hashed URL, which misses&quot;,&quot;values&quot;:[[0,20,40,70],[&quot;v1&quot;,&quot;v1&quot;,&quot;v1&quot;,&quot;-&quot;],[&quot;v1&quot;,&quot;v1&quot;,&quot;v2&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:2,&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;/app.js&quot;,&quot;value&quot;:&quot;hit, STALE&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;hashed&quot;,&quot;value&quot;:&quot;new URL, miss&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Same URL: stale until the TTL ends&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>t=40: /app.js still hits stale v1; the page links a new hashed URL, which misses</figcaption>
+      <ul><li>/app.js: hit, STALE</li><li>hashed: new URL, miss</li><li>Same URL: stale until the TTL ends</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="t=70: the /app.js copy expired, so it refetches v2; the hashed URL hits v2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Requests at t = 0, 20, 40, 70; v2 deployed at t = 30&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[0,20,40,70],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;/app.js&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hashed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=70: the /app.js copy expired, so it refetches v2; the hashed URL hits v2&quot;,&quot;values&quot;:[[0,20,40,70],[&quot;v1&quot;,&quot;v1&quot;,&quot;v1&quot;,&quot;v2&quot;],[&quot;v1&quot;,&quot;v1&quot;,&quot;v2&quot;,&quot;v2&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;fetches&quot;,&quot;value&quot;:&quot;2 and 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;stale&quot;,&quot;value&quot;:&quot;1 and 0&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Same origin cost, no stale reads&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>t=70: the /app.js copy expired, so it refetches v2; the hashed URL hits v2</figcaption>
+      <ul><li>fetches: 2 and 2</li><li>stale: 1 and 0</li><li>Same origin cost, no stale reads</li></ul>
+    </figure></div><p>A versioned URL never needs a purge: new bytes get a new URL, and old URLs simply age out.</p></section><section><h2>Blob Storage and CDNs</h2><p>Bytes in object storage, rows in the database, copies at the edge.</p><details><summary>Rows point at keys; keys never change</summary><div><p><strong>NEW BYTES, NEW KEY</strong>: object storage holds the bytes, the database row holds the metadata and the current key, and a CDN caches each key&#39;s bytes close to users.</p><div class="cards"><article><strong>Database</strong><ul><li>owner, size, type</li><li>pending or ready</li><li>the current key</li></ul></article><article><strong>Object store</strong><ul><li>flat key space</li><li>whole objects</li><li>durable and cheap</li></ul></article><article><strong>CDN edge</strong><ul><li>cached copies</li><li>near users</li><li>a TTL per copy</li></ul></article></div><p>Changing a file means writing a new key and updating one row.</p></div></details><details><summary>Presigned URLs keep bytes off your API</summary><div><p>The API writes a pending row and signs a URL for one key, one method, and a short expiry. The client uploads straight to storage, then the API checks the object and marks the row ready.</p><div class="cards"><article><strong>API</strong><ul><li>insert a pending row</li><li>presign PUT, 15 min</li><li>check, then ready</li></ul></article><article><strong>Client</strong><ul><li>PUT bytes to storage</li><li>holds no credentials</li><li>reports when done</li></ul></article></div></div></details><details><summary>One origin fetch instead of one per edge</summary><div><p>Each CDN location has its own cache. An <strong>origin shield</strong> is one more cache layer that every edge misses into, so a new object costs the origin one fetch, not one per location.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="The video is new, so all 4 edges miss at about the same moment"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A new video is requested at 4 edge locations&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edge&quot;,&quot;values&quot;:[&quot;E1&quot;,&quot;E2&quot;,&quot;E3&quot;,&quot;E4&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;origin&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The video is new, so all 4 edges miss at about the same moment&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;misses&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every edge is cold&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>The video is new, so all 4 edges miss at about the same moment</figcaption>
+      <ul><li>misses: 4</li><li>Every edge is cold</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Without a shield, each edge fetches from the origin: 4 identical reads"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A new video is requested at 4 edge locations&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edge&quot;,&quot;values&quot;:[&quot;E1&quot;,&quot;E2&quot;,&quot;E3&quot;,&quot;E4&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;origin&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Without a shield, each edge fetches from the origin: 4 identical reads&quot;,&quot;values&quot;:[[&quot;E1&quot;,&quot;E2&quot;,&quot;E3&quot;,&quot;E4&quot;],[1,1,1,1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;origin reads&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Origin load grows with the edge count&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Without a shield, each edge fetches from the origin: 4 identical reads</figcaption>
+      <ul><li>origin reads: 4</li><li>Origin load grows with the edge count</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="With a shield, the edges miss into one mid-tier cache, which fetches once"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A new video is requested at 4 edge locations&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edge&quot;,&quot;values&quot;:[&quot;E1&quot;,&quot;E2&quot;,&quot;E3&quot;,&quot;E4&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;origin&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;With a shield, the edges miss into one mid-tier cache, which fetches once&quot;,&quot;values&quot;:[[&quot;E1&quot;,&quot;E2&quot;,&quot;E3&quot;,&quot;E4&quot;],[1,0,0,0]],&quot;fresh&quot;:true,&quot;hops&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;shield&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;origin reads&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;shield&quot;,&quot;value&quot;:&quot;serves 3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One fetch per object, however many edges&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>With a shield, the edges miss into one mid-tier cache, which fetches once</figcaption>
+      <ul><li>origin reads: 1</li><li>shield: serves 3</li><li>One fetch per object, however many edges</li></ul>
+    </figure></div></div></details><details><summary>Overwriting a cached key serves old bytes</summary><div><p>Writing new bytes under the same key leaves every edge serving its cached copy until the TTL ends, and different edges can disagree. Write a new key and update the row instead.</p><div class="cards"><article><strong>Overwrite</strong><ul><li>PUT logo.png again</li><li>edges keep old copies</li><li>purge every edge?</li></ul></article><article><strong>New key</strong><ul><li>PUT logo.3f9a.png</li><li>row -&gt; new key</li><li>old key ages out</li></ul></article></div></div></details><details><summary>Upload, finish, and serve</summary><div><p><code>startUpload</code> writes a pending row and presigns one fresh key; <code>finishUpload</code> checks the object before marking it ready; <code>photoUrl</code> returns a CDN URL for the row&#39;s current key.</p><pre><code>startUpload(user, type, size):
+  key = &quot;photos/&quot; + newId()                  // fresh key, never reused
+  db.insert(photo{key, user, type, size, status: &quot;pending&quot;})
+  return presign(&quot;PUT&quot;, key, expires: 15m)   // the client holds no credentials
+
+finishUpload(key):
+  check the stored object&#39;s size and type
+  db.update(key, status: &quot;ready&quot;)
+
+photoUrl(id):
+  row = db.get(id)                           // the row names the current key
+  return cdnHost + &quot;/&quot; + row.key             // safe to cache for a year</code></pre><ul><li>key = &quot;photos/&quot; + newId() — a fresh key per upload</li><li>return presign(&quot;PUT&quot;, key, expires: 15m) — one key, one method, short expiry</li><li>check the stored object&#39;s size and type — never trust the upload blindly</li><li>row = db.get(id) — the row picks the current key</li><li>return cdnHost + &quot;/&quot; + row.key — immutable bytes: cache for a year</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does the API return a presigned URL instead of accepting the upload itself?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Bytes go straight to object storage, never through your servers</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The signature compresses the file so the upload finishes sooner</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Object storage only accepts uploads from your own app servers</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The URL never expires, so a failed upload can retry the next day</span>
+      </label>
+      <p class="answer-note" hidden>The API signs a short-lived URL for one key; the client sends the bytes directly, and the API handles only the small metadata calls.</p></fieldset><fieldset><legend>An app serves /app.js with a one-day CDN TTL and overwrites it on deploy. What do users get in the hour after a deploy?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The new file, since the CDN compares hashes on every request</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Possibly the old file, until each edge&#39;s cached copy expires</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The new file, since the origin has changed</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>An error, since the cached copy no longer matches the origin</span>
+      </label>
+      <p class="answer-note" hidden>An edge serves its copy until the TTL passes and never checks the origin before then; a versioned URL avoids the wait.</p></fieldset><fieldset><legend>A video player seeks to minute 40 of a 2 GB file. What does it send?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>A presigned PUT URL for a new copy of the video</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>A request for the whole file, which it then skips through</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>A purge request so the edge refetches the file from the start</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>A Range header for just the bytes it needs; the reply is 206</span>
+      </label>
+      <p class="answer-note" hidden>Range requests fetch part of an object; the server answers 206 Partial Content with only the requested bytes.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/hash-map">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-tiny-url.html">Tiny URL</a></li><li><a href="lru-cache-core.html">LRU Cache</a></li><li><a href="prep-design-read-n-characters-given-read4-ii-call-multiple-times.html">Read N Characters Given Read4 II - Call Multiple Times</a></li></ul></section><div class="item-study-controls" data-item-controls="design-cdn-blob-storage" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-cdn-blob-storage">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-cdn-blob-storage">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-cdn-blob-storage">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-cdn-blob-storage" hidden>
+      <label for="note-design-cdn-blob-storage">Saved locally in this browser for Design</label>
+      <textarea id="note-design-cdn-blob-storage" rows="4" data-note-input="design-cdn-blob-storage" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-storage-engines.html">← B-trees, LSM trees, and the write-ahead log</a>
+      <a data-next-item href="design-end-to-end-walkthrough.html">A URL shortener from requirements to monitoring →</a>
+    </nav>
+  </div></main>
+</html>

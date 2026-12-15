@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Channels hand off values; select waits on several</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-channels-select">Open in Learn</a></nav><h1>Channels hand off values; select waits on several</h1>
+          <p>Build a pipeline that closes its channels, send without blocking through select and default, and time out with time.After.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Channels hand off values; select waits on several”.</li><li>Apply this Go rule: An unbuffered send completes only when a receiver takes the value; a buffered send waits only when the buffer is full.</li><li>Apply this Go rule: Closing a channel ends <code>for range</code> loops, and later receives return the zero value with <code>ok</code> false.</li></ul></section><p>A channel is a typed pipe between goroutines. An unbuffered channel hands each value straight from sender to receiver, so both sides wait for each other; a buffered channel stores up to its capacity first. Closing a channel tells receivers that no more values are coming, and <code>for range</code> stops after the last one. <code>select</code> waits on several channel operations at once and runs whichever is ready; a <code>default</code> case makes it non-blocking.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>ch := make(chan int)</code></td><td>Unbuffered: a send waits until a receiver takes the value.</td></tr><tr><td><code>ch := make(chan string, 2)</code></td><td>Buffered: two sends complete before anyone receives.</td></tr><tr><td><code>func produce(values []int) &lt;-chan int</code></td><td>Hand callers a receive-only channel.</td></tr><tr><td><code>defer close(out)</code></td><td>The sending goroutine closes once, after its last send.</td></tr><tr><td><code>for value := range in</code></td><td>Receive until the channel is closed and drained.</td></tr><tr><td><code>value, ok := &lt;-ch</code></td><td><code>ok</code> is false once a closed channel is empty.</td></tr><tr><td><code>select { case ch &lt;- v: ... default: ... }</code></td><td>Try a send and take <code>default</code> if it would block.</td></tr><tr><td><code>case &lt;-time.After(20 * time.Millisecond):</code></td><td>Stop waiting after a timeout.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Channels hand off values; select waits on several · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;time&quot;
+)
+
+func produce(values []int) &lt;-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for _, value := range values {
+			out &lt;- value
+		}
+	}()
+	return out
+}
+
+func square(in &lt;-chan int) &lt;-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for value := range in {
+			out &lt;- value * value
+		}
+	}()
+	return out
+}
+
+func main() {
+	total := 0
+	for squared := range square(produce([]int{1, 2, 3, 4})) {
+		total += squared
+	}
+	fmt.Println(&quot;sum of squares:&quot;, total)
+
+	slots := make(chan string, 2)
+	for _, job := range []string{&quot;a&quot;, &quot;b&quot;, &quot;c&quot;} {
+		select {
+		case slots &lt;- job:
+			fmt.Println(&quot;queued&quot;, job)
+		default:
+			fmt.Println(&quot;full, dropped&quot;, job)
+		}
+	}
+	fmt.Println(len(slots), cap(slots))
+
+	never := make(chan int)
+	select {
+	case value := &lt;-never:
+		fmt.Println(&quot;got&quot;, value)
+	case &lt;-time.After(20 * time.Millisecond):
+		fmt.Println(&quot;timed out&quot;)
+	}
+
+	close(slots)
+	var drained []string
+	for job := range slots {
+		drained = append(drained, job)
+	}
+	value, ok := &lt;-slots
+	fmt.Printf(&quot;%v %q %v\n&quot;, drained, value, ok)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>sum of squares: 30
+queued a
+queued b
+full, dropped c
+2 2
+timed out
+[a b] &quot;&quot; false
+</code></pre></div>
+  </div></div></details>
+        <p>Make <code>slots</code> unbuffered with <code>make(chan string)</code> and predict every line the non-blocking loop and the drain print before you run it.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in producer-consumer pipelines, worker pools, bounded queues, request timeouts, fan-in of results, and shutdown signals.</p></aside><h2>Variations in the solution bank</h2><ul><li>Return <code>&lt;-chan T</code> from a producer so callers can only receive; the compiler rejects a send or a close on it.</li><li>Use a buffered channel as a bounded queue or a semaphore: its capacity is how many sends complete before anyone receives.</li><li>Add <code>case &lt;-done:</code> to a long-running loop’s select so another goroutine can ask it to stop.</li><li>A nil channel blocks forever, so setting a channel variable to nil switches off its select case.</li></ul><aside><strong>Semantic trap</strong><p>Only the sender closes a channel, and only once: sending on or closing a closed channel panics. A send that no goroutine will ever receive blocks forever, and when every goroutine is stuck the runtime stops the program with a deadlock error.</p></aside><section><h2>Key points</h2><ul><li>An unbuffered send completes only when a receiver takes the value; a buffered send waits only when the buffer is full.</li><li>Closing a channel ends <code>for range</code> loops, and later receives return the zero value with <code>ok</code> false.</li><li><code>select</code> runs one ready case, picked at random when several are ready, and <code>default</code> makes it non-blocking.</li></ul></section><section><h2>CHANNELS + SELECT</h2><ul><li>ch := make(chan int, 2)</li><li>for value := range ch { ... }</li><li>select { case ch &lt;- v: default: }</li></ul></section><details><summary>Anatomy of channels and select</summary><div><table><tbody><tr><td>out := make(chan int)</td><td>unbuffered: a hand-off</td></tr><tr><td>defer close(out)</td><td>the sender closes, once</td></tr><tr><td>for value := range in {</td><td>ends when in closes</td></tr><tr><td>  out &lt;- value * value</td><td>waits for a receiver</td></tr><tr><td>slots := make(chan string, 2)</td><td>room for two values</td></tr><tr><td>case slots &lt;- job:</td><td>runs only if there is room</td></tr><tr><td>default:</td><td>taken instead of waiting</td></tr><tr><td>value, ok := &lt;-slots</td><td>closed and empty: &quot;&quot;, false</td></tr></tbody></table><p>A pipeline stage closes what it sends on, so range downstream ends; a select with default never waits.</p></div></details><details><summary>The send nobody heard</summary><div><div class="cards"><article><p>I just drop the flag in the channel and move on!</p><pre><code>done := make(chan bool)
+done &lt;- true</code></pre><pre><code>(main waits here…)</code></pre></article><article><p>An unbuffered send waits for a receiver, and the only receiver is stuck behind it!</p><pre><code>fmt.Println(&lt;-done)</code></pre><pre><code>fatal error: all goroutines are asleep - deadlock!</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>slots := make(chan string, 2)</code> has room for two values. Each <code>select</code> tries the send; once the buffer is <mark>full</mark>, <code>default</code> drops the job instead of waiting.</p><p>After <code>close(slots)</code>, the range loop drains <mark>a then b</mark>, and one more receive returns <code>&quot;&quot;</code> with ok false.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="The buffer starts empty: len(slots) is 0 and cap(slots) is 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;slots := make(chan string, 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;]},{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The buffer starts empty: len(slots) is 0 and cap(slots) is 2.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;len / cap&quot;,&quot;value&quot;:&quot;0 / 2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>The buffer starts empty: len(slots) is 0 and cap(slots) is 2.</figcaption>
+      <ul><li>len / cap: 0 / 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="select sends a. The buffer has room, so that case runs and prints queued a."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;slots := make(chan string, 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;]},{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;select sends a. The buffer has room, so that case runs and prints queued a.&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;],[&quot;a&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len / cap&quot;,&quot;value&quot;:&quot;1 / 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>select sends a. The buffer has room, so that case runs and prints queued a.</figcaption>
+      <ul><li>len / cap: 1 / 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="b fits too, and now the buffer is full: len 2 equals cap 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;slots := make(chan string, 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;]},{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;b fits too, and now the buffer is full: len 2 equals cap 2.&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;],[&quot;a&quot;,&quot;b&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len / cap&quot;,&quot;value&quot;:&quot;2 / 2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>b fits too, and now the buffer is full: len 2 equals cap 2.</figcaption>
+      <ul><li>len / cap: 2 / 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Sending c would block, so select takes default and prints full, dropped c."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;slots := make(chan string, 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;]},{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sending c would block, so select takes default and prints full, dropped c.&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;],[&quot;a&quot;,&quot;b&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;default runs instead of waiting.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Sending c would block, so select takes default and prints full, dropped c.</figcaption>
+      <ul><li>default runs instead of waiting.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="close(slots), and range receives a then b; the next receive gets &quot;&quot; and false."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;slots := make(chan string, 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;]},{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;close(slots), and range receives a then b; the next receive gets \&quot;\&quot; and false.&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;],[&quot;-&quot;,&quot;-&quot;]],&quot;board&quot;:[{&quot;label&quot;:&quot;drained&quot;,&quot;value&quot;:&quot;[a b]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;ok&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Closed and empty: zero value, ok false.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>close(slots), and range receives a then b; the next receive gets &quot;&quot; and false.</figcaption>
+      <ul><li>drained: [a b]</li><li>ok: false</li><li>Closed and empty: zero value, ok false.</li></ul>
+    </figure></div><p>A buffered send blocks only when the buffer is full.</p></section><section><h2>Channels hand off values; select waits…</h2><p>A pipeline stage closes what it sends on, so range downstream ends; a select…</p><details><summary>Recognize the pattern</summary><div><p>Build a pipeline that closes its channels, send without blocking through select and default, and time out with time.After.</p><div class="cards"><article><strong>Concept</strong><ul><li>CHANNELS + SELECT</li></ul></article><article><strong>Examples</strong><ul><li>ch := make(chan int…</li><li>for value := range…</li><li>select { case ch &lt;-…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>unbuffered: a hand-off</p><p>the sender closes, once</p><div class="cards"><article><strong>Line 1</strong><ul><li>out := make(chan in…</li><li>unbuffered: a…</li></ul></article><article><strong>Line 2</strong><ul><li>defer close(out)</li><li>the sender closes…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>I just drop the flag in the channel and move on!</p><p>An unbuffered send waits for a receiver, and the only receiver is stuck behind it!</p><div class="cards"><article><strong>First example</strong><ul><li>done := make(chan b…</li><li>(main waits here…)</li></ul></article><article><strong>Second example</strong><ul><li>fmt.Println(&lt;-done)</li><li>fatal error: all go…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Make <code>slots</code> unbuffered with <code>make(chan string)</code> and predict every line the non-blocking loop and the drain print before you run it.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>sum of squares: 30</li><li>queued a</li><li>queued b</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;time&quot;
+)
+
+func produce(values []int) &lt;-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for _, value := range values {
+			out &lt;- value
+		}
+	}()
+	return out
+}
+
+func square(in &lt;-chan int) &lt;-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for value := range in {
+			out &lt;- value * value
+		}
+	}()
+	return out
+}
+
+func main() {
+	total := 0
+	for squared := range square(produce([]int{1, 2, 3, 4})) {
+		total += squared
+	}
+	fmt.Println(&quot;sum of squares:&quot;, total)
+
+	slots := make(chan string, 2)
+	for _, job := range []string{&quot;a&quot;, &quot;b&quot;, &quot;c&quot;} {
+		select {
+		case slots &lt;- job:
+			fmt.Println(&quot;queued&quot;, job)
+		default:
+			fmt.Println(&quot;full, dropped&quot;, job)
+		}
+	}
+	fmt.Println(len(slots), cap(slots))
+
+	never := make(chan int)
+	select {
+	case value := &lt;-never:
+		fmt.Println(&quot;got&quot;, value)
+	case &lt;-time.After(20 * time.Millisecond):
+		fmt.Println(&quot;timed out&quot;)
+	}
+
+	close(slots)
+	var drained []string
+	for job := range slots {
+		drained = append(drained, job)
+	}
+	value, ok := &lt;-slots
+	fmt.Printf(&quot;%v %q %v\n&quot;, drained, value, ok)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>No case of a select is ready, and it has a default case. What happens?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It picks a random case anyway</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>It blocks until a case is ready</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>It runs default immediately</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It panics</span>
+      </label>
+      <p class="answer-note" hidden>default runs whenever no other case can proceed, which makes the select non-blocking.</p></fieldset><fieldset><legend>What does value, ok := &lt;-ch give once ch is closed and drained?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It blocks forever</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The zero value, and false</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The last value sent, and true</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A panic</span>
+      </label>
+      <p class="answer-note" hidden>A closed, empty channel answers every receive at once with the zero value and ok false.</p></fieldset><fieldset><legend>Who should close a channel?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The garbage collector</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Every receiver when it finishes</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Nobody: Go closes channels for you</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The sender, once, after its last send</span>
+      </label>
+      <p class="answer-note" hidden>Only the sender knows no more values are coming; closing twice or sending after close panics.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-bounded-mailbox.html">Bounded Mailbox</a></li><li><a href="../items/ext-go-word-tally-workers.html">Word Tally Workers</a></li><li><a href="../items/ext-go-cancel-cascade.html">Cancel Cascade</a></li><li><a href="../items/ext-go-subtest-names.html">Subtest Names</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-channels-select" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-channels-select">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-channels-select">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-channels-select">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-channels-select" hidden>
+      <label for="note-go-tiny-channels-select">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-channels-select" rows="4" data-note-input="go-tiny-channels-select" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-bits-math-strings-checkpoint.html">← Bits, Math &amp; Strings checkpoint</a>
+      <a data-next-item href="go-tiny-mutex-shared-state.html">A mutex guards state that goroutines share →</a>
+    </nav>
+  </div></main>
+</html>

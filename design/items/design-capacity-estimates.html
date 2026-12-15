@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back-of-the-envelope capacity estimates</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-capacity-estimates">Open in Learn</a></nav><h1>Back-of-the-envelope capacity estimates</h1><p>Turn users and actions into requests per second, storage, and cache size, then let those numbers choose the design.</p></header><aside><strong>Do first</strong><ul><li><a href="design-thread-safety.html">Thread-safe designs and atomic updates</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Convert daily users and actions into average and peak requests per second.</li><li>Estimate storage growth from writes per day, record size, and retention.</li><li>Size a hot-key cache and a short-code alphabet from the same numbers.</li></ul></section><p>A system design starts with a size. One million new links a day and one hundred million a day lead to different designs, and a few multiplications tell you which one you are building. Every estimate is a rate, a size, or a duration multiplied together; rounding each factor to one significant figure keeps the arithmetic in your head and the order of magnitude right.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Every number carries its unit, and every result is a product of rates, sizes, and durations. Round each factor to one significant figure, keep the powers of ten explicit, and size servers for the peak, not the average.</p></aside><ol><li><strong>Rate</strong> Multiply users by actions per user per day, then divide by 86,400 seconds, about 10^5, to get requests per second.</li><li><strong>Peak</strong> Multiply the average by a peak factor, usually 2 to 3, unless the problem gives one.</li><li><strong>Storage</strong> Multiply writes per day by bytes per record and by the days you keep them.</li><li><strong>Memory and keys</strong> Cache the hot fraction of daily reads, and pick a key length whose alphabet covers every record you will store.</li></ol><figure><figcaption>Tiny URL at 1 million new links a day, 100 reads per write, and 500 bytes per link.</figcaption>
+        <pre><code>writes  = 1e6 links/day / 86,400 s   ~ 12 per s
+reads   = 100 x writes               ~ 1,200 per s
+peak    = 3 x reads                  ~ 3,500 per s
+storage = 1e6 x 500 B x 365 x 5      ~ 0.9 TB
+links   = 1e6 x 365 x 5              ~ 1.8e9
+code    = 62^6 ~ 5.7e10 &gt; 1.8e9      -&gt; 6 chars
+cache   = 0.2 x 1e8 reads x 500 B    ~ 10 GB</code></pre>
+        
+        </figure><table><tbody><tr><th>Shortcut</th><th>Value</th></tr><tr><td>Seconds in a day</td><td>86,400, about 10^5</td></tr><tr><td>1 million requests a day</td><td>about 12 a second</td></tr><tr><td>1 million records of 1 KB</td><td>1 GB</td></tr><tr><td>62^6 and 62^7</td><td>about 5.7 × 10^10 and 3.5 × 10^12</td></tr><tr><td>2^32</td><td>about 4.3 × 10^9</td></tr></tbody></table><p>The numbers then choose the design. About 3,500 reads a second and a 10 GB hot set fit one cache node in front of the database, so reads scale by caching rather than by sharding. Writes at 12 a second are easy for one database, 0.9 TB over five years still fits on one machine, and 1.8 billion links say that codes need at least 6 base-62 characters.</p><aside><strong>Interview edge</strong><p>State each assumption out loud and keep the arithmetic loose: 86,400 is close enough to 10^5 that 1 million writes a day is about 10 a second. The interviewer wants the order of magnitude and the decision it drives, such as one database or many, not the third digit.</p></aside><aside><strong>Watch out</strong><p>Sizing servers for the daily average leaves them saturated at the peak. Traffic often peaks at 2 to 3 times the average, so 1,200 average reads a second must be served at about 3,500.</p></aside><h2>Run the Tiny URL numbers</h2><figure><figcaption>The Tiny URL estimate computed exactly: 11.6 writes, 1,157 reads and 3,472 peak reads a second round to the 12, 1,200 and 3,500 above, and 0.9 TB, 6 characters and 10 GB match.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// commas formats 1825000000 as 1,825,000,000.
+func commas(n int64) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i &gt; 0; i -= 3 {
+		s = s[:i] + &quot;,&quot; + s[i:]
+	}
+	return s
+}
+
+func main() {
+	const (
+		linksPerDay   = 1000000
+		readsPerWrite = 100
+		bytesPerLink  = 500
+		years         = 5
+		peakFactor    = 3
+		hotPercent    = 20
+		secondsPerDay = 86400
+	)
+	writes := float64(linksPerDay) / secondsPerDay
+	reads := writes * readsPerWrite
+	peak := reads * peakFactor
+	days := int64(365 * years)
+	storage := int64(linksPerDay) * bytesPerLink * days
+	links := int64(linksPerDay) * days
+	readsPerDay := int64(linksPerDay) * readsPerWrite
+	cache := readsPerDay * hotPercent / 100 * bytesPerLink
+
+	fmt.Printf(&quot;writes  %s links/day / %s s = %.1f per s\n&quot;, commas(linksPerDay), commas(secondsPerDay), writes)
+	fmt.Printf(&quot;reads   %d x writes = %s per s\n&quot;, readsPerWrite, commas(int64(reads+0.5)))
+	fmt.Printf(&quot;peak    %d x reads = %s per s\n&quot;, peakFactor, commas(int64(peak+0.5)))
+	fmt.Printf(&quot;storage %s x %d B x %s days = %.1f TB\n&quot;, commas(linksPerDay), bytesPerLink, commas(days), float64(storage)/1e12)
+	fmt.Printf(&quot;links   %s x %s days = %s\n&quot;, commas(linksPerDay), commas(days), commas(links))
+	length, codes := 1, int64(62)
+	for codes &lt; links {
+		length++
+		codes *= 62
+	}
+	fmt.Printf(&quot;code    62^%d = %s &lt; links &lt;= 62^%d = %s -&gt; %d chars\n&quot;,
+		length-1, commas(codes/62), length, commas(codes), length)
+	fmt.Printf(&quot;cache   %d%% x %s reads/day x %d B = %.0f GB\n&quot;, hotPercent, commas(readsPerDay), bytesPerLink, float64(cache)/1e9)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>writes  1,000,000 links/day / 86,400 s = 11.6 per s
+reads   100 x writes = 1,157 per s
+peak    3 x reads = 3,472 per s
+storage 1,000,000 x 500 B x 1,825 days = 0.9 TB
+links   1,000,000 x 1,825 days = 1,825,000,000
+code    62^5 = 916,132,832 &lt; links &lt;= 62^6 = 56,800,235,584 -&gt; 6 chars
+cache   20% x 100,000,000 reads/day x 500 B = 10 GB
+</code></pre></div>
+  </div></div></details>
+        <p>Raise <code>linksPerDay</code> to 100,000,000 and predict the peak reads per second and the code length before re-running.</p></figure><section><h2>Key points</h2><ul><li>Requests per second = users × actions per day ÷ about 10^5 seconds.</li><li>Size for the peak, 2 to 3 times the average unless told otherwise.</li><li>Storage = writes per day × record size × retention, with the unit on every number.</li><li>Pick a key length whose alphabet covers every record: 62^6 is about 5.7 × 10^10.</li></ul></section><aside><a href="prep-design-tiny-url.html">Tiny URL</a><p>Estimate how many links five years produce, then check how many base-62 characters the counter needs.</p></aside><section><h2>ESTIMATE THE PEAK</h2><ul><li>qps := dau * perUser / 86400</li><li>peak := 3 * qps</li><li>bytes := perDay * recSize * days</li></ul></section><details><summary>Anatomy of a Tiny URL estimate</summary><div><table><tbody><tr><td>const day = 86_400 // seconds, about 1e5</td><td>the one constant to remember</td></tr><tr><td>writes := 1e6 / day</td><td>about 12 new links a second</td></tr><tr><td>reads := 100 * writes</td><td>a read:write ratio of 100:1</td></tr><tr><td>peak := 3 * reads</td><td>about 3,500/s: size for this</td></tr><tr><td>storage := 1e6 * 500 * 365 * 5</td><td>about 0.9 TB in five years</td></tr><tr><td>cache := 0.2 * 1e8 * 500</td><td>about 10 GB of hot links</td></tr><tr><td>keys := math.Pow(62, 6)</td><td>5.7e10 codes &gt; 1.8e9 links</td></tr></tbody></table><p>Each line is a rate, a size, or a duration, so every result carries a unit.</p></div></details><details><summary>The quiet average</summary><div><div class="cards"><article><p>About a thousand reads a second. Two servers at 1,000 each, with room to spare!</p><pre><code>servers := math.Ceil(1e8 / 86400 / 1000)</code></pre><pre><code>1,157 reads/s -&gt; 2 servers</code></pre></article><article><p>Evenings run at three times the average. Size for the peak, or the site falls over at 8 pm!</p><pre><code>servers := math.Ceil(3 * 1e8 / 86400 / 1000)</code></pre><pre><code>3,472 reads/s -&gt; 4 servers</code></pre></article></div></div></details><section><h2>Animation</h2><p>Tiny URL serves about <code>1e8</code> redirects a day. Divided by <code>86,400</code> seconds that is about <strong>1,200 reads a second</strong>, but traffic is not flat: the bars show reads per second in 2-hour blocks across one day.</p><p>The 8 pm block peaks at <code>3,500</code> a second, nearly <mark>3 times the average</mark>. Servers that handle <code>1,000</code> reads a second each need <code>2</code> machines for the average but <code>4</code> for the peak.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="1e8 redirects a day over 86,400 seconds: the blocks average 1,200 reads/s"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Reads per second, 12 two-hour blocks of a day&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[300,200,200,500,900,1200,1300,1400,1600,2400,3500,900]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;1e8 redirects a day over 86,400 seconds: the blocks average 1,200 reads/s&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;reads/day&quot;,&quot;value&quot;:&quot;1e8&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;average&quot;,&quot;value&quot;:&quot;1,200/s&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each bar is one 2-hour block of the day&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>1e8 redirects a day over 86,400 seconds: the blocks average 1,200 reads/s</figcaption>
+      <ul><li>reads/day: 1e8</li><li>average: 1,200/s</li><li>Each bar is one 2-hour block of the day</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Shade the average across the day: the night blocks sit far below it"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Reads per second, 12 two-hour blocks of a day&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[300,200,200,500,900,1200,1300,1400,1600,2400,3500,900]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Shade the average across the day: the night blocks sit far below it&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:11,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;,&quot;level&quot;:1200}],&quot;board&quot;:[{&quot;label&quot;:&quot;average&quot;,&quot;value&quot;:&quot;1,200/s&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;night&quot;,&quot;value&quot;:&quot;200/s&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The average describes no real hour&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Shade the average across the day: the night blocks sit far below it</figcaption>
+      <ul><li>average: 1,200/s</li><li>night: 200/s</li><li>The average describes no real hour</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="The 8 pm block peaks at 3,500 reads a second, about 3 times the average"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Reads per second, 12 two-hour blocks of a day&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[300,200,200,500,900,1200,1300,1400,1600,2400,3500,900]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The 8 pm block peaks at 3,500 reads a second, about 3 times the average&quot;,&quot;pointers&quot;:[{&quot;at&quot;:10,&quot;label&quot;:&quot;peak&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:11,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;,&quot;level&quot;:1200},{&quot;from&quot;:10,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;peak&quot;,&quot;value&quot;:&quot;3,500/s&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;factor&quot;,&quot;value&quot;:&quot;about 3x&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The busy hour decides the hardware&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>The 8 pm block peaks at 3,500 reads a second, about 3 times the average</figcaption>
+      <ul><li>peak: 3,500/s</li><li>factor: about 3x</li><li>The busy hour decides the hardware</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="At 1,000 reads/s per server: 2 servers cover the average, 4 cover the peak"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Reads per second, 12 two-hour blocks of a day&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[300,200,200,500,900,1200,1300,1400,1600,2400,3500,900]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;At 1,000 reads/s per server: 2 servers cover the average, 4 cover the peak&quot;,&quot;pointers&quot;:[{&quot;at&quot;:10,&quot;label&quot;:&quot;4 srv&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:10,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;avg needs&quot;,&quot;value&quot;:&quot;2 servers&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;peak needs&quot;,&quot;value&quot;:&quot;4 servers&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Size for the peak; the average sets the bill&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>At 1,000 reads/s per server: 2 servers cover the average, 4 cover the peak</figcaption>
+      <ul><li>avg needs: 2 servers</li><li>peak needs: 4 servers</li><li>Size for the peak; the average sets the bill</li></ul>
+    </figure></div><p>Rule of thumb: average = daily total / 86,400; size for a peak of 2 to 3 times the average.</p></section><section><h2>Back-of-the-Envelope Estimates</h2><p>Rate times size times time, rounded, with a unit on every number.</p><details><summary>Three numbers drive every estimate</summary><div><p><strong>ESTIMATE THE PEAK</strong>: turn users and actions into a rate per second, multiply by bytes for storage and by days for retention, and size machines for the busiest hour, not the average.</p><div class="cards"><article><strong>Rate</strong><ul><li>users x actions</li><li>/ 86,400 s</li><li>x 3 for the peak</li></ul></article><article><strong>Size</strong><ul><li>bytes per record</li><li>x writes per day</li><li>x days kept</li></ul></article><article><strong>Keys</strong><ul><li>62^k &gt;= records</li><li>k = 6: 5.7e10</li><li>k = 7: 3.5e12</li></ul></article></div><p>86,400 seconds a day is about 1e5, so 1 million a day is about 12 a second.</p></div></details><details><summary>Anatomy of the Tiny URL numbers</summary><div><p>Assume <code>1e6</code> new links a day, <code>100</code> reads per write, and <code>500</code> bytes per link. Writes are about <code>12</code> a second, reads about <code>1,200</code>, and the evening peak about <code>3,500</code>.</p><div class="cards"><article><strong>Traffic</strong><ul><li>writes ~12/s</li><li>reads ~1,200/s</li><li>peak ~3,500/s</li></ul></article><article><strong>Storage</strong><ul><li>500 MB per day</li><li>~180 GB per year</li><li>~0.9 TB in 5 years</li></ul></article></div></div></details><details><summary>How many base-62 characters?</summary><div><p>Five years at <code>1e6</code> links a day is about <code>1.8e9</code> codes. Each extra base-62 character multiplies the space by <code>62</code>, so try lengths until <code>62^k</code> passes <code>1.8e9</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Need about 1.8 billion codes: 5 characters give 62^5, only about 0.9 billion"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;62^k codes for k characters (B = billion)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;chars&quot;,&quot;values&quot;:[5,6,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;codes&quot;,&quot;values&quot;:[&quot;0.9B&quot;,&quot;57B&quot;,&quot;3.5T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Need about 1.8 billion codes: 5 characters give 62^5, only about 0.9 billion&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;need&quot;,&quot;value&quot;:&quot;1.8B codes&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;62^5&quot;,&quot;value&quot;:&quot;0.9B: too few&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Half the space you need&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Need about 1.8 billion codes: 5 characters give 62^5, only about 0.9 billion</figcaption>
+      <ul><li>need: 1.8B codes</li><li>62^5: 0.9B: too few</li><li>Half the space you need</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="6 characters give 62^6, about 57 billion: 31 times the five-year need"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;62^k codes for k characters (B = billion)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;chars&quot;,&quot;values&quot;:[5,6,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;codes&quot;,&quot;values&quot;:[&quot;0.9B&quot;,&quot;57B&quot;,&quot;3.5T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;6 characters give 62^6, about 57 billion: 31 times the five-year need&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;62^6&quot;,&quot;value&quot;:&quot;57B: fits&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;headroom&quot;,&quot;value&quot;:&quot;about 31x&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The shortest length that fits&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>6 characters give 62^6, about 57 billion: 31 times the five-year need</figcaption>
+      <ul><li>62^6: 57B: fits</li><li>headroom: about 31x</li><li>The shortest length that fits</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="7 characters give 3.5 trillion: about 9,600 years at 1 million links a day"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;62^k codes for k characters (B = billion)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;chars&quot;,&quot;values&quot;:[5,6,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;codes&quot;,&quot;values&quot;:[&quot;0.9B&quot;,&quot;57B&quot;,&quot;3.5T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;7 characters give 3.5 trillion: about 9,600 years at 1 million links a day&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;62^7&quot;,&quot;value&quot;:&quot;3.5T&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;years&quot;,&quot;value&quot;:&quot;about 9,600&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;6 still fits after about 30x growth&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>7 characters give 3.5 trillion: about 9,600 years at 1 million links a day</figcaption>
+      <ul><li>62^7: 3.5T</li><li>years: about 9,600</li><li>6 still fits after about 30x growth</li></ul>
+    </figure></div></div></details><details><summary>Sizing for the average falls over</summary><div><p>Dividing daily reads by <code>86,400</code> gives the <strong>average</strong>, about <code>1,200</code> a second. The evening peak runs near <code>3,500</code>, so two servers sized for the average saturate every night.</p><div class="cards"><article><strong>Average</strong><ul><li>1,200 reads/s</li><li>2 servers x 1,000/s</li><li>drops reads at the peak</li></ul></article><article><strong>Peak</strong><ul><li>about 3,500 reads/s</li><li>4 servers x 1,000/s</li><li>headroom all day</li></ul></article></div></div></details><details><summary>The estimate on one card</summary><div><p>Every line multiplies a rate, a size, or a duration, and rounding to one significant figure keeps the arithmetic mental.</p><pre><code>writes  = 1e6 links/day / 86,400 s   ~ 12 per s
+reads   = 100 x writes               ~ 1,200 per s
+peak    = 3 x reads                  ~ 3,500 per s
+storage = 1e6 x 500 B x 365 x 5      ~ 0.9 TB
+links   = 1e6 x 365 x 5              ~ 1.8e9
+code    = 62^6 ~ 5.7e10 &gt; 1.8e9      -&gt; 6 chars
+cache   = 0.2 x 1e8 reads x 500 B    ~ 10 GB</code></pre><ul><li>86,400 s — seconds per day, about 1e5</li><li>peak    = 3 x reads — size servers for the busy hour</li><li>storage = 1e6 x 500 B x 365 x 5 — writes x bytes x days kept</li><li>code    = 62^6 — the key space must cover every link</li><li>cache   = 0.2 x 1e8 reads x 500 B — the hot 20% of a day&#39;s reads</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>1 million new links a day is roughly how many writes per second?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>About 86,400</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>About 1,000</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>About 12</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>About 1</span>
+      </label>
+      <p class="answer-note" hidden>1,000,000 ÷ 86,400 ≈ 11.6, about 12 a second, or about 10 with the 10^5 shortcut.</p></fieldset><fieldset><legend>Five years of links at 1 million a day is about 1.8 × 10^9 codes. What is the shortest base-62 code that fits them all?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>6 characters, since 62^6 ≈ 5.7 × 10^10</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>8 characters, since 62^8 ≈ 2.2 × 10^14</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>5 characters, since 62^5 ≈ 9.2 × 10^8</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>10 characters, one per digit of 1.8 × 10^9</span>
+      </label>
+      <p class="answer-note" hidden>62^5 covers only about half the codes needed; 62^6 covers them about 31 times over, so 6 characters is the shortest that fits.</p></fieldset><fieldset><legend>Average reads are 1,200 a second. Which load should you size the read servers for?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>1,200 a second, the daily average</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>120 a second, since most reads hit the cache</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>12 a second, the write rate</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>About 3,500 a second, a peak of about 3 times the average</span>
+      </label>
+      <p class="answer-note" hidden>Traffic is not flat; servers sized for the average saturate at every evening peak.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/search-answer">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-tiny-url.html">Tiny URL</a></li></ul></section><div class="item-study-controls" data-item-controls="design-capacity-estimates" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-capacity-estimates">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-capacity-estimates">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-capacity-estimates">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-capacity-estimates" hidden>
+      <label for="note-design-capacity-estimates">Saved locally in this browser for Design</label>
+      <textarea id="note-design-capacity-estimates" rows="4" data-note-input="design-capacity-estimates" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-thread-safety.html">← Thread-safe designs and atomic updates</a>
+      <a data-next-item href="design-cache-invalidation.html">Caching reads and invalidating on writes →</a>
+    </nav>
+  </div></main>
+</html>

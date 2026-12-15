@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast and slow: detecting a cycle</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/linked-lists.html">Linked Lists</a><a href="../topics/linked-lists/linked-lists--fast-slow.html">Fast &amp; slow pointers</a><a href="https://linearbits.com/learn/studio?item=linked-lists-cycle-detection">Open in Learn</a></nav><h1>Fast and slow: detecting a cycle</h1><p>Two pointers at different speeds must collide if the list loops — Floyd&#39;s tortoise and hare.</p></header><section><h2>Learning objectives</h2><ul><li>Explain why fast and slow pointers meet inside a cycle.</li></ul></section><p>Reaching <code>nil</code> is how you know a list ends. But a list whose tail points back into itself never reaches <code>nil</code> — follow <code>Next</code> forever and you just spin. How do you detect that loop without a hash set of every node you&#39;ve seen?</p><h2>Tortoise and hare</h2><p>Run two pointers: <code>slow</code> advances one node per step, <code>fast</code> advances two. If the list has no cycle, <code>fast</code> falls off the end and hits <code>nil</code>. If it *does* cycle, <code>fast</code> re-enters the loop and closes on <code>slow</code> from behind until they land on the same node.</p><figure><figcaption>Floyd&#39;s cycle detection</figcaption>
+        <pre><code>func hasCycle(head *ListNode) bool {
+	slow, fast := head, head
+	for fast != nil &amp;&amp; fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+		if slow == fast {
+			return true
+		}
+	}
+	return false
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;head&quot;:[1,2,3]}</code></pre></div>
+    <div><h3>Output</h3><pre><code>false</code></pre></div>
+  </div></div></details>
+        <p>A list built from a list of values never loops, so this prints false. Trace where <code>slow</code> and <code>fast</code> would meet if the tail pointed back at the head.</p></figure><aside><strong>Guard both fast and fast.Next</strong><p><code>fast.Next.Next</code> dereferences two links, so both <code>fast</code> and <code>fast.Next</code> must be non-nil first — otherwise you panic on the last node of a finite list.</p></aside><aside><strong>Why they must meet</strong><p>Once both pointers are inside a cycle of length L, fast gains one position on slow per step, modulo L. Their relative positions therefore pass through every residue and must match within L more steps — even though an ordinary linear distance between them does not shrink steadily.</p></aside><aside><strong>Watch out</strong><p>fast.Next.Next reads two links, so guard both: loop while fast != nil &amp;&amp; fast.Next != nil. Checking only fast panics at the tail of a list without a cycle.</p></aside><section><h2>Key points</h2><ul><li>Fast/slow detects a cycle in O(n) time and O(1) space — no set of visited nodes required.</li><li>Loop while <code>fast != nil &amp;&amp; fast.Next != nil</code>; <code>slow == fast</code> means a cycle exists.</li><li>Reaching <code>nil</code> means no cycle — a finite list always lets the fast pointer run off the end.</li></ul></section><aside><a href="linked-list-cycle.html">Linked List Cycle</a><p>Return true/false first; the same two-pointer setup later extends to finding where the cycle begins.</p></aside><section><h2>TORTOISE AND HARE</h2><ul><li>slow = slow.Next</li><li>fast = fast.Next.Next</li><li>slow == fast → cycle</li></ul></section><details><summary>Anatomy of Floyd’s check</summary><div><table><tbody><tr><td>slow, fast := head, head</td><td>both start at the head</td></tr><tr><td>for fast != nil &amp;&amp; fast.Next != nil {</td><td>two links must exist</td></tr><tr><td>  slow = slow.Next</td><td>one step</td></tr><tr><td>  fast = fast.Next.Next</td><td>two steps</td></tr><tr><td>  if slow == fast { return true }</td><td>same node: a loop</td></tr><tr><td>}</td><td></td></tr><tr><td>return false</td><td>fast hit nil: the list ends</td></tr></tbody></table><p>Inside a loop the hare gains one node per step, so it catches the tortoise within one lap.</p></div></details><details><summary>The one-link guard</summary><div><div class="cards"><article><p>If fast is not nil, it can surely jump two!</p><pre><code>for fast != nil {</code></pre><pre><code>hasCycle(1→2→3) → panic: nil pointer dereference</code></pre></article><article><p>fast.Next.Next reads two links. On the tail, fast.Next is nil, so guard both.</p><pre><code>for fast != nil &amp;&amp; fast.Next != nil {</code></pre><pre><code>hasCycle(1→2→3) = false</code></pre></article></div></div></details><section><h2>Animation</h2><p>On <code>1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 2</code> (tail <code>4</code> loops back to <code>2</code>), <code>slow</code> steps by <code>1</code> while <code>fast</code> jumps by <code>2</code>. Once both are inside the 3-node loop, <code>fast</code> closes the gap by <strong>1 node every turn</strong>.</p><p>From <code>(1, 1)</code> they move to <code>(2, 3)</code>, then <code>(3, 2)</code> as <code>fast</code> wraps around <code>4 -&gt; 2</code>, and collide at <code>[[green|node 4]]</code> on step 3 using <code>O(1)</code> memory!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start: both slow and fast begin at head node 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cycle 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; (back to 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start: both slow and fast begin at head node 1&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;s=f&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;hops&quot;:[{&quot;from&quot;:3,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;loop-&gt;2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;slow, fast&quot;,&quot;value&quot;:&quot;1, 1&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Tail node 4 points back to node 2&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Start: both slow and fast begin at head node 1</figcaption>
+      <ul><li>step: 0</li><li>slow, fast: 1, 1</li><li>Tail node 4 points back to node 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Step 1: slow moves +1 to 2; fast jumps +2 to 3"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cycle 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; (back to 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 1: slow moves +1 to 2; fast jumps +2 to 3&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;hops&quot;:[{&quot;from&quot;:3,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;loop-&gt;2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;slow, fast&quot;,&quot;value&quot;:&quot;2, 3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Both pointers are now inside the cycle {2, 3, 4}&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Step 1: slow moves +1 to 2; fast jumps +2 to 3</figcaption>
+      <ul><li>step: 1</li><li>slow, fast: 2, 3</li><li>Both pointers are now inside the cycle {2, 3, 4}</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Step 2: slow -&gt; 3; fast jumps 3 -&gt; 4 -&gt; 2 (1 node behind slow!)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cycle 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; (back to 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 2: slow -&gt; 3; fast jumps 3 -&gt; 4 -&gt; 2 (1 node behind slow!)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;hops&quot;:[{&quot;from&quot;:3,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;wraps&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;gap&quot;,&quot;value&quot;:&quot;1 link&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Gap shrinks by 1 each step: 1 -&gt; 0 next!&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Step 2: slow -&gt; 3; fast jumps 3 -&gt; 4 -&gt; 2 (1 node behind slow!)</figcaption>
+      <ul><li>step: 2</li><li>gap: 1 link</li><li>Gap shrinks by 1 each step: 1 -&gt; 0 next!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Step 3: slow -&gt; 4 and fast jumps 2 -&gt; 3 -&gt; 4 -&gt; slow == fast, return true!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cycle 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; (back to 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 3: slow -&gt; 4 and fast jumps 2 -&gt; 3 -&gt; 4 -&gt; slow == fast, return true!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;s==f&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;hops&quot;:[{&quot;from&quot;:3,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;cycle&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;meet&quot;,&quot;value&quot;:&quot;node 4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Collision proves a cycle with zero visited-set memory&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Step 3: slow -&gt; 4 and fast jumps 2 -&gt; 3 -&gt; 4 -&gt; slow == fast, return true!</figcaption>
+      <ul><li>meet: node 4</li><li>gives: true</li><li>Collision proves a cycle with zero visited-set memory</li></ul>
+    </figure></div><p>Invariant: relative speed is +1 step/turn, so fast can never skip over slow without landing on it.</p></section><section><h2>Floyd’s Cycle Detection</h2><p>Inside a cycle the hare gains one node per step, catching slow within one lap.</p><details><summary>O(1) cycle check without a visited map</summary><div><p>A <code>map[*ListNode]bool</code> detects cycles in <code>O(n)</code> space. <strong>TORTOISE AND HARE</strong> uses two speeds (<code>1x</code> and <code>2x</code>) to detect any cycle in <code>O(1)</code> space.</p><div class="cards"><article><strong>Visited set</strong><ul><li>seen[node] = true</li><li>O(n) time</li><li>Costs O(n) RAM</li></ul></article><article><strong>Two speeds</strong><ul><li>slow = slow.Next</li><li>fast = fast.Next.Next</li><li>O(n) time, O(1) RAM</li></ul></article></div><p>Why +2 works: gap decreases by 1 each step, so it hits 0 instead of jumping over.</p></div></details><details><summary>Anatomy of Floyd’s check</summary><div><p>Guard <strong>both</strong> <code>fast != nil</code> and <code>fast.Next != nil</code> so <code>fast.Next.Next</code> never dereferences a <code>nil</code> tail pointer, and test <code>slow == fast</code> <strong>after</strong> advancing.</p><div class="cards"><article><strong>2-link guard</strong><ul><li>fast != nil &amp;&amp;</li><li>fast.Next != nil</li><li>Safe for Next.Next</li></ul></article><article><strong>Advance &amp; test</strong><ul><li>slow = slow.Next</li><li>fast = fast.Next.Next</li><li>slow==fast -&gt; true</li></ul></article></div></div></details><details><summary>Clean nil stop on finite list 1 -&gt; 2 -&gt; 3</summary><div><p>On acyclic <code>[1, 2, 3]</code>, step 1 moves <code>slow</code> to <code>2</code> and <code>fast</code> to tail <code>3</code>. Then <code>fast.Next == nil</code> stops the loop safely and returns <code>false</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start: slow = 1, fast = 1; fast.Next (2) != nil so enter loop"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;hasCycle(1 -&gt; 2 -&gt; 3 -&gt; nil)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start: slow = 1, fast = 1; fast.Next (2) != nil so enter loop&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;s=f&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;guard&quot;,&quot;value&quot;:&quot;1 &amp; 2 != nil&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Start: slow = 1, fast = 1; fast.Next (2) != nil so enter loop</figcaption>
+      <ul><li>guard: 1 &amp; 2 != nil</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Step 1: slow = 2, fast = 3 (tail); slow != fast"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;hasCycle(1 -&gt; 2 -&gt; 3 -&gt; nil)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 1: slow = 2, fast = 3 (tail); slow != fast&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;slow, fast&quot;,&quot;value&quot;:&quot;2 != 3&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Step 1: slow = 2, fast = 3 (tail); slow != fast</figcaption>
+      <ul><li>slow, fast: 2 != 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Next check: fast is 3 so fast.Next == nil -&gt; exit loop and return false!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;hasCycle(1 -&gt; 2 -&gt; 3 -&gt; nil)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;list&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Next check: fast is 3 so fast.Next == nil -&gt; exit loop and return false!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;nil!&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;fast.Next&quot;,&quot;value&quot;:&quot;nil (stop)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Next check: fast is 3 so fast.Next == nil -&gt; exit loop and return false!</figcaption>
+      <ul><li>fast.Next: nil (stop)</li><li>gives: false</li></ul>
+    </figure></div></div></details><details><summary>Checking only fast != nil panics at tail</summary><div><p>On <code>1 -&gt; 2 -&gt; 3</code>, <code>fast</code> lands on tail <code>3</code> (<code>fast != nil</code>, <code>fast.Next == nil</code>). Evaluating <code>fast.Next.Next</code> without <code>&amp;&amp; fast.Next != nil</code> panics!</p><div class="cards"><article><strong>1-link guard</strong><ul><li>fast lands on tail 3</li><li>3.Next is nil</li><li>Next.Next panics!</li></ul></article><article><strong>Check Next too</strong><ul><li>fast != nil &amp;&amp;</li><li>fast.Next != nil</li><li>Returns false safely</li></ul></article></div></div></details><details><summary>Floyd’s tortoise and hare in Go</summary><div><p>Ten lines detect any cycle in <code>O(n)</code> time and <code>O(1)</code> extra space.</p><pre><code>func hasCycle(head *ListNode) bool {
+	slow, fast := head, head
+	for fast != nil &amp;&amp; fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+		if slow == fast {
+			return true
+		}
+	}
+	return false
+}</code></pre><ul><li>for fast != nil &amp;&amp; fast.Next != nil — ensure two forward links exist</li><li>fast = fast.Next.Next — hare advances two links per turn</li><li>if slow == fast — meeting inside loop proves a cycle</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why must fast and slow meet when the list has a cycle?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>slow speeds up inside the cycle until it matches fast’s pace</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The cycle length always divides the list length, so they line up</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Inside the cycle fast gains one node per step, so the gap wraps to zero</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>fast waits at the entry of the cycle until slow arrives there</span>
+      </label>
+      <p class="answer-note" hidden>Relative to slow, fast moves one node per step around the loop, so it must land on slow.</p></fieldset><fieldset><legend>fast reaches nil. What does that prove?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The list has even length</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The list ends, so there is no cycle</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The cycle starts at slow</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>slow is at the tail</span>
+      </label>
+      <p class="answer-note" hidden>A list with a loop never ends; reaching nil means the chain terminates.</p></fieldset><fieldset><legend>What does Floyd’s check use instead of a set of visited nodes?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The recursion call stack</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Two pointers and O(1) extra space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>A sorted copy of the values</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>A counter of nodes seen so far</span>
+      </label>
+      <p class="answer-note" hidden>Two moving pointers replace the O(n) visited set entirely.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/orbit-chase">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="linked-list-cycle.html">Linked List Cycle</a></li></ul></section><div class="item-study-controls" data-item-controls="linked-lists-cycle-detection" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="linked-lists-cycle-detection">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="linked-lists-cycle-detection">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="linked-lists-cycle-detection">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="linked-lists-cycle-detection" hidden>
+      <label for="note-linked-lists-cycle-detection">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-linked-lists-cycle-detection" rows="4" data-note-input="linked-lists-cycle-detection" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="linked-lists-save-next-first.html">← Rewire without losing the tail</a>
+      <a data-next-item href="linked-lists-find-middle.html">Fast and slow: finding the middle →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bounded top-K streams use heapreplace and heappushpop</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-heaps-union-find.html">Heaps &amp; Union-Find</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-bounded-heapreplace-topk">Open in Learn</a></nav><h1>Bounded top-K streams use heapreplace and heappushpop</h1>
+          <p>Keep a size-k min-heap sentinel at heap[0] to filter arbitrarily long streams in O(n log k).</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-max-heap-negation.html">Max heap: negate priorities for largest first</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Bounded top-K streams use heapreplace and heappushpop”.</li><li>A min-heap of size <code>k</code> exposes the weakest top-K member at <code>heap[0]</code> in O(1) time.</li><li><code>heapreplace</code> performs one sift instead of separate <code>heappop</code> and <code>heappush</code> calls.</li></ul></section><p>To retain the <code>k</code> largest items from a massive stream, keep them in a min-heap of size <code>k</code>. Its root <code>heap[0]</code> is the smallest survivor—the exact cutoff a newcomer must beat via <code>heapreplace</code>.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>if len(heap) &lt; k: heappush(heap, x)</code></td><td>Fill the bounded heap until it reaches capacity <code>k</code>.</td></tr><tr><td><code>elif x &gt; heap[0]: heapreplace(heap, x)</code></td><td>Evict the weakest top-K survivor and insert <code>x</code> in one sift.</td></tr><tr><td><code>heapq.heappushpop(heap, x)</code></td><td>Push <code>x</code> then pop the minimum in a single combined step.</td></tr><tr><td><code>heapq.nsmallest(k, iterable)</code></td><td>Extract <code>k</code> smallest elements directly from a finite iterable.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Bounded top-K streams use heapreplace and heappushpop · runnable Python</figcaption>
+        <pre><code>import heapq
+
+
+def top_k_stream(stream: list[int], k: int) -&gt; list[int]:
+    heap: list[int] = []
+    for score in stream:
+        if len(heap) &lt; k:
+            heapq.heappush(heap, score)
+        elif score &gt; heap[0]:
+            heapq.heapreplace(heap, score)
+    return sorted(heap, reverse=True)
+
+
+scores = [14, 30, 8, 42, 25, 19, 50]
+print(top_k_stream(scores, 3), heapq.nsmallest(2, scores))
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[50, 42, 30] [8, 14]
+</code></pre></div>
+  </div></div></details>
+        <p>Replace the <code>elif</code> branch with <code>heapq.heappushpop(heap, score)</code> and verify why both leave the same three survivors.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in streaming leaderboards, k-th largest queries, closest-point searches, and memory-bounded log aggregation.</p></aside><h2>Variations in the solution bank</h2><ul><li>Negate values in a size-<code>k</code> heap when you need a streaming <code>k</code> smallest filter.</li><li>Use <code>heappushpop(heap, x)</code> to skip the explicit <code>x &gt; heap[0]</code> comparison when <code>len(heap) == k</code>.</li><li>Sort the whole list instead when <code>k</code> is close to <code>n</code> and all items already fit in memory.</li></ul><aside><strong>Semantic trap</strong><p><code>heapreplace(heap, x)</code> pops <code>heap[0]</code> unconditionally before inserting <code>x</code>; calling it without checking <code>x &gt; heap[0]</code> evicts a stronger item and corrupts the top-K set.</p></aside><section><h2>Key points</h2><ul><li>A min-heap of size <code>k</code> exposes the weakest top-K member at <code>heap[0]</code> in O(1) time.</li><li><code>heapreplace</code> performs one sift instead of separate <code>heappop</code> and <code>heappush</code> calls.</li><li>Bounded heaps keep memory at O(k) and per-item work at O(log k) regardless of stream length.</li></ul></section><section><h2>BOUNDED TOP-K HEAP</h2><ul><li>len(heap) &lt; k</li><li>score &gt; heap[0]</li><li>heapq.heapreplace(heap, score)</li></ul></section><details><summary>Anatomy of a size-k min-heap filter</summary><div><table><tbody><tr><td>heap: list[int] = []</td><td>holds at most k items</td></tr><tr><td>if len(heap) &lt; k:</td><td>fill initial k slots</td></tr><tr><td>    heapq.heappush(heap, score)</td><td></td></tr><tr><td>elif score &gt; heap[0]:</td><td>heap[0] is the k-th largest!</td></tr><tr><td>    heapq.heapreplace(heap, score)</td><td>pop min + push score in 1 sift</td></tr><tr><td>return sorted(heap, reverse=True)</td><td>O(k log k) final order</td></tr></tbody></table><p>A min-heap of size k keeps its weakest survivor at index 0 for instant O(1) gatekeeping.</p></div></details><details><summary>Guard the gate before heapreplace</summary><div><div class="cards"><article><p>I called heapreplace with 8 and it kicked out 30 — 8 should never have entered!</p><pre><code>heap = [30, 50, 42]
+heapq.heapreplace(heap, 8)</code></pre><pre><code>heap == [8, 50, 42]  # lost 30!</code></pre></article><article><p>heapreplace ALWAYS pops heap[0] first! Check score &gt; heap[0] or use heappushpop.</p><pre><code>if 8 &gt; heap[0]:
+    heapq.heapreplace(heap, 8)</code></pre><pre><code>heap == [30, 50, 42]  # untouched</code></pre></article></div></div></details><section><h2>Animation</h2><p>Fill the min-heap to capacity <code>k = 3</code>. Its root <code>heap[0]</code> is always the <strong>weakest survivor</strong> among the top 3.</p><p>A newcomer below <code>heap[0]</code> is ignored in O(1); a larger score evicts <code>heap[0]</code> via <code>heapreplace</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="First 3 scores [14, 30, 8] fill the min-heap; root heap[0] = 8 is the cutoff."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;stream = [14, 30, 8, 42, 25, 50], k = 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[14,30,8,42,25,50]},{&quot;label&quot;:&quot;heap&quot;,&quot;values&quot;:[8,30,14]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;First 3 scores [14, 30, 8] fill the min-heap; root heap[0] = 8 is the cutoff.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;in&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;min&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cutoff h[0]&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>First 3 scores [14, 30, 8] fill the min-heap; root heap[0] = 8 is the cutoff.</figcaption>
+      <ul><li>cutoff h[0]: 8</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="42 &gt; 8 beats the cutoff: heapreplace pops 8 and sifts 42 in; new root is 14."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;stream = [14, 30, 8, 42, 25, 50], k = 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[14,30,8,42,25,50]},{&quot;label&quot;:&quot;heap&quot;,&quot;values&quot;:[8,30,14]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;42 &gt; 8 beats the cutoff: heapreplace pops 8 and sifts 42 in; new root is 14.&quot;,&quot;values&quot;:[[14,30,8,42,25,50],[14,30,42]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;beat&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;min&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cutoff h[0]&quot;,&quot;value&quot;:&quot;14&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>42 &gt; 8 beats the cutoff: heapreplace pops 8 and sifts 42 in; new root is 14.</figcaption>
+      <ul><li>cutoff h[0]: 14</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="25 &gt; 14 beats the cutoff: heapreplace evicts 14; new root is 25."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;stream = [14, 30, 8, 42, 25, 50], k = 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[14,30,8,42,25,50]},{&quot;label&quot;:&quot;heap&quot;,&quot;values&quot;:[8,30,14]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;25 &gt; 14 beats the cutoff: heapreplace evicts 14; new root is 25.&quot;,&quot;values&quot;:[[14,30,8,42,25,50],[25,30,42]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:4,&quot;label&quot;:&quot;beat&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;min&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cutoff h[0]&quot;,&quot;value&quot;:&quot;25&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>25 &gt; 14 beats the cutoff: heapreplace evicts 14; new root is 25.</figcaption>
+      <ul><li>cutoff h[0]: 25</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="50 &gt; 25 evicts 25; sorted(heap, reverse=True) yields [50, 42, 30]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;stream = [14, 30, 8, 42, 25, 50], k = 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[14,30,8,42,25,50]},{&quot;label&quot;:&quot;heap&quot;,&quot;values&quot;:[8,30,14]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;50 &gt; 25 evicts 25; sorted(heap, reverse=True) yields [50, 42, 30].&quot;,&quot;values&quot;:[[14,30,8,42,25,50],[30,50,42]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;top 3&quot;,&quot;value&quot;:&quot;[50, 42, 30]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;O(n log k) time, O(k) space.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>50 &gt; 25 evicts 25; sorted(heap, reverse=True) yields [50, 42, 30].</figcaption>
+      <ul><li>top 3: [50, 42, 30]</li><li>O(n log k) time, O(k) space.</li></ul>
+    </figure></div><p>Always check score &gt; heap[0] before heapreplace, or use heappushpop.</p></section><section><h2>Bounded top-K streams use heapreplace…</h2><p>A min-heap of size k keeps its weakest survivor at index 0 for instant O(1)…</p><details><summary>Recognize the pattern</summary><div><p>Keep a size-k min-heap sentinel at heap[0] to filter arbitrarily long streams in O(n log k).</p><div class="cards"><article><strong>Concept</strong><ul><li>BOUNDED TOP-K HEAP</li></ul></article><article><strong>Examples</strong><ul><li>len(heap) &lt; k</li><li>score &gt; heap[0]</li><li>heapq.heapreplace(h…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>holds at most k items</p><p>fill initial k slots</p><div class="cards"><article><strong>Line 1</strong><ul><li>heap: list[int] = []</li><li>holds at most k…</li></ul></article><article><strong>Line 2</strong><ul><li>if len(heap) &lt; k:</li><li>fill initial k slots</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>I called heapreplace with 8 and it kicked out 30 — 8 should never have entered!</p><p>heapreplace ALWAYS pops heap[0] first! Check score &gt; heap[0] or use heappushpop.</p><div class="cards"><article><strong>First example</strong><ul><li>heap = [30, 50, 42]…</li><li>heap == [8, 50, 42]…</li></ul></article><article><strong>Second example</strong><ul><li>if 8 &gt; heap[0]: hea…</li><li>heap == [30, 50, 42…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Replace the <code>elif</code> branch with <code>heapq.heappushpop(heap, score)</code> and verify why both leave the same three survivors.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[50, 42, 30] [8, 14]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import heapq
+
+
+def top_k_stream(stream: list[int], k: int) -&gt; list[int]:
+    heap: list[int] = []
+    for score in stream:
+        if len(heap) &lt; k:
+            heapq.heappush(heap, score)
+        elif score &gt; heap[0]:
+            heapq.heapreplace(heap, score)
+    return sorted(heap, reverse=True)
+
+
+scores = [14, 30, 8, 42, 25, 19, 50]
+print(top_k_stream(scores, 3), heapq.nsmallest(2, scores))
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When tracking the k largest numbers in a stream, why use a MIN-heap of size k?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Because a min-heap sorts the list in descending order</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Because heapq only supports size-3 heaps</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Because heappush takes O(1) worst-case time</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Because heap[0] exposes the smallest of the top k — the exact threshold to beat</span>
+      </label>
+      <p class="answer-note" hidden>The weakest member of the top k sits at heap[0], letting you test whether a new item belongs in O(1) time.</p></fieldset><fieldset><legend>How do <code>heapreplace(h, x)</code> and <code>heappushpop(h, x)</code> differ when <code>x &lt; h[0]</code>?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>heappushpop raises IndexError when x &lt; h[0]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>heapreplace still pops h[0] and inserts x; heappushpop returns x and leaves h unchanged</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>They behave identically for every x</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>heapreplace leaves h unchanged when x &lt; h[0]</span>
+      </label>
+      <p class="answer-note" hidden>heapreplace pops first unconditionally, whereas heappushpop conceptually pushes first so a smaller x comes right back out.</p></fieldset><fieldset><legend>What is the time and extra-space cost of filtering n streamed items through a size-k heap?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>O(k log n) time, O(n) space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>O(n log k) time, O(k) space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(n * k) time, O(1) space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>O(n log n) time, O(n) space</span>
+      </label>
+      <p class="answer-note" hidden>Each of the n items triggers at most one O(log k) sift on a list whose length never exceeds k.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-priority-alerts.html">Keep the Priority Alerts</a></li><li><a href="../items/ext-python-network-groups.html">Count the Networks</a></li><li><a href="../items/ext-python-topk-rolling-floor.html">Rolling Top-K Cutoff</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/heap">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-bounded-heapreplace-topk" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-bounded-heapreplace-topk">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-bounded-heapreplace-topk">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-bounded-heapreplace-topk">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-bounded-heapreplace-topk" hidden>
+      <label for="note-python-micro-bounded-heapreplace-topk">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-bounded-heapreplace-topk" rows="4" data-note-input="python-micro-bounded-heapreplace-topk" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-max-heap-negation.html">← Max heap: negate priorities for largest first</a>
+      <a data-next-item href="python-micro-disjoint-set.html">Union-Find compresses paths and joins by size →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Version Control Snapshot</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-version-control-snapshot">Open in Learn</a></nav><h1>Version Control Snapshot</h1><p>Keep one immutable map per version: each set copies the newest map, writes a key, and appends it; get reads any version.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-version-control-snapshot">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-version-control-snapshot&amp;anim=prep-design-version-control-snapshot">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>An append-only array of whole-map snapshots; the version number is the index.</p><div class="cards"><article><strong>history[]: maps</strong><ul><li>history[0] = {} (empty)</li><li>k-th set → history[k]</li></ul></article><article><strong>currentVersion()</strong><ul><li>len(history) − 1</li></ul></article></div><ul><li>currentVersion() → history[]: maps</li></ul></div></details><details><summary>Operations</summary><div><p>set copies the newest map and appends it; get reads one version directly.</p><div class="cards"><article><strong>set(key, value)</strong><ul><li>copy history[last]</li><li>write key, append</li></ul></article><article><strong>get(key, v)</strong><ul><li>v out of range → (0, false)</li><li>else history[v][key]</li></ul></article><article><strong>history[]</strong></article></div><ul><li>set(key, value) → history[] · append</li><li>get(key, v) → history[] · read</li></ul></div></details><details><summary>Complexity</summary><div><p>A full copy costs O(keys) per set; structural sharing or per-key change logs cut that down.</p><div class="cards"><article><strong>set</strong><ul><li>O(keys) — full copy</li></ul></article><article><strong>get</strong><ul><li>O(1) average — index + hash</li></ul></article><article><strong>space</strong><ul><li>O(versions × keys)</li></ul></article></div><ul><li>Every past map stays readable</li></ul></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>The whole design is an append-only array of immutable map snapshots — the version number is the array index.</p><pre><code>classDiagram
+  direction LR
+  class VersionControl {
+    -history Snapshots
+    +VersionControl()
+    +set(key, value) void
+    +get(key, version) valueAndFound
+    +currentVersion() int
+  }
+  class Snapshot {
+    &lt;&lt;immutable&gt;&gt;
+    +Map keyToValue
+    +int version
+  }
+  VersionControl *-- Snapshot : owns many
+  note for Snapshot &quot;history[0] is the empty map — set copies the latest map and appends; version is the index&quot;</code></pre></div></details><details><summary>set flow</summary><div><p>set spreads the latest snapshot, writes the one key, and pushes it — the new version is just the array length minus one.</p><pre><code>flowchart LR
+  in([&quot;set(key, value)&quot;]) --&gt; cur[&quot;cur = history[last]&quot;]
+  cur --&gt; copy[&quot;next = spread cur then key = value&quot;]
+  copy --&gt; push[&quot;history.push(next)&quot;]
+  push --&gt; ver([&quot;version = history.length - 1&quot;])</code></pre></div></details><details><summary>get flow</summary><div><p>get indexes straight to the snapshot, then distinguishes an invalid version from a key absent in that layer.</p><pre><code>flowchart TD
+  in([&quot;get(key, version)&quot;]) --&gt; vchk{&quot;0 &lt;= version &lt; history.length ?&quot;}
+  vchk -- no --&gt; bad([&quot;return (0, false) — no such version&quot;])
+  vchk -- yes --&gt; read[&quot;m = history[version]&quot;]
+  read --&gt; kchk{&quot;key in m ?&quot;}
+  kchk -- yes --&gt; ok([&quot;return (m[key], true)&quot;])
+  kchk -- no --&gt; miss([&quot;return (0, false) — key not set in this version&quot;])</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the API that forces it.</p><details><summary>get takes an explicit integer version — get(key, version)</summary><div><p>The version number is the array index</p><p>An integer arrives as the address, so store snapshots in an array and history[version] is O(1) — no lookup.</p></div></details><details><summary>set copies the previous map then appends a new version, never mutating in place</summary><div><p>Each version is an immutable snapshot layer, append-only</p><p>Copy-on-write means older maps stay untouched, so history only ever grows and never rewrites a past entry.</p></div></details><details><summary>get can read any past version, not only the newest one</summary><div><p>Every snapshot stays alive — nothing is discarded</p><p>Reads reach arbitrary versions, so no old snapshot can ever be freed or overwritten.</p></div></details><details><summary>get returns MISS when the key is absent even though the version index is valid</summary><div><p>Each snapshot is self-contained — no fall-forward to later versions</p><p>Read exactly history[version][key]; a key missing in that layer stays missing, never borrowed from a newer map.</p></div></details><details><summary>Linked chain of per-set diffs replayed from v0</summary><div><p>get(key, version) would replay every diff from v0 up to version — turning direct O(1) indexing into an O(version) walk the integer already avoids.</p></div></details><details><summary>One mutable hash map with an undo stack</summary><div><p>get must answer any past version at any moment, not just undo the latest change — a single mutable map has already destroyed the older snapshots.</p></div></details><details><summary>Solution insight</summary><div><p>You are not editing one map — you are stacking immutable snapshots the version number indexes into.</p><pre><code>history = [ {} ]        # v0 is the empty map
+set(k, v):
+  history.push({ ...history[last], k: v })   # new version = index
+get(k, ver):
+  if ver &lt; 0 or ver &gt; last: return MISS
+  m = history[ver]; return m[k] if k in m else MISS</code></pre><p>set · O(keys) time · get · O(1) time · O(V×keys) space</p></div></details></section><section><h2>Memory card</h2><p>Implement set(key, value), which creates the next version (version 0 is the empty map, so the k-th set makes version k), get(key, version), which returns (value, true) as of that version or (0, false), and currentVersion(). Reading any past version signals immutable whole-map snapshots.</p><p><strong>Copy the top page, write on the copy, staple it on.</strong></p><p>history[v] is the complete map after the v-th set (history[0] is empty) and never changes once appended, so get(k, v) reads exactly one page.</p><ul><li>Start with history = [{}]: version 0 is the empty map, and the k-th set creates version k.</li><li>set(k, v): copy history[last], write k = v in the copy, and append it; currentVersion() is len(history) − 1.</li><li>get(k, ver): out of range → (0, false); otherwise (history[ver][k], true), or (0, false) when k is absent there.</li></ul><p>Appending the same map object instead of a copy: every version shares one map, so after set(a,1), set(b,2) the call get(b, 1) answers (2, true) instead of (0, false).</p><ul><li>set(a,1), set(b,2) → get(a, 0) and get(b, 1) both miss with (0, false).</li><li>set(a,1), set(a,9) → get(a, 1) = (1, true) and get(a, 2) = (9, true).</li><li>After three sets, get(a, 4) → (0, false), not the latest value.</li></ul><p>O(keys) per set, O(1) average get time · O(versions × keys) space</p><p>A clerk keeps a binder of full pages: every change is made on a fresh copy of the last page and filed at the back, and a lookup opens exactly the page it names.</p></section><section><h2>Memory Room</h2><p>Link copies an entire family inventory page before changing one toy; an older sealed page keeps the earlier car.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-version-control-snapshot&amp;memroom=prep-design-version-control-snapshot">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>Version 0 is empty; then set(a,1) makes v1 and set(b,2) makes v2. Are a in v0 and b in v1?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Neither key is present in those earlier versions</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Only a is present in v0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only b is present in v1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Both keys are present</span>
+      </label>
+      <p class="answer-note" hidden>A key appears only from the version in which it is written onward.</p></fieldset><fieldset><legend>What does copy-on-write preserve when appending a new version?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>All versions are merged into one mutable map</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The prior version is overwritten in place</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>The prior version’s key-value state remains unchanged</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Only the last changed key is retained</span>
+      </label>
+      <p class="answer-note" hidden>Historical reads must observe the state that existed at their version.</p></fieldset><fieldset><legend>Which version first contains b=2 in the example?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Version 1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Version 0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Version 2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>No version</span>
+      </label>
+      <p class="answer-note" hidden>The second set operation appends version 2 with b=2.</p></fieldset><fieldset><legend>Why does get(b, v1) report that b is absent?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The value 2 is treated as absent</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>Every get deletes its key</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="true">
+        <span>b was added only when v2 was created</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>get ignores keys whose names have one letter</span>
+      </label>
+      <p class="answer-note" hidden>A later write cannot change an earlier snapshot.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-tiny-url.html">Tiny URL</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-version-control-snapshot" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-version-control-snapshot">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-version-control-snapshot">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-version-control-snapshot">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-version-control-snapshot" hidden>
+      <label for="note-prep-design-version-control-snapshot">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-version-control-snapshot" rows="4" data-note-input="prep-design-version-control-snapshot" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-tiny-url.html">← Tiny URL</a>
+      <a data-next-item href="prep-design-dictionary-and-spell.html">Dictionary and Spell →</a>
+    </nav>
+  </div></main>
+</html>

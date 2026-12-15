@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Complement lookup in one pass</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/hash-maps.html">Hash Maps</a><a href="../topics/hash-maps/hash-maps--hash-maps-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=hash-maps-complement-lookup">Open in Learn</a></nav><h1>Complement lookup in one pass</h1><p>Ask the map for the partner you need before storing yourself, and a pair search drops from O(n²) to O(n).</p></header><aside><strong>Do first</strong><ul><li><a href="hash-maps-frequency-table.html">Frequency tables and one-pass lookup</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Derive the exact complement value a pair search needs.</li><li>Check the map before storing the current element to avoid self-pairs.</li><li>Replace an O(n²) pair search with an O(n) expected one-pass lookup.</li></ul></section><p>Many pair questions have the form “find <code>a</code> and <code>b</code> with <code>a + b = target</code>.” Once you fix <code>b</code>, its partner is no longer unknown: it must be <code>target - b</code>. A hash map from value to index turns the search for that partner into one expected O(1) lookup, so a single left-to-right pass replaces the nested loop.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>When index <code>i</code> is processed, <code>seen</code> maps each value in <code>nums[0..i-1]</code> to an index where it occurs. A hit on <code>target - nums[i]</code> therefore always names an earlier, different position.</p></aside><ol><li><strong>Compute the complement</strong> Derive the exact partner value the current element needs.</li><li><strong>Check first</strong> Look the complement up among earlier elements only.</li><li><strong>Store second</strong> Record the current value so later elements can pair with it.</li></ol><figure><figcaption>The lookup runs before the store, so a value can never pair with itself.</figcaption>
+        <pre><code>func twoSum(nums []int, target int) []int {
+	seen := make(map[int]int, len(nums)) // value -&gt; index of an earlier element
+	for i, v := range nums {
+		if j, ok := seen[target-v]; ok {
+			return []int{j, i}
+		}
+		seen[v] = i
+	}
+	return nil
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;nums&quot;:[3,2,4],&quot;target&quot;:6}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[1,2]</code></pre></div>
+  </div></div></details>
+        <p>Move <code>seen[v] = i</code> above the lookup and predict the new output before re-running.</p></figure><aside><strong>Interview edge</strong><p>Storing before checking lets an element pair with itself whenever <code>target == 2*v</code>, which turns the sample answer into <code>[0,0]</code>. When only existence matters, a set such as <code>map[int]struct{}</code> is enough; when the question counts pairs, store how many earlier values match instead of one index.</p></aside><aside><strong>Watch out</strong><p>When the answer is original indices, do not sort. Sorting moves the values, so the indices you find belong to the sorted copy; store value → index in a map instead.</p></aside><section><h2>Key points</h2><ul><li>Fixing one element turns the unknown partner into a concrete key: <code>target - v</code>.</li><li>Check before you store, so every hit refers to an earlier position.</li><li>One pass costs O(n) expected time and O(n) space and keeps the original indices.</li></ul></section><aside><a href="prep-arrays-two-sum.html">Two Sum</a><p>Return both original indices with a single complement-checking pass.</p></aside><section><h2>PARTNER LOOKUP</h2><ul><li>need := target - v</li><li>if j, ok := seen[need]; ok</li><li>seen[v] = i // after the check</li></ul></section><details><summary>Anatomy of a one-pass pair search</summary><div><table><tbody><tr><td>seen := map[int]int{}</td><td>value → earlier index</td></tr><tr><td>for i, v := range nums {</td><td>one left-to-right pass</td></tr><tr><td>  need := target - v</td><td>the exact partner v needs</td></tr><tr><td>  if j, ok := seen[need]; ok {</td><td>is that partner behind us?</td></tr><tr><td>    return []int{j, i}</td><td>earlier index first</td></tr><tr><td>  }</td><td></td></tr><tr><td>  seen[v] = i</td><td>store only after checking</td></tr></tbody></table><p>Checking before storing means every hit is an earlier, different element.</p></div></details><details><summary>The indices that moved</summary><div><div class="cards"><article><p>Sort, then two pointers from both ends — the classic move!</p><pre><code>sort.Ints(nums) // then squeeze with two pointers</code></pre><pre><code>twoSum([3,2,4], 6) = [0 2]</code></pre></article><article><p>Sorting moved the values, so those indices belong to the sorted copy. The map keeps the originals.</p><pre><code>if j, ok := seen[target-v]; ok {</code></pre><pre><code>twoSum([3,2,4], 6) = [1 2]</code></pre></article></div></div></details><section><h2>Animation</h2><p>On <code>nums = [3, 2, 4]</code> with <code>target = 6</code>, index <code>0</code> (<code>v = 3</code>) needs <code>6 - 3 = 3</code>. Because we check <code>seen[3]</code> <strong>before</strong> writing <code>seen[3] = 0</code>, <code>3</code> misses and cannot pair with itself!</p><p>At <code>i = 1</code> (<code>v = 2</code>), <code>seen[4]</code> misses and records <code>2 -&gt; 1</code>. At <code>i = 2</code> (<code>v = 4</code>), <code>seen[6 - 4] = seen[2]</code> hits <code>j = 1</code>, returning <code>[[green|1 and 2]]</code> in one pass.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 0 (v = 3): need = 3; seen is empty -&gt; miss! Then store seen[3] = 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;twoSum([3, 2, 4], target = 6)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,2,4]},{&quot;label&quot;:&quot;seen map&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 0 (v = 3): need = 3; seen is empty -&gt; miss! Then store seen[3] = 0&quot;,&quot;values&quot;:[[3,2,4],[&quot;3-&gt;0&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;need&quot;,&quot;value&quot;:&quot;6 - 3 = 3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;lookup&quot;,&quot;value&quot;:&quot;miss -&gt; store&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Checking first stops 3 from matching itself at index 0&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>i = 0 (v = 3): need = 3; seen is empty -&gt; miss! Then store seen[3] = 0</figcaption>
+      <ul><li>need: 6 - 3 = 3</li><li>lookup: miss -&gt; store</li><li>Checking first stops 3 from matching itself at index 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i = 1 (v = 2): need = 4; seen[4] misses -&gt; store seen[2] = 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;twoSum([3, 2, 4], target = 6)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,2,4]},{&quot;label&quot;:&quot;seen map&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 1 (v = 2): need = 4; seen[4] misses -&gt; store seen[2] = 1&quot;,&quot;values&quot;:[[3,2,4],[&quot;3-&gt;0&quot;,&quot;2-&gt;1&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;need&quot;,&quot;value&quot;:&quot;6 - 2 = 4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;store&quot;,&quot;value&quot;:&quot;seen[2] = 1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Partner 2 is now waiting in seen for a future 4&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>i = 1 (v = 2): need = 4; seen[4] misses -&gt; store seen[2] = 1</figcaption>
+      <ul><li>need: 6 - 2 = 4</li><li>store: seen[2] = 1</li><li>Partner 2 is now waiting in seen for a future 4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i = 2 (v = 4): need = 2; seen[2] hits j = 1 -&gt; return [1, 2]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;twoSum([3, 2, 4], target = 6)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,2,4]},{&quot;label&quot;:&quot;seen map&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 2 (v = 4): need = 2; seen[2] hits j = 1 -&gt; return [1, 2]!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,2],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;need 2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;hit&quot;,&quot;value&quot;:&quot;seen[2] = 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[1, 2]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Original indices [1, 2] preserved without sorting&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>i = 2 (v = 4): need = 2; seen[2] hits j = 1 -&gt; return [1, 2]!</figcaption>
+      <ul><li>hit: seen[2] = 1</li><li>gives: [1, 2]</li><li>Original indices [1, 2] preserved without sorting</li></ul>
+    </figure></div><p>Invariant: before checking index i, seen maps every value in nums[0..i-1] to its index.</p></section><section><h2>Complement Lookup in One Pass</h2><p>Checking before storing means every hit is an earlier, different element.</p><details><summary>Turn a pair search into one map key</summary><div><p>Once <code>v = nums[i]</code> is fixed, its only valid partner is <code>need = target - v</code>. <strong>PARTNER LOOKUP</strong> asks <code>seen[need]</code> in <code>O(1)</code> instead of scanning <code>0..i-1</code> in <code>O(n)</code>.</p><div class="cards"><article><strong>Nested loops</strong><ul><li>Scan j &lt; i each step</li><li>O(n²) comparisons</li><li>Slow on large slices</li></ul></article><article><strong>Seen map O(n)</strong><ul><li>need := target - v</li><li>j, ok := seen[need]</li><li>seen[v] = i after</li></ul></article></div><p>Works on unsorted arrays while keeping original indices.</p></div></details><details><summary>Anatomy of a one-pass pair search</summary><div><p>Placing <code>seen[v] = i</code> <strong>below</strong> the <code>if</code> statement does double duty: it prevents self-pairing when <code>2 * v == target</code> and still handles genuine duplicates like <code>[3, 3]</code>, <code>target = 6</code>!</p><div class="cards"><article><strong>1. Ask partner</strong><ul><li>need := target - v</li><li>if j, ok := seen[need]</li><li>  return []int{j, i}</li></ul></article><article><strong>2. Record self</strong><ul><li>seen[v] = i</li><li>Runs after lookup</li><li>Ready for later i</li></ul></article></div></div></details><details><summary>Storing before checking self-pairs 3 + 3</summary><div><p>Move <code>seen[v] = i</code> <strong>above</strong> the <code>if</code> on <code>[3, 2, 4]</code>, <code>target = 6</code>: at <code>i = 0</code> (<code>v = 3</code>), <code>seen[3] = 0</code> is written and immediately matched against <code>6 - 3 = 3</code>, returning illegal <code>[0, 0]</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 0 (v = 3): premature seen[3] = 0 writes index 0 into map"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bug: seen[v] = i BEFORE lookup on [3, 2, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,2,4]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 0 (v = 3): premature seen[3] = 0 writes index 0 into map&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;premature&quot;,&quot;value&quot;:&quot;seen[3] = 0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>i = 0 (v = 3): premature seen[3] = 0 writes index 0 into map</figcaption>
+      <ul><li>premature: seen[3] = 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Lookup seen[6 - 3] = seen[3] finds j = 0 — the exact same element!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bug: seen[v] = i BEFORE lookup on [3, 2, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,2,4]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Lookup seen[6 - 3] = seen[3] finds j = 0 — the exact same element!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;j==i!&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;bug&quot;,&quot;value&quot;:&quot;returns [0, 0]!&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Lookup seen[6 - 3] = seen[3] finds j = 0 — the exact same element!</figcaption>
+      <ul><li>bug: returns [0, 0]!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Fix: lookup first sees empty map at i=0, then finds [1, 2] at i=2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bug: seen[v] = i BEFORE lookup on [3, 2, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,2,4]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Fix: lookup first sees empty map at i=0, then finds [1, 2] at i=2&quot;,&quot;marks&quot;:[{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;fix&quot;,&quot;value&quot;:&quot;returns [1, 2]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Fix: lookup first sees empty map at i=0, then finds [1, 2] at i=2</figcaption>
+      <ul><li>fix: returns [1, 2]</li></ul>
+    </figure></div></div></details><details><summary>Sorting scrambles the original indices</summary><div><p>Sorting <code>[3, 2, 4]</code> into <code>[2, 3, 4]</code> and running two pointers finds <code>2 + 4 = 6</code> at sorted slots <code>[0, 2]</code>, NOT the original slots <code>[1, 2]</code>!</p><div class="cards"><article><strong>sort.Ints first</strong><ul><li>[3,2,4] -&gt; [2,3,4]</li><li>Finds 2 + 4 at 0, 2</li><li>Wrong indices [0,2]!</li></ul></article><article><strong>Complement map</strong><ul><li>Leaves slice in place</li><li>seen[2] == 1 at i=2</li><li>Exact indices [1,2]</li></ul></article></div></div></details><details><summary>One-pass Two Sum in Go</summary><div><p>Check <code>seen[target-v]</code> first, then record <code>seen[v] = i</code> in <code>O(n)</code> expected time.</p><pre><code>func twoSum(nums []int, target int) []int {
+	seen := make(map[int]int, len(nums)) // value -&gt; index of an earlier element
+	for i, v := range nums {
+		if j, ok := seen[target-v]; ok {
+			return []int{j, i}
+		}
+		seen[v] = i
+	}
+	return nil
+}</code></pre><ul><li>seen := make(map[int]int, len(nums)) — maps earlier value -&gt; original index</li><li>if j, ok := seen[target-v]; ok — check for complement before storing v</li><li>seen[v] = i — record current element for later indices</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>nums = [3, 3] and target = 6. What does the check-then-store pass return?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[1 1]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>nil</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>[0 1]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[0 0]</span>
+      </label>
+      <p class="answer-note" hidden>At i = 1, seen already maps 3 to index 0, so the pair is [0 1].</p></fieldset><fieldset><legend>What breaks if seen[v] = i runs before the lookup?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The map grows twice as large</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Each lookup becomes O(n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>v can match itself whenever target == 2*v</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Nothing changes</span>
+      </label>
+      <p class="answer-note" hidden>The fresh entry for v is visible to its own lookup, producing a self-pair like [0 0].</p></fieldset><fieldset><legend>You only need to know whether any pair sums to target. What should the map store?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Each value’s count</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Membership only, such as map[int]struct{}</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Each value’s index</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The running sum</span>
+      </label>
+      <p class="answer-note" hidden>Existence needs no positions; a set answers “seen before?” with less memory.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/hash-map">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-arrays-two-sum.html">Two Sum</a></li><li><a href="two-sum-sorted.html">Two Sum II - Input Array Is Sorted</a></li><li><a href="prep-hash-maps-sort-pairs.html">Sort Pairs</a></li></ul></section><div class="item-study-controls" data-item-controls="hash-maps-complement-lookup" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="hash-maps-complement-lookup">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="hash-maps-complement-lookup">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="hash-maps-complement-lookup">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="hash-maps-complement-lookup" hidden>
+      <label for="note-hash-maps-complement-lookup">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-hash-maps-complement-lookup" rows="4" data-note-input="hash-maps-complement-lookup" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="hash-maps-frequency-table.html">← Frequency tables and one-pass lookup</a>
+      <a data-next-item href="hash-maps-prefix-sum-counting.html">Counting subarrays with prefix sums →</a>
+    </nav>
+  </div></main>
+</html>

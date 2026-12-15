@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roll Back Nested Transactions</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-iterators-resources.html">Iterators, Context Managers &amp; Decorators</a>
+          <a href="https://linearbits.com/learn/studio?item=ext-python-nested-rollback">Open in Learn</a></nav><h1>Roll Back Nested Transactions</h1>
+          </header><p>Read q, then q commands, one per line, applied to an empty store of integer variables. SET name v stores the integer v under name. BEGIN opens a transaction block inside the current one. END closes the innermost open block and keeps its changes. FAIL closes the innermost open block and undoes every change made since its BEGIN, including changes from inner blocks that already ended. END and FAIL appear only while a block is open, and blocks still open after the last command keep their changes. Print the final variables as name=value pairs sorted by name and separated by spaces, or empty if the store has none. Use a context manager that snapshots the store on entry and restores it when the block fails. q is at most 10,000, blocks nest at most 100 deep, names are lowercase words, and there are at most 100 distinct names.</p><section><h2>Example</h2><div class="example">
+    <div><h3>Input</h3><pre><code>9
+SET a 1
+BEGIN
+SET a 2
+SET b 5
+BEGIN
+SET b 7
+FAIL
+SET c 3
+END
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>a=2 b=5 c=3
+</code></pre></div>
+  </div></section><section><h2>Replay</h2><details><summary>Set at the top level</summary><div><p>SET a 1 runs outside any block, so it changes the store directly and no snapshot exists yet.</p><table><tbody><tr><td>store</td><td>a=1</td></tr></tbody></table></div></details><details><summary>Open the outer block</summary><div><p>BEGIN enters transaction(store), which copies the store before its yield. The same command iterator is passed to a nested run_block call, so the block reads the following commands.</p><table><tbody><tr><td>store</td><td>a=1</td></tr><tr><td>outer</td><td>a=1</td></tr></tbody></table></div></details><details><summary>Write inside it</summary><div><p>SET a 2 and SET b 5 change the live store. The outer snapshot still remembers a=1 in case this block fails.</p><table><tbody><tr><td>store</td><td>a=2</td><td>b=5</td></tr><tr><td>outer</td><td>a=1</td></tr></tbody></table></div></details><details><summary>Open the inner block</summary><div><p>The second BEGIN snapshots a=2 and b=5, then SET b 7 changes the store again.</p><table><tbody><tr><td>store</td><td>a=2</td><td>b=7</td></tr><tr><td>outer</td><td>a=1</td></tr><tr><td>inner</td><td>a=2</td><td>b=5</td></tr></tbody></table></div></details><details><summary>FAIL the inner block</summary><div><p>FAIL raises Abort. It unwinds out of the inner run_block into the with statement, where the generator catches it, restores a=2 and b=5, and swallows the exception.</p><table><tbody><tr><td>store</td><td>a=2</td><td>b=5</td></tr><tr><td>outer</td><td>a=1</td></tr></tbody></table></div></details><details><summary>END the outer block</summary><div><p>SET c 3 lands in the outer block, and END returns normally, so the with statement keeps the changes. Sorted by name, the store prints as a=2 b=5 c=3.</p><table><tbody><tr><td>store</td><td>a=2</td><td>b=5</td><td>c=3</td></tr></tbody></table></div></details></section><section><h2>Roll Back Nested Transactions</h2><p>Snapshot a dict in a context manager and restore it when a block fails.</p><details><summary>Set at the top level</summary><div><p>SET a 1 runs outside any block, so it changes the store directly and no snapshot exists yet.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Set at the top level"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;store&quot;,&quot;values&quot;:[&quot;a=1&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Set at the top level&quot;}]}"></canvas>
+      <figcaption>Set at the top level</figcaption>
+      
+    </figure></div></div></details><details><summary>Open the outer block</summary><div><p>BEGIN enters transaction(store), which copies the store before its yield. The same command iterator is passed to a nested run_block call, so the block reads the following commands.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Open the outer block"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;store&quot;,&quot;values&quot;:[&quot;a=1&quot;]},{&quot;label&quot;:&quot;outer&quot;,&quot;values&quot;:[&quot;a=1&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Open the outer block&quot;}]}"></canvas>
+      <figcaption>Open the outer block</figcaption>
+      
+    </figure></div></div></details><details><summary>Write inside it</summary><div><p>SET a 2 and SET b 5 change the live store. The outer snapshot still remembers a=1 in case this block fails.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Write inside it"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;store&quot;,&quot;values&quot;:[&quot;a=2&quot;,&quot;b=5&quot;]},{&quot;label&quot;:&quot;outer&quot;,&quot;values&quot;:[&quot;a=1&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Write inside it&quot;}]}"></canvas>
+      <figcaption>Write inside it</figcaption>
+      
+    </figure></div></div></details><details><summary>Open the inner block</summary><div><p>The second BEGIN snapshots a=2 and b=5, then SET b 7 changes the store again.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Open the inner block"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;store&quot;,&quot;values&quot;:[&quot;a=2&quot;,&quot;b=7&quot;]},{&quot;label&quot;:&quot;outer&quot;,&quot;values&quot;:[&quot;a=1&quot;]},{&quot;label&quot;:&quot;inner&quot;,&quot;values&quot;:[&quot;a=2&quot;,&quot;b=5&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Open the inner block&quot;}]}"></canvas>
+      <figcaption>Open the inner block</figcaption>
+      
+    </figure></div></div></details><details><summary>FAIL the inner block</summary><div><p>FAIL raises Abort. It unwinds out of the inner run_block into the with statement, where the generator catches it, restores a=2 and b=5, and swallows the exception.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="FAIL the inner block"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;store&quot;,&quot;values&quot;:[&quot;a=2&quot;,&quot;b=5&quot;]},{&quot;label&quot;:&quot;outer&quot;,&quot;values&quot;:[&quot;a=1&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;FAIL the inner block&quot;}]}"></canvas>
+      <figcaption>FAIL the inner block</figcaption>
+      
+    </figure></div></div></details><details><summary>END the outer block</summary><div><p>SET c 3 lands in the outer block, and END returns normally, so the with statement keeps the changes. Sorted by name, the store prints as a=2 b=5 c=3.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="END the outer block"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;store&quot;,&quot;values&quot;:[&quot;a=2&quot;,&quot;b=5&quot;,&quot;c=3&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;END the outer block&quot;}]}"></canvas>
+      <figcaption>END the outer block</figcaption>
+      
+    </figure></div></div></details><details><summary>Read the reference solution</summary><div><p>The reference program reads the sample input and prints a=2 b=5 c=3.</p><pre><code>import sys
+from contextlib import contextmanager
+
+class Abort(Exception):
+    pass
+
+@contextmanager
+def transaction(store):
+    snapshot = dict(store)
+    try:
+        yield
+    except Abort:
+        store.clear()
+        store.update(snapshot)
+
+def run_block(commands, store):
+    for parts in commands:
+        if parts[0] == &quot;SET&quot;:
+            store[parts[1]] = int(parts[2])
+        elif parts[0] == &quot;BEGIN&quot;:
+            with transaction(store):
+                run_block(commands, store)
+        elif parts[0] == &quot;END&quot;:
+            return
+        else:
+            raise Abort
+
+def main():
+    lines = sys.stdin.read().splitlines()
+    commands = (line.split() for line in lines[1:1 + int(lines[0])])
+    store = {}
+    run_block(commands, store)
+    print(&quot; &quot;.join(f&quot;{key}={store[key]}&quot; for key in sorted(store)) or &quot;empty&quot;)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></div></details></section><section><h2>Reference solutions</h2><details><summary>main.py</summary><div><pre><code>import sys
+from contextlib import contextmanager
+
+class Abort(Exception):
+    pass
+
+@contextmanager
+def transaction(store):
+    snapshot = dict(store)
+    try:
+        yield
+    except Abort:
+        store.clear()
+        store.update(snapshot)
+
+def run_block(commands, store):
+    for parts in commands:
+        if parts[0] == &quot;SET&quot;:
+            store[parts[1]] = int(parts[2])
+        elif parts[0] == &quot;BEGIN&quot;:
+            with transaction(store):
+                run_block(commands, store)
+        elif parts[0] == &quot;END&quot;:
+            return
+        else:
+            raise Abort
+
+def main():
+    lines = sys.stdin.read().splitlines()
+    commands = (line.split() for line in lines[1:1 + int(lines[0])])
+    store = {}
+    run_block(commands, store)
+    print(&quot; &quot;.join(f&quot;{key}={store[key]}&quot; for key in sorted(store)) or &quot;empty&quot;)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></div></details></section><details><summary>Reference test cases</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>3
+SET x 1
+SET x 4
+SET y 0
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>x=4 y=0
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3
+BEGIN
+SET k 9
+FAIL
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>empty
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>6
+SET a 1
+BEGIN
+BEGIN
+SET a 5
+END
+FAIL
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>a=1
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3
+BEGIN
+SET m 2
+SET b 3
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>b=3 m=2
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>7
+SET t -4
+BEGIN
+SET s 10
+FAIL
+BEGIN
+SET s 2
+END
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>s=2 t=-4
+</code></pre></div>
+  </div></div></details><section><h2>Similar</h2><ul><li><a href="../items/ext-python-undo-redo.html">Undo and Redo the Draft</a></li><li><a href="../items/ext-python-sensor-batches.html">Batch the Sensor Stream</a></li><li><a href="../items/ext-python-traced-power.html">Trace the Fast Power Calls</a></li></ul></section><div class="item-study-controls" data-item-controls="ext-python-nested-rollback" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="ext-python-nested-rollback">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="ext-python-nested-rollback">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="ext-python-nested-rollback">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="ext-python-nested-rollback" hidden>
+      <label for="note-ext-python-nested-rollback">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-ext-python-nested-rollback" rows="4" data-note-input="ext-python-nested-rollback" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="ext-python-sensor-batches.html">← Batch the Sensor Stream</a>
+      <a data-next-item href="ext-python-traced-power.html">Trace the Fast Power Calls →</a>
+    </nav>
+  </div></main>
+</html>

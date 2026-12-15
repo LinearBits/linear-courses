@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Min heap: smallest value first</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-heaps-union-find.html">Heaps &amp; Union-Find</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-container-heap">Open in Learn</a></nav><h1>Min heap: smallest value first</h1>
+          <p>Use the bare five-method heap shape with an ascending priority comparison.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Min heap: smallest value first”.</li><li>Apply this Go rule: The five methods separate storage and priority from the library balancing logic.</li><li>Apply this Go rule: Pointer receivers are required when changing the slice length.</li></ul></section><p><code>container/heap</code> supplies the balancing while this tiny type supplies storage and one ordering rule. A min-heap is completely defined by <code>Less(i, j) == h[i] &lt; h[j]</code>.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>type MinHeap []int</code></td><td>Use a slice-backed min-heap type.</td></tr><tr><td><code>h[i] &lt; h[j]</code></td><td>Give the smallest value highest priority.</td></tr><tr><td><code>Push(x interface{})</code></td><td>Type-assert and append through a pointer receiver.</td></tr><tr><td><code>heap.Pop(&amp;h).(int)</code></td><td>Pop and assert the stored type.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Min heap: smallest value first · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;container/heap&quot;
+	&quot;fmt&quot;
+)
+
+type MinHeap []int
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+func (h *MinHeap) Push(value interface{}) {
+	*h = append(*h, value.(int))
+}
+
+func (h *MinHeap) Pop() interface{} {
+	old := *h
+	last := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return last
+}
+
+func main() {
+	h := &amp;MinHeap{5, 1, 3}
+	heap.Init(h)
+	heap.Push(h, 2)
+
+	order := make([]int, 0, h.Len())
+	for h.Len() &gt; 0 {
+		order = append(order, heap.Pop(h).(int))
+	}
+	fmt.Println(order)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[1 2 3 5]
+</code></pre></div>
+  </div></div></details>
+        <p>Push 0 and 8, then predict the complete pop order.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in top-K selection, Dijkstra, merge-K streams, meeting rooms, task scheduling, and running medians.</p></aside><h2>Variations in the solution bank</h2><ul><li>Store <code>Item{value, priority}</code> and compare the priority field.</li><li>Use the next micro lesson when the largest value must have priority.</li><li>Two heaps split lower and upper halves for streaming-median algorithms.</li></ul><aside><strong>Semantic trap</strong><p>The <code>Push</code> and <code>Pop</code> methods are called by the package and operate on the slice end; call <code>heap.Push</code> and <code>heap.Pop</code>, not those methods directly.</p></aside><section><h2>Key points</h2><ul><li>The five methods separate storage and priority from the library balancing logic.</li><li>Pointer receivers are required when changing the slice length.</li><li>Interface assertions must match the exact type placed in the heap.</li></ul></section><section><h2>FIVE METHODS</h2><ul><li>type MinHeap []int</li><li>h[i] &lt; h[j]</li><li>heap.Pop(&amp;h).(int)</li></ul></section><details><summary>Anatomy of a min-heap</summary><div><table><tbody><tr><td>type MinHeap []int</td><td>storage is your slice</td></tr><tr><td>func (h MinHeap) Less(i, j int) bool</td><td>h[i] &lt; h[j]: min first!</td></tr><tr><td>func (h *MinHeap) Push(value interface{})</td><td>pointer receiver: length changes</td></tr><tr><td>  *h = append(*h, value.(int))</td><td>assert, then append</td></tr><tr><td>  …</td><td></td></tr><tr><td>heap.Init(h)</td><td>library sifts your slice</td></tr><tr><td>order = append(order, heap.Pop(h).(int))</td><td>pop the minimum!</td></tr></tbody></table><p>You supply five small methods; container/heap supplies all the balancing.</p></div></details><details><summary>Who wraps whom in a heap</summary><div><ol><li>container/heap</li><li>MinHeap methods</li><li>[]int storage</li><li>Less ordering rule</li></ol><p>heap.Push and heap.Pop drive your five methods, which sit over one plain slice.</p></div></details><details><summary>The DIY Pop</summary><div><div class="cards"><article><p>The package call sifts first — I always get the minimum!</p><pre><code>heap.Pop(h).(int)</code></pre><pre><code>1</code></pre></article><article><p>My own Pop grabbed the slice end — 5 is the MAX, not the min!</p><pre><code>h.Pop()</code></pre><pre><code>5</code></pre></article></div></div></details><section><h2>Animation</h2><p>A heap is a list read as a tree: index 0 is the root, and index i has children 2i+1 and 2i+2. The rule is <mark>every parent ≤ its children</mark>, so the smallest value always sits at index 0.</p><p>Build a heap from 5 1 3, push 2, then pop until empty. Each push sifts up and each pop sifts down, so values leave in order: 1 2 3 5.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start from the list 5 1 3 as a tree: index 0 is the root, 1 and 2 its children."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start from the list 5 1 3 as a tree: index 0 is the root, 1 and 2 its children.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;5&quot;,&quot;p1&quot;:&quot;1&quot;,&quot;p2&quot;:&quot;3&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;,&quot;p1&quot;:&quot;[1]&quot;,&quot;p2&quot;:&quot;[2]&quot;},&quot;nodes&quot;:{&quot;p0&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;p0&quot;:&quot;red&quot;},&quot;hide&quot;:[&quot;p3&quot;],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;list&quot;,&quot;items&quot;:[&quot;5&quot;,&quot;1&quot;,&quot;3&quot;]},&quot;say&quot;:{&quot;text&quot;:&quot;5 sits above 1: a parent must be ≤ its children.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Start from the list 5 1 3 as a tree: index 0 is the root, 1 and 2 its children.</figcaption>
+      <ul><li>5 sits above 1: a parent must be ≤ its children.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Heapify sifts 5 down, swapping with its smaller child 1. Every parent is now ≤ its kids."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Heapify sifts 5 down, swapping with its smaller child 1. Every parent is now ≤ its kids.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;1&quot;,&quot;p1&quot;:&quot;5&quot;,&quot;p2&quot;:&quot;3&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;,&quot;p1&quot;:&quot;[1]&quot;,&quot;p2&quot;:&quot;[2]&quot;},&quot;nodes&quot;:{&quot;p0&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;p0&quot;:&quot;teal&quot;},&quot;hide&quot;:[&quot;p3&quot;],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;list&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;5&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;min&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Heapify sifts 5 down, swapping with its smaller child 1. Every parent is now ≤ its kids.</figcaption>
+      <ul><li>min: 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Push 2: it goes into the next free slot, index 3, as a child of 5."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Push 2: it goes into the next free slot, index 3, as a child of 5.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;1&quot;,&quot;p1&quot;:&quot;5&quot;,&quot;p2&quot;:&quot;3&quot;,&quot;p3&quot;:&quot;2&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;,&quot;p1&quot;:&quot;[1]&quot;,&quot;p2&quot;:&quot;[2]&quot;,&quot;p3&quot;:&quot;[3]&quot;},&quot;nodes&quot;:{&quot;p3&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;p3&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;list&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;5&quot;,&quot;3&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;pushed&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Push 2: it goes into the next free slot, index 3, as a child of 5.</figcaption>
+      <ul><li>pushed: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Sift up: 2 &lt; 5, so they swap. Then 2 meets the root 1, which is smaller: stop."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sift up: 2 &lt; 5, so they swap. Then 2 meets the root 1, which is smaller: stop.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;1&quot;,&quot;p1&quot;:&quot;2&quot;,&quot;p2&quot;:&quot;3&quot;,&quot;p3&quot;:&quot;5&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;,&quot;p1&quot;:&quot;[1]&quot;,&quot;p2&quot;:&quot;[2]&quot;,&quot;p3&quot;:&quot;[3]&quot;},&quot;nodes&quot;:{&quot;p1&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;p1&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;list&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;5&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;min&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Sift up: 2 &lt; 5, so they swap. Then 2 meets the root 1, which is smaller: stop.</figcaption>
+      <ul><li>min: 1</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Pop returns the root 1. The last item, 5, moves to the root and sifts down past 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop returns the root 1. The last item, 5, moves to the root and sifts down past 2.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;2&quot;,&quot;p1&quot;:&quot;5&quot;,&quot;p2&quot;:&quot;3&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;,&quot;p1&quot;:&quot;[1]&quot;,&quot;p2&quot;:&quot;[2]&quot;},&quot;nodes&quot;:{&quot;p0&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;p0&quot;:&quot;teal&quot;},&quot;hide&quot;:[&quot;p3&quot;],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;list&quot;,&quot;items&quot;:[&quot;2&quot;,&quot;5&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop returns the root 1. The last item, 5, moves to the root and sifts down past 2.</figcaption>
+      <ul><li>popped: 1</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Pop returns 2. The last item, 3, takes the root; its child 5 is bigger, so it stays."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop returns 2. The last item, 3, takes the root; its child 5 is bigger, so it stays.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;3&quot;,&quot;p1&quot;:&quot;5&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;,&quot;p1&quot;:&quot;[1]&quot;},&quot;nodes&quot;:{&quot;p0&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;p0&quot;:&quot;teal&quot;},&quot;hide&quot;:[&quot;p2&quot;,&quot;p3&quot;],&quot;strip&quot;:{&quot;label&quot;:&quot;list&quot;,&quot;items&quot;:[&quot;3&quot;,&quot;5&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;1 2&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop returns 2. The last item, 3, takes the root; its child 5 is bigger, so it stays.</figcaption>
+      <ul><li>popped: 1 2</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Pop returns 3, leaving 5 alone; one more pop returns 5. Smallest first: 1 2 3 5."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Heap list as a tree&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;p0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;p1&quot;,&quot;x&quot;:28,&quot;y&quot;:48},{&quot;id&quot;:&quot;p2&quot;,&quot;x&quot;:72,&quot;y&quot;:48},{&quot;id&quot;:&quot;p3&quot;,&quot;x&quot;:14,&quot;y&quot;:86}],&quot;edges&quot;:[{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p1&quot;},{&quot;from&quot;:&quot;p0&quot;,&quot;to&quot;:&quot;p2&quot;},{&quot;from&quot;:&quot;p1&quot;,&quot;to&quot;:&quot;p3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop returns 3, leaving 5 alone; one more pop returns 5. Smallest first: 1 2 3 5.&quot;,&quot;labels&quot;:{&quot;p0&quot;:&quot;5&quot;},&quot;tags&quot;:{&quot;p0&quot;:&quot;[0]&quot;},&quot;nodes&quot;:{&quot;p0&quot;:&quot;done&quot;},&quot;hide&quot;:[&quot;p1&quot;,&quot;p2&quot;,&quot;p3&quot;],&quot;board&quot;:[{&quot;label&quot;:&quot;pop order&quot;,&quot;value&quot;:&quot;1 2 3 5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The heap hands out the smallest every time.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>Pop returns 3, leaving 5 alone; one more pop returns 5. Smallest first: 1 2 3 5.</figcaption>
+      <ul><li>pop order: 1 2 3 5</li><li>The heap hands out the smallest every time.</li></ul>
+    </figure></div><p>Only the root is guaranteed smallest; the rest of the list is just partly ordered.</p></section><section><h2>Min heap: smallest value first</h2><p>You supply five small methods; container/heap supplies all the balancing.</p><details><summary>Recognize the pattern</summary><div><p>Use the bare five-method heap shape with an ascending priority comparison.</p><div class="cards"><article><strong>Concept</strong><ul><li>FIVE METHODS</li></ul></article><article><strong>Examples</strong><ul><li>type MinHeap []int</li><li>h[i] &lt; h[j]</li><li>heap.Pop(&amp;h).(int)</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>storage is your slice</p><p>h[i] &lt; h[j]: min first!</p><div class="cards"><article><strong>Line 1</strong><ul><li>type MinHeap []int</li><li>storage is your…</li></ul></article><article><strong>Line 2</strong><ul><li>func (h MinHeap) Le…</li><li>h[i] &lt; h[j]: min…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>The package call sifts first — I always get the minimum!</p><p>My own Pop grabbed the slice end — 5 is the MAX, not the min!</p><div class="cards"><article><strong>First example</strong><ul><li>heap.Pop(h).(int)</li><li>1</li></ul></article><article><strong>Second example</strong><ul><li>h.Pop()</li><li>5</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Push 0 and 8, then predict the complete pop order.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[1 2 3 5]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;container/heap&quot;
+	&quot;fmt&quot;
+)
+
+type MinHeap []int
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+func (h *MinHeap) Push(value interface{}) {
+	*h = append(*h, value.(int))
+}
+
+func (h *MinHeap) Pop() interface{} {
+	old := *h
+	last := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return last
+}
+
+func main() {
+	h := &amp;MinHeap{5, 1, 3}
+	heap.Init(h)
+	heap.Push(h, 2)
+
+	order := make([]int, 0, h.Len())
+	for h.Len() &gt; 0 {
+		order = append(order, heap.Pop(h).(int))
+	}
+	fmt.Println(order)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why do Push and Pop use pointer receivers?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>They change the slice length</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>To satisfy fmt.Stringer</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Value receivers are illegal in Go</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>To avoid type assertions</span>
+      </label>
+      <p class="answer-note" hidden>Growing or shrinking the slice must be visible through the pointer.</p></fieldset><fieldset><legend>How do you remove the minimum correctly?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Reslice with h = h[1:]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Sort the slice, then take h[0]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>Call heap.Pop(h) and assert the type</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Call h.Pop() directly</span>
+      </label>
+      <p class="answer-note" hidden>Your Pop only handles the slice end; heap.Pop does the sifting for you.</p></fieldset><fieldset><legend>The assertion type does not match what was pushed. What happens?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The assertion panics at runtime</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>A compile error appears</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Go converts the value silently</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The heap re-sorts itself</span>
+      </label>
+      <p class="answer-note" hidden>Interface assertions must match the exact type placed in the heap.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-paint-batches.html">Mix the Paint Batches</a></li><li><a href="../items/ext-go-urgent-dispatch.html">Dispatch the Urgent Call</a></li><li><a href="../items/ext-go-ferry-network.html">Ferry Networks</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/heap">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-container-heap" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-container-heap">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-container-heap">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-container-heap">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-container-heap" hidden>
+      <label for="note-go-tiny-container-heap">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-container-heap" rows="4" data-note-input="go-tiny-container-heap" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-sorting-searching-checkpoint.html">← Sorting &amp; Searching checkpoint</a>
+      <a data-next-item href="go-tiny-max-heap.html">Max heap: largest value first →</a>
+    </nav>
+  </div></main>
+</html>

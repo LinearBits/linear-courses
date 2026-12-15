@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closures retain state with nonlocal</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-functions-recursion.html">Functions &amp; Recursion</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-closures-nonlocal">Open in Learn</a></nav><h1>Closures retain state with nonlocal</h1>
+          <p>Return a function that reads and updates a captured variable.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-function-contracts.html">Function signatures, tuples, and star arguments</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Closures retain state with nonlocal”.</li><li>Closures package behavior with their defining environment.</li><li>Nonlocal makes enclosing-state mutation explicit.</li></ul></section><p>An inner function remembers names from the scope where it was created. Declare a captured name nonlocal before assigning a new value to it.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>def inner(...):</code></td><td>Create a nested function.</td></tr><tr><td><code>nonlocal total</code></td><td>Bind assignment to the enclosing function scope.</td></tr><tr><td><code>return inner</code></td><td>Return behavior with retained state.</td></tr><tr><td><code>lambda value: value * factor</code></td><td>Create one expression-sized function.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Closures retain state with nonlocal · runnable Python</figcaption>
+        <pre><code>def make_counter(start: int):
+    total = start
+
+    def add(delta: int) -&gt; int:
+        nonlocal total
+        total += delta
+        return total
+
+    return add
+
+
+counter = make_counter(10)
+factor = 3
+scaled = list(map(lambda value: value * factor, [1, 2, 3]))
+print(counter(3), counter(-2), scaled)
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>13 11 [3, 6, 9]
+</code></pre></div>
+  </div></div></details>
+        <p>Return a reset function beside add and make both closures share the same total.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in memoized helpers, callbacks, comparator keys, stateful generators, and local traversal functions.</p></aside><h2>Variations in the solution bank</h2><ul><li>Capture immutable configuration without nonlocal when the inner function only reads it.</li><li>Use a callable class when retained state needs several named operations.</li><li>Prefer a named function over lambda when logic needs statements or documentation.</li></ul><aside><strong>Semantic trap</strong><p>Without <code>nonlocal</code>, assigning to a captured name creates a new local binding and can raise UnboundLocalError.</p></aside><section><h2>Key points</h2><ul><li>Closures package behavior with their defining environment.</li><li>Nonlocal makes enclosing-state mutation explicit.</li><li>Lambdas are small function values, not a separate execution model.</li></ul></section><section><h2>CAPTURED SCOPE</h2><ul><li>def add(delta): …</li><li>nonlocal total</li><li>return add</li><li>lambda v: v * factor</li></ul></section><details><summary>Anatomy of a closure factory</summary><div><table><tbody><tr><td>def make_counter(start: int):</td><td>a function factory</td></tr><tr><td>    total = start</td><td>state waiting to be captured</td></tr><tr><td>    def add(delta: int) -&gt; int:</td><td>born here, remembers here</td></tr><tr><td>        nonlocal total</td><td>write access to outer total!</td></tr><tr><td>        total += delta</td><td></td></tr><tr><td>        return total</td><td></td></tr><tr><td>    return add</td><td>ship behavior plus its memory</td></tr></tbody></table><p>Returning add keeps its birth scope — and total — alive after the factory exits.</p></div></details><details><summary>Where total lives</summary><div><ol><li>make_counter(10) scope</li><li>def add(delta)</li><li>nonlocal total</li><li>counter = returned add</li></ol><p>add nests inside make_counter and drags that whole scope along when returned.</p></div></details><details><summary>Two calls, one memory</summary><div><pre><code>counter = make_counter(10)</code></pre><table><tbody><tr><td>capture</td><td>total = 10</td><td>add remembers total</td></tr><tr><td>counter(3)</td><td>total += 3</td><td>13</td></tr><tr><td>counter(-2)</td><td>total += -2</td><td>11</td></tr></tbody></table><pre><code>13 11</code></pre><p>Every call reads and rewrites the same captured total — state without a class.</p></div></details><details><summary>The self-blinding assignment</summary><div><div class="cards"><article><p>add can SEE total from outside — closures just work!</p><pre><code>def add(delta): return total + delta</code></pre><pre><code>counter(3) -&gt; 13</code></pre></article><article><p>The moment I ASSIGNED, Python made total local — I blinded myself!</p><pre><code>def add(delta): total += delta</code></pre><pre><code>UnboundLocalError: cannot access local variable &#39;total&#39; where it is not associated with a value</code></pre></article></div></div></details><section><h2>Animation</h2><p><mark>make</mark> creates a variable <strong>total = 10</strong> and returns a small function <mark>add</mark> that reads and updates it. When make finishes, total does not disappear: add still holds it.</p><p>Every call to add changes that same total: +3 gives 13, then -2 gives 11. A second make call builds a separate total.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="make(10) runs and creates total = 10 inside its own scope."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;make(10) runs and creates total = 10 inside its own scope.&quot;,&quot;hide&quot;:[&quot;cl&quot;,&quot;fn&quot;,&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;current&quot;,&quot;tot&quot;:&quot;frontier&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;tot&quot;:&quot;10&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>make(10) runs and creates total = 10 inside its own scope.</figcaption>
+      <ul><li>total: 10</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="make returns add, a function that still points at total. make is finished; total lives on."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;make returns add, a function that still points at total. make is finished; total lives on.&quot;,&quot;hide&quot;:[&quot;cl&quot;,&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;done&quot;,&quot;fn&quot;:&quot;current&quot;,&quot;tot&quot;:&quot;visited&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;10&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The call ended; the captured total did not.&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>make returns add, a function that still points at total. make is finished; total lives on.</figcaption>
+      <ul><li>The call ended; the captured total did not.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="counter(3): add bumps the captured total from 10 to 13 and returns 13."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;counter(3): add bumps the captured total from 10 to 13 and returns 13.&quot;,&quot;hide&quot;:[&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;dim&quot;,&quot;cl&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;cl&quot;:&quot;+3&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;13&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;tones&quot;:{&quot;tot&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;10 + 3 = 13&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;13&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>counter(3): add bumps the captured total from 10 to 13 and returns 13.</figcaption>
+      <ul><li>total: 10 + 3 = 13</li><li>returns: 13</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="counter(-2): the same total, still remembered, drops from 13 to 11."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;counter(-2): the same total, still remembered, drops from 13 to 11.&quot;,&quot;hide&quot;:[&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;dim&quot;,&quot;cl&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;cl&quot;:&quot;-2&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;11&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;tones&quot;:{&quot;tot&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;13 − 2 = 11&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;State survives between calls: 13, then 11.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>counter(-2): the same total, still remembered, drops from 13 to 11.</figcaption>
+      <ul><li>total: 13 − 2 = 11</li><li>returns: 11</li><li>State survives between calls: 13, then 11.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A second make(0) builds a brand-new total. The two counters never share state."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A second make(0) builds a brand-new total. The two counters never share state.&quot;,&quot;hide&quot;:[&quot;cl&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;done&quot;,&quot;fn2&quot;:&quot;current&quot;,&quot;tot2&quot;:&quot;frontier&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;11&quot;,&quot;fn2&quot;:&quot;add&quot;,&quot;tot2&quot;:&quot;0&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;,&quot;fn2&quot;:&quot;ctr2&quot;,&quot;tot2&quot;:&quot;total&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;ctr total&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;ctr2 total&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One factory call, one private total.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>A second make(0) builds a brand-new total. The two counters never share state.</figcaption>
+      <ul><li>ctr total: 11</li><li>ctr2 total: 0</li><li>One factory call, one private total.</li></ul>
+    </figure></div><p>A closure captures the variable itself, not a snapshot of its value.</p></section><section><h2>Closures retain state with nonlocal</h2><p>Returning add keeps its birth scope — and total — alive after the factory exits.</p><details><summary>Recognize the pattern</summary><div><p>Return a function that reads and updates a captured variable.</p><div class="cards"><article><strong>Concept</strong><ul><li>CAPTURED SCOPE</li></ul></article><article><strong>Examples</strong><ul><li>def add(delta): …</li><li>nonlocal total</li><li>return add</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>a function factory</p><p>state waiting to be captured</p><div class="cards"><article><strong>Line 1</strong><ul><li>def make_counter(st…</li><li>a function factory</li></ul></article><article><strong>Line 2</strong><ul><li>total = start</li><li>state waiting to…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>add can SEE total from outside — closures just work!</p><p>The moment I ASSIGNED, Python made total local — I blinded myself!</p><div class="cards"><article><strong>First example</strong><ul><li>def add(delta): ret…</li><li>counter(3) -&gt; 13</li></ul></article><article><strong>Second example</strong><ul><li>def add(delta): tot…</li><li>UnboundLocalError:…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Return a reset function beside add and make both closures share the same total.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>13 11 [3, 6, 9]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>def make_counter(start: int):
+    total = start
+
+    def add(delta: int) -&gt; int:
+        nonlocal total
+        total += delta
+        return total
+
+    return add
+
+
+counter = make_counter(10)
+factor = 3
+scaled = list(map(lambda value: value * factor, [1, 2, 3]))
+print(counter(3), counter(-2), scaled)
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Inside add you write <code>total += delta</code> but forget <code>nonlocal total</code>. What happens?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>SyntaxError at definition time</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>UnboundLocalError — the assignment made total local</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The outer total updates anyway</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Python creates and updates a module-level total instead</span>
+      </label>
+      <p class="answer-note" hidden>Any assignment marks the name local at compile time, so even the read fails.</p></fieldset><fieldset><legend>Predict: <code>factor = 3; double = lambda v: v * factor; factor = 10; double(2)</code></legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>NameError</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>20</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>6</span>
+      </label>
+      <p class="answer-note" hidden>The lambda captures the NAME factor, not the value 3 — lookup happens at call time.</p></fieldset><fieldset><legend>Two counters: <code>a = make_counter(0)</code> and <code>b = make_counter(0)</code>. Do they share state?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>No — each factory call creates a fresh total for its own add</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Yes — closures share captured names by default</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Yes — nonlocal makes total global</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Only if both are called on the same line</span>
+      </label>
+      <p class="answer-note" hidden>Each make_counter call builds a new scope; each returned add drags its own along.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-two-counters.html">Two Independent Counters</a></li><li><a href="../items/ext-python-nested-box-weights.html">Weigh the Nested Boxes</a></li><li><a href="../items/ext-python-assembly-costs.html">Roll Up Assembly Costs</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-closures-nonlocal" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-closures-nonlocal">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-closures-nonlocal">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-closures-nonlocal">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-closures-nonlocal" hidden>
+      <label for="note-python-micro-closures-nonlocal">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-closures-nonlocal" rows="4" data-note-input="python-micro-closures-nonlocal" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-function-contracts.html">← Function signatures, tuples, and star arguments</a>
+      <a data-next-item href="python-micro-recursion-cache.html">Recursive functions need base cases and cache keys →</a>
+    </nav>
+  </div></main>
+</html>

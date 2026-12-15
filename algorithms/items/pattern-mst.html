@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimum spanning tree</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-graph-connectivity.html">Connectivity &amp; shortest paths</a><a href="../topics/patterns-graph-connectivity/algorithm-patterns--patterns-graph-connectivity.html">Connectivity &amp; shortest paths</a><a href="https://linearbits.com/learn/studio?item=pattern-mst">Open in Learn</a></nav><h1>Minimum spanning tree</h1><p>Connect every vertex at minimum total cost with a greedy, cycle-checked edge sweep.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-union-find.html">Union-find</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Minimum spanning tree applies and run its canonical Go version.</li><li>Apply this pattern rule: Sort edges once; accept an edge only when union succeeds.</li><li>Apply this pattern rule: union returning false is the entire cycle check — no DFS needed.</li></ul></section><p>You must wire every vertex of a weighted undirected graph together at minimum total cost — cables, roads, cluster backbones. A minimum spanning tree does it with exactly <code>V-1</code> edges, and <strong>Kruskal</strong> finds it in one greedy sweep: sort the edges, take each cheapest edge that joins two different components, and skip any edge that would close a cycle.</p><aside><strong>The invariant</strong><p>The <strong>cut property</strong>: the cheapest edge crossing any split of the vertices is always safe to take — which is why the greedy sweep provably builds a minimum tree.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>sort.Slice(edges, byWeight)</code></td><td>global greedy — consider the cheapest edge first</td></tr><tr><td><code>find(u) == find(v)</code></td><td>endpoints already share a tree: the edge would close a cycle</td></tr><tr><td><code>size[ru] &lt; size[rv]</code></td><td>attach the smaller component below the larger root</td></tr><tr><td><code>taken == n-1</code></td><td>spanning reached — every remaining edge is a cycle</td></tr><tr><td><code>taken &lt; n-1</code> at the end</td><td>the graph was disconnected: you built a forest, not a tree</td></tr><tr><td><code>O(E log E)</code></td><td>sorting dominates; each DSU operation is effectively constant</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Minimum spanning tree · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+var parent, size []int
+
+func find(x int) int {
+  for parent[x] != x {
+    parent[x] = parent[parent[x]]
+    x = parent[x]
+  }
+  return x
+}
+
+func main() {
+  n := 5
+  edges := [][3]int{
+    {0, 1, 4}, {1, 2, 2}, {0, 2, 5}, {2, 3, 3}, {3, 4, 1}, {1, 4, 7},
+  }
+  sort.Slice(edges, func(i, j int) bool { return edges[i][2] &lt; edges[j][2] })
+  parent, size = make([]int, n), make([]int, n)
+  for i := range parent {
+    parent[i], size[i] = i, 1
+  }
+  total, taken := 0, 0
+  for _, e := range edges {
+    ru, rv := find(e[0]), find(e[1])
+    if ru == rv {
+      fmt.Printf(&quot;skip %d-%d w=%d (cycle)\n&quot;, e[0], e[1], e[2])
+      continue
+    }
+    if size[ru] &lt; size[rv] {
+      ru, rv = rv, ru
+    }
+    parent[rv] = ru
+    size[ru] += size[rv]
+    total += e[2]
+    taken++
+    fmt.Printf(&quot;take %d-%d w=%d (total %d)\n&quot;, e[0], e[1], e[2], total)
+  }
+  fmt.Printf(&quot;tree: %d edges, weight %d\n&quot;, taken, total)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>take 3-4 w=1 (total 1)
+take 1-2 w=2 (total 3)
+take 2-3 w=3 (total 6)
+take 0-1 w=4 (total 10)
+skip 0-2 w=5 (cycle)
+skip 1-4 w=7 (cycle)
+tree: 4 edges, weight 10
+</code></pre></div>
+  </div></div></details>
+        <p>Break out of the loop once taken reaches n-1 and print how many edges you never had to inspect.</p></figure><aside><strong>Where this appears</strong><p>Designing cable, road, power, and network backbones at minimum cost — and clustering: build the MST, then delete the k-1 most expensive edges to get k clusters.</p></aside><h2>Variations you will meet</h2><ul><li>Prim — grow one tree from a seed using adjacency data; a matrix-based version can suit dense graphs.</li><li>Maximum spanning tree — sort descending, same sweep.</li><li>k-clustering — stop after n-k successful unions; the surviving components are the clusters.</li><li>Borůvka — every component grabs its cheapest outgoing edge in parallel rounds.</li><li>Second-best MST — swap each non-tree edge in and evict the heaviest edge of the cycle it makes.</li></ul><aside><strong>Watch out</strong><p>A disconnected graph has no spanning tree — Kruskal quietly returns a minimum spanning <strong>forest</strong>. Check that you accepted exactly V-1 edges before trusting the total.</p></aside><aside><strong>Say it in the interview</strong><p>Justify the greedy with the cut property, then pick by input shape: Kruskal for an edge list (sort + DSU), Prim for an adjacency graph (frontier heap).</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: <strong>Weighted graphs: paths, trees, and the right greedy move</strong>.</p></aside><section><h2>Key points</h2><ul><li>Sort edges once; accept an edge only when union succeeds.</li><li>union returning false is the entire cycle check — no DFS needed.</li><li>Stop at V-1 accepted edges; fewer means the graph was disconnected.</li><li>The cut property is the proof: the lightest crossing edge is always safe.</li></ul></section><aside><a href="union-find.html">Union-Find and Kruskal&#39;s MST</a><p>Build the find/union structure Kruskal&#39;s algorithm uses to reject an edge whose ends are already connected.</p></aside><section><h2>CUT PROPERTY</h2><ul><li>sort.Slice(edges, byWeight)</li><li>find(u) != find(v)</li><li>taken == n-1</li></ul></section><details><summary>Anatomy of a Kruskal sweep</summary><div><table><tbody><tr><td>sort.Slice(edges, byWeight)</td><td>cheapest edges first</td></tr><tr><td>for _, e := range edges {</td><td>one global greedy sweep</td></tr><tr><td>  if find(e.u) == find(e.v) { continue }</td><td>same tree — cycle alert!</td></tr><tr><td>  union(e.u, e.v)</td><td>weld two trees into one</td></tr><tr><td>  total += e.w; taken++</td><td></td></tr><tr><td>  if taken == n-1 { break }</td><td>V-1 edges: tree complete</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>The cut property makes every accepted edge provably safe — greed wins here.</p></div></details><details><summary>The forest surprise</summary><div><div class="cards"><article><p>Kruskal finished — minimum spanning tree acquired, and cheap too!</p><pre><code>w := kruskal(n, edges)</code></pre><pre><code>total weight 9</code></pre></article><article><p>One island never joined — that total priced a forest, not a tree!</p><pre><code>fmt.Println(taken, &quot;of&quot;, n-1)</code></pre><pre><code>3 of 4</code></pre></article></div></div></details><section><h2>Animation</h2><p>Kruskal sorts the 6 edges by weight (<code>1, 2, 3, 4, 5, 7</code>) and sweeps greedily. Lightest <code>3-4 (1)</code>, <code>1-2 (2)</code>, <code>2-3 (3)</code>, and <code>0-1 (4)</code> all connect distinct components, reaching <code>taken = 4 = n - 1</code> at <strong>cost 10</strong>.</p><p>Heavier <code>0-2 (5)</code> and <code>1-4 (7)</code> find <code>ru == rv</code> in union-find — both would close a cycle, so both are crossed out!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Sort edges by weight: take 3-4 (w=1) and 1-2 (w=2) into two small trees."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Kruskal MST on 5 vertices (weights 1..7)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:27,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:90,&quot;y&quot;:35}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sort edges by weight: take 3-4 (w=1) and 1-2 (w=2) into two small trees.&quot;,&quot;tones&quot;:{&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;green&quot;,&quot;4&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;taken&quot;,&quot;value&quot;:&quot;2 of 4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;1 + 2 = 3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Sort edges by weight: take 3-4 (w=1) and 1-2 (w=2) into two small trees.</figcaption>
+      <ul><li>taken: 2 of 4</li><li>total: 1 + 2 = 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Next lightest 2-3 (w=3) welds {1, 2} and {3, 4} into a 4-node tree (cost = 6)."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Kruskal MST on 5 vertices (weights 1..7)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:27,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:90,&quot;y&quot;:35}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Next lightest 2-3 (w=3) welds {1, 2} and {3, 4} into a 4-node tree (cost = 6).&quot;,&quot;tones&quot;:{&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;green&quot;,&quot;3&quot;:&quot;green&quot;,&quot;4&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;taken&quot;,&quot;value&quot;:&quot;3 of 4&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;3 + 3 = 6&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Next lightest 2-3 (w=3) welds {1, 2} and {3, 4} into a 4-node tree (cost = 6).</figcaption>
+      <ul><li>taken: 3 of 4</li><li>total: 3 + 3 = 6</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Take 0-1 (w=4) to connect vertex 0: taken = 4 = n - 1 at total weight 10!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Kruskal MST on 5 vertices (weights 1..7)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:27,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:90,&quot;y&quot;:35}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Take 0-1 (w=4) to connect vertex 0: taken = 4 = n - 1 at total weight 10!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;done&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;taken&quot;,&quot;value&quot;:&quot;4 of 4 (tree!)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;6 + 4 = 10&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Take 0-1 (w=4) to connect vertex 0: taken = 4 = n - 1 at total weight 10!</figcaption>
+      <ul><li>taken: 4 of 4 (tree!)</li><li>total: 6 + 4 = 10</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Skip 0-2 (w=5) and 1-4 (w=7): both find ru == rv (cycles!). MST weight = 10."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Kruskal MST on 5 vertices (weights 1..7)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:44,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:27,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:90,&quot;y&quot;:35}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Skip 0-2 (w=5) and 1-4 (w=7): both find ru == rv (cycles!). MST weight = 10.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;done&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;skipped&quot;,&quot;value&quot;:&quot;0-2 (5), 1-4 (7)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;MST weight&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;4 edges connect 5 nodes at minimum cost 10.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Skip 0-2 (w=5) and 1-4 (w=7): both find ru == rv (cycles!). MST weight = 10.</figcaption>
+      <ul><li>skipped: 0-2 (5), 1-4 (7)</li><li>MST weight: 10</li><li>4 edges connect 5 nodes at minimum cost 10.</li></ul>
+    </figure></div><p>Cue: connect all vertices at minimum total network cost. Invariant: lightest edge crossing any cut belongs to a minimum spanning tree.</p></section><section><h2>How Kruskal builds a minimum tree</h2><p>Sort edges ascending, accept cut-crossing edges via union-find, verify n-1</p><details><summary>Cheapest network != shortest source path</summary><div><p><strong>CUT PROPERTY</strong> proves Kruskal’s global greedy sweep: sorting edges by weight and rejecting cycles via <code>find(u) == find(v)</code> always assembles an optimal spanning tree.</p><div class="cards"><article><strong>Sort weights</strong><ul><li>e[i][2] &lt; e[j][2]</li><li>O(E log E) once</li><li>lightest edge first</li></ul></article><article><strong>Weld trees</strong><ul><li>if ru == rv: skip</li><li>union(ru, rv); taken++</li><li>stop at taken == n-1</li></ul></article></div></div></details><details><summary>Union-find replaces O(V) cycle DFS</summary><div><p>Testing <code>ru == rv</code> checks whether <code>e</code> closes a cycle in <code>O(alpha(V))</code>, and checking <code>taken == n - 1</code> confirms the graph was actually connected.</p><div class="cards"><article><strong>Cycle guard</strong><ul><li>ru, rv := find(u, v)</li><li>if ru == rv { skip }</li><li>O(1) amortized check</li></ul></article><article><strong>Tree count</strong><ul><li>need taken == n - 1</li><li>early break at n - 1</li><li>&lt; n-1 =&gt; disconnected</li></ul></article></div></div></details><details><summary>Spot a disconnected forest (taken &lt; n-1)</summary><div><p>On <code>n = 4</code> where island <code>3</code> has no edges, Kruskal takes <code>0-1 (2)</code> and <code>1-2 (3)</code>, skips cycle <code>0-2 (4)</code>, and ends at <code>taken = 2 &lt; 3</code> — exposing the forest!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Take 0-1 (w=2) and 1-2 (w=3) -&gt; taken = 2, cost = 5; node 3 sits isolated."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Disconnected n = 4: triangle {0,1,2} + island 3&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:33,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:4}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Take 0-1 (w=2) and 1-2 (w=3) -&gt; taken = 2, cost = 5; node 3 sits isolated.&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;green&quot;,&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;taken&quot;,&quot;value&quot;:&quot;2 of 3&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Take 0-1 (w=2) and 1-2 (w=3) -&gt; taken = 2, cost = 5; node 3 sits isolated.</figcaption>
+      <ul><li>taken: 2 of 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Reject 0-2 (w=4): find(0) == find(2) would close a cycle on {0, 1, 2}."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Disconnected n = 4: triangle {0,1,2} + island 3&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:33,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:4}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Reject 0-2 (w=4): find(0) == find(2) would close a cycle on {0, 1, 2}.&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;green&quot;,&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;0-2 (w=4)&quot;,&quot;value&quot;:&quot;skip (cycle)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Reject 0-2 (w=4): find(0) == find(2) would close a cycle on {0, 1, 2}.</figcaption>
+      <ul><li>0-2 (w=4): skip (cycle)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Edges exhausted with taken = 2 != n - 1 (3): island 3 never connected!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Disconnected n = 4: triangle {0,1,2} + island 3&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:33,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:4}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edges exhausted with taken = 2 != n - 1 (3): island 3 never connected!&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;green&quot;,&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;green&quot;,&quot;3&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;3&quot;:&quot;alone&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;2 == 3?&quot;,&quot;value&quot;:&quot;false (forest!)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Edges exhausted with taken = 2 != n - 1 (3): island 3 never connected!</figcaption>
+      <ul><li>2 == 3?: false (forest!)</li></ul>
+    </figure></div></div></details><details><summary>Check taken == n - 1 before returning</summary><div><p>If a graph is disconnected, Kruskal happily returns the weight of a <strong>minimum spanning forest</strong> unless you verify <code>taken == n - 1</code>!</p><div class="cards"><article><strong>Return total</strong><ul><li>reports weight = 5</li><li>taken = 2 of 3</li><li>island 3 offline!</li></ul></article><article><strong>Verify n - 1</strong><ul><li>taken &lt; n-1 -&gt; -1/err</li><li>taken == n-1 -&gt; MST</li><li>early break saves ops</li></ul></article></div></div></details><details><summary>Runnable Kruskal + union-find MST</summary><div><p>Sorting <code>E</code> edges costs <code>O(E log E)</code> and dominates the <code>O(E alpha(V))</code> union-find checks.</p><pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+var parent, size []int
+
+func find(x int) int {
+  for parent[x] != x {
+    parent[x] = parent[parent[x]]
+    x = parent[x]
+  }
+  return x
+}
+
+func main() {
+  n := 5
+  edges := [][3]int{
+    {0, 1, 4}, {1, 2, 2}, {0, 2, 5}, {2, 3, 3}, {3, 4, 1}, {1, 4, 7},
+  }
+  sort.Slice(edges, func(i, j int) bool { return edges[i][2] &lt; edges[j][2] })
+  parent, size = make([]int, n), make([]int, n)
+  for i := range parent {
+    parent[i], size[i] = i, 1
+  }
+  total, taken := 0, 0
+  for _, e := range edges {
+    ru, rv := find(e[0]), find(e[1])
+    if ru == rv {
+      fmt.Printf(&quot;skip %d-%d w=%d (cycle)\n&quot;, e[0], e[1], e[2])
+      continue
+    }
+    if size[ru] &lt; size[rv] {
+      ru, rv = rv, ru
+    }
+    parent[rv] = ru
+    size[ru] += size[rv]
+    total += e[2]
+    taken++
+    fmt.Printf(&quot;take %d-%d w=%d (total %d)\n&quot;, e[0], e[1], e[2], total)
+  }
+  fmt.Printf(&quot;tree: %d edges, weight %d\n&quot;, taken, total)
+}
+</code></pre><ul><li>sort.Slice(edges, func(i, j int) bool — sort all edges ascending by weight</li><li>if ru == rv { — skip edge if endpoints already share a tree</li><li>taken++ — count accepted tree edges toward n - 1</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why is taking the cheapest edge across any cut safe?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It is only safe when all weights are distinct</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Because the DSU compresses paths</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Because the edges were sorted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Some minimum tree must cross the cut — the lightest crossing fits</span>
+      </label>
+      <p class="answer-note" hidden>Swap argument: exchange the crossing edge for the lightest one and cost never rises.</p></fieldset><fieldset><legend>Kruskal ends with taken &lt; n-1 accepted edges. What happened?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The sort comparator was unstable</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The graph was disconnected — you built a spanning forest</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The DSU merged the same pair twice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Negative weights broke the greedy choice</span>
+      </label>
+      <p class="answer-note" hidden>A spanning tree needs exactly V-1 edges; fewer means a component never connected.</p></fieldset><fieldset><legend>When does Prim beat Kruskal?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>On dense adjacency graphs, growing one tree from a seed</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Never — Kruskal is strictly faster</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>When the edge list is already sorted</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>When edge weights can be negative</span>
+      </label>
+      <p class="answer-note" hidden>Prim expands a frontier heap over adjacency lists and skips the global edge sort.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/union-find">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="union-find.html">Union-Find and Kruskal&#39;s MST</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-mst" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-mst">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-mst">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-mst">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-mst" hidden>
+      <label for="note-pattern-mst">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-mst" rows="4" data-note-input="pattern-mst" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-union-find.html">← Union-find</a>
+      <a data-next-item href="pattern-dijkstra.html">Dijkstra&#39;s algorithm →</a>
+    </nav>
+  </div></main>
+</html>

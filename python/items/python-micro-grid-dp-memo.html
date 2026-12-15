@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid DP agrees in tabulated and memoized forms</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-dp-backtracking.html">DP &amp; Backtracking</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-grid-dp-memo">Open in Learn</a></nav><h1>Grid DP agrees in tabulated and memoized forms</h1>
+          <p>Compute the same path recurrence bottom-up and top-down with cached coordinates.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-rolling-dp.html">Rolling DP keeps only the states the next step needs</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Grid DP agrees in tabulated and memoized forms”.</li><li>Top-down and bottom-up code must share one state definition.</li><li>Independent rows avoid accidental aliasing.</li></ul></section><p>Both implementations define state as paths to one row-column coordinate. The tabulation fills known predecessors first, while memoized recursion computes only requested states.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>table = [[0] * columns for _ in range(rows)]</code></td><td>Allocate independent DP rows.</td></tr><tr><td><code>table[row][column] = ...</code></td><td>Combine completed predecessor states.</td></tr><tr><td><code>@cache</code></td><td>Memoize coordinate arguments.</td></tr><tr><td><code>solve(row - 1, column)</code></td><td>Request a smaller subproblem.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Grid DP agrees in tabulated and memoized forms · runnable Python</figcaption>
+        <pre><code>from functools import cache
+
+
+def tabulated_paths(rows: int, columns: int) -&gt; int:
+    table = [[0] * columns for _ in range(rows)]
+    for row in range(rows):
+        table[row][0] = 1
+    for column in range(columns):
+        table[0][column] = 1
+    for row in range(1, rows):
+        for column in range(1, columns):
+            table[row][column] = table[row - 1][column] + table[row][column - 1]
+    return table[-1][-1]
+
+
+def memoized_paths(rows: int, columns: int) -&gt; int:
+    @cache
+    def solve(row: int, column: int) -&gt; int:
+        if row == 0 or column == 0:
+            return 1
+        return solve(row - 1, column) + solve(row, column - 1)
+
+    return solve(rows - 1, columns - 1)
+
+
+print(tabulated_paths(3, 4), memoized_paths(3, 4))
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>10 10
+</code></pre></div>
+  </div></div></details>
+        <p>Block coordinate <code>(1, 1)</code> and make both variants skip it.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in grid paths, edit distance, longest common subsequence, interval DP, and top-down alternatives.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a dictionary memo for sparse or non-rectangular states.</li><li>Roll one row when only the previous row is required.</li><li>Store a separate choice table when an optimal path must be reconstructed.</li></ul><aside><strong>Semantic trap</strong><p>Guard zero dimensions before allocating or indexing in a reusable version.</p></aside><section><h2>Key points</h2><ul><li>Top-down and bottom-up code must share one state definition.</li><li>Independent rows avoid accidental aliasing.</li><li>Memoization computes reachable states while tabulation often fills all states.</li></ul></section><section><h2>GRID DP</h2><ul><li>table = [[0] * columns for _ in range(rows)]</li><li>@cache</li><li>solve(row - 1, column) + solve(row, column - 1)</li></ul></section><details><summary>Anatomy of one recurrence, two engines</summary><div><table><tbody><tr><td>table = [[0] * columns for _ in range(rows)]</td><td>independent rows!</td></tr><tr><td>table[0][column] = 1</td><td>seed the base cases</td></tr><tr><td>table[row - 1][column] + table[row][column - 1]</td><td>up plus left</td></tr><tr><td>@cache</td><td>memo in one line</td></tr><tr><td>if row <mark> 0 or column </mark> 0: return 1</td><td>recursion base</td></tr><tr><td>return solve(rows - 1, columns - 1)</td><td></td></tr></tbody></table><p>Tabulation fills predecessors first; memoized recursion asks for them on demand.</p></div></details><details><summary>Where a memoized call lives</summary><div><ol><li>solve(2, 3)</li><li>solve(1, 3)</li><li>solve(0, 3) = 1</li><li>@cache remembers repeats</li></ol><p>Each call contains smaller calls until a base case answers 1 — the cache makes repeats free.</p></div></details><details><summary>Filling the table, bottom-up</summary><div><pre><code>table[row][column] = up + left</code></pre><table><tbody><tr><td>seed</td><td>row 0 and column 0</td><td>all 1s</td></tr><tr><td>combine</td><td>table[1][1] = 1 + 1</td><td>2</td></tr><tr><td>read</td><td>table[-1][-1]</td><td>10</td></tr></tbody></table><pre><code>10 10</code></pre><p>Every predecessor is complete before the cell that needs it — both engines agree.</p></div></details><details><summary>The empty-grid faceplant</summary><div><div class="cards"><article><p>Ten paths! My table handles any grid you feed it!</p><pre><code>print(tabulated_paths(3, 4))</code></pre><pre><code>10</code></pre></article><article><p>Zero rows made table equal [] — my column seed reached for row 0 and grabbed air!</p><pre><code>print(tabulated_paths(0, 4))</code></pre><pre><code>IndexError: list index out of range</code></pre></article></div></div></details><section><h2>Animation</h2><p>Count paths through a <strong>3 × 4</strong> grid moving only right or down. A cell can be entered from <mark>above</mark> or from the <mark>left</mark>, so its count is the sum of those two.</p><p>The table fills row by row; top-down recursion asks for the corner and caches each coordinate it solves. Both reach <strong>10</strong>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Each cell will hold the number of right/down paths from the start to it."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Each cell will hold the number of right/down paths from the start to it.&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:3,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;How many ways from the green cell to the pink one?&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Each cell will hold the number of right/down paths from the start to it.</figcaption>
+      <ul><li>How many ways from the green cell to the pink one?</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Base cases: the top row and left column have exactly one path, a straight line."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Base cases: the top row and left column have exactly one path, a straight line.&quot;,&quot;values&quot;:[[1,1,1,1],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;c2&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:1,&quot;c&quot;:0,&quot;r2&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Base cases: the top row and left column have exactly one path, a straight line.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="(1,1) = above 1 + left 1 = 2."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;(1,1) = above 1 + left 1 = 2.&quot;,&quot;values&quot;:[[1,1,1,1],[1,2,&quot;&quot;,&quot;&quot;],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;arrows&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;orange&quot;},{&quot;from&quot;:[1,0],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;r&quot;:1,&quot;c&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}]}]}"></canvas>
+      <figcaption>(1,1) = above 1 + left 1 = 2.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Rest of row 1: (1,2) = 1 + 2 = 3, then (1,3) = 1 + 3 = 4."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Rest of row 1: (1,2) = 1 + 2 = 3, then (1,3) = 1 + 3 = 4.&quot;,&quot;values&quot;:[[1,1,1,1],[1,2,3,4],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;arrows&quot;:[{&quot;from&quot;:[0,3],&quot;to&quot;:[1,3],&quot;tone&quot;:&quot;orange&quot;},{&quot;from&quot;:[1,2],&quot;to&quot;:[1,3],&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;r&quot;:1,&quot;c&quot;:2,&quot;c2&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}]}]}"></canvas>
+      <figcaption>Rest of row 1: (1,2) = 1 + 2 = 3, then (1,3) = 1 + 3 = 4.</figcaption>
+      
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Row 2: (2,1) = 2 + 1 = 3, then (2,2) = 3 + 3 = 6."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 2: (2,1) = 2 + 1 = 3, then (2,2) = 3 + 3 = 6.&quot;,&quot;values&quot;:[[1,1,1,1],[1,2,3,4],[1,3,6,&quot;&quot;]],&quot;arrows&quot;:[{&quot;from&quot;:[1,2],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;orange&quot;},{&quot;from&quot;:[2,1],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:1,&quot;c2&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}]}]}"></canvas>
+      <figcaption>Row 2: (2,1) = 2 + 1 = 3, then (2,2) = 3 + 3 = 6.</figcaption>
+      
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="The corner: (2,3) = above 4 + left 6 = 10 paths."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The corner: (2,3) = above 4 + left 6 = 10 paths.&quot;,&quot;values&quot;:[[1,1,1,1],[1,2,3,4],[1,3,6,10]],&quot;arrows&quot;:[{&quot;from&quot;:[1,3],&quot;to&quot;:[2,3],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;4&quot;},{&quot;from&quot;:[2,2],&quot;to&quot;:[2,3],&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;6&quot;}],&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:3,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;table&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>The corner: (2,3) = above 4 + left 6 = 10 paths.</figcaption>
+      <ul><li>table: 10</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Top-down asks (2,3) for (1,3) + (2,2) and recurses; each cell is solved once, then cached."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Right/down paths in a 3 × 4 grid&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Top-down asks (2,3) for (1,3) + (2,2) and recurses; each cell is solved once, then cached.&quot;,&quot;values&quot;:[[1,1,1,1],[1,2,3,4],[1,3,6,10]],&quot;marks&quot;:[{&quot;r&quot;:1,&quot;c&quot;:1,&quot;r2&quot;:2,&quot;c2&quot;:3,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;path&quot;:{&quot;cells&quot;:[[0,0],[0,1],[1,1],[1,2],[2,2],[2,3]],&quot;tone&quot;:&quot;pink&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;table&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;memo&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One of the 10 routes. Same state, same answer.&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Top-down asks (2,3) for (1,3) + (2,2) and recurses; each cell is solved once, then cached.</figcaption>
+      <ul><li>table: 10</li><li>memo: 10</li><li>One of the 10 routes. Same state, same answer.</li></ul>
+    </figure></div><p>Give every row its own storage; a shared row makes each write appear in every row.</p></section><section><h2>Grid DP agrees in tabulated and…</h2><p>Tabulation fills predecessors first; memoized recursion asks for them on demand.</p><details><summary>Recognize the pattern</summary><div><p>Compute the same path recurrence bottom-up and top-down with cached coordinates.</p><div class="cards"><article><strong>Concept</strong><ul><li>GRID DP</li></ul></article><article><strong>Examples</strong><ul><li>table = [[0] * colu…</li><li>@cache</li><li>solve(row - 1, colu…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>independent rows!</p><p>seed the base cases</p><div class="cards"><article><strong>Line 1</strong><ul><li>table = [[0] * colu…</li><li>independent rows!</li></ul></article><article><strong>Line 2</strong><ul><li>table[0][column] = 1</li><li>seed the base cases</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Ten paths! My table handles any grid you feed it!</p><p>Zero rows made table equal [] — my column seed reached for row 0 and grabbed air!</p><div class="cards"><article><strong>First example</strong><ul><li>print(tabulated_pat…</li><li>10</li></ul></article><article><strong>Second example</strong><ul><li>print(tabulated_pat…</li><li>IndexError: list in…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Block coordinate <code>(1, 1)</code> and make both variants skip it.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>10 10</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from functools import cache
+
+
+def tabulated_paths(rows: int, columns: int) -&gt; int:
+    table = [[0] * columns for _ in range(rows)]
+    for row in range(rows):
+        table[row][0] = 1
+    for column in range(columns):
+        table[0][column] = 1
+    for row in range(1, rows):
+        for column in range(1, columns):
+            table[row][column] = table[row - 1][column] + table[row][column - 1]
+    return table[-1][-1]
+
+
+def memoized_paths(rows: int, columns: int) -&gt; int:
+    @cache
+    def solve(row: int, column: int) -&gt; int:
+        if row == 0 or column == 0:
+            return 1
+        return solve(row - 1, column) + solve(row, column - 1)
+
+    return solve(rows - 1, columns - 1)
+
+
+print(tabulated_paths(3, 4), memoized_paths(3, 4))
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What is wrong with table = [[0] * columns] * rows?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>It allocates one extra row</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Nothing — it equals the comprehension</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>All rows alias one list, so one write hits every row</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It raises TypeError when rows &gt; 1</span>
+      </label>
+      <p class="answer-note" hidden>The outer * repeats the same row object; the comprehension builds a fresh list per row.</p></fieldset><fieldset><legend>Which states does memoized_paths(3, 4) actually compute?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>One state — the final coordinate</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Every cell of a full 3 x 4 table, always</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Only the states its recursion reaches</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Just the two base rows</span>
+      </label>
+      <p class="answer-note" hidden>Top-down computes what it is asked for; sparse problems can skip most of the table.</p></fieldset><fieldset><legend>What does tabulated_paths(0, 4) do as written?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Returns an empty list</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Raises IndexError on the column seed</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Returns 1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Returns 0</span>
+      </label>
+      <p class="answer-note" hidden>range(0) builds no rows, so table[0][column] = 1 indexes into an empty list.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-garden-paths.html">Paths Around Garden Beds</a></li><li><a href="../items/ext-python-bracket-strings.html">Balanced Bracket Strings</a></li><li><a href="../items/ext-python-notice-layout.html">Typeset the Notice Board</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/grid-dp">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-grid-dp-memo" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-grid-dp-memo">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-grid-dp-memo">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-grid-dp-memo">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-grid-dp-memo" hidden>
+      <label for="note-python-micro-grid-dp-memo">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-grid-dp-memo" rows="4" data-note-input="python-micro-grid-dp-memo" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-rolling-dp.html">← Rolling DP keeps only the states the next step needs</a>
+      <a data-next-item href="python-micro-backtracking-undo.html">Choose, explore, undo, and copy results →</a>
+    </nav>
+  </div></main>
+</html>

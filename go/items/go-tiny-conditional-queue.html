@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queue: push and pop on conditions</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-stacks-queues.html">Stacks &amp; Queues</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-conditional-queue">Open in Learn</a></nav><h1>Queue: push and pop on conditions</h1>
+          <p>Pop only while work exists and push only when a BFS state is newly discovered.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-slice-stack.html">A stack is a slice with discipline</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Queue: push and pop on conditions”.</li><li>Apply this Go rule: The non-empty loop condition guards every pop.</li><li>Apply this Go rule: The unseen condition guards every push.</li></ul></section><p>A BFS queue needs only two guarded moves. The loop condition proves a front item exists before pop; the visited condition proves a neighbor deserves one push.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>for len(queue) &gt; 0</code></td><td>Enter only when a pop is safe.</td></tr><tr><td><code>node := queue[0]</code></td><td>Read the item at the front.</td></tr><tr><td><code>queue = queue[1:]</code></td><td>Pop the front item.</td></tr><tr><td><code>if !seen[next]</code></td><td>Push only a newly discovered state.</td></tr><tr><td><code>queue = append(queue, next)</code></td><td>Push at the back.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Queue: push and pop on conditions · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	graph := [][]int{{1, 2}, {3}, {3}, {}}
+	queue := []int{0}
+	seen := map[int]bool{0: true}
+	order := make([]int, 0)
+
+	for len(queue) &gt; 0 { // pop only when the queue is not empty
+		node := queue[0]
+		queue = queue[1:] // pop front
+		order = append(order, node)
+
+		for _, next := range graph[node] {
+			if seen[next] {
+				continue
+			}
+			seen[next] = true
+			queue = append(queue, next) // push only when unseen
+		}
+	}
+
+	fmt.Println(order)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[0 1 2 3]
+</code></pre></div>
+  </div></div></details>
+        <p>Change the push condition so only even-numbered neighbors enter the queue.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in graph BFS, level-order tree traversal, flood fill, shortest unweighted paths, and work-list processing.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a head index instead of <code>queue = queue[1:]</code> when the queue may grow large.</li><li>Queue a <code>[2]int</code> for grid cells or a struct when each state needs several fields.</li><li>Push all valid starting states first for multi-source BFS.</li></ul><aside><strong>Semantic trap</strong><p>Mark a state seen before appending it. Marking at pop time allows several parents to enqueue the same state.</p></aside><section><h2>Key points</h2><ul><li>The non-empty loop condition guards every pop.</li><li>The unseen condition guards every push.</li><li>Changing the state type does not change the two queue operations.</li></ul></section><section><h2>TWO GUARDS</h2><ul><li>for len(queue) &gt; 0</li><li>if !seen[next]</li><li>queue = append(queue, next)</li></ul></section><details><summary>Anatomy of a guarded BFS queue</summary><div><table><tbody><tr><td>queue := []int{0}</td><td>seed the frontier</td></tr><tr><td>seen := map[int]bool{0: true}</td><td>seed marked seen</td></tr><tr><td>for len(queue) &gt; 0 {</td><td>guard every pop!</td></tr><tr><td>  queue = queue[1:]</td><td>pop the front</td></tr><tr><td>  …</td><td></td></tr><tr><td>    seen[next] = true</td><td>mark BEFORE pushing!</td></tr><tr><td>    queue = append(queue, next)</td><td>push only unseen</td></tr></tbody></table><p>Two conditions run the whole queue: non-empty guards pops, unseen guards pushes.</p></div></details><details><summary>The double enqueue</summary><div><div class="cards"><article><p>Mark on push: every node enters the queue exactly once!</p><pre><code>seen[next] = true // then push</code></pre><pre><code>[0 1 2 3]</code></pre></article><article><p>Marking at pop let BOTH parents enqueue node 3. Twice the work!</p><pre><code>seen[node] = true // at pop time</code></pre><pre><code>[0 1 2 3 3]</code></pre></article></div></div></details><section><h2>Animation</h2><p>A breadth-first queue repeats two guarded moves. <mark>Take</mark> from the front only while the queue is not empty. <mark>Add</mark> a neighbor at the back only when it has never been seen.</p><p>Walk the lab graph from node 0: 0 points to 1 and 2, and both point to 3. The visit order comes out 0, 1, 2, 3.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed the queue with node 0 and mark it seen before any work begins."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Breadth-first from node 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed the queue with node 0 and mark it seen before any work begins.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;frontier&quot;,&quot;1&quot;:&quot;dim&quot;,&quot;2&quot;:&quot;dim&quot;,&quot;3&quot;:&quot;dim&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;(none)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;seen&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Seed the queue with node 0 and mark it seen before any work begins.</figcaption>
+      <ul><li>order: (none)</li><li>seen: 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Queue not empty: take the oldest, 0. Neighbors 1 and 2 are new, so mark and add."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Breadth-first from node 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Queue not empty: take the oldest, 0. Neighbors 1 and 2 are new, so mark and add.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;dim&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;seen&quot;,&quot;value&quot;:&quot;0 1 2&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Queue not empty: take the oldest, 0. Neighbors 1 and 2 are new, so mark and add.</figcaption>
+      <ul><li>order: 0</li><li>seen: 0 1 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Take 1 from the front. Neighbor 3 is new: mark it and add it at the back."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Breadth-first from node 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Take 1 from the front. Neighbor 3 is new: mark it and add it at the back.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;0 1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;seen&quot;,&quot;value&quot;:&quot;0 1 2 3&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Take 1 from the front. Neighbor 3 is new: mark it and add it at the back.</figcaption>
+      <ul><li>order: 0 1</li><li>seen: 0 1 2 3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Take 2. Neighbor 3 is already seen, so the guard skips it: no duplicate."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Breadth-first from node 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Take 2. Neighbor 3 is already seen, so the guard skips it: no duplicate.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;0 1 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;skipped&quot;,&quot;value&quot;:&quot;3 (seen)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Take 2. Neighbor 3 is already seen, so the guard skips it: no duplicate.</figcaption>
+      <ul><li>order: 0 1 2</li><li>skipped: 3 (seen)</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Take 3. It has no outgoing edges, so nothing new joins the queue."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Breadth-first from node 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Take 3. It has no outgoing edges, so nothing new joins the queue.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;current&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;0 1 2 3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;queue&quot;,&quot;value&quot;:&quot;empty&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Take 3. It has no outgoing edges, so nothing new joins the queue.</figcaption>
+      <ul><li>order: 0 1 2 3</li><li>queue: empty</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="The queue is empty, so the loop stops before any unsafe take. Order: 0 1 2 3."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Breadth-first from node 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The queue is empty, so the loop stops before any unsafe take. Order: 0 1 2 3.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;0 1 2 3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Oldest first: node 0, then 1 and 2, then 3.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>The queue is empty, so the loop stops before any unsafe take. Order: 0 1 2 3.</figcaption>
+      <ul><li>order: 0 1 2 3</li><li>Oldest first: node 0, then 1 and 2, then 3.</li></ul>
+    </figure></div><p>Mark a node seen when you add it, not when you take it, or two parents can both queue node 3.</p></section><section><h2>Queue: push and pop on conditions</h2><p>Two conditions run the whole queue: non-empty guards pops, unseen guards pushes.</p><details><summary>Recognize the pattern</summary><div><p>Pop only while work exists and push only when a BFS state is newly discovered.</p><div class="cards"><article><strong>Concept</strong><ul><li>TWO GUARDS</li></ul></article><article><strong>Examples</strong><ul><li>for len(queue) &gt; 0</li><li>if !seen[next]</li><li>queue = append(queu…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>seed the frontier</p><p>seed marked seen</p><div class="cards"><article><strong>Line 1</strong><ul><li>queue := []int{0}</li><li>seed the frontier</li></ul></article><article><strong>Line 2</strong><ul><li>seen := map[int]boo…</li><li>seed marked seen</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Mark on push: every node enters the queue exactly once!</p><p>Marking at pop let BOTH parents enqueue node 3. Twice the work!</p><div class="cards"><article><strong>First example</strong><ul><li>seen[next] = true /…</li><li>[0 1 2 3]</li></ul></article><article><strong>Second example</strong><ul><li>seen[node] = true /…</li><li>[0 1 2 3 3]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Change the push condition so only even-numbered neighbors enter the queue.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[0 1 2 3]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	graph := [][]int{{1, 2}, {3}, {3}, {}}
+	queue := []int{0}
+	seen := map[int]bool{0: true}
+	order := make([]int, 0)
+
+	for len(queue) &gt; 0 { // pop only when the queue is not empty
+		node := queue[0]
+		queue = queue[1:] // pop front
+		order = append(order, node)
+
+		for _, next := range graph[node] {
+			if seen[next] {
+				continue
+			}
+			seen[next] = true
+			queue = append(queue, next) // push only when unseen
+		}
+	}
+
+	fmt.Println(order)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What guards every pop from the queue?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>recover() around the loop</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>a nil check on the graph</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>if !seen[next]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>the loop condition len(queue) &gt; 0</span>
+      </label>
+      <p class="answer-note" hidden>The non-empty condition proves a front item exists before each pop.</p></fieldset><fieldset><legend>When should a state be marked seen?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Only for the start node</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Before it is appended to the queue</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>After the BFS finishes</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>When it is popped from the queue</span>
+      </label>
+      <p class="answer-note" hidden>Marking at pop time allows several parents to enqueue the same state.</p></fieldset><fieldset><legend>You switch the queued state from int to a struct. What changes?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Nothing about the two queue operations</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>append no longer works on the queue</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>You must use channels instead</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The loop guard becomes recursive</span>
+      </label>
+      <p class="answer-note" hidden>Pop-when-non-empty and push-when-unseen stay identical for any state type.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-checkpoint-stack.html">Checkpoint Stack</a></li><li><a href="../items/ext-go-warmer-day.html">Wait for a Warmer Day</a></li><li><a href="../items/ext-go-steady-signal.html">Steady Signal Stretch</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/level-order">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-conditional-queue" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-conditional-queue">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-conditional-queue">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-conditional-queue">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-conditional-queue" hidden>
+      <label for="note-go-tiny-conditional-queue">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-conditional-queue" rows="4" data-note-input="go-tiny-conditional-queue" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-slice-stack.html">← A stack is a slice with discipline</a>
+      <a data-next-item href="go-tiny-head-index-queue.html">A BFS queue with a head index →</a>
+    </nav>
+  </div></main>
+</html>

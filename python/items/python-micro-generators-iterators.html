@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generators hand out values one next() at a time</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-iterators-resources.html">Iterators, Context Managers &amp; Decorators</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-generators-iterators">Open in Learn</a></nav><h1>Generators hand out values one next() at a time</h1>
+          <p>Pause a function at each yield, pull values with next, and notice when a one-pass stream is spent.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Generators hand out values one next() at a time”.</li><li>Calling a generator function runs none of its body until the first next().</li><li>Each next() resumes after the previous yield and stops at the following one.</li></ul></section><p>An iterator is any object that returns its next value from <code>next()</code> and raises <code>StopIteration</code> when it runs out. A function containing <code>yield</code> builds one for you: calling it runs none of its body, and each <code>next()</code> resumes the body until the following <code>yield</code>. Generators therefore produce values lazily and only once.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>yield value</code></td><td>Hand one value to the caller and pause here.</td></tr><tr><td><code>next(gen)</code> / <code>next(gen, default)</code></td><td>Resume to the next yield; the default replaces StopIteration.</td></tr><tr><td><code>(n * n for n in values)</code></td><td>Build a lazy generator expression.</td></tr><tr><td><code>yield from rows</code></td><td>Delegate to another iterable, value by value.</td></tr><tr><td><code>islice(gen, k)</code></td><td>Take at most k values without building a list.</td></tr><tr><td><code>iter(values)</code></td><td>Get a fresh one-pass iterator over a collection.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Generators hand out values one next() at a time · runnable Python</figcaption>
+        <pre><code>from itertools import islice
+
+
+def countdown(start: int):
+    print(&quot;start&quot;, start)
+    while start &gt; 0:
+        yield start
+        start -= 1
+
+
+def running_totals(values):
+    total = 0
+    for value in values:
+        total += value
+        yield total
+
+
+def flatten(rows):
+    for row in rows:
+        yield from row
+
+
+gen = countdown(3)
+print(type(gen).__name__)
+print(next(gen), next(gen))
+print(list(gen), list(gen))
+
+squares = (n * n for n in range(1, 6))
+print(sum(squares), sum(squares))
+
+print(list(running_totals([3, 1, 4])))
+print(list(islice(flatten([[1, 2], [], [3, 4, 5]]), 4)))
+
+stream = iter([10, 20])
+print(next(stream), next(stream), next(stream, &quot;done&quot;))
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>generator
+start 3
+3 2
+[1] []
+55 0
+[3, 4, 8]
+[1, 2, 3, 4]
+10 20 done
+</code></pre></div>
+  </div></div></details>
+        <p>Write <code>def pairs(values)</code> that yields <code>(values[i], values[i + 1])</code> for neighbouring items, then print <code>list(pairs([1, 4, 9]))</code>.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in streaming input parsers, running totals, chunked batches, tree and graph walks, and pipelines over large files.</p></aside><h2>Variations in the solution bank</h2><ul><li>Wrap a generator in <code>list()</code> only when you really need every value at once, or need to read it twice.</li><li>Use <code>enumerate</code>, <code>zip</code>, <code>itertools.accumulate</code> and <code>itertools.chain</code> before writing a generator by hand.</li><li>Return early from a generator to end the stream; the caller sees StopIteration, not the returned value.</li><li>Implement <code>__iter__</code> and <code>__next__</code> on a class when the iterator needs extra methods or state that callers inspect.</li></ul><aside><strong>Semantic trap</strong><p>A generator is spent after one pass: a second <code>sum</code>, <code>list</code> or <code>for</code> over it silently sees nothing. Rebuild it, or store the values in a list first.</p></aside><section><h2>Key points</h2><ul><li>Calling a generator function runs none of its body until the first next().</li><li>Each next() resumes after the previous yield and stops at the following one.</li><li>Generators and iterators are one-pass: once exhausted they stay empty.</li></ul></section><section><h2>GENERATOR</h2><ul><li>yield start</li><li>next(gen, &quot;done&quot;)</li><li>(n * n for n in range(1, 6))</li><li>yield from row</li></ul></section><details><summary>Anatomy of a generator</summary><div><table><tbody><tr><td>def countdown(start: int):</td><td>yield inside = generator</td></tr><tr><td>    print(&quot;start&quot;, start)</td><td>runs at the first next()</td></tr><tr><td>    while start &gt; 0:</td><td></td></tr><tr><td>        yield start</td><td>hand over, then pause</td></tr><tr><td>        start -= 1</td><td>resumes here next time</td></tr><tr><td>gen = countdown(3)</td><td>nothing printed yet!</td></tr></tbody></table><p>Calling the function only builds the generator; each next() runs it to the following yield.</p></div></details><details><summary>Pulling values one at a time</summary><div><pre><code>build → next twice → drain</code></pre><table><tbody><tr><td>build</td><td>countdown(3)</td><td>generator</td></tr><tr><td>next twice</td><td>next(gen), next(gen)</td><td>start 3, then 3 2</td></tr><tr><td>drain</td><td>list(gen)</td><td>[1]</td></tr></tbody></table><pre><code>[1] []</code></pre><p>The second list(gen) is empty: the generator was already spent.</p></div></details><details><summary>The vanishing squares</summary><div><div class="cards"><article><p>A generator expression: no list, no memory, same total!</p><pre><code>squares = (n * n for n in range(1, 6))
+print(sum(squares))</code></pre><pre><code>55</code></pre></article><article><p>The sum already drained it. A second pass needs a list or a new generator!</p><pre><code>print(max(squares))</code></pre><pre><code>ValueError: max() iterable argument is empty</code></pre></article></div></div></details><section><h2>Animation</h2><p>Calling <strong>countdown(3)</strong> builds a paused generator. Each <mark>next(gen)</mark> runs the body until the following yield and hands out one value.</p><p>list(gen) drains whatever is left. The generator remembers nothing it already gave away, so a <mark>second pass</mark> finds it empty.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="countdown(3) returns a paused generator; its body has not printed anything yet."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;countdown(3): values handed out so far&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;source&quot;,&quot;values&quot;:[3,2,1]},{&quot;label&quot;:&quot;handed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;countdown(3) returns a paused generator; its body has not printed anything yet.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;printed&quot;,&quot;value&quot;:&quot;nothing yet&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>countdown(3) returns a paused generator; its body has not printed anything yet.</figcaption>
+      <ul><li>printed: nothing yet</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="First next(gen): the body prints start 3, then pauses at yield and hands out 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;countdown(3): values handed out so far&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;source&quot;,&quot;values&quot;:[3,2,1]},{&quot;label&quot;:&quot;handed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;First next(gen): the body prints start 3, then pauses at yield and hands out 3.&quot;,&quot;values&quot;:[[3,2,1],[3,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;yield&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;printed&quot;,&quot;value&quot;:&quot;start 3&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>First next(gen): the body prints start 3, then pauses at yield and hands out 3.</figcaption>
+      <ul><li>printed: start 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Second next(gen) resumes after the yield, counts down, and hands out 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;countdown(3): values handed out so far&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;source&quot;,&quot;values&quot;:[3,2,1]},{&quot;label&quot;:&quot;handed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Second next(gen) resumes after the yield, counts down, and hands out 2.&quot;,&quot;values&quot;:[[3,2,1],[3,2,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;yield&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Second next(gen) resumes after the yield, counts down, and hands out 2.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="list(gen) drains the rest as [1]; a second list(gen) finds nothing left: []."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;countdown(3): values handed out so far&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;source&quot;,&quot;values&quot;:[3,2,1]},{&quot;label&quot;:&quot;handed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;list(gen) drains the rest as [1]; a second list(gen) finds nothing left: [].&quot;,&quot;values&quot;:[[3,2,1],[3,2,1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;list(gen)&quot;,&quot;value&quot;:&quot;[1], then []&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One pass only: a spent generator stays empty.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>list(gen) drains the rest as [1]; a second list(gen) finds nothing left: [].</figcaption>
+      <ul><li>list(gen): [1], then []</li><li>One pass only: a spent generator stays empty.</li></ul>
+    </figure></div><p>Rebuild the generator, or keep a list, whenever you need the values twice.</p></section><section><h2>Generators hand out values one next()…</h2><p>Calling the function only builds the generator; each next() runs it to the…</p><details><summary>Recognize the pattern</summary><div><p>Pause a function at each yield, pull values with next, and notice when a one-pass stream is spent.</p><div class="cards"><article><strong>Concept</strong><ul><li>GENERATOR</li></ul></article><article><strong>Examples</strong><ul><li>yield start</li><li>next(gen, &quot;done&quot;)</li><li>(n * n for n in ran…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>yield inside = generator</p><p>runs at the first next()</p><div class="cards"><article><strong>Line 1</strong><ul><li>def countdown(start…</li><li>yield inside =…</li></ul></article><article><strong>Line 2</strong><ul><li>print(&quot;start&quot;, star…</li><li>runs at the first…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>A generator expression: no list, no memory, same total!</p><p>The sum already drained it. A second pass needs a list or a new generator!</p><div class="cards"><article><strong>First example</strong><ul><li>squares = (n * n fo…</li><li>55</li></ul></article><article><strong>Second example</strong><ul><li>print(max(squares))</li><li>ValueError: max() i…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Write <code>def pairs(values)</code> that yields <code>(values[i], values[i + 1])</code> for neighbouring items, then print <code>list(pairs([1, 4, 9]))</code>.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>generator</li><li>start 3</li><li>3 2</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from itertools import islice
+
+
+def countdown(start: int):
+    print(&quot;start&quot;, start)
+    while start &gt; 0:
+        yield start
+        start -= 1
+
+
+def running_totals(values):
+    total = 0
+    for value in values:
+        total += value
+        yield total
+
+
+def flatten(rows):
+    for row in rows:
+        yield from row
+
+
+gen = countdown(3)
+print(type(gen).__name__)
+print(next(gen), next(gen))
+print(list(gen), list(gen))
+
+squares = (n * n for n in range(1, 6))
+print(sum(squares), sum(squares))
+
+print(list(running_totals([3, 1, 4])))
+print(list(islice(flatten([[1, 2], [], [3, 4, 5]]), 4)))
+
+stream = iter([10, 20])
+print(next(stream), next(stream), next(stream, &quot;done&quot;))
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>gen = countdown(3) runs. Has &quot;start 3&quot; been printed yet?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Only if gen is assigned</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only in Python 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Yes, the call runs the body</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>No, the body waits for the first next()</span>
+      </label>
+      <p class="answer-note" hidden>Calling a generator function returns a paused generator; its body starts at the first next().</p></fieldset><fieldset><legend>stream = iter([10, 20]). What does next(stream, &quot;done&quot;) return on the third call?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It raises StopIteration</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>&quot;done&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>20</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>None</span>
+      </label>
+      <p class="answer-note" hidden>With a default argument, next returns the default instead of raising StopIteration.</p></fieldset><fieldset><legend>What does yield from row do inside flatten?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Returns row and ends the generator</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Yields each value of row in turn</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Copies row into a new list first</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Yields the whole row as one list</span>
+      </label>
+      <p class="answer-note" hidden>yield from delegates to the inner iterable, passing its values out one by one.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-sensor-batches.html">Batch the Sensor Stream</a></li><li><a href="../items/ext-python-nested-rollback.html">Roll Back Nested Transactions</a></li><li><a href="../items/ext-python-traced-power.html">Trace the Fast Power Calls</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/running-scan">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-generators-iterators" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-generators-iterators">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-generators-iterators">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-generators-iterators">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-generators-iterators" hidden>
+      <label for="note-python-micro-generators-iterators">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-generators-iterators" rows="4" data-note-input="python-micro-generators-iterators" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-bits-math-strings-checkpoint.html">← Bits, Math &amp; Strings checkpoint</a>
+      <a data-next-item href="python-micro-context-managers.html">Context managers pair setup with guaranteed cleanup →</a>
+    </nav>
+  </div></main>
+</html>

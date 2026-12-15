@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monotonic stacks for next-greater questions</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/stacks-queues.html">Stacks &amp; Queues</a><a href="../topics/stacks-queues/stacks-queues--stacks-queues-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=stacks-queues-monotonic-stack">Open in Learn</a></nav><h1>Monotonic stacks for next-greater questions</h1><p>Keep unanswered indices on a stack in non-increasing value order, and each newcomer resolves every smaller one it beats.</p></header><aside><strong>Do first</strong><ul><li><a href="stacks-queues-lifo-invariants.html">LIFO matching and pending work</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Maintain a stack of indices whose next greater value is still unknown.</li><li>Resolve waiting indices when a strictly larger value arrives.</li><li>Prove the O(n) bound from one push and at most one pop per index.</li></ul></section><p>“What is the first value to my right that is larger than me?” Asked one element at a time, each element scans ahead, which is O(n²). A monotonic stack inverts the question: it holds the indices still waiting for an answer, and when a larger value arrives it answers every smaller waiting index at once. Ocean-view buildings, histogram rectangles, and the max-tracking deque behind a queue with max all reuse this move.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>From bottom to top, the stack holds indices whose values never increase, and none of them has met a strictly larger value yet. An index is popped exactly when that larger value arrives, so the pop itself records the answer.</p></aside><ol><li><strong>Compare with the top</strong> While the newcomer is strictly larger than the value at the stack top, pop that index.</li><li><strong>Answer on pop</strong> The newcomer is the next greater value for every index it pops.</li><li><strong>Push and finish</strong> Push the newcomer; indices still waiting at the end have no greater value.</li></ol><figure><figcaption>Every index is pushed once and popped at most once.</figcaption>
+        <pre><code>func nextGreater(nums []int) []int {
+	ans := make([]int, len(nums))
+	stack := []int{} // waiting indices; their values never increase upward
+	for i, v := range nums {
+		for len(stack) &gt; 0 &amp;&amp; nums[stack[len(stack)-1]] &lt; v {
+			ans[stack[len(stack)-1]] = v // v is the first larger value to the right
+			stack = stack[:len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	for _, i := range stack {
+		ans[i] = -1 // nothing larger ever arrived
+	}
+	return ans
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;nums&quot;:[2,1,2,4,3]}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[4,2,4,-1,-1]</code></pre></div>
+  </div></div></details>
+        <p>Change <code>&lt;</code> to <code>&lt;=</code> in the pop condition and predict the new answer for the first 2 before re-running.</p></figure><aside><strong>Interview edge</strong><p>Pop on strict <code>&lt;</code> when the question asks for a strictly greater value; popping on <code>&lt;=</code> lets an equal value answer its twin. The inner loop looks quadratic, but total pops can never exceed total pushes, so the whole scan is O(n) time with O(n) stack space.</p></aside><aside><strong>Watch out</strong><p>Push indices, not values. The index says which answer slot to fill when an element is popped, and nums[i] still gives the value to compare.</p></aside><section><h2>Key points</h2><ul><li>The stack stores indices that are still waiting, not answers.</li><li>A newcomer pops every smaller waiting value and becomes its answer.</li><li>Each index is pushed and popped at most once, so the scan is O(n).</li></ul></section><aside><a href="prep-stacks-queues-buildings-with-an-ocean-view.html">Buildings With an Ocean View</a><p>Scan left to right, pop every building the newcomer is at least as tall as, and keep the survivors.</p></aside><section><h2>PENDING INDICES</h2><ul><li>the stack holds indices, not answers</li><li>pop while the top value is smaller</li><li>leftovers get -1</li></ul></section><details><summary>Anatomy of a next-greater scan</summary><div><table><tbody><tr><td>stack := []int{}</td><td>indices waiting for an answer</td></tr><tr><td>for i, v := range nums {</td><td>left to right</td></tr><tr><td>  for len(stack) &gt; 0 &amp;&amp; nums[top] &lt; v {</td><td>v beats a waiting value?</td></tr><tr><td>    ans[top] = v; pop()</td><td>the pop is the answer</td></tr><tr><td>  }</td><td></td></tr><tr><td>  stack = append(stack, i)</td><td>v waits its turn</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Waiting values never increase toward the top, so a newcomer only ever needs to inspect the top.</p></div></details><details><summary>The answer with no address</summary><div><div class="cards"><article><p>Push the values — they are what I compare anyway!</p><pre><code>stack = append(stack, v) // push the value</code></pre><pre><code>ans[?] = 4 — which slot?</code></pre></article><article><p>A value cannot say where its answer goes. Push the index and read nums[i] to compare.</p><pre><code>stack = append(stack, i) // push the index</code></pre><pre><code>nextGreater([2,1,2,4,3]) = [4 2 4 -1 -1]</code></pre></article></div></div></details><section><h2>Animation</h2><p>On <code>nums = [2, 1, 2, 4, 3]</code>, <strong>stack</strong> holds unanswered <strong>indices</strong> whose values never increase upward. After <code>2</code> (<code>i=0</code>) and <code>1</code> (<code>i=1</code>), <code>stack</code> holds <code>[0:2, 1:1]</code>.</p><p>At <code>i = 2</code> (<code>v = 2</code>), <code>2 &gt; 1</code> pops <code>1</code> (<code>ans[1] = 2</code>). At <code>i = 3</code> (<code>v = 4</code>), <code>[[green|4]]</code> pops <strong>both</strong> <code>2</code> and <code>0</code> (<code>ans[2] = 4, ans[0] = 4</code>). Leftovers <code>3, 4</code> get <code>-1</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 0 (2), i = 1 (1): 1 &lt; 2 cannot pop 0, so both indices wait on stack"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nextGreater([2, 1, 2, 4, 3]) -&gt; [4,2,4,-1,-1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,2,4,3]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 0 (2), i = 1 (1): 1 &lt; 2 cannot pop 0, so both indices wait on stack&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;0:2&quot;,&quot;1:1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;2 &gt;= 1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;waiting&quot;,&quot;value&quot;:&quot;idx 0, 1&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Values decrease toward stack top, so smallest waits on top&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>i = 0 (2), i = 1 (1): 1 &lt; 2 cannot pop 0, so both indices wait on stack</figcaption>
+      <ul><li>order: 2 &gt;= 1</li><li>waiting: idx 0, 1</li><li>Values decrease toward stack top, so smallest waits on top</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i = 2 (v = 2): 2 &gt; nums[1] (1) -&gt; pop idx 1 (ans[1]=2), push idx 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nextGreater([2, 1, 2, 4, 3]) -&gt; [4,2,4,-1,-1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,2,4,3]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 2 (v = 2): 2 &gt; nums[1] (1) -&gt; pop idx 1 (ans[1]=2), push idx 2&quot;,&quot;values&quot;:[[2,1,2,4,3],[&quot;?&quot;,2,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;v=2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;0:2&quot;,&quot;2:2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;resolved&quot;,&quot;value&quot;:&quot;ans[1] = 2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;stops at&quot;,&quot;value&quot;:&quot;2 &lt; 2 false&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Tie 2 == 2 stays waiting for a strictly greater value&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>i = 2 (v = 2): 2 &gt; nums[1] (1) -&gt; pop idx 1 (ans[1]=2), push idx 2</figcaption>
+      <ul><li>resolved: ans[1] = 2</li><li>stops at: 2 &lt; 2 false</li><li>Tie 2 == 2 stays waiting for a strictly greater value</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i = 3 (v = 4): 4 beats idx 2 (2) AND idx 0 (2) -&gt; pops both, writes 4!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nextGreater([2, 1, 2, 4, 3]) -&gt; [4,2,4,-1,-1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,2,4,3]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 3 (v = 4): 4 beats idx 2 (2) AND idx 0 (2) -&gt; pops both, writes 4!&quot;,&quot;values&quot;:[[2,1,2,4,3],[4,2,4,&quot;?&quot;,&quot;?&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;v=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;3:4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;idx 2, idx 0&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;ans&quot;,&quot;value&quot;:&quot;[4, 2, 4, ...]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One newcomer resolves every smaller waiter in O(1) each&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>i = 3 (v = 4): 4 beats idx 2 (2) AND idx 0 (2) -&gt; pops both, writes 4!</figcaption>
+      <ul><li>popped: idx 2, idx 0</li><li>ans: [4, 2, 4, ...]</li><li>One newcomer resolves every smaller waiter in O(1) each</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="i = 4 (v = 3) waits behind 4; end loop marks remaining [3, 4] as -1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nextGreater([2, 1, 2, 4, 3]) -&gt; [4,2,4,-1,-1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,2,4,3]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 4 (v = 3) waits behind 4; end loop marks remaining [3, 4] as -1!&quot;,&quot;values&quot;:[[2,1,2,4,3],[4,2,4,-1,-1]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;3:4&quot;,&quot;4:3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;leftovers&quot;,&quot;value&quot;:&quot;idx 3, 4 -&gt; -1&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[4,2,4,-1,-1]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;5 pushes + 3 pops = linear O(n) total work&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>i = 4 (v = 3) waits behind 4; end loop marks remaining [3, 4] as -1!</figcaption>
+      <ul><li>leftovers: idx 3, 4 -&gt; -1</li><li>gives: [4,2,4,-1,-1]</li><li>5 pushes + 3 pops = linear O(n) total work</li></ul>
+    </figure></div><p>Invariant: stack indices i0 &lt; i1 &lt; ... satisfy nums[i0] &gt;= nums[i1] &gt;= ... (non-increasing).</p></section><section><h2>Monotonic Stacks for Next-Greater</h2><p>Stack values never rise upward, so newcomers only inspect the stack top.</p><details><summary>Keep waiting indices non-increasing</summary><div><p>Scanning right from every index <code>i</code> takes <code>O(n²)</code>. <strong>PENDING INDICES</strong> parks unanswered indices on a monotonic stack so the first larger value <code>v</code> resolves them on arrival.</p><div class="cards"><article><strong>Scan ahead</strong><ul><li>For each i, scan j&gt;i</li><li>Repeats comparisons</li><li>Worst case [5,4,3,2,1]</li></ul></article><article><strong>Mono stack O(n)</strong><ul><li>Push index i</li><li>Pop while a[top] &lt; v</li><li>Leftovers get -1</li></ul></article></div><p>Why O(n): each index enters the stack once and leaves at most once.</p></div></details><details><summary>Anatomy of a next-greater scan</summary><div><p>Because the stack is non-increasing from bottom to top, if <code>v</code> cannot beat <code>nums[top]</code>, it cannot beat anything deeper in the stack either — so <code>for</code> stops immediately!</p><div class="cards"><article><strong>Resolve waiters</strong><ul><li>for len&gt;0 &amp;&amp; a[top]&lt;v</li><li>  ans[top] = v</li><li>  pop()</li></ul></article><article><strong>Wait &amp; finish</strong><ul><li>stack = append(i)</li><li>After scan ends:</li><li>for i in stack: -1</li></ul></article></div></div></details><details><summary>4 resolves two waiters on [5, 3, 1, 4]</summary><div><p>On <code>[5, 3, 1, 4]</code>, <code>5, 3, 1</code> stack up in decreasing order. When <code>4</code> arrives, it pops <code>1</code> and <code>3</code>, then stops cleanly at <code>5 &gt; 4</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 0..2: 5 &gt;= 3 &gt;= 1 all wait on stack [0:5, 1:3, 2:1]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cascade pop on [5, 3, 1, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,3,1,4]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 0..2: 5 &gt;= 3 &gt;= 1 all wait on stack [0:5, 1:3, 2:1]&quot;,&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;0:5&quot;,&quot;1:3&quot;,&quot;2:1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;waiting&quot;,&quot;value&quot;:&quot;5, 3, 1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>i = 0..2: 5 &gt;= 3 &gt;= 1 all wait on stack [0:5, 1:3, 2:1]</figcaption>
+      <ul><li>waiting: 5, 3, 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i = 3 (v = 4): pops 2:1 and 1:3 -&gt; ans[2]=4, ans[1]=4; stops at 0:5!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cascade pop on [5, 3, 1, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,3,1,4]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 3 (v = 4): pops 2:1 and 1:3 -&gt; ans[2]=4, ans[1]=4; stops at 0:5!&quot;,&quot;values&quot;:[[5,3,1,4],[&quot;?&quot;,4,4,&quot;?&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;v=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;0:5&quot;,&quot;3:4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;stops&quot;,&quot;value&quot;:&quot;5 &lt; 4 false&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>i = 3 (v = 4): pops 2:1 and 1:3 -&gt; ans[2]=4, ans[1]=4; stops at 0:5!</figcaption>
+      <ul><li>stops: 5 &lt; 4 false</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="End of array: remaining 0:5 and 3:4 get -1 -&gt; [-1, 4, 4, -1]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cascade pop on [5, 3, 1, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,3,1,4]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[&quot;?&quot;,&quot;?&quot;,&quot;?&quot;,&quot;?&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;End of array: remaining 0:5 and 3:4 get -1 -&gt; [-1, 4, 4, -1]&quot;,&quot;values&quot;:[[5,3,1,4],[-1,4,4,-1]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;0:5&quot;,&quot;3:4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[-1, 4, 4, -1]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>End of array: remaining 0:5 and 3:4 get -1 -&gt; [-1, 4, 4, -1]</figcaption>
+      <ul><li>gives: [-1, 4, 4, -1]</li></ul>
+    </figure></div></div></details><details><summary>Pushing values loses the answer index!</summary><div><p>If you push <code>v</code> (<code>2</code>) instead of index <code>i</code> (<code>0</code> vs <code>2</code> in <code>[2, 1, 2, 4, 3]</code>), when <code>4</code> pops <code>2</code> you have no idea <strong>which</strong> <code>ans[?]</code> slot to write — and <code>nums[i]</code> already gives you the value from <code>i</code>!</p><div class="cards"><article><strong>Push value bug</strong><ul><li>Pops value 2</li><li>ans[???] = 4</li><li>Duplicate 2s lost!</li></ul></article><article><strong>Push index i</strong><ul><li>Compare nums[top] &lt; v</li><li>Write ans[top] = v</li><li>Knows exact slot</li></ul></article></div></div></details><details><summary>Next-greater element in O(n)</summary><div><p>Push indices, resolve smaller stack tops on arrival, and mark leftovers <code>-1</code>.</p><pre><code>func nextGreater(nums []int) []int {
+	ans := make([]int, len(nums))
+	stack := []int{} // waiting indices; their values never increase upward
+	for i, v := range nums {
+		for len(stack) &gt; 0 &amp;&amp; nums[stack[len(stack)-1]] &lt; v {
+			ans[stack[len(stack)-1]] = v // v is the first larger value to the right
+			stack = stack[:len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	for _, i := range stack {
+		ans[i] = -1 // nothing larger ever arrived
+	}
+	return ans
+}</code></pre><ul><li>for len(stack) &gt; 0 &amp;&amp; nums[stack[len(stack)-1]] &lt; v — pop every waiting index smaller than v</li><li>ans[stack[len(stack)-1]] = v — newcomer v is their first greater value</li><li>ans[i] = -1 — leftover indices have no greater neighbor</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>nums = [2, 1, 2, 4, 3]. Which indices does 4 pop when it arrives?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>None</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Only index 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Index 2, then index 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Index 1, then index 0</span>
+      </label>
+      <p class="answer-note" hidden>Index 1 was already popped by the second 2; 4 then beats index 2 and the 2 at index 0 beneath it.</p></fieldset><fieldset><legend>Why pop on &lt; rather than &lt;= when the answer must be strictly greater?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>With &lt;=, an equal value would answer its twin</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>&lt;= makes the scan O(n²)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>&lt;= can panic on an empty stack</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>&lt; keeps the stack sorted ascending</span>
+      </label>
+      <p class="answer-note" hidden>Popping on equality records an equal value as the “greater” answer.</p></fieldset><fieldset><legend>What do the indices still on the stack after the scan have in common?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>They hold the k largest values</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>They were never compared</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>No larger value appears anywhere to their right</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Their values are all equal</span>
+      </label>
+      <p class="answer-note" hidden>An index leaves the stack only when a larger value arrives; survivors never met one.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/mono-stack">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-stacks-queues-buildings-with-an-ocean-view.html">Buildings With an Ocean View</a></li><li><a href="prep-stacks-queues-implement-queue-with-max.html">Implement Queue With Max</a></li><li><a href="prep-stacks-queues-trapping-rain-water.html">Trapping Rain Water</a></li><li><a href="prep-arrays-max-rectangle-in-histogram.html">Largest Rectangle in Histogram</a></li></ul></section><div class="item-study-controls" data-item-controls="stacks-queues-monotonic-stack" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="stacks-queues-monotonic-stack">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="stacks-queues-monotonic-stack">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="stacks-queues-monotonic-stack">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="stacks-queues-monotonic-stack" hidden>
+      <label for="note-stacks-queues-monotonic-stack">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-stacks-queues-monotonic-stack" rows="4" data-note-input="stacks-queues-monotonic-stack" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="stacks-queues-lifo-invariants.html">← LIFO matching and pending work</a>
+      <a data-next-item href="stacks-queues-queue-bfs.html">Queue-driven breadth-first search →</a>
+    </nav>
+  </div></main>
+</html>

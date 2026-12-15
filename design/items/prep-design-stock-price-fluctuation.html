@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Price Fluctuation</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-atlas-references.html">Design Atlas across courses</a><a href="https://linearbits.com/learn/studio?item=prep-design-stock-price-fluctuation">Open in Learn</a></nav><h1>Stock Price Fluctuation</h1></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-stock-price-fluctuation">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-stock-price-fluctuation&amp;anim=prep-design-stock-price-fluctuation">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A map is the source of truth; two heaps answer max/min with lazy deletion.</p><div class="cards"><article><strong>ts → price</strong><ul><li>source of truth</li></ul></article><article><strong>max-heap</strong><ul><li>(price, ts)</li></ul></article><article><strong>min-heap</strong><ul><li>(price, ts)</li></ul></article><article><strong>maxTs</strong><ul><li>latest timestamp</li></ul></article></div><ul><li>ts → price → max-heap</li><li>ts → price → min-heap</li></ul></div></details><details><summary>Operations</summary><div><p>update writes to map; maximum/minimum pop stale tops using the map to validate.</p><div class="cards"><article><strong>update(ts, price)</strong><ul><li>map[ts]=price, push heaps</li></ul></article><article><strong>current()</strong><ul><li>map[maxTs]</li></ul></article><article><strong>maximum()</strong><ul><li>pop until map[ts]==price</li></ul></article><article><strong>minimum()</strong><ul><li>same lazy delete</li></ul></article></div></div></details><details><summary>Complexity</summary><div><p>update is O(log n); max/min are O(log n) amortized due to lazy deletion.</p><div class="cards"><article><strong>update</strong><ul><li>O(log n)</li></ul></article><article><strong>max / min</strong><ul><li>O(log n) amortized</li></ul></article><article><strong>Space</strong><ul><li>O(n)</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A map is the source of truth; two lazy heaps answer max and min, each entry carrying its timestamp.</p><pre><code>classDiagram
+  direction LR
+  class StockPrice {
+    -records Map
+    -latestTime int
+    -maxHeap Heap
+    -minHeap Heap
+    +update(timestamp, price) void
+    +current() int
+    +maximum() int
+    +minimum() int
+  }
+  class Records {
+    &lt;&lt;state&gt;&gt;
+    key is timestamp
+    value is latest price
+  }
+  class LazyHeaps {
+    &lt;&lt;state&gt;&gt;
+    maxHeap ordered by price desc
+    minHeap ordered by price asc
+    every entry holds price and ts
+  }
+  StockPrice *-- Records : source of truth
+  StockPrice *-- LazyHeaps : answers extremes
+  note for LazyHeaps &quot;stale entries linger until a query pops them&quot;</code></pre></div></details><details><summary>maximum flow</summary><div><p>maximum pops heap tops that disagree with the map, then returns the first still-valid top.</p><pre><code>flowchart TD
+  s([&quot;maximum()&quot;]) --&gt; chk{&quot;records[top.ts] == top.price ?&quot;}
+  chk -- &quot;no — stale&quot; --&gt; pop[&quot;maxHeap.pop()&quot;]
+  pop --&gt; chk
+  chk -- yes --&gt; ret([&quot;return top.price&quot;])</code></pre></div></details><details><summary>Example trace</summary><div><p>update writes the map and pushes both heaps; queries read the validated top or the latest ts.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant S as StockPrice
+  C-&gt;&gt;S: update 1 10
+  S--&gt;&gt;C: records[1]=10, push heaps, latest=1
+  C-&gt;&gt;S: update 2 5
+  S--&gt;&gt;C: records[2]=5, push heaps, latest=2
+  C-&gt;&gt;S: maximum
+  S--&gt;&gt;C: 10 — top valid, no stale pop
+  C-&gt;&gt;S: minimum
+  S--&gt;&gt;C: 5
+  C-&gt;&gt;S: current
+  S--&gt;&gt;C: 5 — price at latest ts 2</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the API that forces it.</p><details><summary>update(ts, price) can be called again on a timestamp already seen — a correction</summary><div><p>One map ts to price is the sole source of truth</p><p>A later update overwrites the same ts, so records[ts] must hold the current price and settle every disagreement.</p></div></details><details><summary>current() returns the price of the newest timestamp, not the highest price</summary><div><p>Track latestTime as a single running-max int</p><p>current is just records[latestTime], so one integer that ticks up to the greatest ts answers it in O(1).</p></div></details><details><summary>A correction makes an old (price, ts) entry wrong, but a heap cannot find or delete it inside</summary><div><p>Lazy deletion — push freely, discard stale tops at query time</p><p>You cannot reach the buried entry, so validate the heap top against records and pop while it disagrees.</p></div></details><details><summary>The API asks for both maximum() and minimum()</summary><div><p>Two separate heaps — one max-heap, one min-heap of (price, ts)</p><p>Each extreme needs its own ordering, so keep a max-heap and a min-heap, both carrying the ts to revalidate.</p></div></details><details><summary>Balanced dual heaps splitting prices into low and high halves</summary><div><p>That is the running-median pattern — it partitions by rank to find the middle. Here you want the single global max and min, so the balancing is imaginary work.</p></div></details><details><summary>A price-keyed BST or multiset with eager delete on every update</summary><div><p>It works, but each correction forces you to locate and remove the old price first. Lazy heaps skip that lookup entirely and clean up only when asked.</p></div></details><details><summary>Solution insight</summary><div><p>You are not sorting a price stream — you are lazily reconciling two heaps against one map.</p><pre><code>records = {}   # ts -&gt; price, source of truth
+update(ts,p): records[ts]=p; maxH.push(p,ts); minH.push(p,ts); latest=max(latest,ts)
+current():    return records[latest]
+maximum():    while records[maxH.top.ts] != maxH.top.price: maxH.pop()
+              return maxH.top.price  # minimum is symmetric</code></pre><p>update O(log n) · current O(1) · max/min amortized O(log n) · O(n) space</p></div></details></section><section><h2>Memory card</h2><p>Process update(timestamp, price) records where a repeated timestamp corrects its price, and answer current(), maximum() and minimum() — corrections that silently invalidate old prices signal a timestamp map plus lazy heaps.</p><p><strong>The map is the truth; the heaps hold slips until the map disowns them.</strong></p><p>The timestamp → price map is the truth; a heap slip (price, t) is live exactly when map[t] still equals price, so a confirmed heap top is the true maximum or minimum.</p><ul><li>update(t, p): set map[t] = p and latest = max(latest, t), then push (p, t) onto both the max-heap and the min-heap.</li><li>maximum/minimum: while map[top.t] ≠ top.price, pop the stale top; return the first top the map confirms.</li><li>current(): return map[latest] — the price at the largest timestamp, corrections included.</li></ul><p>Returning the heap top without checking the map: after update(1,10), update(2,5) and the correction update(1,3), maximum still answers 10 instead of 5.</p><ul><li>update(1,10), update(2,5) → current 5, maximum 10, minimum 5.</li><li>Then update(1,3) → current stays 5, maximum 5 (ghost 10@1 popped), minimum 3.</li><li>Correcting the latest timestamp moves current: update(2,8) makes current 8.</li><li>Two timestamps may share a price; each slip is checked against its own map[t].</li></ul><p>O(log n) update, amortized O(log n) maximum/minimum, O(1) current time · O(n) space</p><p>A trading-floor clerk writes each price in a ledger by timestamp and drops a copy slip into two jars; asked for the high or the low, she tosses top slips the ledger no longer backs.</p></section><section><h2>Memory Room</h2><p>H pulls an obsolete market slip from the top hopper; the corrected ledger exposes a different true extreme.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-stock-price-fluctuation&amp;memroom=prep-design-stock-price-fluctuation">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>After update(1,10) and update(2,5), what do maximum(), minimum(), and current() return?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[5, 5, 5]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[10, 5, 10]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[10, 10, 5]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>[10, 5, 5]</span>
+      </label>
+      <p class="answer-note" hidden>The highest price is 10, the lowest is 5, and the latest timestamp is 2 with price 5.</p></fieldset><fieldset><legend>What state lets corrected prices coexist with efficient min and max queries?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A sorted list of timestamps without prices</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Only the most recent price</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>A single running average</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>A timestamp-&gt;price map plus min/max heaps that lazily pop stale prices</span>
+      </label>
+      <p class="answer-note" hidden>The map identifies which heap entries were superseded by corrections.</p></fieldset><fieldset><legend>If timestamp 1 is corrected from 10 to 3, what happens to a heap entry for (1,10)?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>It is stale and must be ignored when it reaches a heap top</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It changes automatically inside both heaps</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It remains the maximum forever</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It becomes the current price because timestamp 1 was first</span>
+      </label>
+      <p class="answer-note" hidden>The timestamp map is the source of truth for the active price.</p></fieldset><fieldset><legend>After updates at timestamps 1 and 2, which price does current() report?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The price updated earliest</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="true">
+        <span>The price at the greatest timestamp, 2</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>The lowest price regardless of time</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>The greatest price regardless of time</span>
+      </label>
+      <p class="answer-note" hidden>Current follows timestamp order, not price order.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-meeting-rooms-iii.html">Meeting Rooms III</a></li><li><a href="prep-design-sequentially-ordinal-rank-tracker.html">Sequentially Ordinal Rank Tracker</a></li><li><a href="prep-design-find-median-from-data-stream.html">Find Median From Data Stream</a></li><li><a href="https://linearbits.com/learn/studio?item=imp-5-swim-in-rising-water">Swim in Rising Water</a></li><li><a href="https://linearbits.com/learn/studio?item=imp-6-find-shortest-path-with-dijkstra-s">Find Shortest Path With Dijkstra&#39;s</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-stock-price-fluctuation" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-stock-price-fluctuation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-stock-price-fluctuation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-stock-price-fluctuation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-stock-price-fluctuation" hidden>
+      <label for="note-prep-design-stock-price-fluctuation">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-stock-price-fluctuation" rows="4" data-note-input="prep-design-stock-price-fluctuation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-sequentially-ordinal-rank-tracker.html">← Sequentially Ordinal Rank Tracker</a>
+      <a data-next-item href="design-checkpoint.html">Design checkpoint →</a>
+    </nav>
+  </div></main>
+</html>

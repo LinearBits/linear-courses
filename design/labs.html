@@ -1,0 +1,1534 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design · labs</title>
+<link rel="stylesheet" href="assets/course.css">
+
+<script src="assets/course-data.js" defer></script>
+<script src="assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="index.html" class="suite-link">Syllabus</a><a href="roadmap.html" class="suite-link">Roadmap</a><a href="flashcards.html" class="suite-link">Flashcards (119)</a><a href="exam.html" class="suite-link">Mock Exam (99)</a><a href="cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="glossary.html" class="suite-link">Glossary (39)</a><a href="bugs.html" class="suite-link">Bug Clinic (25)</a><a href="labs.html" aria-current="page" class="suite-link active">Code Labs (13)</a><a href="workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div>
+        <h1>Predict-the-Output Lab Workbench</h1>
+        <p>Trace 13 runnable programs by hand, verify your exact stdout line-by-line, and practice deliberate code reading.</p>
+      </header>
+      <div class="stack-list"><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>1. <a href="items/design-rate-limiters.html">Rate limiting with per-key timestamps</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Refused calls leave last alone, so foo prints again at exactly 11. Across the window boundary at 10, the fixed window accepts 6 calls in 6 seconds while the sliding log holds to 3.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// Logger keeps one fact per message: the time of its last accepted print.
+type Logger struct {
+	last map[string]int
+}
+
+func (l *Logger) shouldPrint(t int, msg string) bool {
+	if prev, ok := l.last[msg]; ok &amp;&amp; t &lt; prev+10 {
+		return false // a refused call changes nothing
+	}
+	l.last[msg] = t
+	return true
+}
+
+// FixedWindow allows N calls per aligned window [k*W, (k+1)*W).
+type FixedWindow struct {
+	N, W         int
+	start, count map[string]int
+}
+
+func (f *FixedWindow) allow(t int, key string) bool {
+	s := t - t%f.W
+	if old, ok := f.start[key]; !ok || old != s {
+		f.start[key], f.count[key] = s, 0
+	}
+	if f.count[key] == f.N {
+		return false
+	}
+	f.count[key]++
+	return true
+}
+
+// SlidingLog allows N calls in every window (t-W, t].
+type SlidingLog struct {
+	N, W int
+	logs map[string][]int
+}
+
+func (s *SlidingLog) allow(t int, key string) bool {
+	log := s.logs[key]
+	for len(log) &gt; 0 &amp;&amp; log[0] &lt;= t-s.W {
+		log = log[1:] // expired: outside (t-W, t]
+	}
+	s.logs[key] = log
+	if len(log) == s.N {
+		return false
+	}
+	s.logs[key] = append(log, t)
+	return true
+}
+
+func verdict(ok bool) string {
+	if ok {
+		return &quot;accept&quot;
+	}
+	return &quot;refuse&quot;
+}
+
+func main() {
+	fmt.Println(&quot;cooldown: one print per message every 10 seconds&quot;)
+	logger := &amp;Logger{last: map[string]int{}}
+	calls := []struct {
+		t   int
+		msg string
+	}{{1, &quot;foo&quot;}, {2, &quot;bar&quot;}, {10, &quot;foo&quot;}, {11, &quot;foo&quot;}, {11, &quot;bar&quot;}, {12, &quot;bar&quot;}}
+	for _, c := range calls {
+		ok := logger.shouldPrint(c.t, c.msg)
+		fmt.Printf(&quot;t=%-2d %s %s  last[%s]=%d\n&quot;, c.t, c.msg, verdict(ok), c.msg, logger.last[c.msg])
+	}
+
+	fmt.Println(&quot;N=3 calls per W=10 seconds, one key&quot;)
+	fixed := &amp;FixedWindow{N: 3, W: 10, start: map[string]int{}, count: map[string]int{}}
+	sliding := &amp;SlidingLog{N: 3, W: 10, logs: map[string][]int{}}
+	fixedOK, slidingOK := 0, 0
+	for _, t := range []int{7, 8, 9, 10, 11, 12, 17} {
+		f, s := fixed.allow(t, &quot;api&quot;), sliding.allow(t, &quot;api&quot;)
+		fmt.Printf(&quot;t=%-2d fixed %s  sliding %s\n&quot;, t, verdict(f), verdict(s))
+		if t &lt;= 12 &amp;&amp; f {
+			fixedOK++
+		}
+		if t &lt;= 12 &amp;&amp; s {
+			slidingOK++
+		}
+		if t == 12 {
+			fmt.Printf(&quot;accepted from t=7 to t=12: fixed %d, sliding %d\n&quot;, fixedOK, slidingOK)
+		}
+	}
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Make `shouldPrint` store t on refused calls too, and predict which two calls change verdict before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="cooldown: one print per message every 10 seconds
+t=1  foo accept  last[foo]=1
+t=2  bar accept  last[bar]=2
+t=10 foo refuse  last[foo]=1
+t=11 foo accept  last[foo]=11
+t=11 bar refuse  last[bar]=2
+t=12 bar accept  last[bar]=12
+N=3 calls per W=10 seconds, one key
+t=7  fixed accept  sliding accept
+t=8  fixed accept  sliding accept
+t=9  fixed accept  sliding accept
+t=10 fixed accept  sliding refuse
+t=11 fixed accept  sliding refuse
+t=12 fixed accept  sliding refuse
+accepted from t=7 to t=12: fixed 6, sliding 3
+t=17 fixed refuse  sliding accept
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>cooldown: one print per message every 10 seconds
+t=1  foo accept  last[foo]=1
+t=2  bar accept  last[bar]=2
+t=10 foo refuse  last[foo]=1
+t=11 foo accept  last[foo]=11
+t=11 bar refuse  last[bar]=2
+t=12 bar accept  last[bar]=12
+N=3 calls per W=10 seconds, one key
+t=7  fixed accept  sliding accept
+t=8  fixed accept  sliding accept
+t=9  fixed accept  sliding accept
+t=10 fixed accept  sliding refuse
+t=11 fixed accept  sliding refuse
+t=12 fixed accept  sliding refuse
+accepted from t=7 to t=12: fixed 6, sliding 3
+t=17 fixed refuse  sliding accept
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>2. <a href="items/design-capacity-estimates.html">Back-of-the-envelope capacity estimates</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>The Tiny URL estimate computed exactly: 11.6 writes, 1,157 reads and 3,472 peak reads a second round to the 12, 1,200 and 3,500 above, and 0.9 TB, 6 characters and 10 GB match.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// commas formats 1825000000 as 1,825,000,000.
+func commas(n int64) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i &gt; 0; i -= 3 {
+		s = s[:i] + &quot;,&quot; + s[i:]
+	}
+	return s
+}
+
+func main() {
+	const (
+		linksPerDay   = 1000000
+		readsPerWrite = 100
+		bytesPerLink  = 500
+		years         = 5
+		peakFactor    = 3
+		hotPercent    = 20
+		secondsPerDay = 86400
+	)
+	writes := float64(linksPerDay) / secondsPerDay
+	reads := writes * readsPerWrite
+	peak := reads * peakFactor
+	days := int64(365 * years)
+	storage := int64(linksPerDay) * bytesPerLink * days
+	links := int64(linksPerDay) * days
+	readsPerDay := int64(linksPerDay) * readsPerWrite
+	cache := readsPerDay * hotPercent / 100 * bytesPerLink
+
+	fmt.Printf(&quot;writes  %s links/day / %s s = %.1f per s\n&quot;, commas(linksPerDay), commas(secondsPerDay), writes)
+	fmt.Printf(&quot;reads   %d x writes = %s per s\n&quot;, readsPerWrite, commas(int64(reads+0.5)))
+	fmt.Printf(&quot;peak    %d x reads = %s per s\n&quot;, peakFactor, commas(int64(peak+0.5)))
+	fmt.Printf(&quot;storage %s x %d B x %s days = %.1f TB\n&quot;, commas(linksPerDay), bytesPerLink, commas(days), float64(storage)/1e12)
+	fmt.Printf(&quot;links   %s x %s days = %s\n&quot;, commas(linksPerDay), commas(days), commas(links))
+	length, codes := 1, int64(62)
+	for codes &lt; links {
+		length++
+		codes *= 62
+	}
+	fmt.Printf(&quot;code    62^%d = %s &lt; links &lt;= 62^%d = %s -&gt; %d chars\n&quot;,
+		length-1, commas(codes/62), length, commas(codes), length)
+	fmt.Printf(&quot;cache   %d%% x %s reads/day x %d B = %.0f GB\n&quot;, hotPercent, commas(readsPerDay), bytesPerLink, float64(cache)/1e9)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Raise `linksPerDay` to 100,000,000 and predict the peak reads per second and the code length before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="writes  1,000,000 links/day / 86,400 s = 11.6 per s
+reads   100 x writes = 1,157 per s
+peak    3 x reads = 3,472 per s
+storage 1,000,000 x 500 B x 1,825 days = 0.9 TB
+links   1,000,000 x 1,825 days = 1,825,000,000
+code    62^5 = 916,132,832 &lt; links &lt;= 62^6 = 56,800,235,584 -&gt; 6 chars
+cache   20% x 100,000,000 reads/day x 500 B = 10 GB
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>writes  1,000,000 links/day / 86,400 s = 11.6 per s
+reads   100 x writes = 1,157 per s
+peak    3 x reads = 3,472 per s
+storage 1,000,000 x 500 B x 1,825 days = 0.9 TB
+links   1,000,000 x 1,825 days = 1,825,000,000
+code    62^5 = 916,132,832 &lt; links &lt;= 62^6 = 56,800,235,584 -&gt; 6 chars
+cache   20% x 100,000,000 reads/day x 500 B = 10 GB
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>3. <a href="items/design-cache-invalidation.html">Caching reads and invalidating on writes</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>The same four steps in two orders, with a 30-second TTL. Deleting first lets the reader refill the old price before the commit, so it stays stale until the entry expires at t=33; committing first sends the reader to the new value.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type entry struct {
+	value   int
+	expires int
+}
+
+// Store is a database with a cache-aside cache in front of it.
+type Store struct {
+	db    map[string]int
+	cache map[string]entry
+	ttl   int
+}
+
+func (s *Store) fill(key string, v, now int) {
+	s.cache[key] = entry{v, now + s.ttl}
+}
+
+// get is cache-aside: a hit returns, a miss loads the db and fills the cache.
+func (s *Store) get(key string, now int) {
+	e, ok := s.cache[key]
+	how := &quot;hit&quot;
+	if !ok || now &gt;= e.expires {
+		how = &quot;miss&quot;
+		s.fill(key, s.db[key], now)
+		e = s.cache[key]
+	}
+	if e.value != s.db[key] {
+		how += fmt.Sprintf(&quot;, stale: db has %d&quot;, s.db[key])
+	}
+	fmt.Printf(&quot;t=%-2d get price = %d (%s)\n&quot;, now, e.value, how)
+}
+
+// run plays one update of price from 10 to 12 against one reader that misses.
+func run(title string, order []string, ttl int) {
+	fmt.Println(title)
+	s := &amp;Store{db: map[string]int{&quot;price&quot;: 10}, cache: map[string]entry{}, ttl: ttl}
+	s.fill(&quot;price&quot;, 10, 0) // warm cache before the update
+	loaded := 0
+	for i, action := range order {
+		t := i + 1
+		switch action {
+		case &quot;commit&quot;:
+			s.db[&quot;price&quot;] = 12
+			fmt.Printf(&quot;t=%-2d writer commits price=12\n&quot;, t)
+		case &quot;delete&quot;:
+			delete(s.cache, &quot;price&quot;)
+			fmt.Printf(&quot;t=%-2d writer deletes price from the cache\n&quot;, t)
+		case &quot;load&quot;:
+			loaded = s.db[&quot;price&quot;]
+			fmt.Printf(&quot;t=%-2d reader misses and loads price=%d\n&quot;, t, loaded)
+		case &quot;fill&quot;:
+			s.fill(&quot;price&quot;, loaded, t)
+			fmt.Printf(&quot;t=%-2d reader fills the cache: price=%d until t=%d\n&quot;, t, loaded, t+ttl)
+		}
+	}
+	s.get(&quot;price&quot;, len(order)+1)
+	s.get(&quot;price&quot;, s.cache[&quot;price&quot;].expires)
+}
+
+func main() {
+	ttl := 30
+	run(&quot;delete, then commit (wrong order)&quot;, []string{&quot;delete&quot;, &quot;load&quot;, &quot;fill&quot;, &quot;commit&quot;}, ttl)
+	run(&quot;commit, then delete (right order)&quot;, []string{&quot;commit&quot;, &quot;delete&quot;, &quot;load&quot;, &quot;fill&quot;}, ttl)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Lower `ttl` to 5 and predict when the wrong-order run first reads 12 before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="delete, then commit (wrong order)
+t=1  writer deletes price from the cache
+t=2  reader misses and loads price=10
+t=3  reader fills the cache: price=10 until t=33
+t=4  writer commits price=12
+t=5  get price = 10 (hit, stale: db has 12)
+t=33 get price = 12 (miss)
+commit, then delete (right order)
+t=1  writer commits price=12
+t=2  writer deletes price from the cache
+t=3  reader misses and loads price=12
+t=4  reader fills the cache: price=12 until t=34
+t=5  get price = 12 (hit)
+t=34 get price = 12 (miss)
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>delete, then commit (wrong order)
+t=1  writer deletes price from the cache
+t=2  reader misses and loads price=10
+t=3  reader fills the cache: price=10 until t=33
+t=4  writer commits price=12
+t=5  get price = 10 (hit, stale: db has 12)
+t=33 get price = 12 (miss)
+commit, then delete (right order)
+t=1  writer commits price=12
+t=2  writer deletes price from the cache
+t=3  reader misses and loads price=12
+t=4  reader fills the cache: price=12 until t=34
+t=5  get price = 12 (hit)
+t=34 get price = 12 (miss)
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>4. <a href="items/design-consistent-hashing.html">Partitioning keys with consistent hashing</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>10,000 keys on servers A to D, then E joins. hash % n moves about 4 in 5 keys, most of them between old servers; the ring moves only the keys E now owns, all from one neighbor with one point per server and from all four servers with 100 virtual nodes.</p>
+        <pre><code>package main
+
+import (
+	&quot;crypto/md5&quot;
+	&quot;encoding/binary&quot;
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+func hash(s string) uint32 {
+	sum := md5.Sum([]byte(s))
+	return binary.BigEndian.Uint32(sum[:4])
+}
+
+type point struct {
+	hash   uint32
+	server string
+}
+
+// Ring is a sorted array of (point, server) pairs.
+type Ring struct {
+	points []point
+}
+
+func newRing(servers []string, vnodes int) *Ring {
+	r := &amp;Ring{}
+	for _, s := range servers {
+		for i := 0; i &lt; vnodes; i++ {
+			r.points = append(r.points, point{hash(fmt.Sprintf(&quot;%s#%d&quot;, s, i)), s})
+		}
+	}
+	sort.Slice(r.points, func(i, j int) bool { return r.points[i].hash &lt; r.points[j].hash })
+	return r
+}
+
+func (r *Ring) owner(key string) string {
+	h := hash(key)
+	i := sort.Search(len(r.points), func(i int) bool { return r.points[i].hash &gt;= h })
+	if i == len(r.points) {
+		i = 0 // wrap past the top
+	}
+	return r.points[i].server
+}
+
+func modN(servers []string) func(string) string {
+	return func(key string) string { return servers[hash(key)%uint32(len(servers))] }
+}
+
+var before = []string{&quot;A&quot;, &quot;B&quot;, &quot;C&quot;, &quot;D&quot;}
+var after = []string{&quot;A&quot;, &quot;B&quot;, &quot;C&quot;, &quot;D&quot;, &quot;E&quot;}
+
+// report counts the keys whose owner changes when E joins, and where they came from.
+func report(label string, old, now func(string) string) {
+	moved, notToE := 0, 0
+	from := map[string]int{}
+	load := map[string]int{}
+	for k := 0; k &lt; 10000; k++ {
+		key := fmt.Sprintf(&quot;key-%d&quot;, k)
+		o, n := old(key), now(key)
+		load[n]++
+		if o != n {
+			moved++
+			from[o]++
+			if n != &quot;E&quot; {
+				notToE++
+			}
+		}
+	}
+	fmt.Printf(&quot;%s: %d of 10000 keys moved, %d of them not to E\n&quot;, label, moved, notToE)
+	fmt.Print(&quot;  taken from&quot;)
+	for _, s := range before {
+		fmt.Printf(&quot; %s=%d&quot;, s, from[s])
+	}
+	fmt.Print(&quot;\n  load after&quot;)
+	for _, s := range after {
+		fmt.Printf(&quot; %s=%d&quot;, s, load[s])
+	}
+	fmt.Println()
+}
+
+func main() {
+	report(&quot;hash % n&quot;, modN(before), modN(after))
+	for _, v := range []int{1, 100} {
+		label := fmt.Sprintf(&quot;ring, vnodes=%d&quot;, v)
+		report(label, newRing(before, v).owner, newRing(after, v).owner)
+	}
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Change 100 to 1000 in `main` and predict whether the taken-from counts and the loads move closer to even before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="hash % n: 8018 of 10000 keys moved, 6001 of them not to E
+  taken from A=1991 B=2001 C=1984 D=2042
+  load after A=2045 B=2004 C=2044 D=1890 E=2017
+ring, vnodes=1: 1768 of 10000 keys moved, 0 of them not to E
+  taken from A=0 B=0 C=0 D=1768
+  load after A=306 B=162 C=3981 D=3783 E=1768
+ring, vnodes=100: 1912 of 10000 keys moved, 0 of them not to E
+  taken from A=508 B=208 C=557 D=639
+  load after A=2116 B=2319 C=1868 D=1785 E=1912
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>hash % n: 8018 of 10000 keys moved, 6001 of them not to E
+  taken from A=1991 B=2001 C=1984 D=2042
+  load after A=2045 B=2004 C=2044 D=1890 E=2017
+ring, vnodes=1: 1768 of 10000 keys moved, 0 of them not to E
+  taken from A=0 B=0 C=0 D=1768
+  load after A=306 B=162 C=3981 D=3783 E=1768
+ring, vnodes=100: 1912 of 10000 keys moved, 0 of them not to E
+  taken from A=508 B=208 C=557 D=639
+  load after A=2116 B=2319 C=1868 D=1785 E=1912
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>5. <a href="items/design-replication-quorums.html">Replicas, versions, and quorum reads</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>v1 reached all three replicas and v2 reached only the last W. Each read starts from that state: with W + R &gt; N every read quorum includes a replica holding v2 and repairs r1 when it replies; with W = R = 1, two of the three reads return the stale v1.</p>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;strings&quot;
+)
+
+type Version struct {
+	n     int
+	value string
+}
+
+func (v Version) String() string { return fmt.Sprintf(&quot;v%d:%s&quot;, v.n, v.value) }
+
+// write stores v on the last w replicas; the others missed it (down or slow).
+func write(replicas []Version, w int, v Version) {
+	for i := len(replicas) - w; i &lt; len(replicas); i++ {
+		if v.n &gt; replicas[i].n {
+			replicas[i] = v
+		}
+	}
+}
+
+// read returns the highest version in the quorum and repairs older replies.
+func read(replicas []Version, quorum []int) (Version, []string) {
+	best := replicas[quorum[0]]
+	for _, i := range quorum {
+		if replicas[i].n &gt; best.n {
+			best = replicas[i]
+		}
+	}
+	var repaired []string
+	for _, i := range quorum {
+		if replicas[i].n &lt; best.n {
+			replicas[i] = best // read repair
+			repaired = append(repaired, fmt.Sprintf(&quot;r%d&quot;, i+1))
+		}
+	}
+	return best, repaired
+}
+
+// quorums lists every set of r replica indexes out of n.
+func quorums(n, r int) [][]int {
+	var out [][]int
+	for mask := 0; mask &lt; 1&lt;&lt;n; mask++ {
+		var q []int
+		for i := 0; i &lt; n; i++ {
+			if mask&gt;&gt;i&amp;1 == 1 {
+				q = append(q, i)
+			}
+		}
+		if len(q) == r {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+func main() {
+	for _, c := range []struct{ n, w, r int }{{3, 2, 2}, {3, 1, 1}} {
+		replicas := make([]Version, c.n)
+		write(replicas, c.n, Version{1, &quot;blue&quot;})  // v1 reached every replica
+		write(replicas, c.w, Version{2, &quot;green&quot;}) // v2 succeeded once W stored it
+		overlap := &quot;&gt; N: quorums always overlap&quot;
+		if c.w+c.r &lt;= c.n {
+			overlap = &quot;&lt;= N: overlap not guaranteed&quot;
+		}
+		fmt.Printf(&quot;N=%d W=%d R=%d, W+R=%d %s\n&quot;, c.n, c.w, c.r, c.w+c.r, overlap)
+		var state []string
+		for i, v := range replicas {
+			state = append(state, fmt.Sprintf(&quot;r%d=%v&quot;, i+1, v))
+		}
+		fmt.Println(&quot;  after writes:&quot;, strings.Join(state, &quot; &quot;))
+		missed := 0
+		all := quorums(c.n, c.r)
+		for _, q := range all {
+			var names []string
+			for _, i := range q {
+				names = append(names, fmt.Sprintf(&quot;r%d&quot;, i+1))
+			}
+			copied := append([]Version(nil), replicas...) // each read starts after the writes
+			best, repaired := read(copied, q)
+			fmt.Printf(&quot;  read %s -&gt; %v&quot;, strings.Join(names, &quot;,&quot;), best)
+			if len(repaired) &gt; 0 {
+				fmt.Printf(&quot;, repaired %s&quot;, strings.Join(repaired, &quot;,&quot;))
+			}
+			if best.n &lt; 2 {
+				missed++
+				fmt.Print(&quot;, missed v2&quot;)
+			}
+			fmt.Println()
+		}
+		fmt.Printf(&quot;  reads that missed v2: %d of %d\n&quot;, missed, len(all))
+	}
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Change the first configuration to W=2 R=1 and predict how many of its reads miss v2 before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="N=3 W=2 R=2, W+R=4 &gt; N: quorums always overlap
+  after writes: r1=v1:blue r2=v2:green r3=v2:green
+  read r1,r2 -&gt; v2:green, repaired r1
+  read r1,r3 -&gt; v2:green, repaired r1
+  read r2,r3 -&gt; v2:green
+  reads that missed v2: 0 of 3
+N=3 W=1 R=1, W+R=2 &lt;= N: overlap not guaranteed
+  after writes: r1=v1:blue r2=v1:blue r3=v2:green
+  read r1 -&gt; v1:blue, missed v2
+  read r2 -&gt; v1:blue, missed v2
+  read r3 -&gt; v2:green
+  reads that missed v2: 2 of 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>N=3 W=2 R=2, W+R=4 &gt; N: quorums always overlap
+  after writes: r1=v1:blue r2=v2:green r3=v2:green
+  read r1,r2 -&gt; v2:green, repaired r1
+  read r1,r3 -&gt; v2:green, repaired r1
+  read r2,r3 -&gt; v2:green
+  reads that missed v2: 0 of 3
+N=3 W=1 R=1, W+R=2 &lt;= N: overlap not guaranteed
+  after writes: r1=v1:blue r2=v1:blue r3=v2:green
+  read r1 -&gt; v1:blue, missed v2
+  read r2 -&gt; v1:blue, missed v2
+  read r3 -&gt; v2:green
+  reads that missed v2: 2 of 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>6. <a href="items/design-token-buckets.html">Token buckets and distributed rate limits</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Tokens are counted in tenths so every refill is an exact integer. Alice spends her burst of 20 at t=0, earns 2 tokens a second after that, and 57 idle seconds still refill only to 20; foo is Logger Rate Limiter as a bucket of capacity 1.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// Limiter keeps two numbers per key. Tokens are counted in tenths so a
+// refill of 0.1 tokens a second stays an exact integer.
+type Limiter struct {
+	capacity int // tenths of a token
+	rate     int // tenths of a token per second
+	tokens   map[string]int
+	last     map[string]int
+}
+
+func newLimiter(capacity, rate int) *Limiter {
+	return &amp;Limiter{capacity, rate, map[string]int{}, map[string]int{}}
+}
+
+func (l *Limiter) allow(key string, now int) bool {
+	if _, seen := l.tokens[key]; !seen {
+		l.tokens[key], l.last[key] = l.capacity, now // a new key starts full
+	}
+	tokens := l.tokens[key] + (now-l.last[key])*l.rate
+	if tokens &gt; l.capacity {
+		tokens = l.capacity // idle time never buys more than one burst
+	}
+	l.last[key] = now
+	if tokens &lt; 10 {
+		l.tokens[key] = tokens
+		return false
+	}
+	l.tokens[key] = tokens - 10
+	return true
+}
+
+// retryAfter is (1 - tokens) / rate, in tenths of a second, rounded up.
+func (l *Limiter) retryAfter(key string) int {
+	missing := 10 - l.tokens[key]
+	if missing &lt;= 0 {
+		return 0
+	}
+	return (missing*10 + l.rate - 1) / l.rate
+}
+
+func tenths(n int) string {
+	return fmt.Sprintf(&quot;%d.%d&quot;, n/10, n%10)
+}
+
+func main() {
+	fmt.Println(&quot;api: capacity 20, refill 2 tokens a second&quot;)
+	api := newLimiter(200, 20)
+	for _, b := range []struct{ t, sent int }{{0, 22}, {1, 3}, {3, 1}, {60, 25}} {
+		allowed := 0
+		for i := 0; i &lt; b.sent; i++ {
+			if api.allow(&quot;alice&quot;, b.t) {
+				allowed++
+			}
+		}
+		fmt.Printf(&quot;t=%-2d sent %-2d allowed %-2d refused %d  tokens %s&quot;,
+			b.t, b.sent, allowed, b.sent-allowed, tenths(api.tokens[&quot;alice&quot;]))
+		if allowed &lt; b.sent {
+			fmt.Printf(&quot;  429, retry after %s s&quot;, tenths(api.retryAfter(&quot;alice&quot;)))
+		}
+		fmt.Println()
+	}
+
+	fmt.Println(&quot;logger: capacity 1, refill 0.1 tokens a second&quot;)
+	logger := newLimiter(10, 1)
+	for _, t := range []int{1, 10, 11} {
+		if logger.allow(&quot;foo&quot;, t) {
+			fmt.Printf(&quot;t=%-2d foo allow   tokens %s\n&quot;, t, tenths(logger.tokens[&quot;foo&quot;]))
+		} else {
+			fmt.Printf(&quot;t=%-2d foo refuse  tokens %s  retry after %s s\n&quot;,
+				t, tenths(logger.tokens[&quot;foo&quot;]), tenths(logger.retryAfter(&quot;foo&quot;)))
+		}
+	}
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Delete the cap in `allow` and predict how many of the 25 requests at t=60 are allowed before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="api: capacity 20, refill 2 tokens a second
+t=0  sent 22 allowed 20 refused 2  tokens 0.0  429, retry after 0.5 s
+t=1  sent 3  allowed 2  refused 1  tokens 0.0  429, retry after 0.5 s
+t=3  sent 1  allowed 1  refused 0  tokens 3.0
+t=60 sent 25 allowed 20 refused 5  tokens 0.0  429, retry after 0.5 s
+logger: capacity 1, refill 0.1 tokens a second
+t=1  foo allow   tokens 0.0
+t=10 foo refuse  tokens 0.9  retry after 1.0 s
+t=11 foo allow   tokens 0.0
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>api: capacity 20, refill 2 tokens a second
+t=0  sent 22 allowed 20 refused 2  tokens 0.0  429, retry after 0.5 s
+t=1  sent 3  allowed 2  refused 1  tokens 0.0  429, retry after 0.5 s
+t=3  sent 1  allowed 1  refused 0  tokens 3.0
+t=60 sent 25 allowed 20 refused 5  tokens 0.0  429, retry after 0.5 s
+logger: capacity 1, refill 0.1 tokens a second
+t=1  foo allow   tokens 0.0
+t=10 foo refuse  tokens 0.9  retry after 1.0 s
+t=11 foo allow   tokens 0.0
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>7. <a href="items/design-queues-async-work.html">Queues, workers, and back-pressure</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>A leased queue with redelivery, an idempotent consumer, and a dead-letter queue · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Message struct {
+	ID        string
+	Amount    int
+	Receives  int
+	VisibleAt int
+}
+
+type Queue struct {
+	msgs        []*Message
+	dead        []string
+	timeout     int
+	maxReceives int
+}
+
+func (q *Queue) Send(id string, amount int) {
+	q.msgs = append(q.msgs, &amp;Message{ID: id, Amount: amount})
+}
+
+// Receive leases the oldest visible message: it stays in the queue,
+// hidden from other consumers until now + timeout.
+func (q *Queue) Receive(now int) *Message {
+	for i := 0; i &lt; len(q.msgs); i++ {
+		m := q.msgs[i]
+		if m.VisibleAt &gt; now {
+			continue
+		}
+		if m.Receives == q.maxReceives {
+			q.dead = append(q.dead, m.ID)
+			q.msgs = append(q.msgs[:i], q.msgs[i+1:]...)
+			fmt.Printf(&quot;t=%d %s -&gt; dead-letter queue after %d receives\n&quot;, now, m.ID, m.Receives)
+			i--
+			continue
+		}
+		m.Receives++
+		m.VisibleAt = now + q.timeout
+		return m
+	}
+	return nil
+}
+
+// Ack deletes a message; only the consumer that finished the work calls it.
+func (q *Queue) Ack(m *Message) {
+	for i, x := range q.msgs {
+		if x == m {
+			q.msgs = append(q.msgs[:i], q.msgs[i+1:]...)
+			return
+		}
+	}
+}
+
+func main() {
+	q := &amp;Queue{timeout: 3, maxReceives: 2}
+	q.Send(&quot;pay-1&quot;, 50)
+	q.Send(&quot;pay-2&quot;, 30)
+	q.Send(&quot;bad-3&quot;, 99)
+
+	balance := 0
+	applied := map[string]bool{} // idempotency record, saved with the balance
+	crashOnce := map[string]bool{&quot;pay-1&quot;: true}
+
+	for now := 0; now &lt;= 8; now++ {
+		m := q.Receive(now)
+		if m == nil {
+			continue
+		}
+		at := fmt.Sprintf(&quot;t=%d %s (receive %d):&quot;, now, m.ID, m.Receives)
+		if m.ID == &quot;bad-3&quot; {
+			fmt.Println(at, &quot;fails, no ack&quot;)
+			continue
+		}
+		if applied[m.ID] {
+			q.Ack(m)
+			fmt.Println(at, &quot;already applied, ack&quot;)
+			continue
+		}
+		balance += m.Amount
+		applied[m.ID] = true
+		if crashOnce[m.ID] {
+			crashOnce[m.ID] = false
+			fmt.Printf(&quot;%s +%d, balance %d, crash before ack\n&quot;, at, m.Amount, balance)
+			continue
+		}
+		q.Ack(m)
+		fmt.Printf(&quot;%s +%d, balance %d, ack\n&quot;, at, m.Amount, balance)
+	}
+	fmt.Printf(&quot;balance %d, depth %d, dead letters %v\n&quot;, balance, len(q.msgs), q.dead)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Delete the `if applied[m.ID]` block and predict the final balance before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="t=0 pay-1 (receive 1): +50, balance 50, crash before ack
+t=1 pay-2 (receive 1): +30, balance 80, ack
+t=2 bad-3 (receive 1): fails, no ack
+t=3 pay-1 (receive 2): already applied, ack
+t=5 bad-3 (receive 2): fails, no ack
+t=8 bad-3 -&gt; dead-letter queue after 2 receives
+balance 80, depth 0, dead letters [bad-3]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>t=0 pay-1 (receive 1): +50, balance 50, crash before ack
+t=1 pay-2 (receive 1): +30, balance 80, ack
+t=2 bad-3 (receive 1): fails, no ack
+t=3 pay-1 (receive 2): already applied, ack
+t=5 bad-3 (receive 2): fails, no ack
+t=8 bad-3 -&gt; dead-letter queue after 2 receives
+balance 80, depth 0, dead letters [bad-3]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>8. <a href="items/design-sharding-partitioning.html">Sharding data by key range or hash</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Range vs hash placement and the keys each scheme moves on resize · runnable Go</p>
+        <pre><code>package main
+
+import (
+	&quot;crypto/md5&quot;
+	&quot;encoding/binary&quot;
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+func hash(id int) uint32 {
+	sum := md5.Sum([]byte(fmt.Sprintf(&quot;order-%d&quot;, id)))
+	return binary.BigEndian.Uint32(sum[:4])
+}
+
+// rangeShard: shard i holds ids in [splits[i-1], splits[i]).
+func rangeShard(id int, splits []int) int {
+	return sort.SearchInts(splits, id+1) // count of split points &lt;= id
+}
+
+func hashShard(id, n int) int {
+	return int(hash(id) % uint32(n))
+}
+
+func shardsTouched(lo, hi int, shard func(int) int) []int {
+	seen := map[int]bool{}
+	var out []int
+	for id := lo; id &lt; hi; id++ {
+		if s := shard(id); !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	sort.Ints(out)
+	return out
+}
+
+func main() {
+	splits := []int{250, 500, 750} // 4 range shards over ids 0..999
+	byRange := func(id int) int { return rangeShard(id, splits) }
+	byHash := func(id int) int { return hashShard(id, 4) }
+
+	fmt.Printf(&quot;scan [400, 450): range touches %v, hash touches %v\n&quot;,
+		shardsTouched(400, 450, byRange), shardsTouched(400, 450, byHash))
+
+	rangeLoad := make([]int, 4)
+	hashLoad := make([]int, 4)
+	for id := 900; id &lt; 1000; id++ { // the 100 newest orders
+		rangeLoad[byRange(id)]++
+		hashLoad[byHash(id)]++
+	}
+	fmt.Printf(&quot;newest 100 ids: range load %v, hash load %v\n&quot;, rangeLoad, hashLoad)
+
+	// Grow from 4 to 5 shards.
+	before := make([]int, 20) // 20 fixed slots, 5 per shard
+	after := make([]int, 20)
+	for s := range before {
+		before[s] = s % 4
+		after[s] = s % 4
+	}
+	for s := 0; s &lt; 4; s++ {
+		after[s] = 4 // shard 4 takes one slot from each old shard
+	}
+	moduloMoved, slotMoved := 0, 0
+	for id := 0; id &lt; 1000; id++ {
+		if hashShard(id, 4) != hashShard(id, 5) {
+			moduloMoved++
+		}
+		if slot := hash(id) % 20; before[slot] != after[slot] {
+			slotMoved++
+		}
+	}
+	fmt.Printf(&quot;grow 4 -&gt; 5: hash %% N moves %d of 1000 keys, 20 slots move %d\n&quot;, moduloMoved, slotMoved)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change the scan to [240, 260) and predict which range shards it touches.</p>
+        <div class="predict-box" data-predict-box data-expected="scan [400, 450): range touches [1], hash touches [0 1 2 3]
+newest 100 ids: range load [0 0 0 100], hash load [26 22 29 23]
+grow 4 -&gt; 5: hash % N moves 806 of 1000 keys, 20 slots move 194
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>scan [400, 450): range touches [1], hash touches [0 1 2 3]
+newest 100 ids: range load [0 0 0 100], hash load [26 22 29 23]
+grow 4 -&gt; 5: hash % N moves 806 of 1000 keys, 20 slots move 194
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>9. <a href="items/design-consistency-cap.html">Consistency models and the CAP trade-off</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Quorum read sets and a new-then-old read · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Copy struct {
+	Version int
+	Value   string
+}
+
+// read returns the highest-versioned copy among the replicas in set.
+func read(replicas []Copy, set []int) Copy {
+	best := Copy{Version: -1}
+	for _, i := range set {
+		if replicas[i].Version &gt; best.Version {
+			best = replicas[i]
+		}
+	}
+	return best
+}
+
+// sets lists every r-element subset of {0, ..., n-1} in lexicographic order.
+func sets(n, r int) [][]int {
+	if r == 0 {
+		return [][]int{{}}
+	}
+	var out [][]int
+	for first := 0; first &lt;= n-r; first++ {
+		for _, rest := range sets(n-first-1, r-1) {
+			s := []int{first}
+			for _, x := range rest {
+				s = append(s, first+1+x)
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func main() {
+	for _, c := range [][3]int{{3, 1, 1}, {3, 2, 1}, {3, 2, 2}, {5, 2, 3}, {5, 3, 3}} {
+		n, w, r := c[0], c[1], c[2]
+		replicas := make([]Copy, n)
+		for i := range replicas {
+			replicas[i] = Copy{1, &quot;old&quot;}
+		}
+		for i := 0; i &lt; w; i++ { // the write completes after W acks
+			replicas[i] = Copy{2, &quot;new&quot;}
+		}
+		fresh, all := 0, sets(n, r)
+		for _, s := range all {
+			if read(replicas, s).Version == 2 {
+				fresh++
+			}
+		}
+		fmt.Printf(&quot;N=%d W=%d R=%d  W+R&gt;N=%-5v  %d of %d read sets see the write\n&quot;,
+			n, w, r, w+r &gt; n, fresh, len(all))
+	}
+
+	// N=3, W=2, R=2, but a write of v2 has so far reached only replica 0.
+	replicas := []Copy{{2, &quot;new&quot;}, {1, &quot;old&quot;}, {1, &quot;old&quot;}}
+	a := read(replicas, []int{0, 1})
+	b := read(replicas, []int{1, 2})
+	fmt.Printf(&quot;write in flight: reader A gets %s, then reader B gets %s\n&quot;, a.Value, b.Value)
+	replicas[1] = a // A writes v2 back until W = 2 replicas hold it, then returns
+	b = read(replicas, []int{1, 2})
+	fmt.Printf(&quot;with write-back: reader B gets %s\n&quot;, b.Value)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Add {5, 1, 4} to the list of configurations and predict how many of the 5 read sets see the write.</p>
+        <div class="predict-box" data-predict-box data-expected="N=3 W=1 R=1  W+R&gt;N=false  1 of 3 read sets see the write
+N=3 W=2 R=1  W+R&gt;N=false  2 of 3 read sets see the write
+N=3 W=2 R=2  W+R&gt;N=true   3 of 3 read sets see the write
+N=5 W=2 R=3  W+R&gt;N=false  9 of 10 read sets see the write
+N=5 W=3 R=3  W+R&gt;N=true   10 of 10 read sets see the write
+write in flight: reader A gets new, then reader B gets old
+with write-back: reader B gets new
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>N=3 W=1 R=1  W+R&gt;N=false  1 of 3 read sets see the write
+N=3 W=2 R=1  W+R&gt;N=false  2 of 3 read sets see the write
+N=3 W=2 R=2  W+R&gt;N=true   3 of 3 read sets see the write
+N=5 W=2 R=3  W+R&gt;N=false  9 of 10 read sets see the write
+N=5 W=3 R=3  W+R&gt;N=true   10 of 10 read sets see the write
+write in flight: reader A gets new, then reader B gets old
+with write-back: reader B gets new
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>10. <a href="items/design-consensus-leader-election.html">Leader election, terms, and fencing tokens</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Majority votes, a split vote, and a fencing check · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Node struct {
+	Name     string
+	Term     int
+	VotedFor string
+	Log      []string
+}
+
+// grantVote: one vote per term, and a higher term resets the vote.
+// The voters&#39; logs are equal here, so Raft&#39;s up-to-date check always passes.
+func (n *Node) grantVote(term int, candidate string) bool {
+	if term &lt; n.Term {
+		return false
+	}
+	if term &gt; n.Term {
+		n.Term, n.VotedFor = term, &quot;&quot;
+	}
+	if n.VotedFor == &quot;&quot; || n.VotedFor == candidate {
+		n.VotedFor = candidate
+		return true
+	}
+	return false
+}
+
+// election: each candidate votes for itself, then asks the reachable nodes in order.
+func election(term int, candidates, reachable []*Node) map[string]int {
+	votes := map[string]int{}
+	for _, c := range candidates {
+		if c.grantVote(term, c.Name) {
+			votes[c.Name]++
+		}
+	}
+	for _, c := range candidates {
+		for _, n := range reachable {
+			if n != c &amp;&amp; n.grantVote(term, c.Name) {
+				votes[c.Name]++
+			}
+		}
+	}
+	return votes
+}
+
+// replicate appends an entry on every node the leader can reach.
+func replicate(entry string, reachable []*Node) int {
+	for _, n := range reachable {
+		n.Log = append(n.Log, entry)
+	}
+	return len(reachable)
+}
+
+type Storage struct {
+	highest int
+	value   string
+}
+
+// write accepts a token only if no higher token has been seen.
+func (s *Storage) write(token int, value string) bool {
+	if token &lt; s.highest {
+		return false
+	}
+	s.highest, s.value = token, value
+	return true
+}
+
+func main() {
+	a, b, c, d, e := &amp;Node{Name: &quot;A&quot;}, &amp;Node{Name: &quot;B&quot;}, &amp;Node{Name: &quot;C&quot;}, &amp;Node{Name: &quot;D&quot;}, &amp;Node{Name: &quot;E&quot;}
+	all := []*Node{a, b, c, d, e}
+	majority := len(all)/2 + 1
+
+	v := election(1, []*Node{a}, all)
+	fmt.Printf(&quot;term 1: A gets %d votes (majority %d): leader\n&quot;, v[&quot;A&quot;], majority)
+
+	minority, rest := []*Node{a, b}, []*Node{c, d, e}
+	fmt.Println(&quot;partition: [A B] | [C D E]&quot;)
+	stored := replicate(&quot;x=7&quot;, minority)
+	fmt.Printf(&quot;A appends x=7 on %d of 5 nodes: committed %v\n&quot;, stored, stored &gt;= majority)
+
+	v = election(2, []*Node{c, d}, rest)
+	fmt.Printf(&quot;term 2: C gets %d, D gets %d: split vote, no leader\n&quot;, v[&quot;C&quot;], v[&quot;D&quot;])
+	v = election(3, []*Node{c}, rest)
+	fmt.Printf(&quot;term 3: C gets %d votes: leader\n&quot;, v[&quot;C&quot;])
+	stored = replicate(&quot;x=9&quot;, rest)
+	fmt.Printf(&quot;C appends x=9 on %d of 5 nodes: committed %v\n&quot;, stored, stored &gt;= majority)
+
+	s := &amp;Storage{}
+	fmt.Printf(&quot;storage: C writes x=9 with token 3: accepted %v\n&quot;, s.write(3, &quot;x=9&quot;))
+	fmt.Printf(&quot;storage: A writes x=7 with token 1: accepted %v\n&quot;, s.write(1, &quot;x=7&quot;))
+	fmt.Println(&quot;storage holds&quot;, s.value)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Swap the two storage writes so A&#39;s token-1 write arrives first, and predict what storage holds at the end.</p>
+        <div class="predict-box" data-predict-box data-expected="term 1: A gets 5 votes (majority 3): leader
+partition: [A B] | [C D E]
+A appends x=7 on 2 of 5 nodes: committed false
+term 2: C gets 2, D gets 1: split vote, no leader
+term 3: C gets 3 votes: leader
+C appends x=9 on 3 of 5 nodes: committed true
+storage: C writes x=9 with token 3: accepted true
+storage: A writes x=7 with token 1: accepted false
+storage holds x=9
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>term 1: A gets 5 votes (majority 3): leader
+partition: [A B] | [C D E]
+A appends x=7 on 2 of 5 nodes: committed false
+term 2: C gets 2, D gets 1: split vote, no leader
+term 3: C gets 3 votes: leader
+C appends x=9 on 3 of 5 nodes: committed true
+storage: C writes x=9 with token 3: accepted true
+storage: A writes x=7 with token 1: accepted false
+storage holds x=9
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>11. <a href="items/design-storage-engines.html">B-trees, LSM trees, and the write-ahead log</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Toy LSM tree: log, memtable, flush, bloom filters, newest-first reads, and compaction · runnable Go</p>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;hash/fnv&quot;
+	&quot;sort&quot;
+	&quot;strings&quot;
+)
+
+const tombstone = &quot;&lt;deleted&gt;&quot;
+
+type kv struct{ key, val string }
+
+// bloom is a 64-bit filter with two probes: &quot;no&quot; is certain, &quot;maybe&quot; is not.
+type bloom uint64
+
+func probes(key string) (uint, uint) {
+	h := fnv.New64a()
+	h.Write([]byte(key))
+	x := h.Sum64()
+	return uint(x % 64), uint((x &gt;&gt; 32) % 64)
+}
+
+func (b bloom) mayHave(key string) bool {
+	i, j := probes(key)
+	return b&amp;(1&lt;&lt;i) != 0 &amp;&amp; b&amp;(1&lt;&lt;j) != 0
+}
+
+type sstable struct {
+	rows   []kv // sorted by key and never modified
+	filter bloom
+}
+
+func newSSTable(m map[string]string, dropTombstones bool) *sstable {
+	t := &amp;sstable{}
+	for k, v := range m {
+		if !(dropTombstones &amp;&amp; v == tombstone) {
+			t.rows = append(t.rows, kv{k, v})
+		}
+	}
+	sort.Slice(t.rows, func(a, b int) bool { return t.rows[a].key &lt; t.rows[b].key })
+	var ks []string
+	for _, r := range t.rows {
+		i, j := probes(r.key)
+		t.filter |= 1&lt;&lt;i | 1&lt;&lt;j
+		ks = append(ks, r.key)
+	}
+	fmt.Println(&quot;write sstable:&quot;, strings.Join(ks, &quot; &quot;))
+	return t
+}
+
+type lsm struct {
+	wal    []kv // appended before the memtable changes
+	mem    map[string]string
+	tables []*sstable // oldest first
+}
+
+func (db *lsm) put(key, val string) {
+	db.wal = append(db.wal, kv{key, val})
+	db.mem[key] = val
+	if len(db.mem) == 3 { // memtable full: flush it
+		db.tables = append(db.tables, newSSTable(db.mem, false))
+		db.mem, db.wal = map[string]string{}, nil // the sstable is durable now
+	}
+}
+
+func (db *lsm) get(key string) string {
+	if v, ok := db.mem[key]; ok {
+		return &quot;memtable -&gt; &quot; + v
+	}
+	var path []string
+	for i := len(db.tables) - 1; i &gt;= 0; i-- { // newest first
+		t := db.tables[i]
+		if !t.filter.mayHave(key) {
+			path = append(path, fmt.Sprintf(&quot;bloom skips %d&quot;, i))
+			continue
+		}
+		r := sort.Search(len(t.rows), func(j int) bool { return t.rows[j].key &gt;= key })
+		if r &lt; len(t.rows) &amp;&amp; t.rows[r].key == key {
+			return strings.Join(append(path, fmt.Sprintf(&quot;sstable %d -&gt; %s&quot;, i, t.rows[r].val)), &quot;, &quot;)
+		}
+		path = append(path, fmt.Sprintf(&quot;sstable %d: absent&quot;, i))
+	}
+	return strings.Join(append(path, &quot;not found&quot;), &quot;, &quot;)
+}
+
+func main() {
+	db := &amp;lsm{mem: map[string]string{}}
+	db.put(&quot;cat&quot;, &quot;1&quot;)
+	db.put(&quot;dog&quot;, &quot;2&quot;)
+	db.put(&quot;emu&quot;, &quot;3&quot;)
+	db.put(&quot;cat&quot;, &quot;4&quot;)
+	db.put(&quot;dog&quot;, tombstone)
+	db.put(&quot;fox&quot;, &quot;5&quot;)
+	db.put(&quot;gnu&quot;, &quot;6&quot;)
+
+	db.mem = map[string]string{} // crash: the memtable is lost, the WAL is not
+	for _, r := range db.wal {
+		db.mem[r.key] = r.val
+	}
+	fmt.Println(&quot;replayed WAL records:&quot;, len(db.wal))
+
+	for _, k := range []string{&quot;gnu&quot;, &quot;cat&quot;, &quot;dog&quot;, &quot;emu&quot;, &quot;yak&quot;} {
+		fmt.Printf(&quot;get(%s): %s\n&quot;, k, db.get(k))
+	}
+
+	merged := map[string]string{}
+	for _, t := range db.tables { // oldest first, so newer versions overwrite
+		for _, r := range t.rows {
+			merged[r.key] = r.val
+		}
+	}
+	fmt.Println(&quot;compact&quot;, len(db.tables), &quot;sstables, dropping tombstones&quot;)
+	db.tables = []*sstable{newSSTable(merged, true)}
+	fmt.Printf(&quot;get(emu): %s\n&quot;, db.get(&quot;emu&quot;))
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Make get loop over the SSTables oldest first, then predict get(cat) and get(dog) before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="write sstable: cat dog emu
+write sstable: cat dog fox
+replayed WAL records: 1
+get(gnu): memtable -&gt; 6
+get(cat): sstable 1 -&gt; 4
+get(dog): sstable 1 -&gt; &lt;deleted&gt;
+get(emu): bloom skips 1, sstable 0 -&gt; 3
+get(yak): bloom skips 1, bloom skips 0, not found
+compact 2 sstables, dropping tombstones
+write sstable: cat emu fox
+get(emu): sstable 0 -&gt; 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>write sstable: cat dog emu
+write sstable: cat dog fox
+replayed WAL records: 1
+get(gnu): memtable -&gt; 6
+get(cat): sstable 1 -&gt; 4
+get(dog): sstable 1 -&gt; &lt;deleted&gt;
+get(emu): bloom skips 1, sstable 0 -&gt; 3
+get(yak): bloom skips 1, bloom skips 0, not found
+compact 2 sstables, dropping tombstones
+write sstable: cat emu fox
+get(emu): sstable 0 -&gt; 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>12. <a href="items/design-cdn-blob-storage.html">Blob storage, CDNs, and versioned URLs</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>One edge cache: a mutable URL with a TTL vs content-addressed URLs · runnable Go</p>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;hash/fnv&quot;
+)
+
+type copyAt struct {
+	body    string
+	expires int
+}
+
+// edge is one CDN cache: it serves a stored copy until its TTL passes.
+type edge struct {
+	store   map[string]copyAt
+	fetches int
+}
+
+func (e *edge) get(url string, now, ttl int, origin map[string]string) (string, string) {
+	if c, ok := e.store[url]; ok &amp;&amp; now &lt; c.expires {
+		return c.body, &quot;hit&quot;
+	}
+	e.fetches++
+	e.store[url] = copyAt{origin[url], now + ttl}
+	return origin[url], &quot;miss&quot;
+}
+
+// versionedURL names the bytes themselves: new content, new URL.
+func versionedURL(body string) string {
+	h := fnv.New32a()
+	h.Write([]byte(body))
+	return fmt.Sprintf(&quot;/app.%08x.js&quot;, h.Sum32())
+}
+
+func main() {
+	const year = 365 * 24 * 3600
+	times := []int{0, 20, 40, 70}
+
+	fmt.Println(&quot;same URL /app.js, ttl 60s, v2 deployed at t=30&quot;)
+	cdn := &amp;edge{store: map[string]copyAt{}}
+	origin := map[string]string{&quot;/app.js&quot;: &quot;v1&quot;}
+	for _, t := range times {
+		if t &gt;= 30 {
+			origin[&quot;/app.js&quot;] = &quot;v2&quot;
+		}
+		body, how := cdn.get(&quot;/app.js&quot;, t, 60, origin)
+		stale := &quot;&quot;
+		if body != origin[&quot;/app.js&quot;] {
+			stale = &quot;  STALE&quot;
+		}
+		fmt.Printf(&quot;t=%-3d %s (%s)%s\n&quot;, t, body, how, stale)
+	}
+	fmt.Println(&quot;origin fetches:&quot;, cdn.fetches)
+
+	fmt.Println(&quot;versioned URLs, ttl 1 year, v2 deployed at t=30&quot;)
+	cdn = &amp;edge{store: map[string]copyAt{}}
+	origin = map[string]string{}
+	current := &quot;v1&quot;
+	for _, t := range times {
+		if t &gt;= 30 {
+			current = &quot;v2&quot;
+		}
+		url := versionedURL(current) // the HTML page names the current URL
+		origin[url] = current
+		body, how := cdn.get(url, t, year, origin)
+		fmt.Printf(&quot;t=%-3d %s %s (%s)\n&quot;, t, url, body, how)
+	}
+	fmt.Println(&quot;origin fetches:&quot;, cdn.fetches)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Cut the mutable URL&#39;s TTL to 15 seconds and predict which requests miss, whether any is stale, and how many origin fetches it costs.</p>
+        <div class="predict-box" data-predict-box data-expected="same URL /app.js, ttl 60s, v2 deployed at t=30
+t=0   v1 (miss)
+t=20  v1 (hit)
+t=40  v1 (hit)  STALE
+t=70  v2 (miss)
+origin fetches: 2
+versioned URLs, ttl 1 year, v2 deployed at t=30
+t=0   /app.944a4668.js v1 (miss)
+t=20  /app.944a4668.js v1 (hit)
+t=40  /app.974a4b21.js v2 (miss)
+t=70  /app.974a4b21.js v2 (hit)
+origin fetches: 2
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>same URL /app.js, ttl 60s, v2 deployed at t=30
+t=0   v1 (miss)
+t=20  v1 (hit)
+t=40  v1 (hit)  STALE
+t=70  v2 (miss)
+origin fetches: 2
+versioned URLs, ttl 1 year, v2 deployed at t=30
+t=0   /app.944a4668.js v1 (miss)
+t=20  /app.944a4668.js v1 (hit)
+t=40  /app.974a4b21.js v2 (miss)
+t=70  /app.974a4b21.js v2 (hit)
+origin fetches: 2
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>13. <a href="items/design-end-to-end-walkthrough.html">A URL shortener from requirements to monitoring</a></strong>
+          <small class="badge">go · System Design</small>
+        </div>
+        <p>Capacity estimate for 10 million new links a day · runnable Go</p>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;math&quot;
+)
+
+func main() {
+	// Stated assumptions for the URL shortener.
+	const (
+		linksPerDay  = 10e6  // new links a day
+		readsPerLink = 100   // redirects per new link
+		bytesPerLink = 500   // code, long URL, owner, timestamps
+		years        = 5     // retention
+		peakFactor   = 3     // busiest hour vs the daily average
+		hotShare     = 0.2   // share of a day&#39;s reads worth caching
+		hitRate      = 0.9   // redirects answered by the cache
+		shardBytes   = 1e12  // keep each shard at or below 1 TB
+		day          = 86400 // seconds
+	)
+
+	writes := linksPerDay / day
+	reads := linksPerDay * readsPerLink / day
+	links := linksPerDay * 365 * years
+	storage := links * bytesPerLink
+	fmt.Printf(&quot;writes/s  avg %.0f, peak %.0f\n&quot;, writes, writes*peakFactor)
+	fmt.Printf(&quot;reads/s   avg %.0f, peak %.0f\n&quot;, reads, reads*peakFactor)
+	fmt.Printf(&quot;links     %.2g in %d years\n&quot;, links, years)
+
+	k := 1
+	for math.Pow(62, float64(k)) &lt; links {
+		k++
+	}
+	fmt.Printf(&quot;code      %d base-62 chars (62^%d = %.2g)\n&quot;, k, k, math.Pow(62, float64(k)))
+
+	fmt.Printf(&quot;storage   %.1f TB\n&quot;, storage/1e12)
+	fmt.Printf(&quot;cache     %.0f GB\n&quot;, hotShare*linksPerDay*readsPerLink*bytesPerLink/1e9)
+	fmt.Printf(&quot;db reads  %.0f/s at peak after the cache\n&quot;, reads*peakFactor*(1-hitRate))
+	fmt.Printf(&quot;shards    %.0f (x3 replicas)\n&quot;, math.Ceil(storage/shardBytes))
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Set linksPerDay to 1e6 and predict the code length, storage, and shard count before re-running; compare with Back-of-the-envelope capacity estimates.</p>
+        <div class="predict-box" data-predict-box data-expected="writes/s  avg 116, peak 347
+reads/s   avg 11574, peak 34722
+links     1.8e+10 in 5 years
+code      6 base-62 chars (62^6 = 5.7e+10)
+storage   9.1 TB
+cache     100 GB
+db reads  3472/s at peak after the cache
+shards    10 (x3 replicas)
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>writes/s  avg 116, peak 347
+reads/s   avg 11574, peak 34722
+links     1.8e+10 in 5 years
+code      6 base-62 chars (62^6 = 5.7e+10)
+storage   9.1 TB
+cache     100 GB
+db reads  3472/s at peak after the cache
+shards    10 (x3 replicas)
+</code></pre>
+        </div>
+      </article></div></main>
+</html>

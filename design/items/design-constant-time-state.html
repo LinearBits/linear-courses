@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing an O(1) LRU cache</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-constant-time-state">Open in Learn</a></nav><h1>Designing an O(1) LRU cache</h1><p>Pair direct lookup with explicit recency order and keep both structures synchronized.</p></header><section><h2>Learning objectives</h2><ul><li>Split lookup and recency responsibilities between a map and linked list.</li><li>Move accessed entries to the most-recent position in constant time.</li><li>Evict the least-recent entry while keeping map and list state consistent.</li></ul></section><p>An LRU cache needs two different capabilities: find a key immediately and identify the least recently used key immediately. A hash map supplies lookup; a doubly linked list supplies removable recency order.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Every live key has exactly one map entry and one list node. The list runs from most recent at the front to least recent at the back, and the map points to those same nodes.</p></aside><ol><li><strong>Get</strong> Find the node in the map and move it to the most-recent end.</li><li><strong>Put</strong> Update an existing node or insert a new node at the most-recent end.</li><li><strong>Evict</strong> When over capacity, remove the least-recent node from both list and map.</li></ol><figure><figcaption>Direct node references avoid scanning the recency list.</figcaption>
+        <pre><code>get(key):
+  node = byKey[key]
+  if missing: return -1
+  move node to most-recent end
+  return node.value
+
+put(key, value):
+  update or insert at most-recent end
+  if size &gt; capacity:
+    remove least-recent node from list and map</code></pre>
+        
+        </figure><aside><strong>Interview edge</strong><p>Most cache bugs update only one structure. Treat every insert, move, and eviction as an atomic restoration of the map-list invariant.</p></aside><aside><strong>Watch out</strong><p>Evict from both structures. Unlinking the list node without deleting its map key leaves a ghost entry that get will still find.</p></aside><section><h2>Key points</h2><ul><li>One data structure rarely satisfies every operation in a design problem.</li><li>Map lookup plus doubly linked list updates gives O(1) get and put.</li><li>Every mutation must preserve one-to-one membership across both structures.</li></ul></section><aside><a href="lru-cache-core.html">LRU Cache</a><p>Exercise updates, access promotion, capacity eviction, and capacity one.</p></aside><section><h2>MAP PLUS LIST</h2><ul><li>e, ok := byKey[key]</li><li>order.MoveToFront(e)</li><li>delete(byKey, old.key)</li></ul></section><details><summary>Anatomy of get and evict</summary><div><table><tbody><tr><td>e, ok := byKey[key]</td><td>direct lookup, no scan</td></tr><tr><td>if !ok { return -1 }</td><td>a miss changes nothing</td></tr><tr><td>order.MoveToFront(e)</td><td>access makes it most recent</td></tr><tr><td>return e.Value.(*entry).val</td><td>the value lives in the node</td></tr><tr><td>if order.Len() &gt; capacity {</td><td>only a new key can overflow</td></tr><tr><td>  old := order.Remove(order.Back())</td><td>least recent waits at the back</td></tr><tr><td>  delete(byKey, old.(*entry).key)</td><td>leave both structures together</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>The map finds the node, the list orders it, and every change touches both.</p></div></details><details><summary>The ghost key</summary><div><div class="cards"><article><p>Eviction just unlinks the back node. Who needs to touch the map?</p><pre><code>order.Remove(order.Back()) // evict</code></pre><pre><code>get(2) = 2</code></pre></article><article><p>Key 2 was evicted but kept its map entry, so get read a detached node. Delete from both!</p><pre><code>delete(byKey, old.(*entry).key)</code></pre><pre><code>get(2) = -1</code></pre></article></div></div></details><section><h2>Animation</h2><p>In a capacity-2 cache, <strong>order</strong> keeps entries from <mark>most recent</mark> at slot 0 to <mark>least recent</mark> at slot 1, while <strong>byKey</strong> maps keys <code>1..3</code> directly to their node slots in <code>O(1)</code>.</p><p><code>get(1)</code> jumps straight via <code>byKey[1]</code> and splices <code>1:A</code> to the front, making <code>2:B</code> oldest. When <code>put(3,C)</code> overflows capacity, <code>2:B</code> leaves <strong>order</strong> and <code>delete(byKey, 2)</code> clears its map entry.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="After put(1,A) and put(2,B): 2:B is newest at 0, 1:A is LRU at 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cap = 2: order (MRU -&gt; LRU) + byKey&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;values&quot;:[&quot;2:B&quot;,&quot;1:A&quot;]},{&quot;label&quot;:&quot;byKey 1..3&quot;,&quot;values&quot;:[&quot;@1&quot;,&quot;@0&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After put(1,A) and put(2,B): 2:B is newest at 0, 1:A is LRU at 1&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;links&quot;:[{&quot;from&quot;:[1,0],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;pink&quot;,&quot;label&quot;:&quot;k=1&quot;},{&quot;from&quot;:[1,1],&quot;to&quot;:[0,0],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;k=2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;put(2,B)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;2/2 full&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;LRU&quot;,&quot;value&quot;:&quot;key 1&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Both structures contain {1, 2}&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>After put(1,A) and put(2,B): 2:B is newest at 0, 1:A is LRU at 1</figcaption>
+      <ul><li>call: put(2,B)</li><li>cap: 2/2 full</li><li>LRU: key 1</li><li>Both structures contain {1, 2}</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="get(1) hits byKey[1] in O(1) and moves 1:A to the MRU front"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cap = 2: order (MRU -&gt; LRU) + byKey&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;values&quot;:[&quot;2:B&quot;,&quot;1:A&quot;]},{&quot;label&quot;:&quot;byKey 1..3&quot;,&quot;values&quot;:[&quot;@1&quot;,&quot;@0&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(1) hits byKey[1] in O(1) and moves 1:A to the MRU front&quot;,&quot;values&quot;:[[&quot;1:A&quot;,&quot;2:B&quot;],[&quot;@0&quot;,&quot;@1&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;hops&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;MoveToFront&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;links&quot;:[{&quot;from&quot;:[1,0],&quot;to&quot;:[0,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;k=1&quot;},{&quot;from&quot;:[1,1],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;pink&quot;,&quot;label&quot;:&quot;k=2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(1)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;LRU&quot;,&quot;value&quot;:&quot;key 2&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Access promotes 1:A; 2:B is now at the back&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>get(1) hits byKey[1] in O(1) and moves 1:A to the MRU front</figcaption>
+      <ul><li>call: get(1)</li><li>gives: A</li><li>LRU: key 2</li><li>Access promotes 1:A; 2:B is now at the back</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="put(3,C) overflows cap=2: unlink LRU back node 2:B and delete byKey[2]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cap = 2: order (MRU -&gt; LRU) + byKey&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;values&quot;:[&quot;2:B&quot;,&quot;1:A&quot;]},{&quot;label&quot;:&quot;byKey 1..3&quot;,&quot;values&quot;:[&quot;@1&quot;,&quot;@0&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put(3,C) overflows cap=2: unlink LRU back node 2:B and delete byKey[2]&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;Back&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;put(3,C)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;evict&quot;,&quot;value&quot;:&quot;2:B&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;map&quot;,&quot;value&quot;:&quot;del key 2&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Eviction must clear both the list tail and map key&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>put(3,C) overflows cap=2: unlink LRU back node 2:B and delete byKey[2]</figcaption>
+      <ul><li>call: put(3,C)</li><li>evict: 2:B</li><li>map: del key 2</li><li>Eviction must clear both the list tail and map key</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="3:C lands at MRU slot 0; get(2) now cleanly misses with -1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Cap = 2: order (MRU -&gt; LRU) + byKey&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;values&quot;:[&quot;2:B&quot;,&quot;1:A&quot;]},{&quot;label&quot;:&quot;byKey 1..3&quot;,&quot;values&quot;:[&quot;@1&quot;,&quot;@0&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;3:C lands at MRU slot 0; get(2) now cleanly misses with -1&quot;,&quot;values&quot;:[[&quot;3:C&quot;,&quot;1:A&quot;],[&quot;@1&quot;,&quot;-&quot;,&quot;@0&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;links&quot;:[{&quot;from&quot;:[1,2],&quot;to&quot;:[0,0],&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;k=3&quot;},{&quot;from&quot;:[1,0],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;k=1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(2)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;-1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;sync&quot;,&quot;value&quot;:&quot;{3, 1}&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;No ghost pointer remains in byKey&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>3:C lands at MRU slot 0; get(2) now cleanly misses with -1</figcaption>
+      <ul><li>call: get(2)</li><li>gives: -1</li><li>sync: {3, 1}</li><li>No ghost pointer remains in byKey</li></ul>
+    </figure></div><p>Invariant: byKey and the recency list hold the exact same keys after every get and put.</p></section><section><h2>How an O(1) LRU Cache Works</h2><p>The map finds the node, the list orders it, and every change touches both.</p><details><summary>Two structures, one shared state</summary><div><p>Neither a map nor a linked list solves LRU alone: a map has no recency order, and scanning a list costs <code>O(n)</code>. Pairing <strong>MAP PLUS LIST</strong> makes both lookup and promotion <mark>O(1)</mark>.</p><div class="cards"><article><strong>Hash map</strong><ul><li>e, ok := byKey[key]</li><li>O(1) node lookup</li><li>No order on its own</li></ul></article><article><strong>Doubly list</strong><ul><li>order.MoveToFront(e)</li><li>delete(byKey, old.key)</li><li>O(1) promote &amp; evict</li></ul></article></div><p>Map values store direct list-node pointers so splicing never searches.</p></div></details><details><summary>Anatomy of lookup and eviction</summary><div><p>A hit moves its node to the <mark>most-recent front</mark>; a miss returns <code>-1</code> without mutating state. Only inserting a brand-new key can push <code>order.Len()</code> past <code>capacity</code>.</p><div class="cards"><article><strong>Hit promotes</strong><ul><li>e, ok := byKey[key]</li><li>if !ok { return -1 }</li><li>order.MoveToFront(e)</li></ul></article><article><strong>Overflow evicts</strong><ul><li>old := order.Back()</li><li>order.Remove(old)</li><li>delete(byKey, old.key)</li></ul></article></div></div></details><details><summary>Tracing put, hit, and overflow</summary><div><p>Watch <code>put(1,1)</code>, <code>put(2,2)</code>, <code>get(1)</code>, <code>put(3,3)</code> on capacity <code>2</code>: promoting <code>1</code> makes <code>2</code> the <mark>least-recent victim</mark> when <code>3</code> arrives.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="put(1,1) then put(2,2): key 2 is MRU, key 1 sits at Back()"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;put(1,1), put(2,2), get(1), put(3,3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;MRU-&gt;LRU&quot;,&quot;values&quot;:[&quot;2:2&quot;,&quot;1:1&quot;]},{&quot;label&quot;:&quot;map 1..3&quot;,&quot;values&quot;:[&quot;hit&quot;,&quot;hit&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put(1,1) then put(2,2): key 2 is MRU, key 1 sits at Back()&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;put(2,2)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;back&quot;,&quot;value&quot;:&quot;1:1&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>put(1,1) then put(2,2): key 2 is MRU, key 1 sits at Back()</figcaption>
+      <ul><li>op: put(2,2)</li><li>back: 1:1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="get(1) returns 1 and promotes 1:1 ahead of 2:2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;put(1,1), put(2,2), get(1), put(3,3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;MRU-&gt;LRU&quot;,&quot;values&quot;:[&quot;2:2&quot;,&quot;1:1&quot;]},{&quot;label&quot;:&quot;map 1..3&quot;,&quot;values&quot;:[&quot;hit&quot;,&quot;hit&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(1) returns 1 and promotes 1:1 ahead of 2:2&quot;,&quot;values&quot;:[[&quot;1:1&quot;,&quot;2:2&quot;],[&quot;hit&quot;,&quot;hit&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;hops&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;promote&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;get(1) -&gt; 1&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;back&quot;,&quot;value&quot;:&quot;2:2&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>get(1) returns 1 and promotes 1:1 ahead of 2:2</figcaption>
+      <ul><li>op: get(1) -&gt; 1</li><li>back: 2:2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="put(3,3) evicts Back() = 2:2 and deletes key 2 from byKey"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;put(1,1), put(2,2), get(1), put(3,3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;MRU-&gt;LRU&quot;,&quot;values&quot;:[&quot;2:2&quot;,&quot;1:1&quot;]},{&quot;label&quot;:&quot;map 1..3&quot;,&quot;values&quot;:[&quot;hit&quot;,&quot;hit&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put(3,3) evicts Back() = 2:2 and deletes key 2 from byKey&quot;,&quot;values&quot;:[[&quot;3:3&quot;,&quot;1:1&quot;],[&quot;hit&quot;,&quot;-&quot;,&quot;hit&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;put(3,3)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;get(2)&quot;,&quot;value&quot;:&quot;-1 (gone)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>put(3,3) evicts Back() = 2:2 and deletes key 2 from byKey</figcaption>
+      <ul><li>op: put(3,3)</li><li>get(2): -1 (gone)</li></ul>
+    </figure></div></div></details><details><summary>Unlinking without deleting leaves ghosts</summary><div><p>If eviction unlinks <code>order.Back()</code> but forgets <code>delete(byKey, old.key)</code>, the map still points at a <mark>detached node</mark> and <code>get(2)</code> resurrects evicted data.</p><div class="cards"><article><strong>List-only evict</strong><ul><li>order.Remove(Back())</li><li>byKey[2] still live</li><li>get(2) = 2 (ghost!)</li></ul></article><article><strong>Sync both</strong><ul><li>old := Remove(Back())</li><li>delete(byKey, old.key)</li><li>get(2) = -1</li></ul></article></div></div></details><details><summary>Constant-time LRU pseudocode</summary><div><p>Every branch touches <code>byKey</code> and <code>order</code> in <code>O(1)</code> without scanning: hits splice to the front, and capacity overflow removes the least-recent node from <strong>both</strong> structures.</p><pre><code>get(key):
+  node = byKey[key]
+  if missing: return -1
+  move node to most-recent end
+  return node.value
+
+put(key, value):
+  update or insert at most-recent end
+  if size &gt; capacity:
+    remove least-recent node from list and map</code></pre><ul><li>node = byKey[key] — O(1) direct node lookup</li><li>move node to most-recent end — promote hit without scanning</li><li>remove least-recent node — evict from list and map together</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Capacity 2: put(1,1), put(2,2), get(1), put(3,3). Which key is evicted?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Key 2, the least recently used</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Key 3, the newest key</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Key 1, because it was inserted first</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>None, since capacity was not exceeded</span>
+      </label>
+      <p class="answer-note" hidden>get(1) made key 1 most recent, so key 2 sat at the back when key 3 arrived.</p></fieldset><fieldset><legend>Why must the recency list be doubly linked?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Because singly linked nodes cannot hold values</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>To unlink any node in O(1) given only a pointer to it</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>To list the keys in sorted order</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>To use half the memory of a singly linked list</span>
+      </label>
+      <p class="answer-note" hidden>Unlinking needs the node&#39;s predecessor; the prev pointer supplies it without walking from the head.</p></fieldset><fieldset><legend>The cache is full and already holds key 2. What does put(2, 20) do?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Evicts the least recent key, then inserts key 2 at the front</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Overwrites the value and moves key 2 to the front; nothing is evicted</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Inserts a second node for key 2 and keeps both until eviction</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Ignores the call, because an existing key cannot change</span>
+      </label>
+      <p class="answer-note" hidden>An update does not change the size, so nothing is evicted, but it does refresh recency.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/linked-list">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="lru-cache-core.html">LRU Cache</a></li></ul></section><div class="item-study-controls" data-item-controls="design-constant-time-state" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-constant-time-state">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-constant-time-state">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-constant-time-state">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-constant-time-state" hidden>
+      <label for="note-design-constant-time-state">Saved locally in this browser for Design</label>
+      <textarea id="note-design-constant-time-state" rows="4" data-note-input="design-constant-time-state" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <small></small>
+      <a data-next-item href="design-running-counters.html">Answer queries from running counters →</a>
+    </nav>
+  </div></main>
+</html>

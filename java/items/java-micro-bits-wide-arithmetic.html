@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bits and wide arithmetic expose compact numeric state</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-bits-math-strings.html">Bits, Math &amp; Strings</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-bits-wide-arithmetic">Open in Learn</a></nav><h1>Bits and wide arithmetic expose compact numeric state</h1>
+          <p>Isolate a low bit, count set bits, cancel pairs with XOR, and widen before addition.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Bits and wide arithmetic expose compact numeric state”.</li><li>Bit masks store many boolean states in one integer.</li><li>XOR cancels equal pairs.</li></ul></section><p>Bit operations treat an integer as a compact set of flags. Pair them with <code>long</code> arithmetic when totals exceed int, widening operands before the operation rather than after an overflow.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>value &amp; -value</code></td><td>Isolate the lowest set bit.</td></tr><tr><td><code>Integer.bitCount(value)</code></td><td>Count set bits.</td></tr><tr><td><code>answer ^= value</code></td><td>Toggle matching bit patterns.</td></tr><tr><td><code>(long) left + right</code></td><td>Widen before addition.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Bits and wide arithmetic expose compact numeric state · runnable Java</figcaption>
+        <pre><code>public class Main {
+    static int singleValue(int[] values) {
+        int answer = 0;
+        for (int value : values) answer ^= value;
+        return answer;
+    }
+
+    public static void main(String[] args) {
+        int value = 12;
+        int lowest = value &amp; -value;
+        int ones = Integer.bitCount(value);
+
+        int left = 2_000_000_000;
+        int right = 2_000_000_000;
+        long safeSum = (long) left + right;
+
+        System.out.println(lowest + &quot; &quot; + ones);
+        System.out.println(safeSum);
+        System.out.println(singleValue(new int[]{4, 1, 4}));
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>4 2
+4000000000
+1
+</code></pre></div>
+  </div></div></details>
+        <p>Use a bit mask to set, test, clear, and toggle the flag at index three.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in subset masks, single-number XOR, Fenwick trees, permissions, carry logic, and overflow-safe totals.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use long masks when more than 32 flag positions are required.</li><li>Use unsigned right shift <code>&gt;&gt;&gt;</code> when the sign bit must shift in zeros.</li><li>Use <code>Math.addExact</code> when overflow should throw instead of wrap.</li></ul><aside><strong>Semantic trap</strong><p><code>(long) (left + right)</code> widens only after int addition; cast an operand before adding.</p></aside><section><h2>Key points</h2><ul><li>Bit masks store many boolean states in one integer.</li><li>XOR cancels equal pairs.</li><li>Numeric width must be correct before the arithmetic executes.</li></ul></section><section><h2>BIT FLAGS</h2><ul><li>value &amp; -value</li><li>Integer.bitCount(value)</li><li>answer ^= value</li><li>(long) left + right</li></ul></section><details><summary>Anatomy of the bit toolbox</summary><div><table><tbody><tr><td>int value = 12;</td><td>binary 1100</td></tr><tr><td>int lowest = value &amp; -value;</td><td>keeps just the low bit: 4</td></tr><tr><td>int ones = Integer.bitCount(value);</td><td>popcount: 2</td></tr><tr><td>long safeSum = (long) left + right;</td><td>widen BEFORE the +!</td></tr><tr><td>for (int value : values) answer ^= value;</td><td>equal pairs cancel</td></tr></tbody></table><p>Two mask reads, one deliberate widening, one XOR sweep — the whole toolbox.</p></div></details><details><summary>XOR sweeps {4, 1, 4}</summary><div><pre><code>answer ^= value</code></pre><table><tbody><tr><td>^ 4</td><td>0000 ^ 0100</td><td>0100</td></tr><tr><td>^ 1</td><td>0100 ^ 0001</td><td>0101</td></tr><tr><td>^ 4</td><td>0101 ^ 0100</td><td>0001</td></tr></tbody></table><pre><code>1</code></pre><p>The two 4s cancel bit-for-bit; only the unpaired 1 survives the sweep.</p></div></details><details><summary>The late cast</summary><div><div class="cards"><article><p>I cast to long — overflow cannot touch me!</p><pre><code>long sum = (long) left + right;</code></pre><pre><code>4000000000</code></pre></article><article><p>The ints wrapped BEFORE my cast — I widened the wreckage!</p><pre><code>long sum = (long) (left + right);</code></pre><pre><code>-294967296</code></pre></article></div></div></details><section><h2>Animation</h2><p>Here <strong>12</strong> is 00001100 in an 8-bit window, bit 0 on the right. Its negative is “flip every bit, then add 1”, so <mark>12 &amp; -12</mark> keeps only the lowest 1: <strong>4</strong>. Two bits are set.</p><p>XOR cancels equal bits. Folding <strong>4, 1, 4</strong> gives 4, then 5, then <strong>1</strong>: the pair of 4s wipes itself out and the single value remains.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="12 = 8 + 4: bits 3 and 2 are set, so the bit count is 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;12 = 8 + 4: bits 3 and 2 are set, so the bit count is 2.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:4,&quot;to&quot;:5,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;x&quot;,&quot;value&quot;:&quot;12&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;ones&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>12 = 8 + 4: bits 3 and 2 are set, so the bit count is 2.</figcaption>
+      <ul><li>x: 12</li><li>ones: 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Flip every bit of 12. This is the complement, 11110011."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Flip every bit of 12. This is the complement, 11110011.&quot;,&quot;values&quot;:[[0,0,0,0,1,1,0,0],[1,1,1,1,0,0,1,1],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step 1&quot;,&quot;value&quot;:&quot;flip all bits&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Flip every bit of 12. This is the complement, 11110011.</figcaption>
+      <ul><li>step 1: flip all bits</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Add 1: the carry runs through the two trailing 1s and stops on bit 2. That is -12."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add 1: the carry runs through the two trailing 1s and stops on bit 2. That is -12.&quot;,&quot;values&quot;:[[0,0,0,0,1,1,0,0],[1,1,1,1,0,1,0,0],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:6,&quot;to&quot;:7,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;hops&quot;:[{&quot;row&quot;:1,&quot;from&quot;:7,&quot;to&quot;:5,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;carry&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step 2&quot;,&quot;value&quot;:&quot;add 1 → -12&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Add 1: the carry runs through the two trailing 1s and stops on bit 2. That is -12.</figcaption>
+      <ul><li>step 2: add 1 → -12</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="AND keeps a bit only where both rows have 1. Only bit 2 survives: 12 &amp; -12 = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;AND keeps a bit only where both rows have 1. Only bit 2 survives: 12 &amp; -12 = 4.&quot;,&quot;values&quot;:[[0,0,0,0,1,1,0,0],[1,1,1,1,0,1,0,0],[0,0,0,0,0,1,0,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:2,&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;12 &amp; -12&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;meaning&quot;,&quot;value&quot;:&quot;lowest set bit&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>AND keeps a bit only where both rows have 1. Only bit 2 survives: 12 &amp; -12 = 4.</figcaption>
+      <ul><li>12 &amp; -12: 4</li><li>meaning: lowest set bit</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="XOR fold over 4, 1, 4. Start at 0: 0 ^ 4 = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;XOR fold over 4, 1, 4. Start at 0: 0 ^ 4 = 4.&quot;,&quot;values&quot;:[[0,0,0,0,0,0,0,0],[0,0,0,0,0,1,0,0],[0,0,0,0,0,1,0,0]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:5,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;acc&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;yellow&quot;},{&quot;label&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;acc ^ value&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>XOR fold over 4, 1, 4. Start at 0: 0 ^ 4 = 4.</figcaption>
+      <ul><li>acc: 0</li><li>value: 4</li><li>acc ^ value: 4</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="4 ^ 1 = 5: different bits both stay on."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;4 ^ 1 = 5: different bits both stay on.&quot;,&quot;values&quot;:[[0,0,0,0,0,1,0,0],[0,0,0,0,0,0,0,1],[0,0,0,0,0,1,0,1]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:5,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:7,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;acc&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;value&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;acc ^ value&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>4 ^ 1 = 5: different bits both stay on.</figcaption>
+      <ul><li>acc: 4</li><li>value: 1</li><li>acc ^ value: 5</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="5 ^ 4 = 1: the second 4 cancels the first. The single value is 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;8-bit view, bit 0 on the right&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;values&quot;:[0,0,0,0,1,1,0,0]},{&quot;label&quot;:&quot;right&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;result&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;5 ^ 4 = 1: the second 4 cancels the first. The single value is 1.&quot;,&quot;values&quot;:[[0,0,0,0,0,1,0,1],[0,0,0,0,0,1,0,0],[0,0,0,0,0,0,0,1]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:2,&quot;from&quot;:7,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;acc&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;acc ^ value&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;x ^ x = 0 and x ^ 0 = x, so pairs vanish.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>5 ^ 4 = 1: the second 4 cancels the first. The single value is 1.</figcaption>
+      <ul><li>acc: 5</li><li>value: 4</li><li>acc ^ value: 1</li><li>x ^ x = 0 and x ^ 0 = x, so pairs vanish.</li></ul>
+    </figure></div><p>In fixed-width ints, 2,000,000,000 + 2,000,000,000 overflows 32 bits; widen to 64 bits before adding.</p></section><section><h2>Bits and wide arithmetic expose…</h2><p>Two mask reads, one deliberate widening, one XOR sweep — the whole toolbox.</p><details><summary>Recognize the pattern</summary><div><p>Isolate a low bit, count set bits, cancel pairs with XOR, and widen before addition.</p><div class="cards"><article><strong>Concept</strong><ul><li>BIT FLAGS</li></ul></article><article><strong>Examples</strong><ul><li>value &amp; -value</li><li>Integer.bitCount(va…</li><li>answer ^= value</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>binary 1100</p><p>keeps just the low bit: 4</p><div class="cards"><article><strong>Line 1</strong><ul><li>int value = 12;</li><li>binary 1100</li></ul></article><article><strong>Line 2</strong><ul><li>int lowest = value…</li><li>keeps just the low…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>I cast to long — overflow cannot touch me!</p><p>The ints wrapped BEFORE my cast — I widened the wreckage!</p><div class="cards"><article><strong>First example</strong><ul><li>long sum = (long) l…</li><li>4000000000</li></ul></article><article><strong>Second example</strong><ul><li>long sum = (long) (…</li><li>-294967296</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Use a bit mask to set, test, clear, and toggle the flag at index three.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>4 2</li><li>4000000000</li><li>1</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>public class Main {
+    static int singleValue(int[] values) {
+        int answer = 0;
+        for (int value : values) answer ^= value;
+        return answer;
+    }
+
+    public static void main(String[] args) {
+        int value = 12;
+        int lowest = value &amp; -value;
+        int ones = Integer.bitCount(value);
+
+        int left = 2_000_000_000;
+        int right = 2_000_000_000;
+        long safeSum = (long) left + right;
+
+        System.out.println(lowest + &quot; &quot; + ones);
+        System.out.println(safeSum);
+        System.out.println(singleValue(new int[]{4, 1, 4}));
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>int value = 12; what does value &amp; -value evaluate to?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>12</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>1</span>
+      </label>
+      <p class="answer-note" hidden>Two&#39;s-complement -12 flips every bit above the lowest 1, so 1100 &amp; 0100 keeps only 4.</p></fieldset><fieldset><legend>left and right are both 2<em>000</em>000_000 ints. Which line stores 4000000000?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>long sum = (int) ((long) left + right);</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>long sum = (long) left + right;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>long sum = left + right;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>long sum = (long) (left + right);</span>
+      </label>
+      <p class="answer-note" hidden>Casting one operand makes the addition run in 64 bits; the others wrap in int math first.</p></fieldset><fieldset><legend>In {7, 3, 7, 9, 3} one value appears once. What does XOR-ing everything return?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>9</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>13</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>29</span>
+      </label>
+      <p class="answer-note" hidden>The 7s and 3s cancel to 0, and 0 ^ 9 = 9 — no counting structure needed.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-shift-flags.html">Toggle the Shift Flags</a></li><li><a href="../items/ext-java-meter-tokens.html">Meter Log Cleanup</a></li><li><a href="../items/ext-java-sensor-overlap.html">Shared Sensor Channels</a></li><li><a href="../items/ext-java-drone-zones.html">Drone Zone Assignment</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/bitwise">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-bits-wide-arithmetic" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-bits-wide-arithmetic">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-bits-wide-arithmetic">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-bits-wide-arithmetic">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-bits-wide-arithmetic" hidden>
+      <label for="note-java-micro-bits-wide-arithmetic">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-bits-wide-arithmetic" rows="4" data-note-input="java-micro-bits-wide-arithmetic" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-dp-backtracking-checkpoint.html">← DP &amp; Backtracking checkpoint</a>
+      <a data-next-item href="java-micro-unicode-builders-parsing.html">Code points, builders, and parsing clarify text work →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bounded Mailbox</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=ext-go-bounded-mailbox">Open in Learn</a></nav><h1>Bounded Mailbox</h1>
+          </header><p>A mailbox holds at most c letters. Read c and n, then n operations, each either send x with an integer letter x, or recv. Nobody ever waits: a send into a full mailbox is dropped, and a recv on an empty mailbox prints empty. Otherwise recv prints the oldest letter still in the mailbox. After the last operation print dropped d, where d is the number of dropped sends. 0 ≤ c ≤ 1,000, 1 ≤ n ≤ 100,000, and letters fit in signed 32 bits. Model the mailbox with make(chan int, c) and a select with a default case; with c = 0 the channel is unbuffered and no receiver is waiting, so every send is dropped.</p><section><h2>Example</h2><div class="example">
+    <div><h3>Input</h3><pre><code>2 8
+send 5
+send 8
+send 9
+recv
+send 4
+recv
+recv
+recv
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>5
+8
+4
+empty
+dropped 1
+</code></pre></div>
+  </div></section><section><h2>Replay</h2><details><summary>Make the mailbox</summary><div><p>make(chan int, 2) creates a buffered channel with room for two letters. Nothing has been sent or dropped yet.</p><table><tbody><tr><td>cap</td><td>2</td></tr><tr><td>dropped</td><td>0</td></tr></tbody></table></div></details><details><summary>Two sends fit</summary><div><p>send 5 and send 8 each take the select case mailbox &lt;- letter, because the buffer still has room.</p><table><tbody><tr><td>box</td><td>5</td><td>8</td></tr><tr><td>dropped</td><td>0</td></tr></tbody></table></div></details><details><summary>Drop when full</summary><div><p>The buffer already holds two letters, so the send case would block. select runs default instead and counts 9 as dropped.</p><table><tbody><tr><td>send</td><td>9</td></tr><tr><td>box</td><td>5</td><td>8</td></tr><tr><td>dropped</td><td>1</td></tr></tbody></table></div></details><details><summary>Receive the oldest</summary><div><p>recv takes the receive case. A channel is first in, first out, so it prints 5 and frees one slot.</p><table><tbody><tr><td>printed</td><td>5</td></tr><tr><td>box</td><td>8</td></tr></tbody></table></div></details><details><summary>Refill, then drain</summary><div><p>send 4 fits into the freed slot. The next two recv calls print 8 and then 4, in the order they arrived.</p><table><tbody><tr><td>send</td><td>4</td></tr><tr><td>printed</td><td>5</td><td>8</td><td>4</td></tr><tr><td>box</td><td>none</td></tr></tbody></table></div></details><details><summary>Empty means default</summary><div><p>The last recv finds no letter. The receive case would block, so default prints empty. Finally print dropped 1.</p><table><tbody><tr><td>printed</td><td>5</td><td>8</td><td>4</td></tr><tr><td>dropped</td><td>1</td></tr></tbody></table></div></details></section><section><h2>Bounded Mailbox</h2><p>Model a size-limited mailbox with a buffered channel and select default.</p><details><summary>Make the mailbox</summary><div><p>make(chan int, 2) creates a buffered channel with room for two letters. Nothing has been sent or dropped yet.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Make the mailbox"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cap&quot;,&quot;values&quot;:[2]},{&quot;label&quot;:&quot;dropped&quot;,&quot;values&quot;:[0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Make the mailbox&quot;}]}"></canvas>
+      <figcaption>Make the mailbox</figcaption>
+      
+    </figure></div></div></details><details><summary>Two sends fit</summary><div><p>send 5 and send 8 each take the select case mailbox &lt;- letter, because the buffer still has room.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Two sends fit"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;box&quot;,&quot;values&quot;:[5,8]},{&quot;label&quot;:&quot;dropped&quot;,&quot;values&quot;:[0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Two sends fit&quot;}]}"></canvas>
+      <figcaption>Two sends fit</figcaption>
+      
+    </figure></div></div></details><details><summary>Drop when full</summary><div><p>The buffer already holds two letters, so the send case would block. select runs default instead and counts 9 as dropped.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Drop when full"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;send&quot;,&quot;values&quot;:[9]},{&quot;label&quot;:&quot;box&quot;,&quot;values&quot;:[5,8]},{&quot;label&quot;:&quot;dropped&quot;,&quot;values&quot;:[1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Drop when full&quot;}]}"></canvas>
+      <figcaption>Drop when full</figcaption>
+      
+    </figure></div></div></details><details><summary>Receive the oldest</summary><div><p>recv takes the receive case. A channel is first in, first out, so it prints 5 and frees one slot.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Receive the oldest"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;printed&quot;,&quot;values&quot;:[5]},{&quot;label&quot;:&quot;box&quot;,&quot;values&quot;:[8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Receive the oldest&quot;}]}"></canvas>
+      <figcaption>Receive the oldest</figcaption>
+      
+    </figure></div></div></details><details><summary>Refill, then drain</summary><div><p>send 4 fits into the freed slot. The next two recv calls print 8 and then 4, in the order they arrived.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Refill, then drain"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;send&quot;,&quot;values&quot;:[4]},{&quot;label&quot;:&quot;printed&quot;,&quot;values&quot;:[5,8,4]},{&quot;label&quot;:&quot;box&quot;,&quot;values&quot;:[&quot;none&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Refill, then drain&quot;}]}"></canvas>
+      <figcaption>Refill, then drain</figcaption>
+      
+    </figure></div></div></details><details><summary>Empty means default</summary><div><p>The last recv finds no letter. The receive case would block, so default prints empty. Finally print dropped 1.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Empty means default"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;printed&quot;,&quot;values&quot;:[5,8,4]},{&quot;label&quot;:&quot;dropped&quot;,&quot;values&quot;:[1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Empty means default&quot;}]}"></canvas>
+      <figcaption>Empty means default</figcaption>
+      
+    </figure></div></div></details><details><summary>Read the reference solution</summary><div><p>The reference program reads the sample input and prints 5
+8
+4
+empty
+dropped 1.</p><pre><code>package main
+
+import (
+	&quot;bufio&quot;
+	&quot;fmt&quot;
+	&quot;os&quot;
+)
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+
+	var capacity, n int
+	fmt.Fscan(in, &amp;capacity, &amp;n)
+	mailbox := make(chan int, capacity)
+	dropped := 0
+	for i := 0; i &lt; n; i++ {
+		var op string
+		fmt.Fscan(in, &amp;op)
+		if op == &quot;send&quot; {
+			var letter int
+			fmt.Fscan(in, &amp;letter)
+			select {
+			case mailbox &lt;- letter:
+			default:
+				dropped++
+			}
+			continue
+		}
+		select {
+		case letter := &lt;-mailbox:
+			fmt.Fprintln(out, letter)
+		default:
+			fmt.Fprintln(out, &quot;empty&quot;)
+		}
+	}
+	fmt.Fprintln(out, &quot;dropped&quot;, dropped)
+}
+</code></pre></div></details></section><section><h2>Reference solutions</h2><details><summary>main.go</summary><div><pre><code>package main
+
+import (
+	&quot;bufio&quot;
+	&quot;fmt&quot;
+	&quot;os&quot;
+)
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+
+	var capacity, n int
+	fmt.Fscan(in, &amp;capacity, &amp;n)
+	mailbox := make(chan int, capacity)
+	dropped := 0
+	for i := 0; i &lt; n; i++ {
+		var op string
+		fmt.Fscan(in, &amp;op)
+		if op == &quot;send&quot; {
+			var letter int
+			fmt.Fscan(in, &amp;letter)
+			select {
+			case mailbox &lt;- letter:
+			default:
+				dropped++
+			}
+			continue
+		}
+		select {
+		case letter := &lt;-mailbox:
+			fmt.Fprintln(out, letter)
+		default:
+			fmt.Fprintln(out, &quot;empty&quot;)
+		}
+	}
+	fmt.Fprintln(out, &quot;dropped&quot;, dropped)
+}
+</code></pre></div></details></section><details><summary>Reference test cases</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>0 4
+send 1
+recv
+send 2
+recv
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>empty
+empty
+dropped 2
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3 2
+recv
+recv
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>empty
+empty
+dropped 0
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>1 7
+send -4
+send 6
+recv
+send 6
+recv
+recv
+send 2
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>-4
+6
+empty
+dropped 1
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>5 6
+send 1
+send 2
+send 3
+recv
+recv
+recv
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>1
+2
+3
+dropped 0
+</code></pre></div>
+  </div></div></details><section><h2>Similar</h2><ul><li><a href="../items/ext-go-word-tally-workers.html">Word Tally Workers</a></li><li><a href="../items/ext-go-batch-checksums.html">Parallel Batch Checksums</a></li></ul></section><div class="item-study-controls" data-item-controls="ext-go-bounded-mailbox" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="ext-go-bounded-mailbox">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="ext-go-bounded-mailbox">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="ext-go-bounded-mailbox">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="ext-go-bounded-mailbox" hidden>
+      <label for="note-ext-go-bounded-mailbox">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-ext-go-bounded-mailbox" rows="4" data-note-input="ext-go-bounded-mailbox" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-table-driven-tests.html">← Table-driven tests with the testing package</a>
+      <a data-next-item href="ext-go-word-tally-workers.html">Word Tally Workers →</a>
+    </nav>
+  </div></main>
+</html>

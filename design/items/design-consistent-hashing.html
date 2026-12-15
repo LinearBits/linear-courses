@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partitioning keys with consistent hashing</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-consistent-hashing">Open in Learn</a></nav><h1>Partitioning keys with consistent hashing</h1><p>Place servers and keys on one hash ring so each key belongs to the next server clockwise and a pool change moves only nearby keys.</p></header><aside><strong>Do first</strong><ul><li><a href="design-cache-invalidation.html">Caching reads and invalidating on writes</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Explain why hash(key) mod n remaps most keys when n changes.</li><li>Find a key&#39;s owner with a binary search for the first ring point at or after its hash, wrapping to the start.</li><li>Use virtual nodes to even out load, and place replicas on the next distinct servers clockwise.</li></ul></section><p>When data outgrows one machine, each key needs a home server that every client computes the same way. <code>hash(key) % n</code> spreads keys evenly, but going from 4 servers to 5 changes the remainder of about 4 in 5 keys, so most cached entries miss at once. Consistent hashing places servers and keys on the same circle of hash values: a key belongs to the first server point clockwise from it, so a new server takes keys only from the arc it lands in.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>The ring is a sorted array of (point, server) pairs. A key belongs to the first point at or after hash(key), or to the first point in the array when its hash is past the last one, so every key has exactly one owner.</p></aside><ol><li><strong>Place</strong> Hash each server&#39;s name, or each of its virtual node names, to points and keep the points sorted.</li><li><strong>Look up</strong> Binary-search for the first point at or after hash(key); past the end, wrap to index 0.</li><li><strong>Add</strong> Insert the new server&#39;s points; it takes only the keys between each new point and the point before it.</li><li><strong>Remove</strong> Delete the server&#39;s points; its keys move to the next point clockwise, and no other key moves.</li></ol><figure><figcaption>One lower-bound search per lookup, O(log p) for p points, and the wrap keeps the circle closed.</figcaption>
+        <pre><code>owner(key):
+  h = hash(key)
+  i = first index with ring[i].point &gt;= h   // binary search
+  if i == len(ring): i = 0                  // wrap past the top
+  return ring[i].server</code></pre>
+        
+        </figure><table><tbody><tr><th>Scheme</th><th>Keys moved when server n + 1 joins</th><th>Balance</th></tr><tr><td><code>hash(key) % n</code></td><td>about n/(n+1) of all keys</td><td>even, until n changes</td></tr><tr><td>Ring, one point per server</td><td>only the new server&#39;s arc, about 1/(n+1) on average</td><td>uneven: arc lengths vary widely</td></tr><tr><td>Ring with virtual nodes</td><td>about 1/(n+1), taken from many servers</td><td>close to even, and more points per server even it further</td></tr></tbody></table><h2>Virtual nodes and replicas</h2><p>With one point per server, arcs differ a lot in length, so one server can own twice another&#39;s share. Virtual nodes hash each server to many points, such as <code>A#0</code>, <code>A#1</code> and <code>A#2</code>, so each server owns many small arcs and the totals even out; when a server leaves, its arcs fall to many different neighbors instead of one. To keep r copies of a key, walk clockwise from its owner and take the first r distinct servers.</p><aside><strong>Interview edge</strong><p>Find Servers That Handled Most Number of Requests uses the same lookup without hashing: request i tries server i mod k and takes the first free server at or after it, wrapping around. A sorted set&#39;s ceiling query plus a wrap to the first element is exactly a ring lookup over the free servers.</p></aside><aside><strong>Watch out</strong><p>Forgetting the wrap breaks every key that hashes past the last point. The search returns len(ring), which is out of range; those keys belong to ring[0], the first point clockwise.</p></aside><h2>Add a fifth server</h2><figure><figcaption>10,000 keys on servers A to D, then E joins. hash % n moves about 4 in 5 keys, most of them between old servers; the ring moves only the keys E now owns, all from one neighbor with one point per server and from all four servers with 100 virtual nodes.</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;crypto/md5&quot;
+	&quot;encoding/binary&quot;
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+func hash(s string) uint32 {
+	sum := md5.Sum([]byte(s))
+	return binary.BigEndian.Uint32(sum[:4])
+}
+
+type point struct {
+	hash   uint32
+	server string
+}
+
+// Ring is a sorted array of (point, server) pairs.
+type Ring struct {
+	points []point
+}
+
+func newRing(servers []string, vnodes int) *Ring {
+	r := &amp;Ring{}
+	for _, s := range servers {
+		for i := 0; i &lt; vnodes; i++ {
+			r.points = append(r.points, point{hash(fmt.Sprintf(&quot;%s#%d&quot;, s, i)), s})
+		}
+	}
+	sort.Slice(r.points, func(i, j int) bool { return r.points[i].hash &lt; r.points[j].hash })
+	return r
+}
+
+func (r *Ring) owner(key string) string {
+	h := hash(key)
+	i := sort.Search(len(r.points), func(i int) bool { return r.points[i].hash &gt;= h })
+	if i == len(r.points) {
+		i = 0 // wrap past the top
+	}
+	return r.points[i].server
+}
+
+func modN(servers []string) func(string) string {
+	return func(key string) string { return servers[hash(key)%uint32(len(servers))] }
+}
+
+var before = []string{&quot;A&quot;, &quot;B&quot;, &quot;C&quot;, &quot;D&quot;}
+var after = []string{&quot;A&quot;, &quot;B&quot;, &quot;C&quot;, &quot;D&quot;, &quot;E&quot;}
+
+// report counts the keys whose owner changes when E joins, and where they came from.
+func report(label string, old, now func(string) string) {
+	moved, notToE := 0, 0
+	from := map[string]int{}
+	load := map[string]int{}
+	for k := 0; k &lt; 10000; k++ {
+		key := fmt.Sprintf(&quot;key-%d&quot;, k)
+		o, n := old(key), now(key)
+		load[n]++
+		if o != n {
+			moved++
+			from[o]++
+			if n != &quot;E&quot; {
+				notToE++
+			}
+		}
+	}
+	fmt.Printf(&quot;%s: %d of 10000 keys moved, %d of them not to E\n&quot;, label, moved, notToE)
+	fmt.Print(&quot;  taken from&quot;)
+	for _, s := range before {
+		fmt.Printf(&quot; %s=%d&quot;, s, from[s])
+	}
+	fmt.Print(&quot;\n  load after&quot;)
+	for _, s := range after {
+		fmt.Printf(&quot; %s=%d&quot;, s, load[s])
+	}
+	fmt.Println()
+}
+
+func main() {
+	report(&quot;hash % n&quot;, modN(before), modN(after))
+	for _, v := range []int{1, 100} {
+		label := fmt.Sprintf(&quot;ring, vnodes=%d&quot;, v)
+		report(label, newRing(before, v).owner, newRing(after, v).owner)
+	}
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>hash % n: 8018 of 10000 keys moved, 6001 of them not to E
+  taken from A=1991 B=2001 C=1984 D=2042
+  load after A=2045 B=2004 C=2044 D=1890 E=2017
+ring, vnodes=1: 1768 of 10000 keys moved, 0 of them not to E
+  taken from A=0 B=0 C=0 D=1768
+  load after A=306 B=162 C=3981 D=3783 E=1768
+ring, vnodes=100: 1912 of 10000 keys moved, 0 of them not to E
+  taken from A=508 B=208 C=557 D=639
+  load after A=2116 B=2319 C=1868 D=1785 E=1912
+</code></pre></div>
+  </div></div></details>
+        <p>Change 100 to 1000 in <code>main</code> and predict whether the taken-from counts and the loads move closer to even before re-running.</p></figure><section><h2>Key points</h2><ul><li><code>hash % n</code> remaps about n/(n+1) of the keys when a server joins; a ring moves about 1/(n+1).</li><li>A key&#39;s owner is the first point at or after its hash, wrapping to index 0.</li><li>Virtual nodes give each server many small arcs, which evens out load and spreads a departure over many neighbors.</li><li>Replicas are the next r distinct servers clockwise.</li></ul></section><aside><a href="prep-design-find-servers-that-handled-most-number-of-requests.html">Find Servers That Handled Most Number of Requests</a><p>The first free id at or after i mod k, wrapping around, is the ring&#39;s ceiling-and-wrap lookup.</p></aside><aside><a href="prep-design-load-balancer.html">Load Balancer</a><p>Round robin suits interchangeable servers; keys that must reach the same server need a ring instead.</p></aside><section><h2>NEXT POINT CLOCKWISE</h2><ul><li>i, _ := slices.BinarySearch(points, h)</li><li>if i == len(points) { i = 0 }</li><li>return owner[points[i]]</li></ul></section><details><summary>Anatomy of a ring lookup</summary><div><table><tbody><tr><td>h := hash32(key)</td><td>same hash as the server points</td></tr><tr><td>i, _ := slices.BinarySearch(r.points, h)</td><td>first point &gt;= h, O(log p)</td></tr><tr><td>if i == len(r.points) {</td><td>h is past the last point</td></tr><tr><td>  i = 0</td><td>wrap: the circle closes</td></tr><tr><td>}</td><td></td></tr><tr><td>return r.owner[r.points[i]]</td><td>point -&gt; server name</td></tr></tbody></table><p>Points stay sorted, so finding a key&#39;s server is one binary search and one wrap check.</p></div></details><details><summary>The open circle</summary><div><div class="cards"><article><p>Every hash lands somewhere among the sorted points, so the search always finds an owner!</p><pre><code>i, _ := slices.BinarySearch(p, h); return own[p[i]]</code></pre><pre><code>h=250: index out of range [3] with length 3</code></pre></article><article><p>No point is at or after 250, so wrap to the first one. Close the circle!</p><pre><code>if i == len(p) { i = 0 }</code></pre><pre><code>h=250 -&gt; p[0] = 40, server A</code></pre></article></div></div></details><section><h2>Animation</h2><p>Hash servers and keys onto one circle of <code>0..360</code>. <strong>A</strong>, <strong>B</strong> and <strong>C</strong> sit at <code>40</code>, <code>120</code> and <code>240</code>; each key belongs to the first server at or after its hash, so <code>k4</code> at <code>300</code> <mark>wraps past 360 to A</mark>.</p><p>When <strong>D</strong> joins at <code>180</code>, only <code>k3</code> at <code>160</code> changes owner, from <strong>C</strong> to <strong>D</strong>. With <code>hash % n</code>, going from 3 servers to 4 would move about 3 of every 4 keys.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Servers hash to points on a 0..360 ring: A at 40, B at 120, C at 240"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Hash ring 0..360: servers A, B, C, then D joins&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;A&quot;,&quot;x&quot;:78,&quot;y&quot;:16},{&quot;id&quot;:&quot;B&quot;,&quot;x&quot;:88,&quot;y&quot;:72},{&quot;id&quot;:&quot;D&quot;,&quot;x&quot;:50,&quot;y&quot;:94},{&quot;id&quot;:&quot;C&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;k1&quot;,&quot;x&quot;:58,&quot;y&quot;:27},{&quot;id&quot;:&quot;k2&quot;,&quot;x&quot;:74,&quot;y&quot;:54},{&quot;id&quot;:&quot;k3&quot;,&quot;x&quot;:58,&quot;y&quot;:73},{&quot;id&quot;:&quot;k4&quot;,&quot;x&quot;:29,&quot;y&quot;:38}],&quot;edges&quot;:[{&quot;from&quot;:&quot;A&quot;,&quot;to&quot;:&quot;B&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;C&quot;},{&quot;from&quot;:&quot;C&quot;,&quot;to&quot;:&quot;A&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;D&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;D&quot;,&quot;to&quot;:&quot;C&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k1&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k2&quot;,&quot;to&quot;:&quot;B&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;C&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;D&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k4&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Servers hash to points on a 0..360 ring: A at 40, B at 120, C at 240&quot;,&quot;hide&quot;:[&quot;D&quot;],&quot;tones&quot;:{&quot;A&quot;:&quot;pink&quot;,&quot;B&quot;:&quot;blue&quot;,&quot;C&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;A&quot;:&quot;40&quot;,&quot;B&quot;:&quot;120&quot;,&quot;C&quot;:&quot;240&quot;,&quot;k1&quot;:&quot;20&quot;,&quot;k2&quot;:&quot;100&quot;,&quot;k3&quot;:&quot;160&quot;,&quot;k4&quot;:&quot;300&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;A&quot;,&quot;to&quot;:&quot;B&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;C&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;C&quot;,&quot;to&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;ink&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;ring&quot;,&quot;value&quot;:&quot;A40 B120 C240&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;keys&quot;,&quot;value&quot;:&quot;20 100 160 300&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Keys and servers share one hash circle&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Servers hash to points on a 0..360 ring: A at 40, B at 120, C at 240</figcaption>
+      <ul><li>ring: A40 B120 C240</li><li>keys: 20 100 160 300</li><li>Keys and servers share one hash circle</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Each key walks clockwise to the next server point; k4 at 300 wraps to A"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Hash ring 0..360: servers A, B, C, then D joins&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;A&quot;,&quot;x&quot;:78,&quot;y&quot;:16},{&quot;id&quot;:&quot;B&quot;,&quot;x&quot;:88,&quot;y&quot;:72},{&quot;id&quot;:&quot;D&quot;,&quot;x&quot;:50,&quot;y&quot;:94},{&quot;id&quot;:&quot;C&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;k1&quot;,&quot;x&quot;:58,&quot;y&quot;:27},{&quot;id&quot;:&quot;k2&quot;,&quot;x&quot;:74,&quot;y&quot;:54},{&quot;id&quot;:&quot;k3&quot;,&quot;x&quot;:58,&quot;y&quot;:73},{&quot;id&quot;:&quot;k4&quot;,&quot;x&quot;:29,&quot;y&quot;:38}],&quot;edges&quot;:[{&quot;from&quot;:&quot;A&quot;,&quot;to&quot;:&quot;B&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;C&quot;},{&quot;from&quot;:&quot;C&quot;,&quot;to&quot;:&quot;A&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;D&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;D&quot;,&quot;to&quot;:&quot;C&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k1&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k2&quot;,&quot;to&quot;:&quot;B&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;C&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;D&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k4&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Each key walks clockwise to the next server point; k4 at 300 wraps to A&quot;,&quot;hide&quot;:[&quot;D&quot;],&quot;tones&quot;:{&quot;A&quot;:&quot;pink&quot;,&quot;B&quot;:&quot;blue&quot;,&quot;C&quot;:&quot;green&quot;,&quot;k1&quot;:&quot;pink&quot;,&quot;k4&quot;:&quot;pink&quot;,&quot;k2&quot;:&quot;blue&quot;,&quot;k3&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;A&quot;:&quot;40&quot;,&quot;B&quot;:&quot;120&quot;,&quot;C&quot;:&quot;240&quot;,&quot;k1&quot;:&quot;20&quot;,&quot;k2&quot;:&quot;100&quot;,&quot;k3&quot;:&quot;160&quot;,&quot;k4&quot;:&quot;300&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;k1&quot;,&quot;to&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k2&quot;,&quot;to&quot;:&quot;B&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;C&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k4&quot;,&quot;to&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;k4&quot;,&quot;value&quot;:&quot;300 -&gt; wrap -&gt; A&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;k3&quot;,&quot;value&quot;:&quot;160 -&gt; C&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Past the last point, wrap to the first&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Each key walks clockwise to the next server point; k4 at 300 wraps to A</figcaption>
+      <ul><li>k4: 300 -&gt; wrap -&gt; A</li><li>k3: 160 -&gt; C</li><li>Past the last point, wrap to the first</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="D joins at 180 and takes k3 at 160, the only key between B (120) and D"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Hash ring 0..360: servers A, B, C, then D joins&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;A&quot;,&quot;x&quot;:78,&quot;y&quot;:16},{&quot;id&quot;:&quot;B&quot;,&quot;x&quot;:88,&quot;y&quot;:72},{&quot;id&quot;:&quot;D&quot;,&quot;x&quot;:50,&quot;y&quot;:94},{&quot;id&quot;:&quot;C&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;k1&quot;,&quot;x&quot;:58,&quot;y&quot;:27},{&quot;id&quot;:&quot;k2&quot;,&quot;x&quot;:74,&quot;y&quot;:54},{&quot;id&quot;:&quot;k3&quot;,&quot;x&quot;:58,&quot;y&quot;:73},{&quot;id&quot;:&quot;k4&quot;,&quot;x&quot;:29,&quot;y&quot;:38}],&quot;edges&quot;:[{&quot;from&quot;:&quot;A&quot;,&quot;to&quot;:&quot;B&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;C&quot;},{&quot;from&quot;:&quot;C&quot;,&quot;to&quot;:&quot;A&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;D&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;D&quot;,&quot;to&quot;:&quot;C&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k1&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k2&quot;,&quot;to&quot;:&quot;B&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;C&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;D&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k4&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;D joins at 180 and takes k3 at 160, the only key between B (120) and D&quot;,&quot;nodes&quot;:{&quot;D&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;A&quot;:&quot;pink&quot;,&quot;B&quot;:&quot;blue&quot;,&quot;C&quot;:&quot;green&quot;,&quot;D&quot;:&quot;orange&quot;,&quot;k3&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;A&quot;:&quot;40&quot;,&quot;B&quot;:&quot;120&quot;,&quot;C&quot;:&quot;240&quot;,&quot;k1&quot;:&quot;20&quot;,&quot;k2&quot;:&quot;100&quot;,&quot;k3&quot;:&quot;160&quot;,&quot;k4&quot;:&quot;300&quot;,&quot;D&quot;:&quot;180&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;D&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;C&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;D&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;from&quot;:&quot;D&quot;,&quot;to&quot;:&quot;C&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;C&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;moved&quot;,&quot;value&quot;:&quot;1 of 4 keys&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;hash % n&quot;,&quot;value&quot;:&quot;about 3 of 4&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Only the arc D lands in changes hands&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>D joins at 180 and takes k3 at 160, the only key between B (120) and D</figcaption>
+      <ul><li>moved: 1 of 4 keys</li><li>hash % n: about 3 of 4</li><li>Only the arc D lands in changes hands</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Every other key keeps its server: k1 and k4 stay on A, k2 stays on B"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Hash ring 0..360: servers A, B, C, then D joins&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;A&quot;,&quot;x&quot;:78,&quot;y&quot;:16},{&quot;id&quot;:&quot;B&quot;,&quot;x&quot;:88,&quot;y&quot;:72},{&quot;id&quot;:&quot;D&quot;,&quot;x&quot;:50,&quot;y&quot;:94},{&quot;id&quot;:&quot;C&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;k1&quot;,&quot;x&quot;:58,&quot;y&quot;:27},{&quot;id&quot;:&quot;k2&quot;,&quot;x&quot;:74,&quot;y&quot;:54},{&quot;id&quot;:&quot;k3&quot;,&quot;x&quot;:58,&quot;y&quot;:73},{&quot;id&quot;:&quot;k4&quot;,&quot;x&quot;:29,&quot;y&quot;:38}],&quot;edges&quot;:[{&quot;from&quot;:&quot;A&quot;,&quot;to&quot;:&quot;B&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;C&quot;},{&quot;from&quot;:&quot;C&quot;,&quot;to&quot;:&quot;A&quot;},{&quot;from&quot;:&quot;B&quot;,&quot;to&quot;:&quot;D&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;D&quot;,&quot;to&quot;:&quot;C&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k1&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k2&quot;,&quot;to&quot;:&quot;B&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;C&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;D&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;k4&quot;,&quot;to&quot;:&quot;A&quot;,&quot;directed&quot;:true,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Every other key keeps its server: k1 and k4 stay on A, k2 stays on B&quot;,&quot;nodes&quot;:{&quot;k1&quot;:&quot;done&quot;,&quot;k2&quot;:&quot;done&quot;,&quot;k3&quot;:&quot;done&quot;,&quot;k4&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;A&quot;:&quot;40&quot;,&quot;B&quot;:&quot;120&quot;,&quot;C&quot;:&quot;240&quot;,&quot;k1&quot;:&quot;20&quot;,&quot;k2&quot;:&quot;100&quot;,&quot;k3&quot;:&quot;160&quot;,&quot;k4&quot;:&quot;300&quot;,&quot;D&quot;:&quot;180&quot;},&quot;tones&quot;:{&quot;A&quot;:&quot;pink&quot;,&quot;B&quot;:&quot;blue&quot;,&quot;C&quot;:&quot;green&quot;,&quot;D&quot;:&quot;orange&quot;,&quot;k1&quot;:&quot;pink&quot;,&quot;k4&quot;:&quot;pink&quot;,&quot;k2&quot;:&quot;blue&quot;,&quot;k3&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;k1&quot;,&quot;to&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k2&quot;,&quot;to&quot;:&quot;B&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k3&quot;,&quot;to&quot;:&quot;D&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;k4&quot;,&quot;to&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lookup&quot;,&quot;value&quot;:&quot;first point &gt;= h&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;else&quot;,&quot;value&quot;:&quot;wrap to index 0&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A new server takes only the keys in its arc&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Every other key keeps its server: k1 and k4 stay on A, k2 stays on B</figcaption>
+      <ul><li>lookup: first point &gt;= h</li><li>else: wrap to index 0</li><li>A new server takes only the keys in its arc</li></ul>
+    </figure></div><p>Invariant: every key has exactly one owner, the first point at or after its hash, wrapping to the start.</p></section><section><h2>Consistent Hashing on a Ring</h2><p>A key belongs to the next point clockwise, so a new server takes only its arc.</p><details><summary>Why hash mod n reshuffles everything</summary><div><p>With <code>hash(key) % n</code>, changing <code>n</code> changes almost every remainder. <strong>NEXT POINT CLOCKWISE</strong> ties each key to a position on a ring instead, so a server change moves only the keys in one arc.</p><div class="cards"><article><strong>hash % n</strong><ul><li>owner = h % n</li><li>n goes from 4 to 5</li><li>about 80% of keys move</li></ul></article><article><strong>Hash ring</strong><ul><li>owner = next point &gt;= h</li><li>a new server takes one arc</li><li>about 1/(n+1) of keys move</li></ul></article></div><p>Going from 4 servers to 5 moves about 4 of every 5 keys under hash % n.</p></div></details><details><summary>Anatomy of a ring lookup</summary><div><p>Keep the points sorted. A key&#39;s owner is the first point at or after its hash, found with one binary search; a hash past the last point wraps to index <code>0</code>.</p><div class="cards"><article><strong>Lower bound</strong><ul><li>h := hash(key)</li><li>i := first point &gt;= h</li><li>O(log p) per lookup</li></ul></article><article><strong>Wrap</strong><ul><li>if i == len(ring):</li><li>  i = 0</li><li>the circle closes</li></ul></article></div></div></details><details><summary>Many small arcs even out the load</summary><div><p>With one point each, <strong>A</strong> at <code>40</code> owns <code>160</code> of <code>360</code> degrees while <strong>B</strong> owns <code>80</code>. Three virtual points per server cut the circle into <code>9</code> arcs, and the totals land near <code>120</code> each.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="One point each: A at 40, B at 120, C at 240 own 160, 80 and 120 degrees"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ring points (0..360) and the server at each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;point&quot;,&quot;values&quot;:[40,120,240,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;One point each: A at 40, B at 120, C at 240 own 160, 80 and 120 degrees&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;A&quot;,&quot;value&quot;:&quot;160&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;B&quot;,&quot;value&quot;:&quot;80&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;C&quot;,&quot;value&quot;:&quot;120&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A owns twice B&#39;s share&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>One point each: A at 40, B at 120, C at 240 own 160, 80 and 120 degrees</figcaption>
+      <ul><li>A: 160</li><li>B: 80</li><li>C: 120</li><li>A owns twice B&#39;s share</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Three points each: A at 0, 125, 245; B at 40, 160, 285; C at 80, 200, 325"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ring points (0..360) and the server at each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;point&quot;,&quot;values&quot;:[40,120,240,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Three points each: A at 0, 125, 245; B at 40, 160, 285; C at 80, 200, 325&quot;,&quot;values&quot;:[[0,40,80,125,160,200,245,285,325],[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;A&quot;,&quot;B&quot;,&quot;C&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:6,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;points&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;arcs&quot;,&quot;value&quot;:&quot;9 small arcs&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each server is now three points on the ring&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Three points each: A at 0, 125, 245; B at 40, 160, 285; C at 80, 200, 325</figcaption>
+      <ul><li>points: 9</li><li>arcs: 9 small arcs</li><li>Each server is now three points on the ring</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Each point owns the arc back to the previous one: A 125, B 115, C 120"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ring points (0..360) and the server at each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;point&quot;,&quot;values&quot;:[40,120,240,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Each point owns the arc back to the previous one: A 125, B 115, C 120&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:8,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;A&quot;,&quot;value&quot;:&quot;125&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;B&quot;,&quot;value&quot;:&quot;115&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;C&quot;,&quot;value&quot;:&quot;120&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Many small arcs average out&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Each point owns the arc back to the previous one: A 125, B 115, C 120</figcaption>
+      <ul><li>A: 125</li><li>B: 115</li><li>C: 120</li><li>Many small arcs average out</li></ul>
+    </figure></div></div></details><details><summary>Hashes past the last point need a wrap</summary><div><p>Points <code>[40, 120, 240]</code> and a key hashing to <code>250</code>: the search returns <code>3</code>, which equals <code>len(ring)</code>. Without the wrap the lookup <mark>indexes past the end</mark>; with it the key goes to <code>ring[0]</code>, server <strong>A</strong>.</p><div class="cards"><article><strong>No wrap</strong><ul><li>i = lowerBound(250) = 3</li><li>ring[3]: out of range</li><li>key 250 has no owner</li></ul></article><article><strong>Wrap to 0</strong><ul><li>i = lowerBound(250) = 3</li><li>i == len: i = 0</li><li>key 250 -&gt; A at 40</li></ul></article></div></div></details><details><summary>Consistent-hash owner lookup</summary><div><p>Binary-search the sorted points for the first one at or after the key&#39;s hash, wrapping past the top to index <code>0</code>.</p><pre><code>owner(key):
+  h = hash(key)
+  i = first index with ring[i].point &gt;= h   // binary search
+  if i == len(ring): i = 0                  // wrap past the top
+  return ring[i].server</code></pre><ul><li>h = hash(key) — same hash as the server points</li><li>i = first index with ring[i].point &gt;= h — lower bound in O(log p)</li><li>if i == len(ring): i = 0 — wrap past the top of the ring</li><li>return ring[i].server — exactly one owner per key</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Keys route by hash(key) % 4. A fifth server joins. About what fraction of keys change servers?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>About 4/5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>None</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Exactly 1/4</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>About 1/5</span>
+      </label>
+      <p class="answer-note" hidden>A key stays only when h % 4 == h % 5, which holds for 4 of every 20 hash values, so about 4/5 move.</p></fieldset><fieldset><legend>Ring points are [40, 120, 240]. Which point owns a key whose hash is 250?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>None: the key is rejected</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>240, the closest point</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>120, the middle point</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>40, after wrapping past the top</span>
+      </label>
+      <p class="answer-note" hidden>No point is at or after 250, so the search returns len(ring) and wraps to index 0.</p></fieldset><fieldset><legend>Why give each server many virtual nodes on the ring?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Lookups no longer need a binary search</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Keys never move when servers join</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Hash collisions become impossible</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Each server owns many small arcs, so load evens out and a departure spreads over many neighbors</span>
+      </label>
+      <p class="answer-note" hidden>One point per server leaves arcs of very different lengths; many points per server average those lengths out.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/boundary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-find-servers-that-handled-most-number-of-requests.html">Find Servers That Handled Most Number of Requests</a></li><li><a href="prep-design-load-balancer.html">Load Balancer</a></li></ul></section><div class="item-study-controls" data-item-controls="design-consistent-hashing" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-consistent-hashing">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-consistent-hashing">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-consistent-hashing">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-consistent-hashing" hidden>
+      <label for="note-design-consistent-hashing">Saved locally in this browser for Design</label>
+      <textarea id="note-design-consistent-hashing" rows="4" data-note-input="design-consistent-hashing" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-cache-invalidation.html">← Caching reads and invalidating on writes</a>
+      <a data-next-item href="design-replication-quorums.html">Replicas, versions, and quorum reads →</a>
+    </nav>
+  </div></main>
+</html>

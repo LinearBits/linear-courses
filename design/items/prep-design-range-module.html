@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Range Module</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-range-module">Open in Learn</a></nav><h1>Range Module</h1><p>Maintain sorted disjoint intervals to add, query, and remove tracked half-open ranges.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-range-module">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-range-module&amp;anim=prep-design-range-module">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A sorted list of disjoint, non-touching half-open intervals [start, end).</p><div class="cards"><article><strong>intervals: [start, end)</strong><ul><li>sorted, disjoint</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>Add merges overlapping intervals; remove splits or trims them; query checks containment.</p><div class="cards"><article><strong>addRange</strong><ul><li>merge overlaps</li></ul></article><article><strong>removeRange</strong><ul><li>split / trim</li></ul></article><article><strong>queryRange</strong><ul><li>check containment</li></ul></article><article><strong>interval list</strong></article></div><ul><li>addRange → interval list</li><li>removeRange → interval list</li><li>queryRange → interval list</li></ul></div></details><details><summary>Complexity</summary><div><p>Add and remove rebuild the list in one O(n) pass; query binary-searches in O(log n).</p><div class="cards"><article><strong>Time</strong><ul><li>O(n) add / remove</li><li>O(log n) query</li></ul></article><article><strong>Space</strong><ul><li>O(n) intervals</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>The whole design is one class owning a sorted list of disjoint intervals — no per-integer storage.</p><pre><code>classDiagram
+  direction LR
+  class RangeModule {
+    -intervals List~Pair~
+    +addRange(left, right)
+    +queryRange(left, right) bool
+    +removeRange(left, right)
+  }
+  class Pair {
+    &lt;&lt;state&gt;&gt;
+    +start int
+    +end int
+  }
+  RangeModule *-- Pair : owns sorted list
+  note for RangeModule &quot;intervals stay sorted and disjoint after every operation&quot;</code></pre></div></details><details><summary>addRange flow</summary><div><p>addRange skips intervals ending before left, absorbs every interval that overlaps, and inserts one merged span.</p><pre><code>flowchart TD
+  s([&quot;addRange(left, right)&quot;]) --&gt; skip[&quot;copy intervals with end &lt; left&quot;]
+  skip --&gt; merge{&quot;next interval start &lt;= right ?&quot;}
+  merge -- yes --&gt; grow[&quot;left = min(left, start); right = max(right, end); drop it&quot;]
+  grow --&gt; merge
+  merge -- no --&gt; push[&quot;push merged span [left, right]&quot;]
+  push --&gt; tail[&quot;append the remaining intervals&quot;]
+  tail --&gt; done([&quot;sorted disjoint list&quot;])</code></pre></div></details><details><summary>queryRange flow</summary><div><p>queryRange binary-searches for the one interval that could hold left, then checks it covers the whole span.</p><pre><code>flowchart TD
+  q([&quot;queryRange(left, right)&quot;]) --&gt; bs[&quot;binary search first interval with end &gt; left&quot;]
+  bs --&gt; chk{&quot;found and start &lt;= left and end &gt;= right ?&quot;}
+  chk -- yes --&gt; t([&quot;return true&quot;])
+  chk -- no --&gt; f([&quot;return false&quot;])</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the Range Module API that forces it.</p><details><summary>AddRange folds overlapping and touching spans into one</summary><div><p>State is one sorted list of merged disjoint intervals</p><p>Adds keep colliding, so the natural state is the union kept as non-overlapping ranges — never the raw integers.</p></div></details><details><summary>QueryRange asks only whether a single span fully covers left to right</summary><div><p>Keep intervals sorted so query is a binary search</p><p>Sorted and disjoint means at most one interval can hold left, so binary-search the first end past left and test coverage in O(log n).</p></div></details><details><summary>RemoveRange must punch a hole inside an existing interval</summary><div><p>Split a straddling interval into a left and a right remnant</p><p>An interval crossing the removed span becomes start-to-left plus right-to-end, while every other interval passes through untouched.</p></div></details><details><summary>Intervals must never overlap or touch after any operation</summary><div><p>Merge on every add to preserve the disjoint invariant</p><p>Enforcing disjointness on insert is exactly what keeps every future query a clean single-interval binary search.</p></div></details><details><summary>Boolean array with one cell per integer</summary><div><p>Endpoints reach into the billions, so materializing every point costs O(range) memory to store what a handful of intervals already encode.</p></div></details><details><summary>Unsorted list of every raw added range, scanned per query</summary><div><p>Skipping the merge lets one query span straddle several overlapping ranges, so no single-interval containment check works and every operation degrades to a full scan.</p></div></details><details><summary>Solution insight</summary><div><p>You are not tracking numbers — you are merging a sorted list of disjoint intervals.</p><pre><code>state = sorted list of disjoint intervals
+add(l, r): keep intervals ending before l, merge those starting &lt;= r into [min, max), keep the rest
+remove(l, r): keep the outside, split a straddler into [start, l) and [r, end)
+query(l, r): binary-search interval whose end &gt; l; true if start &lt;= l and end &gt;= r</code></pre><p>query O(log n) time · add/remove O(n) time · O(n) intervals space</p></div></details></section><section><h2>Memory card</h2><p>Implement addRange, queryRange and removeRange over half-open ranges [left, right) with endpoints up to 10⁹, where queryRange asks whether every point is tracked — coverage of huge ranges signals a sorted list of merged intervals.</p><p><strong>Absorb on add, clip on remove, never let two segments touch.</strong></p><p>The intervals stay sorted, disjoint and non-touching, so [l, r) is tracked exactly when one single interval contains all of it.</p><ul><li>addRange(l, r): copy intervals ending before l, absorb every next one starting ≤ r into [min(start, l), max(end, r)), copy the rest.</li><li>queryRange(l, r): binary-search the first interval whose end &gt; l; answer true only if it starts ≤ l and ends ≥ r.</li><li>removeRange(l, r): keep intervals outside [l, r); cut an overlapping one down to its non-empty pieces [start, l) and [r, end).</li></ul><p>Answering query(12,18) true because both ends are tracked: after add(10,20), add(15,25), remove(14,16) the intervals are [10,14) and [16,25), and the hole [14,16) makes it false.</p><ul><li>add(10,20), add(20,30) → one interval [10,30); query(15,25) is true.</li><li>remove(14,16) inside [10,25) → [10,14) and [16,25): a remove can add an interval.</li><li>query before any add → false: the search finds no interval.</li><li>remove(5,12) on [10,14) trims it to [12,14).</li></ul><p>O(n) add/remove, O(log n) query time · O(n) space</p><p>A tailor keeps strips of tape on a long ruler: a new strip is glued into any strip it overlaps or touches, scissors snip holes out, and a span counts only if one strip covers it end to end.</p></section><section><h2>Memory Room</h2><p>Bruno lifts one short patch from a covered neighborhood path; the bare gap breaks a once-continuous walk.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-range-module&amp;memroom=prep-design-range-module">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>After add[10,20), add[15,25), and query[12,18), what is the query result?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Undefined because the adds overlap</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>True</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>True only after remove[14,16)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>False</span>
+      </label>
+      <p class="answer-note" hidden>The adds merge to cover [10,25), including all of [12,18).</p></fieldset><fieldset><legend>What invariant simplifies range coverage queries?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Keep covered half-open intervals sorted and disjoint</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Keep every add call as a separate overlapping interval</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Round all endpoints to the nearest integer</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Store only the total covered length</span>
+      </label>
+      <p class="answer-note" hidden>Merging overlapping coverage makes containment checks well defined.</p></fieldset><fieldset><legend>Removing [14,16) from covered [10,25) leaves which intervals?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>[14,16)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>[10,25)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>[10,16) and [14,25)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>[10,14) and [16,25)</span>
+      </label>
+      <p class="answer-note" hidden>Removing an interior half-open range splits the original coverage in two.</p></fieldset><fieldset><legend>After that removal, is query[12,18) fully covered?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>Yes; querying ignores gaps shorter than the query</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>No; removing any subrange deletes all coverage</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Yes; both ends are still covered</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>No; [14,16) is missing</span>
+      </label>
+      <p class="answer-note" hidden>A query succeeds only if every point in its requested interval is covered.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-range-module" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-range-module">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-range-module">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-range-module">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-range-module" hidden>
+      <label for="note-prep-design-range-module">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-range-module" rows="4" data-note-input="prep-design-range-module" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-random-pick-index.html">← Random Pick Index</a>
+      <a data-next-item href="prep-design-read-n-characters-given-read4-ii-call-multiple-times.html">Read N Characters Given Read4 II - Call Multiple Times →</a>
+    </nav>
+  </div></main>
+</html>

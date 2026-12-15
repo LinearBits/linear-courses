@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weighted graphs: paths, trees, and the right greedy move</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/graphs.html">Graphs</a><a href="../topics/graphs/graphs--weighted.html">Weighted graphs</a><a href="https://linearbits.com/learn/studio?item=graphs-weighted-paths-and-trees">Open in Learn</a></nav><h1>Weighted graphs: paths, trees, and the right greedy move</h1><p>Separate “cheapest route” from “cheapest network,” then grow the answer safely.</p></header><section><h2>Learning objectives</h2><ul><li>Distinguish shortest paths, spanning trees, and connectivity queries.</li></ul></section><p>Weights change the question. BFS minimizes the <strong>number of edges</strong>; a weighted graph asks you to minimize the <strong>sum of their costs</strong>. The first move is deciding whether you need one route or an entire network.</p><h2>Name the objective before the algorithm</h2><table><tbody><tr><th>Question</th><th>Output</th><th>Reach for</th></tr><tr><td>Cheapest route from a source?</td><td>A distance to each reachable node</td><td>Dijkstra when weights are non-negative</td></tr><tr><td>Connect every node in a connected graph as cheaply as possible?</td><td>A minimum spanning tree</td><td>Kruskal + union-find, or Prim</td></tr><tr><td>Are two nodes already connected?</td><td>A component answer</td><td>Union-find</td></tr></tbody></table><aside><strong>Shortest path is not a spanning tree</strong><p>A shortest-path tree minimizes routes <strong>from one source</strong>. A minimum spanning tree minimizes the <strong>total cost of connecting a connected graph</strong>. For a disconnected graph, the analogous result is a minimum spanning forest. The two objectives can choose different edges.</p></aside><h2>Dijkstra settles the cheapest frontier</h2><ol><li><strong>Seed</strong> Set the source distance to 0 and every other distance to infinity.</li><li><strong>Take</strong> Pop the smallest tentative distance from a min-heap.</li><li><strong>Relax</strong> Try each outgoing edge; push a better distance when you find one.</li><li><strong>Ignore stale work</strong> Skip a heap entry when a smaller distance was recorded after it was pushed.</li></ol><figure><figcaption>Lazy Dijkstra with stale-entry skip</figcaption>
+        <pre><code>heap.Push(h, item{u: src, d: 0})
+for h.Len() &gt; 0 {
+	it := heap.Pop(h).(item)
+	if it.d &gt; dist[it.u] {
+		continue
+	}
+	for _, e := range adj[it.u] {
+		if nd := it.d + e.w; nd &lt; dist[e.v] {
+			dist[e.v] = nd
+			heap.Push(h, item{u: e.v, d: nd})
+		}
+	}
+}</code></pre>
+        
+        </figure><aside><strong>Why non-negative weights matter</strong><p>Once Dijkstra pops the cheapest frontier node, no later detour can make it cheaper. A negative edge breaks that promise, so use Bellman–Ford or a problem-specific alternative instead.</p></aside><h2>Kruskal grows a forest without cycles</h2><p>Sort edges from cheapest to most expensive. Take an edge only when its endpoints belong to different components. <strong>Union-find</strong> answers that cycle question quickly, then merges the components after every accepted edge.</p><aside><strong>Complexity</strong><p>With an adjacency list and a binary heap that keeps stale entries, Dijkstra takes O((V+E) log(V+E)) time and O(V+E) space. Kruskal takes O(E log E) time for sorting; union-find adds O(E α(V)) time after sorting and O(V) auxiliary space.</p></aside><h2>Trace lazy Dijkstra</h2><figure><figcaption>Both stale entries surface only after their nodes settle, and the guard skips them.</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;container/heap&quot;
+	&quot;fmt&quot;
+)
+
+type edge struct{ v, w int }
+
+type item struct{ u, d int }
+
+// minHeap orders heap entries by tentative distance d.
+type minHeap []item
+
+func (h minHeap) Len() int            { return len(h) }
+func (h minHeap) Less(i, j int) bool  { return h[i].d &lt; h[j].d }
+func (h minHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
+func (h *minHeap) Push(x interface{}) { *h = append(*h, x.(item)) }
+func (h *minHeap) Pop() interface{} {
+	old := *h
+	it := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return it
+}
+
+func main() {
+	const inf = 1 &lt;&lt; 30
+	adj := [][]edge{
+		{{1, 1}, {2, 10}}, // 0 -&gt; 1 costs 1, 0 -&gt; 2 costs 10
+		{{2, 1}, {3, 6}},
+		{{3, 2}},
+		{},
+	}
+	src := 0
+	dist := []int{inf, inf, inf, inf}
+	dist[src] = 0
+	h := &amp;minHeap{}
+	heap.Push(h, item{u: src, d: 0})
+	for h.Len() &gt; 0 {
+		it := heap.Pop(h).(item)
+		if it.d &gt; dist[it.u] {
+			fmt.Printf(&quot;skip stale (%d, d=%d): dist[%d] is already %d\n&quot;, it.u, it.d, it.u, dist[it.u])
+			continue
+		}
+		fmt.Printf(&quot;settle %d at d=%d\n&quot;, it.u, it.d)
+		for _, e := range adj[it.u] {
+			if nd := it.d + e.w; nd &lt; dist[e.v] {
+				dist[e.v] = nd
+				heap.Push(h, item{u: e.v, d: nd})
+				fmt.Printf(&quot;  relax %d -&gt; %d: dist[%d] = %d\n&quot;, it.u, e.v, e.v, nd)
+			}
+		}
+	}
+	fmt.Println(&quot;dist:&quot;, dist)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>settle 0 at d=0
+  relax 0 -&gt; 1: dist[1] = 1
+  relax 0 -&gt; 2: dist[2] = 10
+settle 1 at d=1
+  relax 1 -&gt; 2: dist[2] = 2
+  relax 1 -&gt; 3: dist[3] = 7
+settle 2 at d=2
+  relax 2 -&gt; 3: dist[3] = 4
+settle 3 at d=4
+skip stale (3, d=7): dist[3] is already 4
+skip stale (2, d=10): dist[2] is already 2
+dist: [0 1 2 4]
+</code></pre></div>
+  </div></div></details>
+        <p>Make the 1 -&gt; 2 edge cost 20 instead of 1 and predict which entries go stale before re-running.</p></figure><section><h2>Key points</h2><ul><li>Dijkstra minimizes distance from a source; it needs non-negative weights and a min-heap.</li><li>A minimum spanning tree minimizes total connection cost, not source-to-node routes.</li><li>Union-find makes Kruskal fast by rejecting edges that would close a cycle.</li></ul></section><aside><a href="dijkstra.html">Find Shortest Path With Dijkstra&#39;s</a><p>Watch the smallest tentative distance become permanent at each heap pop.</p></aside><aside><a href="union-find.html">Union-Find and Kruskal&#39;s MST</a><p>Then practice the component checks that power Kruskal’s greedy choice.</p></aside><section><h2>ROUTE VS NETWORK</h2><ul><li>if d &gt; dist[u] { continue }</li><li>dist[u]+w &lt; dist[v]</li><li>if find(u) != find(v)</li></ul></section><details><summary>Anatomy of lazy Dijkstra</summary><div><table><tbody><tr><td>heap.Push(h, item{src, 0})</td><td>dist[src] = 0, others ∞</td></tr><tr><td>for h.Len() &gt; 0 {</td><td></td></tr><tr><td>  it := heap.Pop(h).(item)</td><td>cheapest frontier node</td></tr><tr><td>  if it.d &gt; dist[it.u] { continue }</td><td>stale entry: skip it</td></tr><tr><td>  for _, e := range adj[it.u] {</td><td></td></tr><tr><td>    if nd := it.d + e.w; nd &lt; dist[e.v] {</td><td>relax only a strict improvement</td></tr><tr><td>      dist[e.v] = nd</td><td>record the cheaper route</td></tr><tr><td>      heap.Push(h, item{e.v, nd})</td><td>older entries turn stale</td></tr></tbody></table><p>With non-negative weights, a node popped at its recorded distance is final: no later detour can beat it.</p></div></details><details><summary>The fewest-edges trap</summary><div><div class="cards"><article><p>Edge 0→2 costs 10; 0→1→2 costs 1+1. A FIFO queue saw 2 first, so 10 it is!</p><pre><code>u := q[0]; q = q[1:] // FIFO</code></pre><pre><code>dist[2] = 10</code></pre></article><article><p>Pop the cheapest tentative distance instead: the 1+1 route settles 2 at cost 2.</p><pre><code>it := heap.Pop(h).(item)</code></pre><pre><code>dist[2] = 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Edge count lies when weights vary: direct edge <code>0 → 2</code> costs <strong>10</strong>, while two-hop <code>0 → 1 → 2</code> costs <strong>1 + 1 = 2</strong>.</p><p>Lazy Dijkstra pops the <mark>min-heap</mark> frontier in cost order, relaxes strictly cheaper routes, and skips <mark>stale entries</mark> with <code>it.d &gt; dist[it.u]</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Pop (0, d=0): relax 0-&gt;1 to d=1 and 0-&gt;2 to d=10; min-heap puts 1:1 first."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Min-heap settles cheap routes, skips stale&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:48,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:86,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:10},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (0, d=0): relax 0-&gt;1 to d=1 and 0-&gt;2 to d=10; min-heap puts 1:1 first.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=10&quot;,&quot;3&quot;:&quot;inf&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;1:1&quot;,&quot;2:10&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;settled&quot;,&quot;value&quot;:&quot;{0}&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next min&quot;,&quot;value&quot;:&quot;1 at d=1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Pop (0, d=0): relax 0-&gt;1 to d=1 and 0-&gt;2 to d=10; min-heap puts 1:1 first.</figcaption>
+      <ul><li>settled: {0}</li><li>next min: 1 at d=1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop 1:1 (settled!): 1-&gt;2 improves dist[2] from 10 down to 2; 1-&gt;3 sets dist[3]=7."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Min-heap settles cheap routes, skips stale&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:48,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:86,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:10},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 1:1 (settled!): 1-&gt;2 improves dist[2] from 10 down to 2; 1-&gt;3 sets dist[3]=7.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=2!&quot;,&quot;3&quot;:&quot;d=7&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;2:2&quot;,&quot;3:7&quot;,&quot;2:10&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;relax 2&quot;,&quot;value&quot;:&quot;10 -&gt; 2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;stale&quot;,&quot;value&quot;:&quot;2:10 stays&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cheaper 1+1 route beats direct 10!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pop 1:1 (settled!): 1-&gt;2 improves dist[2] from 10 down to 2; 1-&gt;3 sets dist[3]=7.</figcaption>
+      <ul><li>relax 2: 10 -&gt; 2</li><li>stale: 2:10 stays</li><li>Cheaper 1+1 route beats direct 10!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop 2:2 (settled!): 2-&gt;3 relaxes dist[3] from 7 down to 2 + 2 = 4."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Min-heap settles cheap routes, skips stale&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:48,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:86,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:10},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 2:2 (settled!): 2-&gt;3 relaxes dist[3] from 7 down to 2 + 2 = 4.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=2&quot;,&quot;3&quot;:&quot;d=4!&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;3:4&quot;,&quot;3:7&quot;,&quot;2:10&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;relax 3&quot;,&quot;value&quot;:&quot;7 -&gt; 4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;route&quot;,&quot;value&quot;:&quot;0-&gt;1-&gt;2-&gt;3&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Pop 2:2 (settled!): 2-&gt;3 relaxes dist[3] from 7 down to 2 + 2 = 4.</figcaption>
+      <ul><li>relax 3: 7 -&gt; 4</li><li>route: 0-&gt;1-&gt;2-&gt;3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop 3:4 (settled!); remaining 3:7 and 2:10 fail it.d &gt; dist[u] and skip!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Min-heap settles cheap routes, skips stale&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:48,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:86,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:10},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 3:4 (settled!); remaining 3:7 and 2:10 fail it.d &gt; dist[u] and skip!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=2&quot;,&quot;3&quot;:&quot;d=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;dist[3]&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;stale pops&quot;,&quot;value&quot;:&quot;2 skipped&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Pop 3:4 (settled!); remaining 3:7 and 2:10 fail it.d &gt; dist[u] and skip!</figcaption>
+      <ul><li>dist[3]: 4</li><li>stale pops: 2 skipped</li></ul>
+    </figure></div><p>With non-negative weights, the first pop at dist[u] is final — no detour can come back cheaper.</p></section><section><h2>Weighted routes vs spanning trees</h2><p>Dijkstra minimizes source-to-node distance; Kruskal minimizes total wire cost</p><details><summary>Two different optimization goals</summary><div><p><strong>Shortest path</strong> (Dijkstra) asks for the cheapest trip from <code>src</code> to each vertex using a min-heap.</p><p><strong>Minimum spanning tree</strong> (Kruskal) connects all vertices at minimum <strong>sum of edge weights</strong>, skipping cycle edges with Union-Find.</p><div class="cards"><article><strong>Dijkstra</strong><ul><li>cheapest from src</li><li>needs weights &gt;= 0</li><li>relax dist[u]+w</li></ul></article><article><strong>Kruskal MST</strong><ul><li>cheapest total tree</li><li>sort edges by weight</li><li>if find(u)!=find(v)</li></ul></article></div></div></details><details><summary>Relaxation and stale-entry guard</summary><div><p>Instead of mutating keys inside Go’s <code>container/heap</code>, lazy Dijkstra pushes a fresh <code>item{v, nd}</code> whenever <code>dist[v]</code> improves.</p><p>When an older, pricier pair surfaces later, <code>if it.d &gt; dist[it.u] { continue }</code> discards it in <strong>O(1)</strong>.</p><div class="cards"><article><strong>Stale guard</strong><ul><li>if it.d &gt; dist[it.u]</li><li>  continue</li><li>skip outdated cost</li></ul></article><article><strong>Strict relax</strong><ul><li>nd := it.d + e.w</li><li>if nd &lt; dist[e.v]</li><li>save &amp; push new pair</li></ul></article></div></div></details><details><summary>Same triangle, two different trees</summary><div><p>On triangle <code>0—1 (4)</code>, <code>0—2 (4)</code>, <code>1—2 (1)</code>, shortest routes from <code>0</code> take <code>0—1</code> and <code>0—2</code> (each dist 4, total wire <strong>8</strong>).</p><p>An MST takes <code>1—2 (1)</code> plus <code>0—1 (4)</code> for total wire <strong>5</strong>, even though <code>0 → 2</code> along the tree now costs <code>5</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Triangle with two weight-4 spokes from 0 and a cheap weight-1 bridge 1—2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Shortest-path tree from 0 vs MST&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:18},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:78},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Triangle with two weight-4 spokes from 0 and a cheap weight-1 bridge 1—2.&quot;,&quot;tags&quot;:{&quot;0&quot;:&quot;src&quot;,&quot;1&quot;:&quot;v1&quot;,&quot;2&quot;:&quot;v2&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;value&quot;:&quot;4, 4, 1&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;question&quot;,&quot;value&quot;:&quot;route or wire?&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>Triangle with two weight-4 spokes from 0 and a cheap weight-1 bridge 1—2.</figcaption>
+      <ul><li>edges: 4, 4, 1</li><li>question: route or wire?</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Shortest paths from 0 pick 0—1 (4) and 0—2 (4): best routes, but total wire = 8."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Shortest-path tree from 0 vs MST&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:18},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:78},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Shortest paths from 0 pick 0—1 (4) and 0—2 (4): best routes, but total wire = 8.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=4&quot;,&quot;2&quot;:&quot;d=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;Dijkstra&quot;,&quot;value&quot;:&quot;dist[2] = 4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Shortest paths from 0 pick 0—1 (4) and 0—2 (4): best routes, but total wire = 8.</figcaption>
+      <ul><li>Dijkstra: dist[2] = 4</li><li>sum: 8</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Kruskal MST picks 1—2 (1) + 0—1 (4) and skips 0—2 (cycle): minimum wire = 5!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Shortest-path tree from 0 vs MST&quot;,&quot;directed&quot;:false,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:18},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:78},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Kruskal MST picks 1—2 (1) + 0—1 (4) and skips 0—2 (cycle): minimum wire = 5!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;root&quot;,&quot;1&quot;:&quot;in&quot;,&quot;2&quot;:&quot;in&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;MST sum&quot;,&quot;value&quot;:&quot;1 + 4 = 5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;0-&gt;2 path&quot;,&quot;value&quot;:&quot;5 (longer)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Kruskal MST picks 1—2 (1) + 0—1 (4) and skips 0—2 (cycle): minimum wire = 5!</figcaption>
+      <ul><li>MST sum: 1 + 4 = 5</li><li>0-&gt;2 path: 5 (longer)</li></ul>
+    </figure></div></div></details><details><summary>The fewest-edges trap</summary><div><p>A plain FIFO queue settles <code>2</code> on the first 1-edge hop of cost <code>10</code>, blind to the <code>1 + 1</code> path.</p><p>A min-heap orders pops by <strong>cumulative weight</strong>, guaranteeing <code>1+1 = 2</code> settles <code>2</code> first.</p><div class="cards"><article><strong>FIFO queue</strong><ul><li>counts hops, not cost</li><li>0-&gt;2 seen first (10)</li><li>misses 1+1 shortcut</li></ul><p>dist = 10</p></article><article><strong>Min-heap</strong><ul><li>pops cheapest d first</li><li>0-&gt;1-&gt;2 settles at 2</li><li>optimal for w &gt;= 0</li></ul><p>dist = 2</p></article></div></div></details><details><summary>Lazy Dijkstra in Go</summary><div><p>Push <code>(src, 0)</code>, skip stale heap items, and push only strict distance improvements.</p><pre><code>heap.Push(h, item{u: src, d: 0})
+for h.Len() &gt; 0 {
+	it := heap.Pop(h).(item)
+	if it.d &gt; dist[it.u] {
+		continue
+	}
+	for _, e := range adj[it.u] {
+		if nd := it.d + e.w; nd &lt; dist[e.v] {
+			dist[e.v] = nd
+			heap.Push(h, item{u: e.v, d: nd})
+		}
+	}
+}</code></pre><ul><li>heap.Pop(h).(item) — pop cheapest frontier node</li><li>if it.d &gt; dist[it.u] — ignore stale heap entry</li><li>if nd := it.d + e.w; nd &lt; dist[e.v] — relax strictly cheaper path</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>You need the cheapest route from a depot to each store; costs are non-negative. What do you run?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Kruskal, then read distances along the tree</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Dijkstra with a min-heap</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>BFS, counting edges</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Union-find over all edges</span>
+      </label>
+      <p class="answer-note" hidden>Dijkstra minimizes summed cost from one source; BFS counts edges, and Kruskal minimizes total network cost, not routes.</p></fieldset><fieldset><legend>Why may lazy Dijkstra skip a popped entry with d &gt; dist[u]?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>A cheaper route to u was recorded after it was pushed</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>u is not reachable from the source</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>u has negative edges that must be ignored</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The heap returned entries out of order</span>
+      </label>
+      <p class="answer-note" hidden>Relaxing pushes a new entry instead of updating the old one, so the older, larger entry is stale and carries nothing new.</p></fieldset><fieldset><legend>Kruskal is considering edge u–v, and find(u) == find(v). What should it do?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Take it, because it is the cheapest edge left</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Take it and evict the heaviest tree edge</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Reject it, because u and v are already connected</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Stop, because the spanning tree is complete</span>
+      </label>
+      <p class="answer-note" hidden>Equal representatives mean a tree path already joins u and v; the edge would close a cycle, which a spanning tree cannot hold.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/dijkstra">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="dijkstra.html">Find Shortest Path With Dijkstra&#39;s</a></li><li><a href="union-find.html">Union-Find and Kruskal&#39;s MST</a></li></ul></section><div class="item-study-controls" data-item-controls="graphs-weighted-paths-and-trees" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="graphs-weighted-paths-and-trees">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="graphs-weighted-paths-and-trees">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="graphs-weighted-paths-and-trees">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="graphs-weighted-paths-and-trees" hidden>
+      <label for="note-graphs-weighted-paths-and-trees">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-graphs-weighted-paths-and-trees" rows="4" data-note-input="graphs-weighted-paths-and-trees" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="graphs-cycles-topo.html">← Cycle detection &amp; topological order</a>
+      <a data-next-item href="graphs-bellman-ford-floyd-warshall.html">Negative weights and all pairs: Bellman–Ford and Floyd–Warshall →</a>
+    </nav>
+  </div></main>
+</html>

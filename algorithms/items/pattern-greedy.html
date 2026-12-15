@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy choice</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-choices.html">Choices &amp; tables</a><a href="../topics/patterns-choices/algorithm-patterns--patterns-choices.html">Choices &amp; tables</a><a href="https://linearbits.com/learn/studio?item=pattern-greedy">Open in Learn</a></nav><h1>Greedy choice</h1><p>Commit to a locally best choice only after proving it stays compatible with an optimum.</p></header><section><h2>Learning objectives</h2><ul><li>Recognize when Greedy choice applies and run its canonical Go version.</li><li>Apply this pattern rule: Greedy commits without revisiting; interval scheduling first sorts by finish time.</li><li>Apply this pattern rule: Correctness needs a proof, such as an exchange argument, not intuition or passing samples.</li></ul></section><p>Some problems let you win by never looking back. In interval scheduling, sort by finish time, sweep once, and commit to each compatible meeting. An exchange argument proves this choice is safe. Other greedy algorithms may use a heap or a different proof, but every greedy rule needs a correctness argument.</p><aside><strong>The invariant</strong><p>For this scheduling rule, after every commit at least one optimal schedule still agrees with all chosen meetings — the exchange argument shows swapping in the earliest finish never hurts.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>sort.SliceStable(meetings, byEnd)</code></td><td>Order by the one key that makes greed safe — here, earliest end time.</td></tr><tr><td><code>for _, it := range items</code></td><td>A single forward sweep; committed choices are never revisited.</td></tr><tr><td><code>if count == 0 || start &gt;= freeAt</code></td><td>Take the first meeting even if it starts before time zero.</td></tr><tr><td><code>freeAt = it.end</code></td><td>Commit and move on — greedy keeps <strong>no undo stack</strong>.</td></tr><tr><td>exchange argument</td><td>The proof: any optimal solution can be swapped toward the greedy choice without loss.</td></tr><tr><td><code>O(n log n)</code></td><td>The initial sort dominates; the sweep itself is O(n).</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Greedy choice · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  meetings := [][2]int{{1, 4}, {3, 5}, {0, 6}, {5, 7}, {5, 9}, {8, 9}}
+  sort.SliceStable(meetings, func(i, j int) bool {
+    return meetings[i][1] &lt; meetings[j][1]
+  })
+  count, freeAt := 0, 0
+  for _, m := range meetings {
+    if count == 0 || m[0] &gt;= freeAt {
+      count, freeAt = count+1, m[1]
+      fmt.Printf(&quot;take [%d,%d) -&gt; free at %d\n&quot;, m[0], m[1], freeAt)
+    } else {
+      fmt.Printf(&quot;skip [%d,%d)    busy until %d\n&quot;, m[0], m[1], freeAt)
+    }
+  }
+  fmt.Println(&quot;scheduled:&quot;, count)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>take [1,4) -&gt; free at 4
+skip [3,5)    busy until 4
+skip [0,6)    busy until 4
+take [5,7) -&gt; free at 7
+skip [5,9)    busy until 7
+take [8,9) -&gt; free at 9
+scheduled: 3
+</code></pre></div>
+  </div></div></details>
+        <p>Sort by start time instead of end time and watch the schedule drop from 3 meetings to 2.</p></figure><aside><strong>Where this appears</strong><p>Job scheduling, Huffman coding inside file compressors, and change-making for denomination sets where largest-first is provably optimal.</p></aside><h2>Variations you will meet</h2><ul><li>Interval scheduling — sort by end time and take every meeting that starts at or after the time you are free.</li><li>Fractional knapsack — sort by value density and pour in the best ratio first.</li><li>Huffman coding — repeatedly merge the two rarest symbols via a min-heap.</li><li>Jump game — one sweep that always extends the furthest reachable index.</li><li>Job sequencing by deadline — sort by deadline and prove the order with an exchange.</li></ul><aside><strong>Watch out</strong><p>Many problems look greedy but need DP: with coins {1, 3, 4} and target 6, biggest-first grabs 4+1+1 while 3+3 wins. An exchange argument is one possible proof, not the only one; without any correctness proof, do not trust a greedy rule.</p></aside><aside><strong>Say it in the interview</strong><p>For interval scheduling, name the finish-time sort key and explain why swapping in an earlier-finishing compatible meeting leaves at least as much room for the remaining schedule.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Greedy topic: <strong>When is a greedy choice provably optimal?</strong>, <strong>Greedy rules that look right but aren&#39;t</strong>.</p></aside><section><h2>Key points</h2><ul><li>Greedy commits without revisiting; interval scheduling first sorts by finish time.</li><li>Correctness needs a proof, such as an exchange argument, not intuition or passing samples.</li><li>For this schedule, sorting takes O(n log n) and the selection sweep takes O(n).</li><li>When a local choice can block a better future, as with coins {1, 3, 4}, consider DP.</li></ul></section><aside><a href="prep-arrays-jump-game.html">Jump Game</a><p>Track the farthest reachable index; fail only when the scan passes it.</p></aside><section><h2>EXCHANGE PROOF</h2><ul><li>sort.Slice(ms, byEndTime)</li><li>if m[0] &gt;= freeAt { take(m) }</li><li>freeAt = m[1]</li></ul></section><details><summary>Anatomy of a greedy schedule</summary><div><table><tbody><tr><td>sort.Slice(ms, byEndTime)</td><td>the key that makes greed safe</td></tr><tr><td>count, freeAt := 0, 0</td><td>the committed state</td></tr><tr><td>for _, m := range ms {</td><td>one sweep, no second thoughts</td></tr><tr><td>  if m[0] &gt;= freeAt {</td><td>feasible after commitments?</td></tr><tr><td>    count, freeAt = count+1, m[1]</td><td>commit — never reconsider</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Sort once by the safe key, then a single pass commits the earliest finisher every time.</p></div></details><details><summary>The unproven greedy</summary><div><div class="cards"><article><p>Biggest coin first! Greedy always finds the fewest coins, right?</p><pre><code>coins := []int{1, 3, 4}</code></pre><pre><code>target 6: took 4, 1, 1</code></pre></article><article><p>No exchange proof, no greedy — this coin system needed DP all along.</p><pre><code>dp[6] = min(dp[5], dp[3], dp[2]) + 1</code></pre><pre><code>3+3 = two coins. Greedy paid three.</code></pre></article></div></div></details><section><h2>Animation</h2><p>Sorted by <strong>finish time</strong>, <code>[&quot;1..4&quot;, &quot;3..5&quot;, &quot;0..6&quot;, &quot;5..7&quot;, &quot;5..9&quot;, &quot;8..9&quot;]</code> always offers the meeting that frees the room soonest. Taking <code>&quot;1..4&quot;</code> sets <code>freeAt = 4</code>, rejecting overlapping <code>&quot;3..5&quot;</code> and <code>&quot;0..6&quot;</code>.</p><p>Next compatible <code>&quot;5..7&quot;</code> (<code>5 &gt;= 4</code>) commits <code>freeAt = 7</code>, skips <code>&quot;5..9&quot;</code>, and commits <code>&quot;8..9&quot;</code> (<code>8 &gt;= 7</code>) for <strong>3 meetings</strong> — the exchange proof (<code>freeAt &lt;= optEnd</code> at every step) guarantees no schedule does better!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Take earliest finisher [1, 4): count = 1 and room is free at t = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Meetings sorted by finish time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;meet&quot;,&quot;values&quot;:[&quot;1..4&quot;,&quot;3..5&quot;,&quot;0..6&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Take earliest finisher [1, 4): count = 1 and room is free at t = 4.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;take&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;freeAt&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Take earliest finisher [1, 4): count = 1 and room is free at t = 4.</figcaption>
+      <ul><li>freeAt: 4</li><li>count: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="[3, 5) starts at 3 &lt; 4 and [0, 6) starts at 0 &lt; 4 — skip both!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Meetings sorted by finish time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;meet&quot;,&quot;values&quot;:[&quot;1..4&quot;,&quot;3..5&quot;,&quot;0..6&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[3, 5) starts at 3 &lt; 4 and [0, 6) starts at 0 &lt; 4 — skip both!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;skip&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;freeAt&quot;,&quot;value&quot;:&quot;4 (busy)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;skipped&quot;,&quot;value&quot;:&quot;[3,5), [0,6)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>[3, 5) starts at 3 &lt; 4 and [0, 6) starts at 0 &lt; 4 — skip both!</figcaption>
+      <ul><li>freeAt: 4 (busy)</li><li>skipped: [3,5), [0,6)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="[5, 7) starts at 5 &gt;= 4 -&gt; take it (freeAt = 7), then skip [5, 9) (5 &lt; 7)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Meetings sorted by finish time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;meet&quot;,&quot;values&quot;:[&quot;1..4&quot;,&quot;3..5&quot;,&quot;0..6&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[5, 7) starts at 5 &gt;= 4 -&gt; take it (freeAt = 7), then skip [5, 9) (5 &lt; 7).&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;take&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;freeAt&quot;,&quot;value&quot;:&quot;7&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>[5, 7) starts at 5 &gt;= 4 -&gt; take it (freeAt = 7), then skip [5, 9) (5 &lt; 7).</figcaption>
+      <ul><li>freeAt: 7</li><li>count: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="[8, 9) starts at 8 &gt;= 7 -&gt; take it! Optimal 3 non-overlapping meetings."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Meetings sorted by finish time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;meet&quot;,&quot;values&quot;:[&quot;1..4&quot;,&quot;3..5&quot;,&quot;0..6&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[8, 9) starts at 8 &gt;= 7 -&gt; take it! Optimal 3 non-overlapping meetings.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:5,&quot;label&quot;:&quot;take&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;freeAt&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;scheduled&quot;,&quot;value&quot;:&quot;3 (optimal)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Finishing earliest leaves maximum room for the future.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>[8, 9) starts at 8 &gt;= 7 -&gt; take it! Optimal 3 non-overlapping meetings.</figcaption>
+      <ul><li>freeAt: 9</li><li>scheduled: 3 (optimal)</li><li>Finishing earliest leaves maximum room for the future.</li></ul>
+    </figure></div><p>Cue: max non-overlapping intervals, jump reach, Huffman/MST — ONLY when an exchange or stays-ahead proof holds! Otherwise use DP.</p></section><section><h2>When greedy wins (and when it fails)</h2><p>Sort by the provably safe key, commit once, or switch to DP when greed blocks</p><details><summary>Local choice backed by an exchange proof</summary><div><p><strong>EXCHANGE PROOF</strong> justifies greedy scheduling: swapping any optimal first meeting for the <strong>earliest finisher</strong> frees the room at least as early (<code>freeAt &lt;= optEnd</code>), never hurting later picks.</p><div class="cards"><article><strong>Safe sort key</strong><ul><li>sort by end m[1]</li><li>earliest finish 1st</li><li>O(n log n) setup</li></ul></article><article><strong>One-way commit</strong><ul><li>if m[0] &gt;= freeAt</li><li>count++; freeAt=m[1]</li><li>no backtracking</li></ul></article></div></div></details><details><summary>Why earliest-start and short-length fail</summary><div><p>Only <strong>end time</strong> bounds the future: one long <code>[0, 6)</code> has the earliest start yet blocks two shorter meetings, and <code>count == 0 || m[0] &gt;= freeAt</code> handles negative start times safely too.</p><div class="cards"><article><strong>Finish order</strong><ul><li>m[i][1] &lt; m[j][1]</li><li>SliceStable keeps tie</li><li>minimizes freeAt</li></ul></article><article><strong>Feasible guard</strong><ul><li>count == 0 ||</li><li>  m[0] &gt;= freeAt</li><li>works if m[0] &lt; 0</li></ul></article></div></div></details><details><summary>Challenge trace: sorting by start loses!</summary><div><p>Sort the same 6 meetings by <strong>start time</strong> instead: <code>[0, 6)</code> grabs the room first (<code>freeAt = 6</code>), blocking <code>[1, 4)</code> and <code>[5, 7)</code> and dropping the schedule from <code>3</code> down to <code>2</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Sorted by start, long [0, 6) goes first and locks the room until t = 6!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Wrong key: sorted by start time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;0..6&quot;,&quot;1..4&quot;,&quot;3..5&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sorted by start, long [0, 6) goes first and locks the room until t = 6!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;hog&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;freeAt&quot;,&quot;value&quot;:&quot;6 (locked!)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Sorted by start, long [0, 6) goes first and locks the room until t = 6!</figcaption>
+      <ul><li>freeAt: 6 (locked!)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="[1,4), [3,5), [5,7), and [5,9) all start &lt; 6 — four meetings wiped out!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Wrong key: sorted by start time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;0..6&quot;,&quot;1..4&quot;,&quot;3..5&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[1,4), [3,5), [5,7), and [5,9) all start &lt; 6 — four meetings wiped out!&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;from&quot;:1,&quot;to&quot;:4,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;blocked&quot;,&quot;value&quot;:&quot;4 meetings&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>[1,4), [3,5), [5,7), and [5,9) all start &lt; 6 — four meetings wiped out!</figcaption>
+      <ul><li>blocked: 4 meetings</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Only [8, 9) fits -&gt; 2 meetings total (suboptimal vs earliest-end = 3)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Wrong key: sorted by start time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;0..6&quot;,&quot;1..4&quot;,&quot;3..5&quot;,&quot;5..7&quot;,&quot;5..9&quot;,&quot;8..9&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Only [8, 9) fits -&gt; 2 meetings total (suboptimal vs earliest-end = 3).&quot;,&quot;pointers&quot;:[{&quot;at&quot;:5,&quot;label&quot;:&quot;take&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;from&quot;:5,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;by start&quot;,&quot;value&quot;:&quot;2 &lt; optimal 3&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Only [8, 9) fits -&gt; 2 meetings total (suboptimal vs earliest-end = 3).</figcaption>
+      <ul><li>by start: 2 &lt; optimal 3</li></ul>
+    </figure></div></div></details><details><summary>Unproven greedy fails on coins {1, 3, 4}</summary><div><p>For <code>coins = {1, 3, 4}</code> and <code>target = 6</code>, grabbing the biggest coin <code>4</code> forces <code>4 + 1 + 1</code> (<strong>3 coins</strong>), missing <code>3 + 3</code> (<strong>2 coins</strong>). No proof -&gt; reach for DP!</p><div class="cards"><article><strong>Greedy coins</strong><ul><li>coins {1, 3, 4}, t=6</li><li>picks 4 + 1 + 1</li><li>3 coins (wrong!)</li></ul></article><article><strong>Exchange or DP</strong><ul><li>no exchange proof</li><li>DP checks all 3 coins</li><li>3 + 3 = 2 coins</li></ul></article></div></div></details><details><summary>Runnable earliest-finish scheduler</summary><div><p>Sorting by <code>meetings[i][1]</code> takes <code>O(n log n)</code>, and the single commitment pass takes <code>O(n)</code>.</p><pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  meetings := [][2]int{{1, 4}, {3, 5}, {0, 6}, {5, 7}, {5, 9}, {8, 9}}
+  sort.SliceStable(meetings, func(i, j int) bool {
+    return meetings[i][1] &lt; meetings[j][1]
+  })
+  count, freeAt := 0, 0
+  for _, m := range meetings {
+    if count == 0 || m[0] &gt;= freeAt {
+      count, freeAt = count+1, m[1]
+      fmt.Printf(&quot;take [%d,%d) -&gt; free at %d\n&quot;, m[0], m[1], freeAt)
+    } else {
+      fmt.Printf(&quot;skip [%d,%d)    busy until %d\n&quot;, m[0], m[1], freeAt)
+    }
+  }
+  fmt.Println(&quot;scheduled:&quot;, count)
+}
+</code></pre><ul><li>return meetings[i][1] &lt; meetings[j][1] — sort by finish time so earliest end goes first</li><li>if count == 0 || m[0] &gt;= freeAt { — accept iff meeting starts after last finish</li><li>count, freeAt = count+1, m[1] — commit choice and advance room horizon</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Activity selection sorts meetings by what key, and why?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>End time — earliest finisher leaves the most room</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Start time — handle early arrivals first</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Duration — shortest meetings waste least</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Overlap count — evict the busiest meeting</span>
+      </label>
+      <p class="answer-note" hidden>Finishing earliest leaves maximal room, and an exchange proof makes it safe.</p></fieldset><fieldset><legend>What makes a greedy algorithm actually correct?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>A proof, such as an exchange argument, that each pick stays safe</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Committing to choices without revisiting them</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Passing all the sample tests</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Sorting the input before the sweep</span>
+      </label>
+      <p class="answer-note" hidden>Without a proof that local choices stay globally safe, greedy is just a guess.</p></fieldset><fieldset><legend>Coins {1, 3, 4}, target 6: what does biggest-coin-first return?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Two coins — it finds 3+3</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Three coins — 4+1+1, missing the optimum</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It cannot make 6 at all</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It loops forever on the 1-coin</span>
+      </label>
+      <p class="answer-note" hidden>Greedy grabs 4 then two 1s; only DP notices that two 3s cover 6 exactly.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/greedy-intervals">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="interval-scheduling.html">Interval Scheduling (Activity Selection)</a></li><li><a href="prep-arrays-jump-game.html">Jump Game</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-greedy" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-greedy">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-greedy">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-greedy">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-greedy" hidden>
+      <label for="note-pattern-greedy">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-greedy" rows="4" data-note-input="pattern-greedy" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-dijkstra.html">← Dijkstra&#39;s algorithm</a>
+      <a data-next-item href="pattern-backtracking.html">Backtracking →</a>
+    </nav>
+  </div></main>
+</html>

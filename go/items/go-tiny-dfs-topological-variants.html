@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFS closures and topological variants</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-graphs-traversal.html">Graphs &amp; Traversal</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-dfs-topological-variants">Open in Learn</a></nav><h1>DFS closures and topological variants</h1>
+          <p>Compare recursive post-order DFS with Kahn queue processing on the same DAG.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-grid-directions-flood-fill.html">Direction deltas make grid traversal ordinary graph traversal</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “DFS closures and topological variants”.</li><li>Apply this Go rule: Recursive closures require declaration before assignment.</li><li>Apply this Go rule: DFS emits reverse post-order; Kahn emits nodes as indegree reaches zero.</li></ul></section><p>Go recursive closures use a two-step declaration: declare the function variable, then assign the literal so the body can call itself. Topological order can also be produced iteratively from indegrees.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>var dfs func(int) bool</code></td><td>Declare a recursive closure variable.</td></tr><tr><td><code>color[node] = 1</code></td><td>Mark a node as active on the current DFS path.</td></tr><tr><td><code>color[next] == 1</code></td><td>Detect a directed back edge and therefore a cycle.</td></tr><tr><td><code>order = append(order, node)</code></td><td>Record DFS post-order after children.</td></tr><tr><td><code>if indegree[next] == 0</code></td><td>Kahn BFS releases a dependency.</td></tr><tr><td><code>len(order) == len(graph)</code></td><td>Prove Kahn processed every node.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>DFS closures and topological variants · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func dfsOrder(graph [][]int) ([]int, bool) {
+	color := make([]uint8, len(graph))
+	postorder := make([]int, 0, len(graph))
+	var dfs func(int) bool
+	dfs = func(node int) bool {
+		color[node] = 1
+		for _, next := range graph[node] {
+			if color[next] == 1 {
+				return false
+			}
+			if color[next] == 0 &amp;&amp; !dfs(next) {
+				return false
+			}
+		}
+		color[node] = 2
+		postorder = append(postorder, node)
+		return true
+	}
+	for node := range graph {
+		if color[node] == 0 &amp;&amp; !dfs(node) {
+			return nil, false
+		}
+	}
+	for left, right := 0, len(postorder)-1; left &lt; right; left, right = left+1, right-1 {
+		postorder[left], postorder[right] = postorder[right], postorder[left]
+	}
+	return postorder, true
+}
+
+func kahnOrder(graph [][]int) ([]int, bool) {
+	indegree := make([]int, len(graph))
+	for _, neighbors := range graph {
+		for _, next := range neighbors {
+			indegree[next]++
+		}
+	}
+	queue := make([]int, 0)
+	for node, degree := range indegree {
+		if degree == 0 {
+			queue = append(queue, node)
+		}
+	}
+	order := make([]int, 0, len(graph))
+	for head := 0; head &lt; len(queue); head++ {
+		node := queue[head]
+		order = append(order, node)
+		for _, next := range graph[node] {
+			indegree[next]--
+			if indegree[next] == 0 {
+				queue = append(queue, next)
+			}
+		}
+	}
+	if len(order) != len(graph) {
+		return nil, false
+	}
+	return order, true
+}
+
+func main() {
+	graph := [][]int{{1, 2}, {3}, {3}, {}}
+	dfsResult, dfsOK := dfsOrder(graph)
+	kahnResult, kahnOK := kahnOrder(graph)
+	fmt.Println(dfsResult, dfsOK)
+	fmt.Println(kahnResult, kahnOK)
+
+	cycle := [][]int{{1}, {2}, {0}}
+	_, dfsCycleOK := dfsOrder(cycle)
+	_, kahnCycleOK := kahnOrder(cycle)
+	fmt.Println(dfsCycleOK, kahnCycleOK)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[0 2 1 3] true
+[0 1 2 3] true
+false false
+</code></pre></div>
+  </div></div></details>
+        <p>Remove edge 2→0 from the cyclic graph, then print and validate the order returned by each method.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in course scheduling, dependency builds, cycle detection, island flood fill, and tree or graph post-order.</p></aside><h2>Variations in the solution bank</h2><ul><li>Three-color DFS uses <code>0 unseen, 1 visiting, 2 done</code>; an edge to visiting is a directed cycle.</li><li>An explicit <code>[]Frame</code> stack avoids recursion-depth limits while preserving post-order state.</li><li>Flood fill uses the same DFS closure but computes neighbors from a grid.</li></ul><aside><strong>Semantic trap</strong><p>Topological order is usually not unique. Validate edge direction and order constraints, not one exact sequence.</p></aside><section><h2>Key points</h2><ul><li>Recursive closures require declaration before assignment.</li><li>DFS emits reverse post-order; Kahn emits nodes as indegree reaches zero.</li><li>DFS detects an active-path back edge; Kahn detects a cycle when it cannot process all nodes.</li></ul></section><section><h2>TOPO SORT</h2><ul><li>var dfs func(int) bool</li><li>color[next] == 1</li><li>if indegree[next] == 0</li></ul></section><details><summary>Anatomy of a DFS closure</summary><div><table><tbody><tr><td>var dfs func(int) bool</td><td>declare before assigning!</td></tr><tr><td>dfs = func(node int) bool {</td><td>now it can recurse</td></tr><tr><td>  color[node] = 1</td><td>active on this path</td></tr><tr><td>  if color[next] == 1 { return false }</td><td>back edge — a cycle!</td></tr><tr><td>  color[node] = 2</td><td></td></tr><tr><td>  postorder = append(postorder, node)</td><td>record after the children</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Reverse the post-order for a topological order — or bail out on a cycle.</p></div></details><details><summary>The one-true-order trap</summary><div><div class="cards"><article><p>Got my topological order. Writing the exact-match test now!</p><pre><code>dfsOrder(graph)</code></pre><pre><code>[0 2 1 3] true</code></pre></article><article><p>Same DAG, different valid order — my equality test just exploded!</p><pre><code>kahnOrder(graph)</code></pre><pre><code>[0 1 2 3] true</code></pre></article></div></div></details><section><h2>Animation</h2><p>DFS gives each node three states: <strong>unseen</strong>, <mark>active</mark> (on the current call path) and <mark>finished</mark>. A node finishes only after everything it points to has finished.</p><p>So the finish list puts later work first: <strong>3 1 2 0</strong>. Reverse it and every edge points forward: <mark>0 2 1 3</mark>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Edges point from earlier work to later work: 0 before 1 and 2, both before 3."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edges point from earlier work to later work: 0 before 1 and 2, both before 3.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every node starts unseen.&quot;,&quot;tone&quot;:&quot;faint&quot;}}]}"></canvas>
+      <figcaption>Edges point from earlier work to later work: 0 before 1 and 2, both before 3.</figcaption>
+      <ul><li>finished: []</li><li>Every node starts unseen.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Visit 0, then 1, then 3. All three are active on the current path."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Visit 0, then 1, then 3. All three are active on the current path.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;visited&quot;,&quot;1&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;orange&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;3&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Visit 0, then 1, then 3. All three are active on the current path.</figcaption>
+      <ul><li>finished: []</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Node 3 points nowhere, so it finishes first and goes on the list."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Node 3 points nowhere, so it finishes first and goes on the list.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;visited&quot;,&quot;1&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;orange&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;3&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;3&quot;:&quot;#1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[3]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Node 3 points nowhere, so it finishes first and goes on the list.</figcaption>
+      <ul><li>finished: [3]</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Back in 1: all its edges are done, so 1 finishes second."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Back in 1: all its edges are done, so 1 finishes second.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;,&quot;1&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;orange&quot;,&quot;1&quot;:&quot;green&quot;,&quot;3&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;#2&quot;,&quot;3&quot;:&quot;#1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[3, 1]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Back in 1: all its edges are done, so 1 finishes second.</figcaption>
+      <ul><li>finished: [3, 1]</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="From 0, visit 2. Its edge to 3 hits a finished node: fine, no loop. 2 finishes."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;From 0, visit 2. Its edge to 3 hits a finished node: fine, no loop. 2 finishes.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;visited&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;orange&quot;,&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;green&quot;,&quot;3&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;#2&quot;,&quot;2&quot;:&quot;#3&quot;,&quot;3&quot;:&quot;#1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[3, 1, 2]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>From 0, visit 2. Its edge to 3 hits a finished node: fine, no loop. 2 finishes.</figcaption>
+      <ul><li>finished: [3, 1, 2]</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Node 0 finishes last. Nodes 1, 2 and 3 are already finished, so nothing restarts."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Node 0 finishes last. Nodes 1, 2 and 3 are already finished, so nothing restarts.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;green&quot;,&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;green&quot;,&quot;3&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;#4&quot;,&quot;1&quot;:&quot;#2&quot;,&quot;2&quot;:&quot;#3&quot;,&quot;3&quot;:&quot;#1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[3, 1, 2, 0]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Node 0 finishes last. Nodes 1, 2 and 3 are already finished, so nothing restarts.</figcaption>
+      <ul><li>finished: [3, 1, 2, 0]</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Reverse the finish list: 0 2 1 3. Every edge now points from earlier to later."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Reverse the finish list: 0 2 1 3. Every edge now points from earlier to later.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;1st&quot;,&quot;1&quot;:&quot;3rd&quot;,&quot;2&quot;:&quot;2nd&quot;,&quot;3&quot;:&quot;4th&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;finished&quot;,&quot;value&quot;:&quot;[3, 1, 2, 0]&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;reversed&quot;,&quot;value&quot;:&quot;[0, 2, 1, 3]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Reverse the finish list: 0 2 1 3. Every edge now points from earlier to later.</figcaption>
+      <ul><li>finished: [3, 1, 2, 0]</li><li>reversed: [0, 2, 1, 3]</li></ul>
+    </figure><figure class="scene" data-frame="7">
+      <canvas width="660" height="320" role="img" aria-label="Add an edge 3→0: visiting 3 meets 0 while 0 is still active. That is a cycle."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;graph = [[1,2],[3],[3],[]]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:25,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:75,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:50,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add an edge 3→0: visiting 3 meets 0 while 0 is still active. That is a cycle.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;visited&quot;,&quot;1&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;red&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;3&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;none: cycle&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Active means “still on my path”. Finished is safe.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Add an edge 3→0: visiting 3 meets 0 while 0 is still active. That is a cycle.</figcaption>
+      <ul><li>order: none: cycle</li><li>Active means “still on my path”. Finished is safe.</li></ul>
+    </figure></div><p>An edge into an active node closes a loop: no valid order exists.</p></section><section><h2>DFS closures and topological variants</h2><p>Reverse the post-order for a topological order — or bail out on a cycle.</p><details><summary>Recognize the pattern</summary><div><p>Compare recursive post-order DFS with Kahn queue processing on the same DAG.</p><div class="cards"><article><strong>Concept</strong><ul><li>TOPO SORT</li></ul></article><article><strong>Examples</strong><ul><li>var dfs func(int) b…</li><li>color[next] == 1</li><li>if indegree[next] =…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>declare before assigning!</p><p>now it can recurse</p><div class="cards"><article><strong>Line 1</strong><ul><li>var dfs func(int) b…</li><li>declare before…</li></ul></article><article><strong>Line 2</strong><ul><li>dfs = func(node int…</li><li>now it can recurse</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Got my topological order. Writing the exact-match test now!</p><p>Same DAG, different valid order — my equality test just exploded!</p><div class="cards"><article><strong>First example</strong><ul><li>dfsOrder(graph)</li><li>[0 2 1 3] true</li></ul></article><article><strong>Second example</strong><ul><li>kahnOrder(graph)</li><li>[0 1 2 3] true</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Remove edge 2→0 from the cyclic graph, then print and validate the order returned by each method.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[0 2 1 3] true</li><li>[0 1 2 3] true</li><li>false false</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func dfsOrder(graph [][]int) ([]int, bool) {
+	color := make([]uint8, len(graph))
+	postorder := make([]int, 0, len(graph))
+	var dfs func(int) bool
+	dfs = func(node int) bool {
+		color[node] = 1
+		for _, next := range graph[node] {
+			if color[next] == 1 {
+				return false
+			}
+			if color[next] == 0 &amp;&amp; !dfs(next) {
+				return false
+			}
+		}
+		color[node] = 2
+		postorder = append(postorder, node)
+		return true
+	}
+	for node := range graph {
+		if color[node] == 0 &amp;&amp; !dfs(node) {
+			return nil, false
+		}
+	}
+	for left, right := 0, len(postorder)-1; left &lt; right; left, right = left+1, right-1 {
+		postorder[left], postorder[right] = postorder[right], postorder[left]
+	}
+	return postorder, true
+}
+
+func kahnOrder(graph [][]int) ([]int, bool) {
+	indegree := make([]int, len(graph))
+	for _, neighbors := range graph {
+		for _, next := range neighbors {
+			indegree[next]++
+		}
+	}
+	queue := make([]int, 0)
+	for node, degree := range indegree {
+		if degree == 0 {
+			queue = append(queue, node)
+		}
+	}
+	order := make([]int, 0, len(graph))
+	for head := 0; head &lt; len(queue); head++ {
+		node := queue[head]
+		order = append(order, node)
+		for _, next := range graph[node] {
+			indegree[next]--
+			if indegree[next] == 0 {
+				queue = append(queue, next)
+			}
+		}
+	}
+	if len(order) != len(graph) {
+		return nil, false
+	}
+	return order, true
+}
+
+func main() {
+	graph := [][]int{{1, 2}, {3}, {3}, {}}
+	dfsResult, dfsOK := dfsOrder(graph)
+	kahnResult, kahnOK := kahnOrder(graph)
+	fmt.Println(dfsResult, dfsOK)
+	fmt.Println(kahnResult, kahnOK)
+
+	cycle := [][]int{{1}, {2}, {0}}
+	_, dfsCycleOK := dfsOrder(cycle)
+	_, kahnCycleOK := kahnOrder(cycle)
+	fmt.Println(dfsCycleOK, kahnCycleOK)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does a recursive closure need the two-step declaration?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Go requires it for all closures</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>To make dfs exported</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>To avoid heap allocation</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>So the literal&#39;s body can call the variable</span>
+      </label>
+      <p class="answer-note" hidden>The variable must exist before the assigned body references it.</p></fieldset><fieldset><legend>How does Kahn&#39;s algorithm detect a cycle?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The queue grows without bound</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>A node is visited twice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>An indegree goes negative</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>It cannot process every node</span>
+      </label>
+      <p class="answer-note" hidden>Nodes stuck in a cycle never reach indegree zero, so the order comes up short.</p></fieldset><fieldset><legend>How should a topological order be validated?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Compare with one exact expected sequence</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Reverse it and re-run DFS</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Ensure it is sorted ascending</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Check every edge points forward in the order</span>
+      </label>
+      <p class="answer-note" hidden>Topological order is usually not unique; validate constraints, not one sequence.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-streetlight-hops.html">Streetlight Signal Hops</a></li><li><a href="../items/ext-go-pond-count.html">Count the Ponds</a></li><li><a href="../items/ext-go-wifi-reach.html">Office Wi-Fi Reach</a></li><li><a href="../items/ext-go-deployment-waves.html">Deployment Waves</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/memo-dfs">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-dfs-topological-variants" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-dfs-topological-variants">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-dfs-topological-variants">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-dfs-topological-variants">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-dfs-topological-variants" hidden>
+      <label for="note-go-tiny-dfs-topological-variants">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-dfs-topological-variants" rows="4" data-note-input="go-tiny-dfs-topological-variants" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-grid-directions-flood-fill.html">← Direction deltas make grid traversal ordinary graph traversal</a>
+      <a data-next-item href="ext-go-streetlight-hops.html">Streetlight Signal Hops →</a>
+    </nav>
+  </div></main>
+</html>

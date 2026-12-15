@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A mutex guards state that goroutines share</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-mutex-shared-state">Open in Learn</a></nav><h1>A mutex guards state that goroutines share</h1>
+          <p>Keep a sync.Mutex beside the map it guards, lock inside pointer-receiver methods, and hand out copies.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-channels-select.html">Channels hand off values; select waits on several</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “A mutex guards state that goroutines share”.</li><li>Apply this Go rule: Unsynchronized writes to shared state race, and concurrent map writes are a fatal error.</li><li>Apply this Go rule: Lock in pointer-receiver methods and <code>defer Unlock()</code> so every path releases the lock.</li></ul></section><p>Goroutines that update the same counter or map without coordination race: increments get lost, and concurrent map writes crash the program. A <code>sync.Mutex</code> admits one goroutine at a time into the code between <code>Lock</code> and <code>Unlock</code>. Keep the mutex in the struct next to the data it guards, lock it inside methods with pointer receivers, and give callers a copy instead of the guarded map.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>type HitCounter struct { mu sync.Mutex; counts map[string]int }</code></td><td>The lock sits beside the data it guards.</td></tr><tr><td><code>func (c *HitCounter) Add(page string)</code></td><td>A pointer receiver: every call shares one mutex.</td></tr><tr><td><code>c.mu.Lock()</code></td><td>Wait until no other goroutine holds the lock.</td></tr><tr><td><code>defer c.mu.Unlock()</code></td><td>Release the lock on every return path.</td></tr><tr><td><code>copied[page] = count</code></td><td>Return a snapshot built under the lock.</td></tr><tr><td><code>wg.Wait()</code></td><td>Read the totals only after every writer is done.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>A mutex guards state that goroutines share · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sort&quot;
+	&quot;sync&quot;
+)
+
+type HitCounter struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func NewHitCounter() *HitCounter {
+	return &amp;HitCounter{counts: make(map[string]int)}
+}
+
+func (c *HitCounter) Add(page string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.counts[page]++
+}
+
+func (c *HitCounter) Snapshot() map[string]int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	copied := make(map[string]int, len(c.counts))
+	for page, count := range c.counts {
+		copied[page] = count
+	}
+	return copied
+}
+
+func main() {
+	counter := NewHitCounter()
+	pages := []string{&quot;home&quot;, &quot;docs&quot;, &quot;home&quot;, &quot;blog&quot;}
+
+	var wg sync.WaitGroup
+	for worker := 0; worker &lt; 4; worker++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for round := 0; round &lt; 250; round++ {
+				counter.Add(pages[(id+round)%len(pages)])
+			}
+		}(worker)
+	}
+	wg.Wait()
+
+	snapshot := counter.Snapshot()
+	keys := make([]string, 0, len(snapshot))
+	total := 0
+	for page, count := range snapshot {
+		keys = append(keys, page)
+		total += count
+	}
+	sort.Strings(keys)
+	for _, page := range keys {
+		fmt.Println(page, snapshot[page])
+	}
+	fmt.Println(&quot;total&quot;, total)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>blog 250
+docs 250
+home 500
+total 1000
+</code></pre></div>
+  </div></div></details>
+        <p>Add a <code>Reset(page string)</code> method that deletes one page under the lock, call it for &quot;home&quot; after <code>wg.Wait()</code>, and predict the new total.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in request counters, in-memory caches, rate limiters, connection pools, and memo tables shared by worker goroutines.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>sync.RWMutex</code> when reads far outnumber writes: <code>RLock</code> lets readers share, while <code>Lock</code> stays exclusive.</li><li>For one integer counter, <code>atomic.AddInt64(&amp;total, 1)</code> from <code>sync/atomic</code> avoids a lock.</li><li>Run your own code with <code>go run -race</code> or <code>go test -race</code>; the race detector reports unsynchronized access that output alone can hide.</li><li>Share memory by communicating: one goroutine that owns the map and receives updates on a channel needs no mutex at all.</li></ul><aside><strong>Semantic trap</strong><p>Never copy a struct that holds a mutex. A value receiver or a plain assignment copies the lock, so each copy guards nothing shared; use pointer receivers and let <code>go vet</code> (copylocks) catch slips. A Go mutex is not reentrant either: locking it twice in the same goroutine deadlocks.</p></aside><section><h2>Key points</h2><ul><li>Unsynchronized writes to shared state race, and concurrent map writes are a fatal error.</li><li>Lock in pointer-receiver methods and <code>defer Unlock()</code> so every path releases the lock.</li><li>Give callers a copy of guarded data, and read results only after <code>wg.Wait()</code>.</li></ul></section><section><h2>MUTEX</h2><ul><li>c.mu.Lock(); defer c.mu.Unlock()</li><li>func (c *HitCounter) Add(page string)</li><li>var mu sync.RWMutex</li></ul></section><details><summary>Anatomy of a guarded counter</summary><div><table><tbody><tr><td>type HitCounter struct {</td><td></td></tr><tr><td>  mu     sync.Mutex</td><td>the lock beside its data</td></tr><tr><td>  counts map[string]int</td><td>touched only under mu</td></tr><tr><td>}</td><td></td></tr><tr><td>func (c *HitCounter) Add(page string) {</td><td>pointer receiver!</td></tr><tr><td>  c.mu.Lock()</td><td>one goroutine at a time</td></tr><tr><td>  defer c.mu.Unlock()</td><td>released on every path</td></tr><tr><td>  c.counts[page]++</td><td></td></tr></tbody></table><p>Every read or write of counts happens between Lock and Unlock on the same mutex.</p></div></details><details><summary>The lock that was copied</summary><div><div class="cards"><article><p>Locked and unlocked, so it is perfectly thread-safe!</p><pre><code>func (c Counter) Inc() {
+  c.mu.Lock(); c.n++; c.mu.Unlock()
+}</code></pre><pre><code>compiles fine</code></pre></article><article><p>A value receiver locks and bumps a copy. Use *Counter, and let go vet catch it.</p><pre><code>c.Inc(); c.Inc()
+fmt.Println(c.n)</code></pre><pre><code>0</code></pre></article></div></div></details><section><h2>Animation</h2><p>Every worker calls <code>counter.Add(page)</code> on the same <code>*HitCounter</code>. <mark>Lock</mark> admits one goroutine at a time; the others wait instead of racing.</p><p>The deferred <mark>Unlock</mark> hands the lock on, so after <code>wg.Wait()</code> all 1000 increments are in the map.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Four workers share one HitCounter through a pointer; every count starts at 0."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;counts guarded by c.mu&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Four workers share one HitCounter through a pointer; every count starts at 0.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;lock&quot;,&quot;value&quot;:&quot;free&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Four workers share one HitCounter through a pointer; every count starts at 0.</figcaption>
+      <ul><li>lock: free</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Worker 0 calls Add(&quot;home&quot;). Lock succeeds, so only w0 may touch counts now."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;counts guarded by c.mu&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Worker 0 calls Add(\&quot;home\&quot;). Lock succeeds, so only w0 may touch counts now.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[1,0,0]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lock&quot;,&quot;value&quot;:&quot;held by w0&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Worker 0 calls Add(&quot;home&quot;). Lock succeeds, so only w0 may touch counts now.</figcaption>
+      <ul><li>lock: held by w0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Worker 2 also calls Add(&quot;home&quot;), but Lock makes it wait until w0 unlocks."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;counts guarded by c.mu&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Worker 2 also calls Add(\&quot;home\&quot;), but Lock makes it wait until w0 unlocks.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[1,0,0]],&quot;board&quot;:[{&quot;label&quot;:&quot;lock&quot;,&quot;value&quot;:&quot;held by w0&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;waiting&quot;,&quot;value&quot;:&quot;w2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Lock waits, so no update is lost.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Worker 2 also calls Add(&quot;home&quot;), but Lock makes it wait until w0 unlocks.</figcaption>
+      <ul><li>lock: held by w0</li><li>waiting: w2</li><li>Lock waits, so no update is lost.</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="The deferred Unlock frees the lock; w2 takes it and home becomes 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;counts guarded by c.mu&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The deferred Unlock frees the lock; w2 takes it and home becomes 2.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[2,0,0]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lock&quot;,&quot;value&quot;:&quot;held by w2&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>The deferred Unlock frees the lock; w2 takes it and home becomes 2.</figcaption>
+      <ul><li>lock: held by w2</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="After wg.Wait(), the snapshot holds home 500, docs 250 and blog 250."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;counts guarded by c.mu&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After wg.Wait(), the snapshot holds home 500, docs 250 and blog 250.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[500,250,250]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;1000&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;All 1000 Add calls landed.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>After wg.Wait(), the snapshot holds home 500, docs 250 and blog 250.</figcaption>
+      <ul><li>total: 1000</li><li>All 1000 Add calls landed.</li></ul>
+    </figure></div><p>Read the totals only after every writer has finished.</p></section><section><h2>A mutex guards state that goroutines…</h2><p>Every read or write of counts happens between Lock and Unlock on the same mutex.</p><details><summary>Recognize the pattern</summary><div><p>Keep a sync.Mutex beside the map it guards, lock inside pointer-receiver methods, and hand out copies.</p><div class="cards"><article><strong>Concept</strong><ul><li>MUTEX</li></ul></article><article><strong>Examples</strong><ul><li>c.mu.Lock(); defer…</li><li>func (c *HitCounter…</li><li>var mu sync.RWMutex</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>the lock beside its data</p><p>touched only under mu</p><div class="cards"><article><strong>Line 1</strong><ul><li>mu sync.Mutex</li><li>the lock beside…</li></ul></article><article><strong>Line 2</strong><ul><li>counts map[string]i…</li><li>touched only under…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Locked and unlocked, so it is perfectly thread-safe!</p><p>A value receiver locks and bumps a copy. Use *Counter, and let go vet catch it.</p><div class="cards"><article><strong>First example</strong><ul><li>func (c Counter) In…</li><li>compiles fine</li></ul></article><article><strong>Second example</strong><ul><li>c.Inc(); c.Inc() fm…</li><li>0</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Add a <code>Reset(page string)</code> method that deletes one page under the lock, call it for &quot;home&quot; after <code>wg.Wait()</code>, and predict the new total.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>blog 250</li><li>docs 250</li><li>home 500</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sort&quot;
+	&quot;sync&quot;
+)
+
+type HitCounter struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func NewHitCounter() *HitCounter {
+	return &amp;HitCounter{counts: make(map[string]int)}
+}
+
+func (c *HitCounter) Add(page string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.counts[page]++
+}
+
+func (c *HitCounter) Snapshot() map[string]int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	copied := make(map[string]int, len(c.counts))
+	for page, count := range c.counts {
+		copied[page] = count
+	}
+	return copied
+}
+
+func main() {
+	counter := NewHitCounter()
+	pages := []string{&quot;home&quot;, &quot;docs&quot;, &quot;home&quot;, &quot;blog&quot;}
+
+	var wg sync.WaitGroup
+	for worker := 0; worker &lt; 4; worker++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for round := 0; round &lt; 250; round++ {
+				counter.Add(pages[(id+round)%len(pages)])
+			}
+		}(worker)
+	}
+	wg.Wait()
+
+	snapshot := counter.Snapshot()
+	keys := make([]string, 0, len(snapshot))
+	total := 0
+	for page, count := range snapshot {
+		keys = append(keys, page)
+		total += count
+	}
+	sort.Strings(keys)
+	for _, page := range keys {
+		fmt.Println(page, snapshot[page])
+	}
+	fmt.Println(&quot;total&quot;, total)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does Add use a pointer receiver?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Value receivers cannot call Lock</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Pointer receivers run faster</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>So every call shares one mutex and one map</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Go requires it for every method</span>
+      </label>
+      <p class="answer-note" hidden>A value receiver copies the struct, mutex included, so each call would lock its own copy.</p></fieldset><fieldset><legend>What does defer c.mu.Unlock() guarantee?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>The lock is released on every return path</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Other goroutines skip the lock</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Unlock runs before the next line</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The same goroutine may lock twice</span>
+      </label>
+      <p class="answer-note" hidden>Deferred calls run when the method returns, whichever return or panic ends it.</p></fieldset><fieldset><legend>Which tool reports unsynchronized access to shared memory?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>go mod tidy</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>The race detector: go run -race</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>gofmt</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>go doc</span>
+      </label>
+      <p class="answer-note" hidden>The race detector instruments memory accesses and reports conflicting ones at run time.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-bounded-mailbox.html">Bounded Mailbox</a></li><li><a href="../items/ext-go-word-tally-workers.html">Word Tally Workers</a></li><li><a href="../items/ext-go-cancel-cascade.html">Cancel Cascade</a></li><li><a href="../items/ext-go-subtest-names.html">Subtest Names</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/frequency-count">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-mutex-shared-state" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-mutex-shared-state">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-mutex-shared-state">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-mutex-shared-state">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-mutex-shared-state" hidden>
+      <label for="note-go-tiny-mutex-shared-state">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-mutex-shared-state" rows="4" data-note-input="go-tiny-mutex-shared-state" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-channels-select.html">← Channels hand off values; select waits on several</a>
+      <a data-next-item href="go-tiny-context-cancellation.html">context tells goroutines when to stop →</a>
+    </nav>
+  </div></main>
+</html>

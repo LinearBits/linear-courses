@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Function signatures state the whole contract</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-functions-recursion.html">Functions &amp; Recursion</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-signatures-multi-return-slices">Open in Learn</a></nav><h1>Function signatures state the whole contract</h1>
+          <p>Group parameter types, accept variadic values, pass slices, and return several related results.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Function signatures state the whole contract”.</li><li>Apply this Go rule: The parameter list and result list are both part of the static function type.</li><li>Apply this Go rule: Multiple returns naturally pair a result with metadata such as a boolean or error.</li></ul></section><p>A Go signature makes inputs and outputs explicit. Adjacent parameters can share a type, a slice carries a collection, a final variadic parameter accepts zero or more values, and multiple return values avoid throwaway wrapper objects.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>func divide(a, b int) (int, int)</code></td><td>Accept two ints and return two ints.</td></tr><tr><td><code>func minMax(values []int)</code></td><td>Accept one slice as the collection input.</td></tr><tr><td><code>func sumAll(values ...int) int</code></td><td>Accept zero or more ints as a slice inside the function.</td></tr><tr><td><code>sumAll(values...)</code></td><td>Expand an existing slice into variadic arguments.</td></tr><tr><td><code>low, high, ok := minMax(values)</code></td><td>Capture three related return values.</td></tr><tr><td><code>return 0, 0, false</code></td><td>Return every result on each reachable path.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Function signatures state the whole contract · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func divideWithRemainder(dividend, divisor int) (quotient, remainder int) {
+	return dividend / divisor, dividend % divisor
+}
+
+func minMax(values []int) (minimum, maximum int, ok bool) {
+	if len(values) == 0 {
+		return 0, 0, false
+	}
+
+	minimum, maximum = values[0], values[0]
+	for _, value := range values[1:] {
+		if value &lt; minimum {
+			minimum = value
+		}
+		if value &gt; maximum {
+			maximum = value
+		}
+	}
+	return minimum, maximum, true
+}
+
+func sumAll(values ...int) int {
+	total := 0
+	for _, value := range values {
+		total += value
+	}
+	return total
+}
+
+func main() {
+	quotient, remainder := divideWithRemainder(17, 5)
+	fmt.Println(quotient, remainder)
+
+	values := []int{9, 2, 7, 4}
+	minimum, maximum, ok := minMax(values)
+	fmt.Println(minimum, maximum, ok)
+
+	_, _, hasValue := minMax(nil)
+	fmt.Println(hasValue)
+	fmt.Println(sumAll(1, 2, 3), sumAll(values...))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>3 2
+2 9 true
+false
+6 22
+</code></pre></div>
+  </div></div></details>
+        <p>Write <code>minimum(fallback int, values ...int) int</code> and call it once with direct arguments and once with a slice expansion.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in search results with found flags, quotient-remainder math, min/max helpers, server-choice helpers, parsers, and APIs returning values plus errors.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use unnamed results when explicit local variables make the implementation clearer.</li><li>Accept separate parameters when the function needs a fixed number of conceptually different values.</li><li>A variadic parameter must be last; callers can pass direct arguments or expand one compatible slice with <code>...</code>.</li><li>Ignore an unwanted return value with <code>_</code> while keeping the remaining assignments explicit.</li></ul><aside><strong>Semantic trap</strong><p>Dividing by zero panics, and an empty slice has length zero. Guard inputs before indexing or arithmetic.</p></aside><section><h2>Key points</h2><ul><li>The parameter list and result list are both part of the static function type.</li><li>Multiple returns naturally pair a result with metadata such as a boolean or error.</li><li>A variadic parameter is a slice inside the function and accepts a variable number of call arguments.</li></ul></section><section><h2>MULTI-RETURN</h2><ul><li>func divide(a, b int) (int, int)</li><li>func sumAll(values ...int) int</li><li>low, high, ok := minMax(values)</li></ul></section><details><summary>Anatomy of a Go signature</summary><div><table><tbody><tr><td>func minMax(v []int) (lo, hi int, ok bool)</td><td>the whole contract up front</td></tr><tr><td>  if len(v) == 0 { return 0, 0, false }</td><td>guard before indexing!</td></tr><tr><td>  …</td><td></td></tr><tr><td>  return lo, hi, true</td><td>all three, every path</td></tr><tr><td>func sumAll(values ...int) int</td><td>variadic must come last</td></tr><tr><td>lo, hi, ok := minMax(nums)</td><td>capture all the results</td></tr><tr><td>sumAll(nums...)</td><td>expand a slice!</td></tr></tbody></table><p>Inputs, outputs, and the ok flag all live in the signature itself.</p></div></details><details><summary>Divide and panic</summary><div><div class="cards"><article><p>Quotient AND remainder from one call!</p><pre><code>q, r := divideWithRemainder(17, 5)</code></pre><pre><code>3 2</code></pre></article><article><p>Nobody guarded the divisor… zero took the whole program down!</p><pre><code>divideWithRemainder(17, 0)</code></pre><pre><code>panic: runtime error: integer divide by zero</code></pre></article></div></div></details><section><h2>Animation</h2><p>minmax scans 9, 2, 7 once and keeps two running answers: the <mark>lowest</mark> and the <mark>highest</mark> so far. Both start at the first value.</p><p>The return sends <strong>both</strong> back together, and the caller unpacks them into two names: low = 2, high = 9. A function that takes any number of arguments adds them the same way.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Both running answers start at the first value, 9."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;minmax(9, 2, 7) returns (low, high)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[9,2,7]},{&quot;label&quot;:&quot;returns&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Both running answers start at the first value, 9.&quot;,&quot;values&quot;:[[9,2,7],[9,9]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;v&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;low&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;high&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;low&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;high&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Both running answers start at the first value, 9.</figcaption>
+      <ul><li>low: 9</li><li>high: 9</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="2 is below 9, so low becomes 2. High stays 9."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;minmax(9, 2, 7) returns (low, high)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[9,2,7]},{&quot;label&quot;:&quot;returns&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;2 is below 9, so low becomes 2. High stays 9.&quot;,&quot;values&quot;:[[9,2,7],[2,9]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;v&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;low&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;high&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;new low&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;low&quot;,&quot;value&quot;:&quot;9 → 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;high&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>2 is below 9, so low becomes 2. High stays 9.</figcaption>
+      <ul><li>low: 9 → 2</li><li>high: 9</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="7 is neither below 2 nor above 9: nothing changes."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;minmax(9, 2, 7) returns (low, high)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[9,2,7]},{&quot;label&quot;:&quot;returns&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;7 is neither below 2 nor above 9: nothing changes.&quot;,&quot;values&quot;:[[9,2,7],[2,9]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;v&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;low&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;high&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;low&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;high&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>7 is neither below 2 nor above 9: nothing changes.</figcaption>
+      <ul><li>low: 2</li><li>high: 9</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Return both at once. The caller unpacks them by position: low = 2, high = 9."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;minmax(9, 2, 7) returns (low, high)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[9,2,7]},{&quot;label&quot;:&quot;returns&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Return both at once. The caller unpacks them by position: low = 2, high = 9.&quot;,&quot;values&quot;:[[9,2,7],[2,9]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;(2, 9)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;low&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;high&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Two related answers travel as one result.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Return both at once. The caller unpacks them by position: low = 2, high = 9.</figcaption>
+      <ul><li>returns: (2, 9)</li><li>low: 2</li><li>high: 9</li><li>Two related answers travel as one result.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A variadic total collects loose arguments into one list: total of 1, 2, 3 is 6."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;minmax(9, 2, 7) returns (low, high)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[9,2,7]},{&quot;label&quot;:&quot;returns&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A variadic total collects loose arguments into one list: total of 1, 2, 3 is 6.&quot;,&quot;values&quot;:[[9,2,7],[2,9]],&quot;strip&quot;:{&quot;label&quot;:&quot;args&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;1 + 2 + 3 = 6&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>A variadic total collects loose arguments into one list: total of 1, 2, 3 is 6.</figcaption>
+      <ul><li>total: 1 + 2 + 3 = 6</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Spread an existing list into the same function: total of 9, 2, 7 is 18."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;minmax(9, 2, 7) returns (low, high)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[9,2,7]},{&quot;label&quot;:&quot;returns&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Spread an existing list into the same function: total of 9, 2, 7 is 18.&quot;,&quot;values&quot;:[[9,2,7],[2,9]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;args&quot;,&quot;items&quot;:[&quot;9&quot;,&quot;2&quot;,&quot;7&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;9 + 2 + 7 = 18&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Collect and spread are opposite moves.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Spread an existing list into the same function: total of 9, 2, 7 is 18.</figcaption>
+      <ul><li>total: 9 + 2 + 7 = 18</li><li>Collect and spread are opposite moves.</li></ul>
+    </figure></div><p>Some versions add a third result, an ok flag, so an empty input can say &quot;no answer&quot; instead of crashing.</p></section><section><h2>Function signatures state the whole…</h2><p>Inputs, outputs, and the ok flag all live in the signature itself.</p><details><summary>Recognize the pattern</summary><div><p>Group parameter types, accept variadic values, pass slices, and return several related results.</p><div class="cards"><article><strong>Concept</strong><ul><li>MULTI-RETURN</li></ul></article><article><strong>Examples</strong><ul><li>func divide(a, b in…</li><li>func sumAll(values…</li><li>low, high, ok := mi…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>the whole contract up front</p><p>guard before indexing!</p><div class="cards"><article><strong>Line 1</strong><ul><li>func minMax(v []int…</li><li>the whole contract…</li></ul></article><article><strong>Line 2</strong><ul><li>if len(v) == 0 { re…</li><li>guard before…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Quotient AND remainder from one call!</p><p>Nobody guarded the divisor… zero took the whole program down!</p><div class="cards"><article><strong>First example</strong><ul><li>q, r := divideWithR…</li><li>3 2</li></ul></article><article><strong>Second example</strong><ul><li>divideWithRemainder…</li><li>panic: runtime erro…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Write <code>minimum(fallback int, values ...int) int</code> and call it once with direct arguments and once with a slice expansion.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>3 2</li><li>2 9 true</li><li>false</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func divideWithRemainder(dividend, divisor int) (quotient, remainder int) {
+	return dividend / divisor, dividend % divisor
+}
+
+func minMax(values []int) (minimum, maximum int, ok bool) {
+	if len(values) == 0 {
+		return 0, 0, false
+	}
+
+	minimum, maximum = values[0], values[0]
+	for _, value := range values[1:] {
+		if value &lt; minimum {
+			minimum = value
+		}
+		if value &gt; maximum {
+			maximum = value
+		}
+	}
+	return minimum, maximum, true
+}
+
+func sumAll(values ...int) int {
+	total := 0
+	for _, value := range values {
+		total += value
+	}
+	return total
+}
+
+func main() {
+	quotient, remainder := divideWithRemainder(17, 5)
+	fmt.Println(quotient, remainder)
+
+	values := []int{9, 2, 7, 4}
+	minimum, maximum, ok := minMax(values)
+	fmt.Println(minimum, maximum, ok)
+
+	_, _, hasValue := minMax(nil)
+	fmt.Println(hasValue)
+	fmt.Println(sumAll(1, 2, 3), sumAll(values...))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Inside func sumAll(values ...int), what is values?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A pointer to an array</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>A map of arguments</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A single int</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>An []int slice</span>
+      </label>
+      <p class="answer-note" hidden>A variadic parameter arrives as a slice holding the collected arguments.</p></fieldset><fieldset><legend>What does divideWithRemainder(17, 0) do at runtime?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Returns 0, 0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Returns the largest int</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Panics</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Returns an error value</span>
+      </label>
+      <p class="answer-note" hidden>Integer division by zero panics — guard the divisor first.</p></fieldset><fieldset><legend>Why return (int, int, bool) instead of just two ints?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>To satisfy a standard interface</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Booleans pad the return for alignment</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The bool reports whether the results are valid</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Go requires an odd number of returns</span>
+      </label>
+      <p class="answer-note" hidden>Multiple returns naturally pair results with metadata like a found flag.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-packet-halves.html">Halve the Packet</a></li><li><a href="../items/ext-go-amplifier-chain.html">Amplifier Chain</a></li><li><a href="../items/ext-go-batch-checksums.html">Parallel Batch Checksums</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/postorder-fold">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-signatures-multi-return-slices" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-signatures-multi-return-slices">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-signatures-multi-return-slices">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-signatures-multi-return-slices">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-signatures-multi-return-slices" hidden>
+      <label for="note-go-tiny-signatures-multi-return-slices">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-signatures-multi-return-slices" rows="4" data-note-input="go-tiny-signatures-multi-return-slices" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-control-flow-checkpoint.html">← Control Flow checkpoint</a>
+      <a data-next-item href="go-tiny-closures-captured-state.html">Closures carry behavior and state →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix counts on trie nodes</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/tries.html">Tries</a><a href="../topics/tries/tries--tries-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=tries-prefix-counts">Open in Learn</a></nav><h1>Prefix counts on trie nodes</h1><p>Count the words that pass through each node, and every “how many words start with this?” question becomes one walk.</p></header><aside><strong>Do first</strong><ul><li><a href="tries-prefix-paths.html">Prefix paths and terminal markers</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Store pass counts on trie nodes during insertion.</li><li>Answer how many stored words share a prefix with one walk.</li><li>Sum per-node counts along a word’s path to compute its prefix score.</li></ul></section><p>A terminal marker says whether one exact word ends at a node. Many trie problems ask a different question: how many stored words share this prefix? Keep that number on the node itself. Every insert increments a <code>pass</code> counter on each node it walks through, so the count for any prefix is the counter on the node where its path ends, with no subtree search.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>For every node except the root, <code>pass</code> equals the number of inserted words whose path runs through it, which is exactly the number of inserted words that start with the prefix the node represents.</p></aside><ol><li><strong>Walk and create</strong> Insert each word as usual, creating missing children.</li><li><strong>Count on the way down</strong> Increment <code>pass</code> on every node the word reaches, including the last one.</li><li><strong>Read along the path</strong> A word’s prefix score is the sum of <code>pass</code> over the nodes on its path.</li></ol><figure><figcaption>The scoring walk never meets a nil child: each word follows a path its own insert created.</figcaption>
+        <pre><code>type countNode struct {
+	children [26]*countNode
+	pass     int // inserted words that run through this node
+}
+
+func prefixScores(words []string) []int {
+	root := &amp;countNode{}
+	for _, w := range words {
+		n := root
+		for i := 0; i &lt; len(w); i++ {
+			c := w[i] - &#39;a&#39;
+			if n.children[c] == nil {
+				n.children[c] = &amp;countNode{}
+			}
+			n = n.children[c]
+			n.pass++
+		}
+	}
+	scores := make([]int, len(words))
+	for k, w := range words {
+		n := root
+		for i := 0; i &lt; len(w); i++ {
+			n = n.children[w[i]-&#39;a&#39;]
+			scores[k] += n.pass // words that share w[:i+1]
+		}
+	}
+	return scores
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;words&quot;:[&quot;abc&quot;,&quot;ab&quot;,&quot;bc&quot;,&quot;b&quot;]}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[5,4,3,2]</code></pre></div>
+  </div></div></details>
+        <p>Append &quot;abcd&quot; to <code>words</code> and predict the new score for &quot;abc&quot; before re-running.</p></figure><aside><strong>Interview edge</strong><p>Do not count the root: it represents the empty prefix that every word shares. Inserting the same word twice counts it twice, which is what prefix-score problems expect. Building the trie takes time and nodes proportional to the total number of characters, and each score walk costs O(L) for a word of length L.</p></aside><aside><strong>Watch out</strong><p>To count words with a prefix, increment pass on every node along the insert path. A count stored only at the last node counts exact words.</p></aside><section><h2>Key points</h2><ul><li>A pass counter turns “how many words start with p?” into one walk.</li><li>Increment counters on the way down during insert, never on the root.</li><li>Total work is linear in the number of characters inserted and queried.</li></ul></section><aside><a href="prep-strings-sum-of-prefix-scores-of-strings.html">Sum of Prefix Scores of Strings</a><p>Insert every word with pass counts, then sum the counts along each word’s path.</p></aside><section><h2>PASS COUNT</h2><ul><li>n.pass++ on the way down</li><li>count(p) = node(p).pass</li><li>score(w) = sum of pass along w</li></ul></section><details><summary>Anatomy of a counting insert</summary><div><table><tbody><tr><td>n := root</td><td>the root is never counted</td></tr><tr><td>for i := 0; i &lt; len(w); i++ {</td><td>one level per letter</td></tr><tr><td>  c := w[i] - &#39;a&#39;</td><td></td></tr><tr><td>  if n.children[c] == nil {</td><td>path missing?</td></tr><tr><td>    n.children[c] = &amp;countNode{}</td><td>create it</td></tr><tr><td>  }</td><td></td></tr><tr><td>  n = n.children[c]; n.pass++</td><td>one more word passes here</td></tr></tbody></table><p>After every insert, a node’s pass is the number of words that start with its prefix.</p></div></details><details><summary>Counting only at the end</summary><div><div class="cards"><article><p>One increment per word, at its last node — that is where the word lives!</p><pre><code>n.pass++ // once, after the loop</code></pre><pre><code>count(&quot;ab&quot;) = 1  // after inserting abc, ab</code></pre></article><article><p>End-only counts measure exact words. Count every node on the path to count prefixes.</p><pre><code>n = n.children[c]; n.pass++ // every node</code></pre><pre><code>count(&quot;ab&quot;) = 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Inserting <code>[&quot;abc&quot;, &quot;ab&quot;, &quot;bc&quot;, &quot;b&quot;]</code> increments <code>n.pass++</code> at <strong>every character node</strong> along the descent (never at <code>root</code>). After all four inserts, <code>a</code> and <code>ab</code> have <code>[[purple|pass = 2]]</code>, <code>abc</code> has <code>1</code>, <code>b</code> has <code>2</code>, and <code>bc</code> has <code>1</code>.</p><p>Pass 2 walks each word and sums <code>n.pass</code>: <code>&quot;abc&quot;</code> scores <code>2 + 2 + 1 = [[green|5]]</code>, <code>&quot;ab&quot;</code> <code>2 + 2 = 4</code>, <code>&quot;bc&quot;</code> <code>2 + 1 = 3</code>, and <code>&quot;b&quot;</code> <code>2</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;abc&quot;: creates a -&gt; b -&gt; c with pass = 1 on each node"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;prefixScores([\&quot;abc\&quot;,\&quot;ab\&quot;,\&quot;bc\&quot;,\&quot;b\&quot;]) -&gt; [5,4,3,2]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:26,&quot;y&quot;:40},{&quot;id&quot;:&quot;b2&quot;,&quot;x&quot;:74,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:26,&quot;y&quot;:66},{&quot;id&quot;:&quot;bc&quot;,&quot;x&quot;:74,&quot;y&quot;:72},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:26,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;b2&quot;},{&quot;from&quot;:&quot;b2&quot;,&quot;to&quot;:&quot;bc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;abc\&quot;: creates a -&gt; b -&gt; c with pass = 1 on each node&quot;,&quot;hide&quot;:[&quot;b2&quot;,&quot;bc&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;ab&quot;:&quot;visited&quot;,&quot;abc&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;blue&quot;,&quot;ab&quot;:&quot;blue&quot;,&quot;abc&quot;:&quot;blue&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;ab&quot;:&quot;b&quot;,&quot;abc&quot;:&quot;c&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;p=1&quot;,&quot;ab&quot;:&quot;p=1&quot;,&quot;abc&quot;:&quot;p=1&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;insert&quot;,&quot;value&quot;:&quot;\&quot;abc\&quot;&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;root&quot;,&quot;value&quot;:&quot;never counted&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every prefix \&quot;a\&quot;, \&quot;ab\&quot;, \&quot;abc\&quot; has 1 word so far&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Insert &quot;abc&quot;: creates a -&gt; b -&gt; c with pass = 1 on each node</figcaption>
+      <ul><li>insert: &quot;abc&quot;</li><li>root: never counted</li><li>Every prefix &quot;a&quot;, &quot;ab&quot;, &quot;abc&quot; has 1 word so far</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;ab&quot;: walks a -&gt; b and bumps both pass counts to 2!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;prefixScores([\&quot;abc\&quot;,\&quot;ab\&quot;,\&quot;bc\&quot;,\&quot;b\&quot;]) -&gt; [5,4,3,2]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:26,&quot;y&quot;:40},{&quot;id&quot;:&quot;b2&quot;,&quot;x&quot;:74,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:26,&quot;y&quot;:66},{&quot;id&quot;:&quot;bc&quot;,&quot;x&quot;:74,&quot;y&quot;:72},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:26,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;b2&quot;},{&quot;from&quot;:&quot;b2&quot;,&quot;to&quot;:&quot;bc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;ab\&quot;: walks a -&gt; b and bumps both pass counts to 2!&quot;,&quot;hide&quot;:[&quot;b2&quot;,&quot;bc&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;current&quot;,&quot;ab&quot;:&quot;current&quot;,&quot;abc&quot;:&quot;visited&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;purple&quot;,&quot;ab&quot;:&quot;purple&quot;,&quot;abc&quot;:&quot;blue&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;ab&quot;:&quot;b&quot;,&quot;abc&quot;:&quot;c&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;p=2&quot;,&quot;ab&quot;:&quot;p=2&quot;,&quot;abc&quot;:&quot;p=1&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;insert&quot;,&quot;value&quot;:&quot;\&quot;ab\&quot;&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;count(\&quot;ab\&quot;)&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Both \&quot;abc\&quot; and \&quot;ab\&quot; pass through a and ab&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Insert &quot;ab&quot;: walks a -&gt; b and bumps both pass counts to 2!</figcaption>
+      <ul><li>insert: &quot;ab&quot;</li><li>count(&quot;ab&quot;): 2</li><li>Both &quot;abc&quot; and &quot;ab&quot; pass through a and ab</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;bc&quot; then &quot;b&quot;: right branch gets b (p=2) -&gt; c (p=1)"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;prefixScores([\&quot;abc\&quot;,\&quot;ab\&quot;,\&quot;bc\&quot;,\&quot;b\&quot;]) -&gt; [5,4,3,2]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:26,&quot;y&quot;:40},{&quot;id&quot;:&quot;b2&quot;,&quot;x&quot;:74,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:26,&quot;y&quot;:66},{&quot;id&quot;:&quot;bc&quot;,&quot;x&quot;:74,&quot;y&quot;:72},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:26,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;b2&quot;},{&quot;from&quot;:&quot;b2&quot;,&quot;to&quot;:&quot;bc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;bc\&quot; then \&quot;b\&quot;: right branch gets b (p=2) -&gt; c (p=1)&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;done&quot;,&quot;ab&quot;:&quot;done&quot;,&quot;abc&quot;:&quot;done&quot;,&quot;b2&quot;:&quot;current&quot;,&quot;bc&quot;:&quot;visited&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;purple&quot;,&quot;ab&quot;:&quot;purple&quot;,&quot;abc&quot;:&quot;blue&quot;,&quot;b2&quot;:&quot;orange&quot;,&quot;bc&quot;:&quot;teal&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;b2&quot;:&quot;b&quot;,&quot;ab&quot;:&quot;b&quot;,&quot;bc&quot;:&quot;c&quot;,&quot;abc&quot;:&quot;c&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;p=2&quot;,&quot;ab&quot;:&quot;p=2&quot;,&quot;abc&quot;:&quot;p=1&quot;,&quot;b2&quot;:&quot;p=2&quot;,&quot;bc&quot;:&quot;p=1&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;insert&quot;,&quot;value&quot;:&quot;\&quot;bc\&quot;, \&quot;b\&quot;&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;count(\&quot;b\&quot;)&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;All prefix counts are precomputed on the nodes&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Insert &quot;bc&quot; then &quot;b&quot;: right branch gets b (p=2) -&gt; c (p=1)</figcaption>
+      <ul><li>insert: &quot;bc&quot;, &quot;b&quot;</li><li>count(&quot;b&quot;): 2</li><li>All prefix counts are precomputed on the nodes</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Score &quot;abc&quot;: sum pass along a(2) + b(2) + c(1) = 5 -&gt; [5, 4, 3, 2]!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;prefixScores([\&quot;abc\&quot;,\&quot;ab\&quot;,\&quot;bc\&quot;,\&quot;b\&quot;]) -&gt; [5,4,3,2]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:26,&quot;y&quot;:40},{&quot;id&quot;:&quot;b2&quot;,&quot;x&quot;:74,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:26,&quot;y&quot;:66},{&quot;id&quot;:&quot;bc&quot;,&quot;x&quot;:74,&quot;y&quot;:72},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:26,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;b2&quot;},{&quot;from&quot;:&quot;b2&quot;,&quot;to&quot;:&quot;bc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Score \&quot;abc\&quot;: sum pass along a(2) + b(2) + c(1) = 5 -&gt; [5, 4, 3, 2]!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;done&quot;,&quot;ab&quot;:&quot;done&quot;,&quot;abc&quot;:&quot;done&quot;,&quot;b2&quot;:&quot;done&quot;,&quot;bc&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;green&quot;,&quot;ab&quot;:&quot;green&quot;,&quot;abc&quot;:&quot;green&quot;,&quot;b2&quot;:&quot;teal&quot;,&quot;bc&quot;:&quot;teal&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;b2&quot;:&quot;b&quot;,&quot;ab&quot;:&quot;b&quot;,&quot;bc&quot;:&quot;c&quot;,&quot;abc&quot;:&quot;c&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;+2&quot;,&quot;ab&quot;:&quot;+2&quot;,&quot;abc&quot;:&quot;+1&quot;,&quot;b2&quot;:&quot;p=2&quot;,&quot;bc&quot;:&quot;p=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;abc\&quot;&quot;,&quot;value&quot;:&quot;2 + 2 + 1 = 5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[5, 4, 3, 2]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Total runtime is linear in total characters&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Score &quot;abc&quot;: sum pass along a(2) + b(2) + c(1) = 5 -&gt; [5, 4, 3, 2]!</figcaption>
+      <ul><li>&quot;abc&quot;: 2 + 2 + 1 = 5</li><li>gives: [5, 4, 3, 2]</li><li>Total runtime is linear in total characters</li></ul>
+    </figure></div><p>Invariant: node.pass equals the exact count of inserted words sharing that node’s prefix.</p></section><section><h2>Prefix Counts on Trie Nodes</h2><p>After inserts, node.pass equals how many words start with that prefix.</p><details><summary>Turn subtree counts into an O(1) field</summary><div><p>Walking a subtrie to count matching words per query can take <code>O(total chars)</code> each time. <strong>PASS COUNT</strong> increments <code>n.pass++</code> during <code>insert</code> so any prefix count is ready on arrival!</p><div class="cards"><article><strong>DFS each query</strong><ul><li>Walk to prefix p</li><li>Count whole subtree</li><li>Slow on hot &quot;a&quot;</li></ul></article><article><strong>n.pass++ field</strong><ul><li>Increment on insert</li><li>count(p) = n.pass</li><li>O(|p|) per query</li></ul></article></div><p>Supports duplicate words naturally: inserting &quot;ab&quot; twice bumps pass twice.</p></div></details><details><summary>Anatomy of counting insert &amp; score pass</summary><div><p>Step onto <code>n = n.children[c]</code> <strong>before</strong> <code>n.pass++</code> so <code>root</code> stays untouched. In the scoring pass, every word walks the exact path its own insert built.</p><div class="cards"><article><strong>1. Insert pass</strong><ul><li>n = n.children[c]</li><li>n.pass++ // each step</li><li>Counts all prefixes</li></ul></article><article><strong>2. Score pass</strong><ul><li>n = n.children[c]</li><li>scores[k] += n.pass</li><li>Zero nil checks</li></ul></article></div></div></details><details><summary>Answering count(&quot;ab&quot;) in two hops</summary><div><p>After inserting <code>&quot;abc&quot;</code>, <code>&quot;ab&quot;</code>, and <code>&quot;ad&quot;</code>, <code>a.pass == 3</code> and <code>ab.pass == 2</code>. Asking how many words start with <code>&quot;ab&quot;</code> walks 2 edges and reads <code>2</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Inserted &quot;abc&quot;, &quot;ab&quot;, &quot;ad&quot;: a has pass=3, ab has pass=2, ad has pass=1"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Words {\&quot;abc\&quot;, \&quot;ab\&quot;, \&quot;ad\&quot;} -&gt; count(\&quot;ab\&quot;) = 2&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:30,&quot;y&quot;:68},{&quot;id&quot;:&quot;ad&quot;,&quot;x&quot;:70,&quot;y&quot;:68},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:30,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ad&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Inserted \&quot;abc\&quot;, \&quot;ab\&quot;, \&quot;ad\&quot;: a has pass=3, ab has pass=2, ad has pass=1&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;ab&quot;:&quot;visited&quot;,&quot;ad&quot;:&quot;visited&quot;,&quot;abc&quot;:&quot;visited&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;blue&quot;,&quot;ab&quot;:&quot;purple&quot;,&quot;ad&quot;:&quot;teal&quot;,&quot;abc&quot;:&quot;teal&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;p=3&quot;,&quot;ab&quot;:&quot;p=2&quot;,&quot;ad&quot;:&quot;p=1&quot;,&quot;abc&quot;:&quot;p=1&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;count(\&quot;a\&quot;)&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Inserted &quot;abc&quot;, &quot;ab&quot;, &quot;ad&quot;: a has pass=3, ab has pass=2, ad has pass=1</figcaption>
+      <ul><li>count(&quot;a&quot;): 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Walk &quot;ab&quot;: rt -&gt; a -&gt; ab lands directly on pass = 2!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Words {\&quot;abc\&quot;, \&quot;ab\&quot;, \&quot;ad\&quot;} -&gt; count(\&quot;ab\&quot;) = 2&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:30,&quot;y&quot;:68},{&quot;id&quot;:&quot;ad&quot;,&quot;x&quot;:70,&quot;y&quot;:68},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:30,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ad&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Walk \&quot;ab\&quot;: rt -&gt; a -&gt; ab lands directly on pass = 2!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;ab&quot;:&quot;done&quot;,&quot;ad&quot;:&quot;dim&quot;,&quot;abc&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;blue&quot;,&quot;ab&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;p=3&quot;,&quot;ab&quot;:&quot;p=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;count(\&quot;ab\&quot;)&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Walk &quot;ab&quot;: rt -&gt; a -&gt; ab lands directly on pass = 2!</figcaption>
+      <ul><li>count(&quot;ab&quot;): 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Missing prefix &quot;az&quot;: a.children[&#39;z&#39;] == nil -&gt; returns 0 immediately"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Words {\&quot;abc\&quot;, \&quot;ab\&quot;, \&quot;ad\&quot;} -&gt; count(\&quot;ab\&quot;) = 2&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:40},{&quot;id&quot;:&quot;ab&quot;,&quot;x&quot;:30,&quot;y&quot;:68},{&quot;id&quot;:&quot;ad&quot;,&quot;x&quot;:70,&quot;y&quot;:68},{&quot;id&quot;:&quot;abc&quot;,&quot;x&quot;:30,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ab&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ad&quot;},{&quot;from&quot;:&quot;ab&quot;,&quot;to&quot;:&quot;abc&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Missing prefix \&quot;az\&quot;: a.children[&#39;z&#39;] == nil -&gt; returns 0 immediately&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;current&quot;,&quot;ab&quot;:&quot;dim&quot;,&quot;ad&quot;:&quot;dim&quot;,&quot;abc&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;z=nil&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;count(\&quot;az\&quot;)&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Missing prefix &quot;az&quot;: a.children[&#39;z&#39;] == nil -&gt; returns 0 immediately</figcaption>
+      <ul><li>count(&quot;az&quot;): 0</li></ul>
+    </figure></div></div></details><details><summary>End-only increments miss longer words</summary><div><p>If you put <code>n.pass++</code> <strong>after</strong> the character loop, <code>&quot;abc&quot;</code> increments only <code>c</code> and leaves <code>ab.pass</code> short by 1 (<code>count(&quot;ab&quot;) = 1</code> instead of <code>2</code>)!</p><div class="cards"><article><strong>After loop only</strong><ul><li>Insert &quot;abc&quot;, &quot;ab&quot;</li><li>&quot;abc&quot; skips ab.pass!</li><li>count(&quot;ab&quot;) = 1!</li></ul></article><article><strong>Inside loop</strong><ul><li>n=child; n.pass++</li><li>Both bump ab.pass</li><li>count(&quot;ab&quot;) = 2</li></ul></article></div></div></details><details><summary>Sum of prefix scores in linear time</summary><div><p>Two linear sweeps over the input words build <code>pass</code> and sum every prefix score.</p><pre><code>type countNode struct {
+	children [26]*countNode
+	pass     int // inserted words that run through this node
+}
+
+func prefixScores(words []string) []int {
+	root := &amp;countNode{}
+	for _, w := range words {
+		n := root
+		for i := 0; i &lt; len(w); i++ {
+			c := w[i] - &#39;a&#39;
+			if n.children[c] == nil {
+				n.children[c] = &amp;countNode{}
+			}
+			n = n.children[c]
+			n.pass++
+		}
+	}
+	scores := make([]int, len(words))
+	for k, w := range words {
+		n := root
+		for i := 0; i &lt; len(w); i++ {
+			n = n.children[w[i]-&#39;a&#39;]
+			scores[k] += n.pass // words that share w[:i+1]
+		}
+	}
+	return scores
+}</code></pre><ul><li>pass     int — words whose prefix path crosses this node</li><li>n.pass++ — increment at every character along w</li><li>scores[k] += n.pass — accumulate count of words sharing w[:i+1]</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Words abc, ab, bc, b are inserted. What is pass on the node for &quot;b&quot;?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>3</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>4</span>
+      </label>
+      <p class="answer-note" hidden>bc and b both start with b; abc and ab start with a.</p></fieldset><fieldset><legend>For those same words, what is the prefix score of &quot;abc&quot;?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>5</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>3</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>6</span>
+      </label>
+      <p class="answer-note" hidden>a has 2, ab has 2, and abc has 1, for a total of 5.</p></fieldset><fieldset><legend>Why is the root’s counter never added to a score?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Go cannot increment a struct field at the root</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It would exactly double every score</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The root has no children</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>It stands for the empty prefix, which every word shares</span>
+      </label>
+      <p class="answer-note" hidden>Scores count non-empty prefixes; the root would add the word total to every score.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/trie">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-strings-sum-of-prefix-scores-of-strings.html">Sum of Prefix Scores of Strings</a></li><li><a href="trie-methods-core.html">Implement Trie (Prefix Tree)</a></li><li><a href="prep-strings-longest-common-prefix.html">Longest Common Prefix</a></li></ul></section><div class="item-study-controls" data-item-controls="tries-prefix-counts" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="tries-prefix-counts">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="tries-prefix-counts">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="tries-prefix-counts">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="tries-prefix-counts" hidden>
+      <label for="note-tries-prefix-counts">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-tries-prefix-counts" rows="4" data-note-input="tries-prefix-counts" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="tries-prefix-paths.html">← Prefix paths and terminal markers</a>
+      <a data-next-item href="tries-prefix-walk-collect.html">Walk to the prefix, then collect →</a>
+    </nav>
+  </div></main>
+</html>

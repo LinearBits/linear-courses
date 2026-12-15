@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log Analyzer</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-log-analyzer">Open in Learn</a></nav><h1>Log Analyzer</h1><p>Count every ingested log line and bucket it by its upper-cased first token, then report the total with the per-level counts.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-log-analyzer">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-log-analyzer&amp;anim=prep-design-log-analyzer">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A running total plus one counter per level — the lines themselves are never stored.</p><div class="cards"><article><strong>log line</strong></article><article><strong>total int</strong><ul><li>every line counts</li></ul></article><article><strong>byLevel map</strong><ul><li>LEVEL → count</li></ul></article></div><ul><li>log line → total int · total++</li><li>total int → byLevel map · first token</li></ul></div></details><details><summary>Operations</summary><div><p>ingest counts the line, then bumps the bucket of its upper-cased first token; report copies the counters.</p><div class="cards"><article><strong>ingest(line)</strong><ul><li>total++</li></ul></article><article><strong>first token</strong><ul><li>upper, drop one &quot;:&quot;</li><li>blank line → stop</li></ul></article><article><strong>byLevel[lvl]++</strong></article><article><strong>report()</strong></article><article><strong>TOTAL + counts</strong><ul><li>one key per level seen</li></ul></article></div><ul><li>ingest(line) → first token</li><li>first token → byLevel[lvl]++</li><li>report() → TOTAL + counts</li></ul></div></details><details><summary>Complexity</summary><div><p>ingest is linear in the line length; report copies one entry per distinct level.</p><div class="cards"><article><strong>ingest</strong><ul><li>O(line length)</li></ul></article><article><strong>report</strong><ul><li>O(distinct levels)</li></ul></article><article><strong>Space</strong><ul><li>O(distinct levels)</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>One class owning a total counter and a level-keyed count map — no lines are ever stored.</p><pre><code>classDiagram
+  direction LR
+  class LogAnalyzer {
+    -total int
+    -byLevel Map~string,int~
+    +ingest(line string) void
+    +report() Summary
+  }
+  class Summary {
+    +total int
+    +byLevel Map~string,int~
+  }
+  LogAnalyzer --&gt; Summary : report returns
+  note for LogAnalyzer &quot;first token uppercased is the map key&quot;</code></pre></div></details><details><summary>ingest flow</summary><div><p>ingest bumps total, parses the level from the first token, and increments that one bucket.</p><pre><code>flowchart LR
+  in([&quot;ingest(line)&quot;]) --&gt; tot[&quot;total++&quot;]
+  tot --&gt; tok[&quot;lvl = upper(firstToken)&quot;]
+  tok --&gt; strip[&quot;strip trailing colon&quot;]
+  strip --&gt; chk{&quot;level parsed ?&quot;}
+  chk -- yes --&gt; bump[(&quot;byLevel[lvl]++&quot;)]
+  chk -- no --&gt; skip[&quot;leave byLevel&quot;]
+  bump --&gt; done([&quot;done&quot;])
+  skip --&gt; done</code></pre></div></details><details><summary>Example trace</summary><div><p>INFO WARN ERROR INFO: total climbs by one each line while the matching level bucket ticks up.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant L as LogAnalyzer
+  C-&gt;&gt;L: ingest INFO started
+  L--&gt;&gt;C: total 1 — INFO 1
+  C-&gt;&gt;L: ingest WARN slow query
+  L--&gt;&gt;C: total 2 — WARN 1
+  C-&gt;&gt;L: ingest ERROR timeout
+  L--&gt;&gt;C: total 3 — ERROR 1
+  C-&gt;&gt;L: ingest INFO retry ok
+  L--&gt;&gt;C: total 4 — INFO 2
+  C-&gt;&gt;L: report
+  L--&gt;&gt;C: total 4 with INFO 2 WARN 1 ERROR 1</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the problem that forces it.</p><details><summary>parseLevel reads only the first whitespace token, uppercases it, and strips a trailing colon</summary><div><p>The first token IS the bucket key</p><p>The level is decided by token zero alone, so byLevel[firstToken] addresses the counter with no full-line parse.</p></div></details><details><summary>report() returns only TOTAL plus per-level counts — never the line text</summary><div><p>Discard each line after counting</p><p>No answer ever returns a line, so keeping the raw text is paid-for state that nothing ever reads.</p></div></details><details><summary>Any first token becomes a level — INFO, WARN, ERROR, or anything else seen</summary><div><p>A hash map grown lazily by level string</p><p>The level set is unbounded and unknown up front, so a dynamic string-keyed map is the only structure that fits.</p></div></details><details><summary>Lines are ingested one at a time and total always increments</summary><div><p>Single-pass streaming tally</p><p>Each line touches exactly one bucket plus total, so it is one increment per line in a single forward pass.</p></div></details><details><summary>Array holding every raw log line</summary><div><p>It would work — but report never returns text, only counts, so the stored lines are written and never read.</p></div></details><details><summary>Sorted array or heap of levels by count</summary><div><p>No operation ever asks for levels in ranked order, so the ordering is imaginary work that turns an O(1) bump into O(log n).</p></div></details><details><summary>Solution insight</summary><div><p>You are not storing logs — you are tallying first tokens into a hash.</p><pre><code>total = 0;  byLevel = {}
+ingest(line):
+  total += 1
+  lvl = upper(trimSuffix(firstToken(line), &quot;:&quot;))
+  if lvl: byLevel[lvl] += 1
+report(): return total, byLevel</code></pre><p>ingest · O(1) time · O(k) space for k distinct levels</p></div></details></section><section><h2>Memory card</h2><p>Given log lines fed to ingest(line), report() must return TOTAL plus a count per level, where the level is a line&#39;s first token upper-cased without its trailing colon. Counting lines by a derived key signals a running total plus a hash map.</p><p><strong>Split once, upper the key, add one.</strong></p><p>total equals the number of lines ingested, and byLevel[L] equals the number of non-blank lines whose normalized first token is L; the lines themselves are never kept.</p><ul><li>ingest: total++, then split the line on whitespace and stop if it has no token.</li><li>level = first token upper-cased with one trailing &#39;:&#39; removed; byLevel[level]++.</li><li>report: return {TOTAL: total} plus every byLevel entry.</li></ul><p>Keying by the raw first token keeps its colon: the sample reports &quot;INFO:&quot; 2 instead of INFO 2, and &quot;INFO retry ok&quot; lands in a separate INFO bucket.</p><ul><li>Blank line: TOTAL grows by one and no level changes ([&quot;&quot;] → {TOTAL: 1}).</li><li>&quot;warn: disk&quot; and &quot;Warn: disk&quot; both count as WARN.</li><li>&quot;ERROR: db: timeout&quot; counts as ERROR; only the first token matters.</li><li>A level never seen has no key in the report (no DEBUG: 0).</li></ul><p>O(total characters) time · O(distinct levels) space</p><p>A sorter reads only the first stamp on each slip, clicks the grand counter once, and drops the slip into the bin labeled with that stamp in capitals, colon rubbed off.</p></section><section><h2>Memory Room</h2><p>Dex peels the first stamp from an incoming household note and drops it into a matching tally drawer while the whole-note clicker rings once.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-log-analyzer&amp;memroom=prep-design-log-analyzer">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>Four log lines contain INFO, WARN, INFO, and ERROR. What totals should the analyzer show?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>TOTAL 4; INFO 2; WARN 1; ERROR 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>TOTAL 4; INFO 1; WARN 1; ERROR 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>TOTAL 2; INFO 2; WARN 0; ERROR 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>TOTAL 3; INFO 1; WARN 1; ERROR 1</span>
+      </label>
+      <p class="answer-note" hidden>Each line contributes one to TOTAL and one to its own level bucket.</p></fieldset><fieldset><legend>What is the core operation for each parsed log line?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Count each distinct level once</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Keep only the latest line for each level</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>Increment the total and the count for that line’s level</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Sort all lines by message text</span>
+      </label>
+      <p class="answer-note" hidden>Frequency counts preserve repeated occurrences.</p></fieldset><fieldset><legend>If two INFO lines have identical messages, how many INFO entries are counted?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Zero</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>One</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Two</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Four</span>
+      </label>
+      <p class="answer-note" hidden>The analyzer counts log lines, not unique message strings.</p></fieldset><fieldset><legend>A new WARN line is appended to the four-line example. What changes?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>TOTAL becomes 5 and INFO becomes 3</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>Every level count increases by one</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="true">
+        <span>TOTAL becomes 5 and WARN becomes 2</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>TOTAL stays 4 and WARN becomes 2</span>
+      </label>
+      <p class="answer-note" hidden>One added WARN line affects only TOTAL and WARN.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li><li><a href="prep-design-tiny-url.html">Tiny URL</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-log-analyzer" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-log-analyzer">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-log-analyzer">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-log-analyzer">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-log-analyzer" hidden>
+      <label for="note-prep-design-log-analyzer">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-log-analyzer" rows="4" data-note-input="prep-design-log-analyzer" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-load-balancer.html">← Load Balancer</a>
+      <a data-next-item href="prep-design-logger-rate-limiter.html">Logger Rate Limiter →</a>
+    </nav>
+  </div></main>
+</html>

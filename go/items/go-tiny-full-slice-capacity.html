@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isolate slice capacity with s[:n:n]</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-arrays-slices.html">Arrays &amp; Slices</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-full-slice-capacity">Open in Learn</a></nav><h1>Isolate slice capacity with s[:n:n]</h1>
+          <p>Use the three-index full-slice expression to cap spare capacity so later appends cannot overwrite a shared backing array.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-slice-make-append-copy.html">Build and copy slices deliberately</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Isolate slice capacity with s[:n:n]”.</li><li>Apply this Go rule: In <code>s[low:high:max]</code>, length is <code>high - low</code> and capacity is <code>max - low</code>.</li><li>Apply this Go rule: Setting <code>max == high</code> zeroes spare capacity so the very next append allocates fresh storage.</li></ul></section><p>Two-index slicing <code>base[:n]</code> keeps all remaining backing-array capacity, so a single <code>append</code> into that subslice overwrites <code>base[n]</code> in place. Adding the third bound <code>base[:n:n]</code> caps <code>cap</code> equal to <code>len</code>, forcing any later <code>append</code> to allocate an independent backing array.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>base[:2]</code></td><td>Two-index slice: length 2, inherits full spare capacity.</td></tr><tr><td><code>base[:2:2]</code></td><td>Full-slice expression: length 2 and capacity capped at 2.</td></tr><tr><td><code>s[low:high:max]</code></td><td>Slice <code>[low, high)</code> with capacity <code>max - low</code> (<code>low &lt;= high &lt;= max</code>).</td></tr><tr><td><code>append(base[:n:n], v)</code></td><td>Fork a new branch without mutating <code>base</code> or sibling branches.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Isolate slice capacity with s[:n:n] · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	base := []int{10, 20, 30, 40}
+	prefix := base[:2:2]
+	branchA := append(prefix, 99)
+	branchB := append(prefix, 77)
+
+	fmt.Printf(&quot;prefix len=%d cap=%d\n&quot;, len(prefix), cap(prefix))
+	fmt.Println(base)
+	fmt.Println(branchA)
+	fmt.Println(branchB)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>prefix len=2 cap=2
+[10 20 30 40]
+[10 20 99]
+[10 20 77]
+</code></pre></div>
+  </div></div></details>
+        <p>Replace <code>base[:2:2]</code> with <code>base[:2]</code>, predict what <code>base</code> and <code>branchA</code> print after <code>branchB</code> runs, then restore the third index.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in persistent prefix forks, immutable API sub-views, backtracking branch prefixes, and buffer pool slices returned to callers.</p></aside><h2>Variations in the solution bank</h2><ul><li>Write <code>s[i:j:j]</code> whenever handing a read-only subslice to code that might call <code>append</code>.</li><li>Note that <code>prefix[0] = 5</code> still mutates <code>base[0]</code> before any <code>append</code>; use <code>copy</code> when in-place element writes must also be isolated.</li><li>Combine <code>s[:0:0]</code> with <code>append</code> when you want a nil-equivalent empty slice carrying the concrete element type.</li></ul><aside><strong>Semantic trap</strong><p>A full-slice expression <code>s[low:high:max]</code> isolates future <code>append</code> growth, not direct index writes to <code>[low:high)</code>. Also, <code>max</code> may never exceed <code>cap(s)</code>.</p></aside><section><h2>Key points</h2><ul><li>In <code>s[low:high:max]</code>, length is <code>high - low</code> and capacity is <code>max - low</code>.</li><li>Setting <code>max == high</code> zeroes spare capacity so the very next append allocates fresh storage.</li><li>Capping capacity prevents silent sibling-branch corruption when forking from a shared prefix.</li></ul></section><section><h2>FULL-SLICE CAP</h2><ul><li>base[:2:2]</li><li>s[low:high:max]</li><li>append(base[:n:n], v)</li></ul></section><details><summary>Anatomy of a capacity-capped prefix</summary><div><table><tbody><tr><td>base := []int{10, 20, 30, 40}</td><td>len 4, cap 4 backing array</td></tr><tr><td>prefix := base[:2:2]</td><td>caps cap=2 to match len=2!</td></tr><tr><td>branchA := append(prefix, 99)</td><td>allocates fresh storage</td></tr><tr><td>branchB := append(prefix, 77)</td><td>allocates its own array too</td></tr><tr><td>fmt.Println(base)</td><td>still [10 20 30 40]!</td></tr></tbody></table><p>Matching max to high removes spare capacity so append forks cleanly instead of overwriting.</p></div></details><details><summary>The silent append clobber</summary><div><div class="cards"><article><p>Sliced a tidy prefix and appended 99 for branch A!</p><pre><code>p := base[:2]; a := append(p, 99)</code></pre><pre><code>a: [10 20 99]</code></pre></article><article><p>p still had cap 4 — your append scribbled right over base[2]! Use base[:2:2].</p><pre><code>fmt.Println(base)</code></pre><pre><code>[10 20 99 40]</code></pre></article></div></div></details><section><h2>Animation</h2><p>A two-index prefix <code>base[:2]</code> keeps <code>cap=4</code>, so appending overwrites <code>base[2]</code> in place.</p><p>Adding the third bound <code>base[:2:2]</code> sets <mark>cap equal to len</mark>, forcing each <code>append</code> to allocate <mark>independent storage</mark>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="base owns four slots [10 20 30 40] with len=4 and cap=4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;base[:2:2] isolates future appends&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;branch&quot;,&quot;values&quot;:[10,20,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;base owns four slots [10 20 30 40] with len=4 and cap=4.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;base len&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;base cap&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Four shared slots sit in the backing array.&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>base owns four slots [10 20 30 40] with len=4 and cap=4.</figcaption>
+      <ul><li>base len: 4</li><li>base cap: 4</li><li>Four shared slots sit in the backing array.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="prefix := base[:2:2] caps capacity at 2 so slots 2..3 are off-limits."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;base[:2:2] isolates future appends&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;branch&quot;,&quot;values&quot;:[10,20,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;prefix := base[:2:2] caps capacity at 2 so slots 2..3 are off-limits.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;prefix len&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;prefix cap&quot;,&quot;value&quot;:&quot;2 (capped)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Zero spare capacity remains in prefix.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>prefix := base[:2:2] caps capacity at 2 so slots 2..3 are off-limits.</figcaption>
+      <ul><li>prefix len: 2</li><li>prefix cap: 2 (capped)</li><li>Zero spare capacity remains in prefix.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="append(prefix, 99) allocates a fresh array [10 20 99] for branchA."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;base[:2:2] isolates future appends&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;branch&quot;,&quot;values&quot;:[10,20,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append(prefix, 99) allocates a fresh array [10 20 99] for branchA.&quot;,&quot;values&quot;:[[10,20,30,40],[10,20,99]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;branchA&quot;,&quot;value&quot;:&quot;[10 20 99]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;base[2]&quot;,&quot;value&quot;:&quot;30 (safe)&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;base[2] stays 30!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>append(prefix, 99) allocates a fresh array [10 20 99] for branchA.</figcaption>
+      <ul><li>branchA: [10 20 99]</li><li>base[2]: 30 (safe)</li><li>base[2] stays 30!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="append(prefix, 77) allocates another fresh array [10 20 77] for branchB."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;base[:2:2] isolates future appends&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;branch&quot;,&quot;values&quot;:[10,20,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append(prefix, 77) allocates another fresh array [10 20 77] for branchB.&quot;,&quot;values&quot;:[[10,20,30,40],[10,20,77]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;branchA&quot;,&quot;value&quot;:&quot;[10 20 99]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;branchB&quot;,&quot;value&quot;:&quot;[10 20 77]&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every forked branch owns its backing array.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>append(prefix, 77) allocates another fresh array [10 20 77] for branchB.</figcaption>
+      <ul><li>branchA: [10 20 99]</li><li>branchB: [10 20 77]</li><li>Every forked branch owns its backing array.</li></ul>
+    </figure></div><p>s[low:high:max] gives length high-low and capacity max-low.</p></section><section><h2>Isolate slice capacity with s[:n:n]</h2><p>Matching max to high removes spare capacity so append forks cleanly instead of…</p><details><summary>Recognize the pattern</summary><div><p>Use the three-index full-slice expression to cap spare capacity so later appends cannot overwrite a shared backing array.</p><div class="cards"><article><strong>Concept</strong><ul><li>FULL-SLICE CAP</li></ul></article><article><strong>Examples</strong><ul><li>base[:2:2]</li><li>s[low:high:max]</li><li>append(base[:n:n],…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>len 4, cap 4 backing array</p><p>caps cap=2 to match len=2!</p><div class="cards"><article><strong>Line 1</strong><ul><li>base := []int{10, 2…</li><li>len 4, cap 4…</li></ul></article><article><strong>Line 2</strong><ul><li>prefix := base[:2:2]</li><li>caps cap=2 to…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Sliced a tidy prefix and appended 99 for branch A!</p><p>p still had cap 4 — your append scribbled right over base[2]! Use base[:2:2].</p><div class="cards"><article><strong>First example</strong><ul><li>p := base[:2]; a :=…</li><li>a: [10 20 99]</li></ul></article><article><strong>Second example</strong><ul><li>fmt.Println(base)</li><li>[10 20 99 40]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Replace <code>base[:2:2]</code> with <code>base[:2]</code>, predict what <code>base</code> and <code>branchA</code> print after <code>branchB</code> runs, then restore the third index.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>prefix len=2 cap=2</li><li>[10 20 30 40]</li><li>[10 20 99]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	base := []int{10, 20, 30, 40}
+	prefix := base[:2:2]
+	branchA := append(prefix, 99)
+	branchB := append(prefix, 77)
+
+	fmt.Printf(&quot;prefix len=%d cap=%d\n&quot;, len(prefix), cap(prefix))
+	fmt.Println(base)
+	fmt.Println(branchA)
+	fmt.Println(branchB)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>For s := make([]int, 5), what are len and cap of s[1:3:3]?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>len 3, cap 3</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>len 2, cap 4</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>len 2, cap 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>len 1, cap 3</span>
+      </label>
+      <p class="answer-note" hidden>In s[low:high:max], length is high - low (2) and capacity is max - low (2).</p></fieldset><fieldset><legend>What happens on the very next append to base[:2:2]?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It panics because capacity was capped</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It grows base itself to length 3</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It overwrites base[2] in place</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>append allocates a brand-new backing array</span>
+      </label>
+      <p class="answer-note" hidden>With len <mark> cap </mark> 2, zero spare slots remain, so append must allocate new storage.</p></fieldset><fieldset><legend>Which operation can STILL mutate base through prefix := base[:2:2]?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>cap(prefix)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>append(prefix, 99)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>prefix[0] = 55 before any append</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>len(prefix)</span>
+      </label>
+      <p class="answer-note" hidden>Before reallocation, prefix[0] still points into base; use copy for full isolation.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-temperature-window.html">Temperature Window</a></li><li><a href="../items/ext-go-playlist-rotation.html">Rotate the Playlist</a></li><li><a href="../items/ext-go-forked-timeline.html">Forked Timeline</a></li><li><a href="../items/ext-go-studio-peak-hours.html">Studio Peak Hours</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/read-write">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-full-slice-capacity" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-full-slice-capacity">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-full-slice-capacity">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-full-slice-capacity">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-full-slice-capacity" hidden>
+      <label for="note-go-tiny-full-slice-capacity">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-full-slice-capacity" rows="4" data-note-input="go-tiny-full-slice-capacity" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-slice-make-append-copy.html">← Build and copy slices deliberately</a>
+      <a data-next-item href="go-tiny-range-index-mutation.html">Range values are copies →</a>
+    </nav>
+  </div></main>
+</html>

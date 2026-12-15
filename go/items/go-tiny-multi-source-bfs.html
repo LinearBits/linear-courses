@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single-source, level, and multi-source BFS</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-graphs-traversal.html">Graphs &amp; Traversal</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-multi-source-bfs">Open in Learn</a></nav><h1>Single-source, level, and multi-source BFS</h1>
+          <p>Seed one or many starting nodes and let the same queue compute nearest distances.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-adjacency-lists.html">Adjacency lists and indegrees</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Single-source, level, and multi-source BFS”.</li><li>Apply this Go rule: One initial source gives ordinary BFS; many initial sources give nearest-source distance.</li><li>Apply this Go rule: The visited or distance write belongs at enqueue time.</li></ul></section><p>Multi-source BFS is not a different algorithm. Put every distance-zero source in the initial queue, mark them all, and run the ordinary FIFO loop.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>for _, source := range sources</code></td><td>Seed every simultaneous origin.</td></tr><tr><td><code>distance[source] = 0</code></td><td>Mark before enqueueing.</td></tr><tr><td><code>distance[next] = distance[node] + 1</code></td><td>Advance one unweighted edge.</td></tr><tr><td><code>levelSize := len(queue)-head</code></td><td>Freeze a frontier when processing by levels.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Single-source, level, and multi-source BFS · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	graph := [][]int{{1}, {0, 2}, {1, 3}, {2, 4}, {3}}
+	sources := []int{0, 3}
+	distance := make([]int, len(graph))
+	for i := range distance {
+		distance[i] = -1
+	}
+
+	queue := make([]int, 0, len(graph))
+	for _, source := range sources {
+		distance[source] = 0
+		queue = append(queue, source)
+	}
+
+	for head := 0; head &lt; len(queue); head++ {
+		node := queue[head]
+		for _, next := range graph[node] {
+			if distance[next] != -1 {
+				continue
+			}
+			distance[next] = distance[node] + 1
+			queue = append(queue, next)
+		}
+	}
+
+	fmt.Println(distance)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[0 1 1 0 1]
+</code></pre></div>
+  </div></div></details>
+        <p>Remove source 3 and predict the new distances.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in rotting-oranges waves, nearest-gate grids, shortest unweighted paths, and level-order traversal.</p></aside><h2>Variations in the solution bank</h2><ul><li>Queue coordinates as <code>[2]int{row, col}</code> for grids.</li><li>Use a struct when state includes remaining eliminations, keys, direction, or another dimension.</li><li>Store a parent slice in addition to distance when the actual shortest path is needed.</li></ul><aside><strong>Semantic trap</strong><p>Every source must be marked before traversal begins, or sources can rediscover and enqueue one another.</p></aside><section><h2>Key points</h2><ul><li>One initial source gives ordinary BFS; many initial sources give nearest-source distance.</li><li>The visited or distance write belongs at enqueue time.</li><li>All edges must have equal cost; weighted edges require a priority queue.</li></ul></section><section><h2>MULTI-SOURCE BFS</h2><ul><li>for _, source := range sources</li><li>distance[source] = 0</li><li>distance[next] = distance[node] + 1</li></ul></section><details><summary>Anatomy of multi-source BFS</summary><div><table><tbody><tr><td>distance[i] = -1</td><td>-1 means unvisited</td></tr><tr><td>for _, source := range sources {</td><td></td></tr><tr><td>  distance[source] = 0</td><td>mark BEFORE enqueueing!</td></tr><tr><td>  queue = append(queue, source)</td><td>all origins enter together</td></tr><tr><td>for head := 0; head &lt; len(queue); head++</td><td>head index, no dequeue</td></tr><tr><td>  distance[next] = distance[node] + 1</td><td>one unweighted hop</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Seed every source at distance zero and the ordinary FIFO loop finds the nearest one.</p></div></details><details><summary>The unmarked-source trap</summary><div><div class="cards"><article><p>Mark, enqueue, loop — every node knows its nearest source!</p><pre><code>distance[source] = 0</code></pre><pre><code>[0 1 1 0 1]</code></pre></article><article><p>I skipped the marking — source 3 got rediscovered at distance 1!</p><pre><code>queue = append(queue, 0, 3)</code></pre><pre><code>[1 0 0 1 0]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Two sources sit in opposite corners. Both get distance <strong>0</strong> and both go into the queue <strong>before</strong> the loop starts, so one wave grows from both at once.</p><p>The first time a cell is reached, its distance is final: <mark>distance of the cell that found it + 1</mark>. Unseen cells hold <strong>-1</strong>. The lab runs the same loop on a line of nodes.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Every cell starts unseen at -1. The two sources are (0,0) and (2,4)."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Every cell starts unseen at -1. The two sources are (0,0) and (2,4).&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:4,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Who reaches each cell first?&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>Every cell starts unseen at -1. The two sources are (0,0) and (2,4).</figcaption>
+      <ul><li>Who reaches each cell first?</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Seed both sources: distance 0, and both enter the queue before any pop."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed both sources: distance 0, and both enter the queue before any pop.&quot;,&quot;values&quot;:[[0,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:2,&quot;c&quot;:4,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0,0&quot;,&quot;2,4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;level&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Seed both sources: distance 0, and both enter the queue before any pop.</figcaption>
+      <ul><li>level: 0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop (0,0). Its unseen neighbors (1,0) and (0,1) get 0 + 1 = 1."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (0,0). Its unseen neighbors (1,0) and (0,1) get 0 + 1 = 1.&quot;,&quot;values&quot;:[[0,1,-1,-1,-1],[1,-1,-1,-1,-1],[-1,-1,-1,-1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:2,&quot;c&quot;:4,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;teal&quot;,&quot;label&quot;:&quot;+1&quot;},{&quot;from&quot;:[0,0],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;teal&quot;,&quot;label&quot;:&quot;+1&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2,4&quot;,&quot;1,0&quot;,&quot;0,1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;(0,0)&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop (0,0). Its unseen neighbors (1,0) and (0,1) get 0 + 1 = 1.</figcaption>
+      <ul><li>popped: (0,0)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop (2,4). Its unseen neighbors (1,4) and (2,3) also get distance 1."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (2,4). Its unseen neighbors (1,4) and (2,3) also get distance 1.&quot;,&quot;values&quot;:[[0,1,-1,-1,-1],[1,-1,-1,-1,1],[-1,-1,-1,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:2,&quot;c&quot;:4,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[2,4],&quot;to&quot;:[1,4],&quot;tone&quot;:&quot;pink&quot;,&quot;label&quot;:&quot;+1&quot;},{&quot;from&quot;:[2,4],&quot;to&quot;:[2,3],&quot;tone&quot;:&quot;pink&quot;,&quot;label&quot;:&quot;+1&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1,0&quot;,&quot;0,1&quot;,&quot;1,4&quot;,&quot;2,3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;(2,4)&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>Pop (2,4). Its unseen neighbors (1,4) and (2,3) also get distance 1.</figcaption>
+      <ul><li>popped: (2,4)</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Pop the four distance-1 cells. Six unseen neighbors get distance 2."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop the four distance-1 cells. Six unseen neighbors get distance 2.&quot;,&quot;values&quot;:[[0,1,2,-1,2],[1,2,-1,2,1],[2,-1,2,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:0,&quot;c&quot;:4,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:1,&quot;c&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2,0&quot;,&quot;1,1&quot;,&quot;0,2&quot;,&quot;0,4&quot;,&quot;1,3&quot;,&quot;2,2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;level&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Pop the four distance-1 cells. Six unseen neighbors get distance 2.</figcaption>
+      <ul><li>level: 2</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Pop the distance-2 cells. The last three unseen cells get distance 3."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop the distance-2 cells. The last three unseen cells get distance 3.&quot;,&quot;values&quot;:[[0,1,2,3,2],[1,2,3,2,1],[2,3,2,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:1,&quot;c&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2,1&quot;,&quot;1,2&quot;,&quot;0,3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;level&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Pop the distance-2 cells. The last three unseen cells get distance 3.</figcaption>
+      <ul><li>level: 3</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Popping those finds nothing new. Each cell holds its distance to the nearer source."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Distance to the nearest source&quot;,&quot;cells&quot;:[[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Popping those finds nothing new. Each cell holds its distance to the nearer source.&quot;,&quot;values&quot;:[[0,1,2,3,2],[1,2,3,2,1],[2,3,2,1,0]],&quot;path&quot;:{&quot;cells&quot;:[[0,3],[1,2],[2,1]],&quot;tone&quot;:&quot;purple&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;cells&quot;,&quot;value&quot;:&quot;15, each queued once&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;farthest&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The two waves meet on the diagonal of 3s.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Popping those finds nothing new. Each cell holds its distance to the nearer source.</figcaption>
+      <ul><li>cells: 15, each queued once</li><li>farthest: 3</li><li>The two waves meet on the diagonal of 3s.</li></ul>
+    </figure></div><p>Mark a cell when you enqueue it, not when you pop it, or two neighbors can queue it twice.</p></section><section><h2>Single-source, level, and multi-source…</h2><p>Seed every source at distance zero and the ordinary FIFO loop finds the…</p><details><summary>Recognize the pattern</summary><div><p>Seed one or many starting nodes and let the same queue compute nearest distances.</p><div class="cards"><article><strong>Concept</strong><ul><li>MULTI-SOURCE BFS</li></ul></article><article><strong>Examples</strong><ul><li>for _, source := ra…</li><li>distance[source] = 0</li><li>distance[next] = di…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>-1 means unvisited</p><p>mark BEFORE enqueueing!</p><div class="cards"><article><strong>Line 1</strong><ul><li>distance[i] = -1</li><li>-1 means unvisited</li></ul></article><article><strong>Line 2</strong><ul><li>distance[source] = 0</li><li>mark BEFORE enqueue…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Mark, enqueue, loop — every node knows its nearest source!</p><p>I skipped the marking — source 3 got rediscovered at distance 1!</p><div class="cards"><article><strong>First example</strong><ul><li>distance[source] = 0</li><li>[0 1 1 0 1]</li></ul></article><article><strong>Second example</strong><ul><li>queue = append(queu…</li><li>[1 0 0 1 0]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Remove source 3 and predict the new distances.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[0 1 1 0 1]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	graph := [][]int{{1}, {0, 2}, {1, 3}, {2, 4}, {3}}
+	sources := []int{0, 3}
+	distance := make([]int, len(graph))
+	for i := range distance {
+		distance[i] = -1
+	}
+
+	queue := make([]int, 0, len(graph))
+	for _, source := range sources {
+		distance[source] = 0
+		queue = append(queue, source)
+	}
+
+	for head := 0; head &lt; len(queue); head++ {
+		node := queue[head]
+		for _, next := range graph[node] {
+			if distance[next] != -1 {
+				continue
+			}
+			distance[next] = distance[node] + 1
+			queue = append(queue, next)
+		}
+	}
+
+	fmt.Println(distance)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does BFS compute when many sources are seeded at once?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Distances from one random source</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The longest path from any source</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>The distance to the nearest source</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The number of components</span>
+      </label>
+      <p class="answer-note" hidden>Every source starts at zero, so each node reports its closest origin.</p></fieldset><fieldset><legend>Why must every source be marked before the loop starts?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Sources can rediscover and enqueue one another</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Go panics on -1 distances</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Unmarked sources are skipped entirely</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The queue must stay sorted</span>
+      </label>
+      <p class="answer-note" hidden>An unmarked source looks unvisited and re-enters the queue with a wrong distance.</p></fieldset><fieldset><legend>What does BFS require of the edges to stay correct?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Every edge has equal cost</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Edges sorted by weight</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>No more than two edges per node</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Edges listed in both directions</span>
+      </label>
+      <p class="answer-note" hidden>Weighted edges break the FIFO guarantee; use a priority queue instead.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-streetlight-hops.html">Streetlight Signal Hops</a></li><li><a href="../items/ext-go-pond-count.html">Count the Ponds</a></li><li><a href="../items/ext-go-wifi-reach.html">Office Wi-Fi Reach</a></li><li><a href="../items/ext-go-deployment-waves.html">Deployment Waves</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/bfs-flood">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-multi-source-bfs" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-multi-source-bfs">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-multi-source-bfs">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-multi-source-bfs">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-multi-source-bfs" hidden>
+      <label for="note-go-tiny-multi-source-bfs">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-multi-source-bfs" rows="4" data-note-input="go-tiny-multi-source-bfs" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-adjacency-lists.html">← Adjacency lists and indegrees</a>
+      <a data-next-item href="go-tiny-grid-directions-flood-fill.html">Direction deltas make grid traversal ordinary graph traversal →</a>
+    </nav>
+  </div></main>
+</html>

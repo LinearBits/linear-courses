@@ -1,0 +1,3451 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algorithms · labs</title>
+<link rel="stylesheet" href="assets/course.css">
+
+<script src="assets/course-data.js" defer></script>
+<script src="assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="index.html" class="suite-link">Syllabus</a><a href="roadmap.html" class="suite-link">Roadmap</a><a href="flashcards.html" class="suite-link">Flashcards (354)</a><a href="exam.html" class="suite-link">Mock Exam (802)</a><a href="cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="glossary.html" class="suite-link">Glossary (71)</a><a href="bugs.html" class="suite-link">Bug Clinic (57)</a><a href="labs.html" aria-current="page" class="suite-link active">Code Labs (51)</a><a href="workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div>
+        <h1>Predict-the-Output Lab Workbench</h1>
+        <p>Trace 51 runnable programs by hand, verify your exact stdout line-by-line, and practice deliberate code reading.</p>
+      </header>
+      <div class="stack-list"><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>1. <a href="items/backtracking-choose-explore-unchoose.html">Choose, explore, un-choose</a></strong>
+          <small class="badge">go · Backtracking</small>
+        </div>
+        <p>Subsets: every node of the recursion is itself a subset</p>
+        <pre><code>func subsets(nums []int) [][]int {
+	var res [][]int
+	var path []int
+	var dfs func(start int)
+	dfs = func(start int) {
+		res = append(res, append([]int{}, path...)) // record this node
+		for i := start; i &lt; len(nums); i++ {
+			path = append(path, nums[i]) // choose
+			dfs(i + 1)                   // explore
+			path = path[:len(path)-1]    // un-choose
+		}
+	}
+	dfs(0)
+	return res
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;nums&quot;:[1,2,3]}</code></small></p>
+        <p><strong>Challenge:</strong> Add a fourth number to `nums` and predict how many subsets print before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="[[],[1],[1,2],[1,2,3],[1,3],[2],[2,3],[3]]">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>[[],[1],[1,2],[1,2,3],[1,3],[2],[2,3],[3]]</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>2. <a href="items/backtracking-recursion-tree.html">The recursion tree is the search space</a></strong>
+          <small class="badge">go · Backtracking</small>
+        </div>
+        <p>The include/exclude tree for subsets has exactly 2^n leaves</p>
+        <pre><code>// Each level decides one element: take it or skip it.
+// The recursion tree is a binary tree of depth n, so it has
+// 2^n leaves, exactly the number of subsets.
+func countSubsets(n int) int {
+	var walk func(i int) int
+	walk = func(i int) int {
+		if i == n {
+			return 1 // a leaf: one complete subset
+		}
+		return walk(i+1) + walk(i+1) // skip branch + take branch
+	}
+	return walk(0)
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;n&quot;:3}</code></small></p>
+        <p><strong>Challenge:</strong> Change `n` to 5 and predict the leaf count before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="8">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>8</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>3. <a href="items/backtracking-pruning.html">Pruning dead branches early</a></strong>
+          <small class="badge">go · Backtracking</small>
+        </div>
+        <p>N-Queens: reject an attacked square, skipping its whole subtree</p>
+        <pre><code>// Place one queen per row. Reject a column the moment it conflicts,
+// so the whole subtree of later rows is never explored.
+func solveNQueens(n int) int {
+	cols := make([]bool, n)
+	diag1 := make([]bool, 2*n) // r + c
+	diag2 := make([]bool, 2*n) // r - c + n
+	count := 0
+	var place func(r int)
+	place = func(r int) {
+		if r == n {
+			count++ // a full, valid placement (a leaf)
+			return
+		}
+		for c := 0; c &lt; n; c++ {
+			if cols[c] || diag1[r+c] || diag2[r-c+n] {
+				continue // prune: this square is attacked
+			}
+			cols[c], diag1[r+c], diag2[r-c+n] = true, true, true // choose
+			place(r + 1)                                         // explore
+			cols[c], diag1[r+c], diag2[r-c+n] = false, false, false // un-choose
+		}
+	}
+	place(0)
+	return count
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;n&quot;:4}</code></small></p>
+        <p><strong>Challenge:</strong> Change `n` to 6 and predict whether the count grows or collapses before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="2">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>2</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>4. <a href="items/graphs-modeling.html">Modeling a problem as a graph</a></strong>
+          <small class="badge">go · Graphs</small>
+        </div>
+        <p>Skip the reverse append and node 3 has no way out: a search from it reaches only itself.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func buildAdj(edges [][]int, directed bool) map[int][]int {
+	adj := make(map[int][]int)
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], e[1])
+		if !directed {
+			adj[e[1]] = append(adj[e[1]], e[0])
+		}
+	}
+	return adj
+}
+
+// reachable counts the nodes a search that starts at src can visit.
+func reachable(adj map[int][]int, src int) int {
+	seen := map[int]bool{src: true}
+	stack := []int{src}
+	for len(stack) &gt; 0 {
+		u := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, v := range adj[u] {
+			if !seen[v] {
+				seen[v] = true
+				stack = append(stack, v)
+			}
+		}
+	}
+	return len(seen)
+}
+
+func main() {
+	n := 4
+	edges := [][]int{{0, 1}, {1, 2}, {1, 3}, {2, 3}}
+	for _, directed := range []bool{false, true} {
+		adj := buildAdj(edges, directed)
+		fmt.Println(&quot;directed:&quot;, directed)
+		for u := 0; u &lt; n; u++ { // map order is random, so print by node id
+			fmt.Printf(&quot;  adj[%d] = %v\n&quot;, u, adj[u])
+		}
+		fmt.Println(&quot;  reachable from 3:&quot;, reachable(adj, 3))
+	}
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Add the edge `{3, 0}` and predict what the directed run reports as reachable from 3 before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="directed: false
+  adj[0] = [1]
+  adj[1] = [0 2 3]
+  adj[2] = [1 3]
+  adj[3] = [1 2]
+  reachable from 3: 4
+directed: true
+  adj[0] = [1]
+  adj[1] = [2 3]
+  adj[2] = [3]
+  adj[3] = []
+  reachable from 3: 1
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>directed: false
+  adj[0] = [1]
+  adj[1] = [0 2 3]
+  adj[2] = [1 3]
+  adj[3] = [1 2]
+  reachable from 3: 4
+directed: true
+  adj[0] = [1]
+  adj[1] = [2 3]
+  adj[2] = [3]
+  adj[3] = []
+  reachable from 3: 1
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>5. <a href="items/graphs-representation.html">Storing a graph: adjacency list, matrix, or edge list</a></strong>
+          <small class="badge">go · Graphs</small>
+        </div>
+        <p>One edge list, three layouts: degrees, a neighbor query, and two edge tests</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	n := 5 // node 4 has no edges, so n must travel with the edge list
+	edges := [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 3}}
+
+	adj := make([][]int, n)
+	mat := make([][]bool, n)
+	for i := range mat {
+		mat[i] = make([]bool, n)
+	}
+	for _, e := range edges {
+		u, v := e[0], e[1]
+		adj[u] = append(adj[u], v)
+		adj[v] = append(adj[v], u) // undirected: store both directions
+		mat[u][v] = true
+		mat[v][u] = true
+	}
+
+	fmt.Println(&quot;edge list:&quot;, edges)
+	for u := 0; u &lt; n; u++ {
+		fmt.Printf(&quot;node %d: adj %v, matrix row %s\n&quot;, u, adj[u], row(mat[u]))
+	}
+
+	fromList := make([]int, n)
+	fromMatrix := make([]int, n)
+	fromEdges := make([]int, n)
+	for u := 0; u &lt; n; u++ {
+		fromList[u] = len(adj[u])
+		for v := 0; v &lt; n; v++ {
+			if mat[u][v] {
+				fromMatrix[u]++
+			}
+		}
+	}
+	for _, e := range edges {
+		fromEdges[e[0]]++
+		fromEdges[e[1]]++
+	}
+	fmt.Println(&quot;degrees: list&quot;, fromList, &quot;matrix&quot;, fromMatrix, &quot;edges&quot;, fromEdges)
+
+	u := 2
+	var viaMatrix, viaEdges []int
+	for v := 0; v &lt; n; v++ {
+		if mat[u][v] {
+			viaMatrix = append(viaMatrix, v)
+		}
+	}
+	for _, e := range edges {
+		if e[0] == u {
+			viaEdges = append(viaEdges, e[1])
+		} else if e[1] == u {
+			viaEdges = append(viaEdges, e[0])
+		}
+	}
+	fmt.Printf(&quot;neighbors of %d: list %v reads=%d, matrix %v reads=%d, edges %v reads=%d\n&quot;,
+		u, adj[u], len(adj[u]), viaMatrix, n, viaEdges, len(edges))
+
+	for _, q := range [][2]int{{1, 3}, {3, 2}} {
+		a, b := q[0], q[1]
+		inList, listReads := false, 0
+		for _, v := range adj[a] {
+			listReads++
+			if v == b {
+				inList = true
+				break
+			}
+		}
+		inEdges, edgeReads := false, 0
+		for _, e := range edges {
+			edgeReads++
+			if (e[0] == a &amp;&amp; e[1] == b) || (e[0] == b &amp;&amp; e[1] == a) {
+				inEdges = true
+				break
+			}
+		}
+		fmt.Printf(&quot;edge %d-%d? list %v reads=%d, matrix %v reads=1, edges %v reads=%d\n&quot;,
+			a, b, inList, listReads, mat[a][b], inEdges, edgeReads)
+	}
+}
+
+func row(cells []bool) string {
+	s := &quot;&quot;
+	for _, c := range cells {
+		if c {
+			s += &quot;1&quot;
+		} else {
+			s += &quot;0&quot;
+		}
+	}
+	return s
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Delete `adj[v] = append(adj[v], u)` and `mat[v][u] = true` to make the graph directed, then predict which answers stop agreeing with the edge-list column before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="edge list: [[0 1] [0 2] [1 2] [2 3]]
+node 0: adj [1 2], matrix row 01100
+node 1: adj [0 2], matrix row 10100
+node 2: adj [0 1 3], matrix row 11010
+node 3: adj [2], matrix row 00100
+node 4: adj [], matrix row 00000
+degrees: list [2 2 3 1 0] matrix [2 2 3 1 0] edges [2 2 3 1 0]
+neighbors of 2: list [0 1 3] reads=3, matrix [0 1 3] reads=5, edges [0 1 3] reads=4
+edge 1-3? list false reads=2, matrix false reads=1, edges false reads=4
+edge 3-2? list true reads=1, matrix true reads=1, edges true reads=4
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>edge list: [[0 1] [0 2] [1 2] [2 3]]
+node 0: adj [1 2], matrix row 01100
+node 1: adj [0 2], matrix row 10100
+node 2: adj [0 1 3], matrix row 11010
+node 3: adj [2], matrix row 00100
+node 4: adj [], matrix row 00000
+degrees: list [2 2 3 1 0] matrix [2 2 3 1 0] edges [2 2 3 1 0]
+neighbors of 2: list [0 1 3] reads=3, matrix [0 1 3] reads=5, edges [0 1 3] reads=4
+edge 1-3? list false reads=2, matrix false reads=1, edges false reads=4
+edge 3-2? list true reads=1, matrix true reads=1, edges true reads=4
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>6. <a href="items/graphs-bfs-vs-dfs.html">BFS vs DFS: which to reach for</a></strong>
+          <small class="badge">go · Graphs</small>
+        </div>
+        <p>BFS fixes dist[4] = 2 ring by ring; DFS first reaches 4 three edges deep.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// Edges 0-&gt;1, 0-&gt;2, 1-&gt;4, 2-&gt;3, 3-&gt;4; node 0 lists 2 first.
+	adj := map[int][]int{0: {2, 1}, 1: {4}, 2: {3}, 3: {4}}
+	src := 0
+
+	// BFS: a FIFO queue expands rings of increasing distance.
+	q := []int{src}
+	dist := map[int]int{src: 0}
+	rings := [][]int{}
+	for len(q) &gt; 0 {
+		u := q[0]
+		q = q[1:]
+		if dist[u] == len(rings) {
+			rings = append(rings, nil)
+		}
+		rings[dist[u]] = append(rings[dist[u]], u)
+		for _, v := range adj[u] {
+			if _, seen := dist[v]; !seen {
+				dist[v] = dist[u] + 1
+				q = append(q, v)
+			}
+		}
+	}
+	for d, ring := range rings {
+		fmt.Printf(&quot;BFS ring %d: %v\n&quot;, d, ring)
+	}
+
+	// DFS: recursion follows one path as deep as it goes before backtracking.
+	depth := map[int]int{}
+	var dfs func(u, d int)
+	dfs = func(u, d int) {
+		depth[u] = d
+		fmt.Printf(&quot;DFS visits %d at depth %d\n&quot;, u, d)
+		for _, v := range adj[u] {
+			if _, seen := depth[v]; !seen {
+				dfs(v, d+1)
+			}
+		}
+	}
+	dfs(src, 0)
+
+	fmt.Printf(&quot;node 4: BFS dist %d, DFS depth %d\n&quot;, dist[4], depth[4])
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change `adj[0]` to `{1, 2}` and predict the depth at which DFS first reaches 4 before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="BFS ring 0: [0]
+BFS ring 1: [2 1]
+BFS ring 2: [3 4]
+DFS visits 0 at depth 0
+DFS visits 2 at depth 1
+DFS visits 3 at depth 2
+DFS visits 4 at depth 3
+DFS visits 1 at depth 1
+node 4: BFS dist 2, DFS depth 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>BFS ring 0: [0]
+BFS ring 1: [2 1]
+BFS ring 2: [3 4]
+DFS visits 0 at depth 0
+DFS visits 2 at depth 1
+DFS visits 3 at depth 2
+DFS visits 4 at depth 3
+DFS visits 1 at depth 1
+node 4: BFS dist 2, DFS depth 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>7. <a href="items/graphs-cycles-topo.html">Cycle detection &amp; topological order</a></strong>
+          <small class="badge">go · Graphs</small>
+        </div>
+        <p>One extra edge, 4 -&gt; 3, keeps nodes 3 and 4 above in-degree 0, so only 3 of 5 nodes come out.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// kahn returns the emitted order and the in-degrees left when the queue empties.
+func kahn(n int, edges [][]int) ([]int, []int) {
+	adj := make([][]int, n)
+	indeg := make([]int, n)
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], e[1])
+		indeg[e[1]]++
+	}
+	q := []int{}
+	for u := 0; u &lt; n; u++ {
+		if indeg[u] == 0 {
+			q = append(q, u)
+		}
+	}
+	order := make([]int, 0, n)
+	for len(q) &gt; 0 {
+		u := q[0]
+		q = q[1:]
+		order = append(order, u)
+		for _, v := range adj[u] {
+			indeg[v]--
+			if indeg[v] == 0 {
+				q = append(q, v)
+			}
+		}
+	}
+	return order, indeg
+}
+
+func main() {
+	n := 5
+	dag := [][]int{{0, 2}, {1, 2}, {2, 3}, {3, 4}}
+	cyclic := [][]int{{0, 2}, {1, 2}, {2, 3}, {3, 4}, {4, 3}}
+	for _, edges := range [][][]int{dag, cyclic} {
+		order, indeg := kahn(n, edges)
+		hasCycle := len(order) &lt; n
+		fmt.Println(&quot;edges&quot;, edges)
+		fmt.Printf(&quot;  order %v, in-degree left %v, hasCycle %v\n&quot;, order, indeg, hasCycle)
+	}
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Replace `{4, 3}` with `{4, 2}` in `cyclic` and predict the order and leftover in-degrees before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="edges [[0 2] [1 2] [2 3] [3 4]]
+  order [0 1 2 3 4], in-degree left [0 0 0 0 0], hasCycle false
+edges [[0 2] [1 2] [2 3] [3 4] [4 3]]
+  order [0 1 2], in-degree left [0 0 0 1 1], hasCycle true
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>edges [[0 2] [1 2] [2 3] [3 4]]
+  order [0 1 2 3 4], in-degree left [0 0 0 0 0], hasCycle false
+edges [[0 2] [1 2] [2 3] [3 4] [4 3]]
+  order [0 1 2], in-degree left [0 0 0 1 1], hasCycle true
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>8. <a href="items/graphs-weighted-paths-and-trees.html">Weighted graphs: paths, trees, and the right greedy move</a></strong>
+          <small class="badge">go · Graphs</small>
+        </div>
+        <p>Both stale entries surface only after their nodes settle, and the guard skips them.</p>
+        <pre><code>package main
+
+import (
+	&quot;container/heap&quot;
+	&quot;fmt&quot;
+)
+
+type edge struct{ v, w int }
+
+type item struct{ u, d int }
+
+// minHeap orders heap entries by tentative distance d.
+type minHeap []item
+
+func (h minHeap) Len() int            { return len(h) }
+func (h minHeap) Less(i, j int) bool  { return h[i].d &lt; h[j].d }
+func (h minHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
+func (h *minHeap) Push(x interface{}) { *h = append(*h, x.(item)) }
+func (h *minHeap) Pop() interface{} {
+	old := *h
+	it := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return it
+}
+
+func main() {
+	const inf = 1 &lt;&lt; 30
+	adj := [][]edge{
+		{{1, 1}, {2, 10}}, // 0 -&gt; 1 costs 1, 0 -&gt; 2 costs 10
+		{{2, 1}, {3, 6}},
+		{{3, 2}},
+		{},
+	}
+	src := 0
+	dist := []int{inf, inf, inf, inf}
+	dist[src] = 0
+	h := &amp;minHeap{}
+	heap.Push(h, item{u: src, d: 0})
+	for h.Len() &gt; 0 {
+		it := heap.Pop(h).(item)
+		if it.d &gt; dist[it.u] {
+			fmt.Printf(&quot;skip stale (%d, d=%d): dist[%d] is already %d\n&quot;, it.u, it.d, it.u, dist[it.u])
+			continue
+		}
+		fmt.Printf(&quot;settle %d at d=%d\n&quot;, it.u, it.d)
+		for _, e := range adj[it.u] {
+			if nd := it.d + e.w; nd &lt; dist[e.v] {
+				dist[e.v] = nd
+				heap.Push(h, item{u: e.v, d: nd})
+				fmt.Printf(&quot;  relax %d -&gt; %d: dist[%d] = %d\n&quot;, it.u, e.v, e.v, nd)
+			}
+		}
+	}
+	fmt.Println(&quot;dist:&quot;, dist)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Make the 1 -&gt; 2 edge cost 20 instead of 1 and predict which entries go stale before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="settle 0 at d=0
+  relax 0 -&gt; 1: dist[1] = 1
+  relax 0 -&gt; 2: dist[2] = 10
+settle 1 at d=1
+  relax 1 -&gt; 2: dist[2] = 2
+  relax 1 -&gt; 3: dist[3] = 7
+settle 2 at d=2
+  relax 2 -&gt; 3: dist[3] = 4
+settle 3 at d=4
+skip stale (3, d=7): dist[3] is already 4
+skip stale (2, d=10): dist[2] is already 2
+dist: [0 1 2 4]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>settle 0 at d=0
+  relax 0 -&gt; 1: dist[1] = 1
+  relax 0 -&gt; 2: dist[2] = 10
+settle 1 at d=1
+  relax 1 -&gt; 2: dist[2] = 2
+  relax 1 -&gt; 3: dist[3] = 7
+settle 2 at d=2
+  relax 2 -&gt; 3: dist[3] = 4
+settle 3 at d=4
+skip stale (3, d=7): dist[3] is already 4
+skip stale (2, d=10): dist[2] is already 2
+dist: [0 1 2 4]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>9. <a href="items/graphs-bellman-ford-floyd-warshall.html">Negative weights and all pairs: Bellman–Ford and Floyd–Warshall</a></strong>
+          <small class="badge">go · Graphs</small>
+        </div>
+        <p>Bellman–Ford rounds, a negative-cycle verdict, and the Floyd–Warshall table</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+const inf = 1 &lt;&lt; 60 // larger than any real path; never added to
+
+type edge struct{ u, v, w int }
+
+func bellmanFord(n int, edges []edge, src int) ([]int, bool) {
+	dist := make([]int, n)
+	for i := range dist {
+		dist[i] = inf
+	}
+	dist[src] = 0
+	for round := 1; round &lt; n; round++ {
+		changed := false
+		for _, e := range edges {
+			if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+				dist[e.v] = dist[e.u] + e.w
+				changed = true
+			}
+		}
+		if !changed {
+			fmt.Printf(&quot;round %d: no edge relaxed, stop early\n&quot;, round)
+			return dist, false
+		}
+		fmt.Printf(&quot;round %d: %s\n&quot;, round, show(dist))
+	}
+	for _, e := range edges {
+		if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+			fmt.Printf(&quot;check round: %d-&gt;%d still relaxes\n&quot;, e.u, e.v)
+			return dist, true
+		}
+	}
+	fmt.Println(&quot;check round: nothing relaxes&quot;)
+	return dist, false
+}
+
+func floydWarshall(n int, edges []edge) [][]int {
+	d := make([][]int, n)
+	for i := range d {
+		d[i] = make([]int, n)
+		for j := range d[i] {
+			if i != j {
+				d[i][j] = inf
+			}
+		}
+	}
+	for _, e := range edges {
+		if e.w &lt; d[e.u][e.v] {
+			d[e.u][e.v] = e.w // keep the cheapest parallel edge
+		}
+	}
+	for k := 0; k &lt; n; k++ { // k outermost: admit one more middleman per round
+		for i := 0; i &lt; n; i++ {
+			for j := 0; j &lt; n; j++ {
+				if d[i][k] != inf &amp;&amp; d[k][j] != inf &amp;&amp; d[i][k]+d[k][j] &lt; d[i][j] {
+					d[i][j] = d[i][k] + d[k][j]
+				}
+			}
+		}
+	}
+	return d
+}
+
+func show(dist []int) string {
+	s := &quot;[&quot;
+	for i, d := range dist {
+		if i &gt; 0 {
+			s += &quot; &quot;
+		}
+		if d == inf {
+			s += &quot;inf&quot;
+		} else {
+			s += fmt.Sprint(d)
+		}
+	}
+	return s + &quot;]&quot;
+}
+
+func main() {
+	a := []edge{{1, 4, 3}, {4, 3, 2}, {2, 1, -3}, {0, 1, 4}, {0, 2, 5}, {2, 3, 6}}
+	fmt.Println(&quot;graph A (one negative edge 2-&gt;1), source 0&quot;)
+	dist, cycle := bellmanFord(5, a, 0)
+	fmt.Println(&quot;dist:&quot;, show(dist), &quot;negative cycle:&quot;, cycle)
+
+	b := []edge{{0, 1, 1}, {1, 2, 2}, {2, 3, -4}, {3, 1, 1}}
+	fmt.Println(&quot;graph B (cycle 1-&gt;2-&gt;3-&gt;1 weighs -1), source 0&quot;)
+	_, cycle = bellmanFord(4, b, 0)
+	fmt.Println(&quot;negative cycle:&quot;, cycle)
+
+	fmt.Println(&quot;Floyd-Warshall on graph A, row i = from i:&quot;)
+	for i, r := range floydWarshall(5, a) {
+		fmt.Println(i, show(r))
+	}
+	d := floydWarshall(4, b)
+	diag := make([]int, 4)
+	negative := false
+	for i := range d {
+		diag[i] = d[i][i]
+		if d[i][i] &lt; 0 {
+			negative = true
+		}
+	}
+	fmt.Println(&quot;Floyd-Warshall on graph B, diagonal:&quot;, show(diag), &quot;negative cycle:&quot;, negative)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Move the `k` loop inside the `j` loop and re-run: predict which cell of graph A’s table goes wrong, and why.</p>
+        <div class="predict-box" data-predict-box data-expected="graph A (one negative edge 2-&gt;1), source 0
+round 1: [0 4 5 11 inf]
+round 2: [0 2 5 9 7]
+round 3: [0 2 5 7 5]
+round 4: no edge relaxed, stop early
+dist: [0 2 5 7 5] negative cycle: false
+graph B (cycle 1-&gt;2-&gt;3-&gt;1 weighs -1), source 0
+round 1: [0 0 3 -1]
+round 2: [0 -1 2 -2]
+round 3: [0 -2 1 -3]
+check round: 1-&gt;2 still relaxes
+negative cycle: true
+Floyd-Warshall on graph A, row i = from i:
+0 [0 2 5 7 5]
+1 [inf 0 inf 5 3]
+2 [inf -3 0 2 0]
+3 [inf inf inf 0 inf]
+4 [inf inf inf 2 0]
+Floyd-Warshall on graph B, diagonal: [0 -1 -1 -2] negative cycle: true
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>graph A (one negative edge 2-&gt;1), source 0
+round 1: [0 4 5 11 inf]
+round 2: [0 2 5 9 7]
+round 3: [0 2 5 7 5]
+round 4: no edge relaxed, stop early
+dist: [0 2 5 7 5] negative cycle: false
+graph B (cycle 1-&gt;2-&gt;3-&gt;1 weighs -1), source 0
+round 1: [0 0 3 -1]
+round 2: [0 -1 2 -2]
+round 3: [0 -2 1 -3]
+check round: 1-&gt;2 still relaxes
+negative cycle: true
+Floyd-Warshall on graph A, row i = from i:
+0 [0 2 5 7 5]
+1 [inf 0 inf 5 3]
+2 [inf -3 0 2 0]
+3 [inf inf inf 0 inf]
+4 [inf inf inf 2 0]
+Floyd-Warshall on graph B, diagonal: [0 -1 -1 -2] negative cycle: true
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>10. <a href="items/binary-search-boundaries-without-off-by-one.html">Boundaries without off-by-one</a></strong>
+          <small class="badge">go · Binary Search</small>
+        </div>
+        <p>Lower bound: first index with a[i] &gt;= target</p>
+        <pre><code>func lowerBound(a []int, target int) int {
+	lo, hi := 0, len(a) // boundary, including len(a), stays in [lo, hi]
+	for lo &lt; hi {
+		mid := lo + (hi-lo)/2 // lo &lt;= mid &lt; hi for slice indices
+		if a[mid] &lt; target {
+			lo = mid + 1 // a[mid] can&#39;t be it — drop it
+		} else {
+			hi = mid // a[mid] might be it — keep it
+		}
+	}
+	return lo // first index with a[i] &gt;= target, or len(a)
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;a&quot;:[1,3,5,7],&quot;target&quot;:5}</code></small></p>
+        <p><strong>Challenge:</strong> Ask for a `target` the array does not contain, such as 4, and predict the returned index.</p>
+        <div class="predict-box" data-predict-box data-expected="2">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>2</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>11. <a href="items/binary-search-on-the-answer.html">Binary search on the answer</a></strong>
+          <small class="badge">go · Binary Search</small>
+        </div>
+        <p>Smallest eating speed that clears every pile within h hours</p>
+        <pre><code>// minSpeed requires non-empty positive piles and h &gt;= len(piles).
+func minSpeed(piles []int, h int) int {
+	feasible := func(s int) bool {
+		remaining := h
+		for _, p := range piles {
+			remaining -= (p-1)/s + 1 // ceil(p / s), without adding s to p
+			if remaining &lt; 0 {
+				return false
+			}
+		}
+		return true
+	}
+	lo, hi := 1, 0
+	for _, p := range piles {
+		if p &gt; hi {
+			hi = p // feasible: each pile needs at most one hour
+		}
+	}
+	for lo &lt; hi { // the answer remains in [lo, hi]
+		mid := lo + (hi-lo)/2
+		if feasible(mid) {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return lo
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;piles&quot;:[3,6,7,11],&quot;h&quot;:8}</code></small></p>
+        <p><strong>Challenge:</strong> Lower `h` to 5 and predict the new smallest feasible speed before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="4">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>4</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>12. <a href="items/dp-overlapping-subproblems.html">Spotting overlapping subproblems</a></strong>
+          <small class="badge">go · Dynamic Programming</small>
+        </div>
+        <p>Naive Fibonacci recomputes small subproblems exponentially often</p>
+        <pre><code>func fib(n int) int {
+	if n &lt; 2 {
+		return n
+	}
+	return fib(n-1) + fib(n-2) // fib(n-2) is recomputed by both branches
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;n&quot;:10}</code></small></p>
+        <p><strong>Challenge:</strong> Raise `n` to 30 and watch how much longer the same call takes.</p>
+        <div class="predict-box" data-predict-box data-expected="55">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>55</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>13. <a href="items/dp-1d-tables.html">Filling a 1-D table</a></strong>
+          <small class="badge">go · Dynamic Programming</small>
+        </div>
+        <p>Climbing stairs: dp[i] = dp[i-1] + dp[i-2]</p>
+        <pre><code>func climbStairs(n int) int {
+	prev, current := 1, 1 // ways to reach steps 0 and 1
+	for step := 1; step &lt;= n; step++ {
+		prev, current = current, prev+current
+	}
+	return prev
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;n&quot;:5}</code></small></p>
+        <p><strong>Challenge:</strong> Change `n` to 6 and predict the answer from the previous two values before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="8">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>8</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>14. <a href="items/dp-longest-increasing-subsequence.html">Longest increasing subsequence</a></strong>
+          <small class="badge">go · Dynamic Programming</small>
+        </div>
+        <p>Both methods on one input: dp, both lengths, one rebuilt LIS, the final tails, and the non-decreasing length</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// quadratic: dp[i] = length of the longest increasing subsequence ending at i.
+func quadratic(nums []int) ([]int, []int) {
+	dp := make([]int, len(nums))
+	parent := make([]int, len(nums))
+	for i := range nums {
+		dp[i], parent[i] = 1, -1 // nums[i] on its own
+		for j := 0; j &lt; i; j++ {
+			if nums[j] &lt; nums[i] &amp;&amp; dp[j]+1 &gt; dp[i] {
+				dp[i], parent[i] = dp[j]+1, j // extend the best run ending at j
+			}
+		}
+	}
+	return dp, parent
+}
+
+// rebuild starts at the largest dp[i] and follows parent pointers back.
+func rebuild(nums, dp, parent []int) []int {
+	end := 0
+	for i := range dp {
+		if dp[i] &gt; dp[end] {
+			end = i
+		}
+	}
+	seq := make([]int, dp[end])
+	for k, i := len(seq)-1, end; i &gt;= 0; k, i = k-1, parent[i] {
+		seq[k] = nums[i]
+	}
+	return seq
+}
+
+// tailsOf keeps tails[k] = smallest tail of an increasing run of length k+1.
+func tailsOf(nums []int, strict bool) []int {
+	var tails []int
+	for _, x := range nums {
+		lo, hi := 0, len(tails) // search [lo, hi)
+		for lo &lt; hi {
+			mid := lo + (hi-lo)/2
+			if tails[mid] &lt; x || (!strict &amp;&amp; tails[mid] == x) {
+				lo = mid + 1 // x can follow tails[mid], so its slot is further right
+			} else {
+				hi = mid
+			}
+		}
+		if lo == len(tails) {
+			tails = append(tails, x) // x extends the longest run
+		} else {
+			tails[lo] = x // x is a smaller tail for length lo+1
+		}
+	}
+	return tails
+}
+
+func main() {
+	nums := []int{5, 2, 4, 3, 3, 7, 8, 1}
+
+	dp, parent := quadratic(nums)
+	fmt.Println(&quot;dp:&quot;, dp)
+	lis := rebuild(nums, dp, parent)
+	fmt.Println(&quot;O(n^2) length:&quot;, len(lis))
+	fmt.Println(&quot;one LIS:&quot;, lis)
+
+	tails := tailsOf(nums, true)
+	fmt.Println(&quot;O(n log n) length:&quot;, len(tails))
+	fmt.Println(&quot;tails:&quot;, tails)
+	fmt.Println(&quot;non-decreasing length:&quot;, len(tailsOf(nums, false)))
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Append 9 to `nums` and predict both lengths and the tails array before re-running: does the stale 1 in slot 0 stop 9 from extending the run?</p>
+        <div class="predict-box" data-predict-box data-expected="dp: [1 1 2 2 2 3 4 1]
+O(n^2) length: 4
+one LIS: [2 4 7 8]
+O(n log n) length: 4
+tails: [1 3 7 8]
+non-decreasing length: 5
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>dp: [1 1 2 2 2 3 4 1]
+O(n^2) length: 4
+one LIS: [2 4 7 8]
+O(n log n) length: 4
+tails: [1 3 7 8]
+non-decreasing length: 5
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>15. <a href="items/dp-2d-reconstruction.html">Reconstructing the answer from a 2-D table</a></strong>
+          <small class="badge">go · Dynamic Programming</small>
+        </div>
+        <p>Edit distance from &quot;horse&quot; to &quot;ros&quot;: fill the (m+1)×(n+1) grid with the recurrence above, then walk back from dp[m][n]. Ties go keep, replace, delete, insert; any neighbor that explains a cell gives an optimal script.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func min3(a, b, c int) int {
+	if b &lt; a {
+		a = b
+	}
+	if c &lt; a {
+		a = c
+	}
+	return a
+}
+
+func main() {
+	a, b := &quot;horse&quot;, &quot;ros&quot;
+	m, n := len(a), len(b)
+
+	dp := make([][]int, m+1)
+	for i := range dp {
+		dp[i] = make([]int, n+1)
+		dp[i][0] = i // delete all i letters of a
+	}
+	for j := 0; j &lt;= n; j++ {
+		dp[0][j] = j // insert all j letters of b
+	}
+	for i := 1; i &lt;= m; i++ {
+		for j := 1; j &lt;= n; j++ {
+			if a[i-1] == b[j-1] {
+				dp[i][j] = dp[i-1][j-1] // characters match
+			} else {
+				dp[i][j] = 1 + min3(
+					dp[i-1][j],   // delete
+					dp[i][j-1],   // insert
+					dp[i-1][j-1], // replace
+				)
+			}
+		}
+	}
+	for i, row := range dp {
+		label := `&quot;&quot;`
+		if i &gt; 0 {
+			label = string(a[i-1])
+		}
+		fmt.Println(label, row)
+	}
+
+	// Walk back from (m, n), stepping to the neighbor that produced each cell.
+	var script []string
+	i, j := m, n
+	for i &gt; 0 || j &gt; 0 {
+		switch {
+		case i &gt; 0 &amp;&amp; j &gt; 0 &amp;&amp; a[i-1] == b[j-1]: // a match copied the diagonal
+			script = append(script, &quot;keep &quot;+string(a[i-1]))
+			i, j = i-1, j-1
+		case i &gt; 0 &amp;&amp; j &gt; 0 &amp;&amp; dp[i][j] == dp[i-1][j-1]+1:
+			script = append(script, &quot;replace &quot;+string(a[i-1])+&quot; -&gt; &quot;+string(b[j-1]))
+			i, j = i-1, j-1
+		case i &gt; 0 &amp;&amp; dp[i][j] == dp[i-1][j]+1:
+			script = append(script, &quot;delete &quot;+string(a[i-1]))
+			i--
+		default:
+			script = append(script, &quot;insert &quot;+string(b[j-1]))
+			j--
+		}
+	}
+	for k := len(script) - 1; k &gt;= 0; k-- {
+		fmt.Println(script[k])
+	}
+	fmt.Println(&quot;distance:&quot;, dp[m][n])
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Swap the words to `a, b := &quot;ros&quot;, &quot;horse&quot;` and predict the script before re-running: which operations turn into inserts?</p>
+        <div class="predict-box" data-predict-box data-expected="&quot;&quot; [0 1 2 3]
+h [1 1 2 3]
+o [2 2 1 2]
+r [3 2 2 2]
+s [4 3 3 2]
+e [5 4 4 3]
+replace h -&gt; r
+keep o
+delete r
+keep s
+delete e
+distance: 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>&quot;&quot; [0 1 2 3]
+h [1 1 2 3]
+o [2 2 1 2]
+r [3 2 2 2]
+s [4 3 3 2]
+e [5 4 4 3]
+replace h -&gt; r
+keep o
+delete r
+keep s
+delete e
+distance: 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>16. <a href="items/dp-knapsack-0-1.html">0/1 knapsack: take or skip each item once</a></strong>
+          <small class="badge">go · Dynamic Programming</small>
+        </div>
+        <p>Fill dp[i][w], walk it back to the items, then compare the two one-row sweep directions</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func max(a, b int) int {
+	if a &gt; b {
+		return a
+	}
+	return b
+}
+
+// table fills dp[i][w]: the best value using the first i items within capacity w.
+func table(weights, values []int, capacity int) [][]int {
+	n := len(weights)
+	dp := make([][]int, n+1)
+	for i := range dp {
+		dp[i] = make([]int, capacity+1) // row 0: no items, value 0
+	}
+	for i := 1; i &lt;= n; i++ {
+		wt, val := weights[i-1], values[i-1]
+		for w := 0; w &lt;= capacity; w++ {
+			dp[i][w] = dp[i-1][w] // skip item i-1
+			if wt &lt;= w {
+				dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) // take it once
+			}
+		}
+	}
+	return dp
+}
+
+// chosen walks back from dp[n][capacity] and returns the taken items in order.
+func chosen(dp [][]int, weights []int, capacity int) []int {
+	var items []int
+	w := capacity
+	for i := len(weights); i &gt;= 1; i-- {
+		if dp[i][w] != dp[i-1][w] { // skipping cannot explain the value: item i-1 was taken
+			items = append([]int{i - 1}, items...)
+			w -= weights[i-1]
+		}
+	}
+	return items
+}
+
+// rolling keeps one row of the table; downward selects 0/1, upward allows reuse.
+func rolling(weights, values []int, capacity int, downward bool) int {
+	dp := make([]int, capacity+1)
+	for i := range weights {
+		wt, val := weights[i], values[i]
+		if downward {
+			for w := capacity; w &gt;= wt; w-- {
+				dp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] still excludes item i
+			}
+		} else {
+			for w := wt; w &lt;= capacity; w++ {
+				dp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] may already include item i
+			}
+		}
+	}
+	return dp[capacity]
+}
+
+func main() {
+	weights := []int{2, 3, 4, 5}
+	values := []int{3, 7, 8, 2}
+	capacity := 6
+
+	dp := table(weights, values, capacity)
+	for i, row := range dp {
+		fmt.Printf(&quot;i=%d %v\n&quot;, i, row)
+	}
+	fmt.Println(&quot;best value:&quot;, dp[len(weights)][capacity])
+	for _, item := range chosen(dp, weights, capacity) {
+		fmt.Printf(&quot;take item %d (weight %d, value %d)\n&quot;, item, weights[item], values[item])
+	}
+	fmt.Println(&quot;1-D, w downward:&quot;, rolling(weights, values, capacity, true))
+	fmt.Println(&quot;1-D, w upward:  &quot;, rolling(weights, values, capacity, false))
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Set `capacity` to 7 and predict the best value, the chosen items, and whether the upward sweep still disagrees before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="i=0 [0 0 0 0 0 0 0]
+i=1 [0 0 3 3 3 3 3]
+i=2 [0 0 3 7 7 10 10]
+i=3 [0 0 3 7 8 10 11]
+i=4 [0 0 3 7 8 10 11]
+best value: 11
+take item 0 (weight 2, value 3)
+take item 2 (weight 4, value 8)
+1-D, w downward: 11
+1-D, w upward:   14
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>i=0 [0 0 0 0 0 0 0]
+i=1 [0 0 3 3 3 3 3]
+i=2 [0 0 3 7 7 10 10]
+i=3 [0 0 3 7 8 10 11]
+i=4 [0 0 3 7 8 10 11]
+best value: 11
+take item 0 (weight 2, value 3)
+take item 2 (weight 4, value 8)
+1-D, w downward: 11
+1-D, w upward:   14
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>17. <a href="items/greedy-exchange-argument.html">When is a greedy choice provably optimal?</a></strong>
+          <small class="badge">go · Greedy</small>
+        </div>
+        <p>The swap is always safe when greedy finishes earliest</p>
+        <pre><code>type Interval struct{ Start, End int }
+
+// canReplaceFirst reports whether greedy&#39;s pick g — the interval that
+// finishes earliest of all — can replace the first interval of ANY
+// compatible schedule without creating an overlap.
+func canReplaceFirst(g, optFirst Interval, rest []Interval) bool {
+	if g.End &gt; optFirst.End {
+		return false // g must finish no later than what it replaces
+	}
+	for _, iv := range rest {
+		if g.End &gt; iv.Start {
+			return false // g would collide with a later interval
+		}
+	}
+	return true // when g finishes earliest this always holds — that is the proof
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;g&quot;:{&quot;Start&quot;:1,&quot;End&quot;:3},&quot;optFirst&quot;:{&quot;Start&quot;:0,&quot;End&quot;:4},&quot;rest&quot;:[{&quot;Start&quot;:4,&quot;End&quot;:6}]}</code></small></p>
+        <p><strong>Challenge:</strong> Push `g.End` past `optFirst.End` and predict which guard rejects the swap.</p>
+        <div class="predict-box" data-predict-box data-expected="true">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>true</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>18. <a href="items/arrays-fixed-window.html">Fixed-size windows: slide the running total</a></strong>
+          <small class="badge">go · Sliding Window</small>
+        </div>
+        <p>Max sum of any k-length window</p>
+        <pre><code>func maxSum(nums []int, k int) int {
+	sum := 0
+	for i := 0; i &lt; k; i++ { // seed the first window
+		sum += nums[i]
+	}
+	best := sum
+	for i := k; i &lt; len(nums); i++ {
+		sum += nums[i] - nums[i-k] // add the entering value, drop the leaving one
+		if sum &gt; best {
+			best = sum
+		}
+	}
+	return best
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;nums&quot;:[1,5,2,8,3],&quot;k&quot;:2}</code></small></p>
+        <p><strong>Challenge:</strong> Change `k` to 3 and predict the winning window before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="11">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>11</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>19. <a href="items/arrays-sliding-window-invariant.html">Sliding windows: grow, shrink, hold the invariant</a></strong>
+          <small class="badge">go · Sliding Window</small>
+        </div>
+        <p>Longest subarray with at most k zeros</p>
+        <pre><code>func longestOnes(nums []int, k int) int {
+	best, left, zeros := 0, 0, 0
+	for right, x := range nums {
+		if x == 0 {
+			zeros++
+		}
+		for zeros &gt; k { // invariant broken: too many zeros inside
+			if nums[left] == 0 {
+				zeros--
+			}
+			left++
+		}
+		if right-left+1 &gt; best {
+			best = right - left + 1
+		}
+	}
+	return best
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;nums&quot;:[1,1,0,0,1,1,1,0],&quot;k&quot;:2}</code></small></p>
+        <p><strong>Challenge:</strong> Drop `k` to 1 and predict where the window has to shrink before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="7">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>7</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>20. <a href="items/prefix-sum-running-history.html">Running sums and remembered history</a></strong>
+          <small class="badge">go · Prefix Sum</small>
+        </div>
+        <p>The frequency map counts multiple valid starts with the same prefix sum.</p>
+        <pre><code>func countSubarrays(nums []int, k int) int {
+	seen := map[int]int{0: 1}
+	prefix, total := 0, 0
+	for _, value := range nums {
+		prefix += value
+		total += seen[prefix-k]
+		seen[prefix]++
+	}
+	return total
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;nums&quot;:[1,1,1],&quot;k&quot;:2}</code></small></p>
+        <p><strong>Challenge:</strong> Change `k` to 3 and predict the count before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="2">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>2</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>21. <a href="items/math-complexity-analysis.html">Complexity analysis: counting the work that grows</a></strong>
+          <small class="badge">go · Math</small>
+        </div>
+        <p>Exact step counts, not timings, so the table is the same on every machine.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func single(n int) int {
+	ops := 0
+	for i := 0; i &lt; n; i++ {
+		ops++
+	}
+	return ops
+}
+
+func halving(n int) int {
+	ops := 0
+	for i := n; i &gt; 0; i /= 2 {
+		ops++
+	}
+	return ops
+}
+
+func allPairs(n int) int {
+	ops := 0
+	for i := 0; i &lt; n; i++ {
+		for j := i + 1; j &lt; n; j++ {
+			ops++
+		}
+	}
+	return ops
+}
+
+func forwardPointers(n int) int {
+	ops, left := 0, 0
+	for right := 0; right &lt; n; right++ {
+		ops++
+		if right%10 == 9 {
+			for left &lt;= right {
+				left++
+				ops++
+			}
+		}
+	}
+	return ops
+}
+
+func splitMerge(n int) int {
+	if n &lt;= 1 {
+		return 0
+	}
+	return n + splitMerge(n/2) + splitMerge(n-n/2)
+}
+
+func fibCalls(n int) int {
+	if n &lt; 2 {
+		return 1
+	}
+	return 1 + fibCalls(n-1) + fibCalls(n-2)
+}
+
+func main() {
+	shapes := []struct {
+		name  string
+		count func(int) int
+	}{
+		{&quot;halving loop&quot;, halving},
+		{&quot;single loop&quot;, single},
+		{&quot;forward pointers&quot;, forwardPointers},
+		{&quot;split and merge&quot;, splitMerge},
+		{&quot;all pairs&quot;, allPairs},
+	}
+	fmt.Printf(&quot;%-18s %6s %8s %8s\n&quot;, &quot;shape&quot;, &quot;n=10&quot;, &quot;n=100&quot;, &quot;n=1000&quot;)
+	for _, s := range shapes {
+		fmt.Printf(&quot;%-18s %6d %8d %8d\n&quot;, s.name, s.count(10), s.count(100), s.count(1000))
+	}
+	fmt.Println(&quot;naive fib calls at n = 10, 20, 30:&quot;, fibCalls(10), fibCalls(20), fibCalls(30))
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Start the all-pairs inner loop at `j := 0` and predict the n = 1000 count before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="shape                n=10    n=100   n=1000
+halving loop            4        7       10
+single loop            10      100     1000
+forward pointers       20      200     2000
+split and merge        34      672     9976
+all pairs              45     4950   499500
+naive fib calls at n = 10, 20, 30: 177 21891 2692537
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>shape                n=10    n=100   n=1000
+halving loop            4        7       10
+single loop            10      100     1000
+forward pointers       20      200     2000
+split and merge        34      672     9976
+all pairs              45     4950   499500
+naive fib calls at n = 10, 20, 30: 177 21891 2692537
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>22. <a href="items/math-binary-exponentiation.html">Binary exponentiation by squaring</a></strong>
+          <small class="badge">go · Math</small>
+        </div>
+        <p>The loop runs once per bit of the exponent.</p>
+        <pre><code>func pow(x float64, n int) float64 {
+	exp := uint64(n)
+	if n &lt; 0 {
+		x = 1 / x
+		exp = uint64(-(n + 1)) + 1
+	}
+	result := 1.0
+	for exp &gt; 0 {
+		if exp&amp;1 == 1 { result *= x }
+		x *= x
+		exp &gt;&gt;= 1
+	}
+	return result
+}</code></pre>
+        <p><small>Stdin: <code>{&quot;x&quot;:2.0,&quot;n&quot;:10}</code></small></p>
+        <p><strong>Challenge:</strong> Make `n` negative and predict the printed value before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="1024">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>1024</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>23. <a href="items/math-number-theory-modular.html">GCD, primes, and modular arithmetic</a></strong>
+          <small class="badge">go · Math</small>
+        </div>
+        <p>Each helper reduces right after it multiplies, so no intermediate value leaves int64.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+const p = 1_000_000_007
+
+func gcd(a, b int64) int64 {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
+}
+
+func lcm(a, b int64) int64 {
+	return a / gcd(a, b) * b
+}
+
+func sieve(n int) []int {
+	composite := make([]bool, n+1)
+	primes := []int{}
+	for i := 2; i &lt;= n; i++ {
+		if composite[i] {
+			continue
+		}
+		primes = append(primes, i)
+		for j := i * i; j &lt;= n; j += i {
+			composite[j] = true
+		}
+	}
+	return primes
+}
+
+func norm(a, m int64) int64 {
+	return (a%m + m) % m
+}
+
+func modPow(base, exp, m int64) int64 {
+	base = norm(base, m)
+	result := int64(1)
+	for exp &gt; 0 {
+		if exp&amp;1 == 1 {
+			result = result * base % m
+		}
+		base = base * base % m
+		exp &gt;&gt;= 1
+	}
+	return result
+}
+
+func inverse(a int64) int64 {
+	return modPow(a, p-2, p)
+}
+
+func nCr(n, r int) int64 {
+	if r &lt; 0 || r &gt; n {
+		return 0
+	}
+	fact := make([]int64, n+1)
+	fact[0] = 1
+	for i := 1; i &lt;= n; i++ {
+		fact[i] = fact[i-1] * int64(i) % p
+	}
+	invFact := make([]int64, n+1)
+	invFact[n] = inverse(fact[n])
+	for i := n; i &gt; 0; i-- {
+		invFact[i-1] = invFact[i] * int64(i) % p
+	}
+	return fact[n] * invFact[r] % p * invFact[n-r] % p
+}
+
+func pascal(n, r int) int64 {
+	row := make([]int64, r+1)
+	row[0] = 1
+	for i := 1; i &lt;= n; i++ {
+		for j := r; j &gt; 0; j-- {
+			row[j] = (row[j] + row[j-1]) % p
+		}
+	}
+	return row[r]
+}
+
+func main() {
+	fmt.Printf(&quot;gcd(84, 36) = %d, lcm(84, 36) = %d\n&quot;, gcd(84, 36), lcm(84, 36))
+	fmt.Println(&quot;primes up to 50:&quot;, sieve(50))
+	x := int64(-7)
+	fmt.Printf(&quot;-7 %% 3 = %d, normalised = %d\n&quot;, x%3, norm(x, 3))
+	fmt.Printf(&quot;2^100 mod p = %d\n&quot;, modPow(2, 100, p))
+	inv := inverse(3)
+	fmt.Printf(&quot;inverse of 3 = %d, 3 * inverse mod p = %d\n&quot;, inv, 3*inv%p)
+	fmt.Printf(&quot;C(10, 3) mod p = %d, Pascal = %d\n&quot;, nCr(10, 3), pascal(10, 3))
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Make the sieve start crossing at `j := 2 * i`, predict whether the printed primes change, then re-run.</p>
+        <div class="predict-box" data-predict-box data-expected="gcd(84, 36) = 12, lcm(84, 36) = 252
+primes up to 50: [2 3 5 7 11 13 17 19 23 29 31 37 41 43 47]
+-7 % 3 = -1, normalised = 2
+2^100 mod p = 976371285
+inverse of 3 = 333333336, 3 * inverse mod p = 1
+C(10, 3) mod p = 120, Pascal = 120
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>gcd(84, 36) = 12, lcm(84, 36) = 252
+primes up to 50: [2 3 5 7 11 13 17 19 23 29 31 37 41 43 47]
+-7 % 3 = -1, normalised = 2
+2^100 mod p = 976371285
+inverse of 3 = 333333336, 3 * inverse mod p = 1
+C(10, 3) mod p = 120, Pascal = 120
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>24. <a href="items/pattern-two-pointers.html">Two pointers</a></strong>
+          <small class="badge">go · Scanning &amp; windows</small>
+        </div>
+        <p>Two pointers · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{2, 7, 11, 15, 19, 21}
+  target := 26
+  l, r := 0, len(nums)-1
+  for l &lt; r {
+    sum := nums[l] + nums[r]
+    fmt.Printf(&quot;l=%d r=%d  %d+%d=%d&quot;, l, r, nums[l], nums[r], sum)
+    if sum == target {
+      fmt.Println(&quot;  found!&quot;)
+      return
+    }
+    if sum &lt; target {
+      fmt.Println(&quot;  too small -&gt; l++&quot;)
+      l++
+    } else {
+      fmt.Println(&quot;  too big -&gt; r--&quot;)
+      r--
+    }
+  }
+  fmt.Println(&quot;no pair&quot;)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change `target` to 30 and predict every l/r move before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="l=0 r=5  2+21=23  too small -&gt; l++
+l=1 r=5  7+21=28  too big -&gt; r--
+l=1 r=4  7+19=26  found!
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>l=0 r=5  2+21=23  too small -&gt; l++
+l=1 r=5  7+21=28  too big -&gt; r--
+l=1 r=4  7+19=26  found!
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>25. <a href="items/pattern-sliding-window.html">Sliding window</a></strong>
+          <small class="badge">go · Scanning &amp; windows</small>
+        </div>
+        <p>Sliding window · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{2, 1, 5, 1, 3, 2}
+  limit := 7
+  if limit &lt; 0 {
+    fmt.Println(&quot;longest window: 0&quot;)
+    return
+  }
+  left, sum, best := 0, 0, 0
+  for right := 0; right &lt; len(nums); right++ {
+    sum += nums[right]
+    for sum &gt; limit {
+      sum -= nums[left]
+      left++
+    }
+    if right-left+1 &gt; best {
+      best = right - left + 1
+    }
+    fmt.Printf(&quot;window %v sum=%d best=%d\n&quot;, nums[left:right+1], sum, best)
+  }
+  fmt.Println(&quot;longest window:&quot;, best)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Lower `limit` to 4 and predict each printed window before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="window [2] sum=2 best=1
+window [2 1] sum=3 best=2
+window [1 5] sum=6 best=2
+window [1 5 1] sum=7 best=3
+window [1 3] sum=4 best=3
+window [1 3 2] sum=6 best=3
+longest window: 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>window [2] sum=2 best=1
+window [2 1] sum=3 best=2
+window [1 5] sum=6 best=2
+window [1 5 1] sum=7 best=3
+window [1 3] sum=4 best=3
+window [1 3 2] sum=6 best=3
+longest window: 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>26. <a href="items/pattern-prefix-sum.html">Prefix sums</a></strong>
+          <small class="badge">go · Scanning &amp; windows</small>
+        </div>
+        <p>Prefix sums · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{3, 1, 4, 1, 5, 9}
+  prefix := make([]int, len(nums)+1)
+  for i, v := range nums {
+    prefix[i+1] = prefix[i] + v
+  }
+  fmt.Println(&quot;prefix:&quot;, prefix)
+  fmt.Println(&quot;sum of nums[1:4] =&quot;, prefix[4]-prefix[1])
+  fmt.Println(&quot;sum of nums[2:6] =&quot;, prefix[6]-prefix[2])
+
+  k, count, running := 5, 0, 0
+  seen := map[int]int{0: 1}
+  for _, v := range nums {
+    running += v
+    count += seen[running-k]
+    seen[running]++
+  }
+  fmt.Println(&quot;subarrays summing to&quot;, k, &quot;=&gt;&quot;, count)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change `k` to 6 and predict the new count — and which subarrays — before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="prefix: [0 3 4 8 9 14 23]
+sum of nums[1:4] = 6
+sum of nums[2:6] = 19
+subarrays summing to 5 =&gt; 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>prefix: [0 3 4 8 9 14 23]
+sum of nums[1:4] = 6
+sum of nums[2:6] = 19
+subarrays summing to 5 =&gt; 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>27. <a href="items/pattern-hash-map.html">Hash map lookup</a></strong>
+          <small class="badge">go · Scanning &amp; windows</small>
+        </div>
+        <p>Hash map lookup · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{11, 2, 21, 7}
+  target := 9
+  seen := map[int]int{}
+  for i, v := range nums {
+    complement := target - v
+    if j, ok := seen[complement]; ok {
+      fmt.Printf(&quot;nums[%d]+nums[%d] = %d+%d = %d\n&quot;, j, i, nums[j], v, target)
+      return
+    }
+    seen[v] = i
+    fmt.Printf(&quot;i=%d v=%d needs %d, store seen[%d]=%d\n&quot;, i, v, complement, v, i)
+  }
+  fmt.Println(&quot;no pair&quot;)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change `target` to 32 and predict which stores happen before the hit.</p>
+        <div class="predict-box" data-predict-box data-expected="i=0 v=11 needs -2, store seen[11]=0
+i=1 v=2 needs 7, store seen[2]=1
+i=2 v=21 needs -12, store seen[21]=2
+nums[1]+nums[3] = 2+7 = 9
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>i=0 v=11 needs -2, store seen[11]=0
+i=1 v=2 needs 7, store seen[2]=1
+i=2 v=21 needs -12, store seen[21]=2
+nums[1]+nums[3] = 2+7 = 9
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>28. <a href="items/pattern-sorting.html">Sort, then solve</a></strong>
+          <small class="badge">go · Scanning &amp; windows</small>
+        </div>
+        <p>Sort, then solve · runnable Go</p>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  nums := []int{38, 7, 23, 5, 29, 24}
+  if len(nums) &lt; 2 {
+    fmt.Println(&quot;need at least two values&quot;)
+    return
+  }
+  sort.Ints(nums)
+  fmt.Println(&quot;sorted:&quot;, nums)
+  bestA, bestB := nums[0], nums[1]
+  for i := 1; i &lt; len(nums); i++ {
+    gap := nums[i] - nums[i-1]
+    fmt.Printf(&quot;gap %d..%d = %d\n&quot;, nums[i-1], nums[i], gap)
+    if gap &lt; bestB-bestA {
+      bestA, bestB = nums[i-1], nums[i]
+    }
+  }
+  fmt.Printf(&quot;closest pair: (%d, %d)\n&quot;, bestA, bestB)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Track the second-closest pair too, in the same single scan.</p>
+        <div class="predict-box" data-predict-box data-expected="sorted: [5 7 23 24 29 38]
+gap 5..7 = 2
+gap 7..23 = 16
+gap 23..24 = 1
+gap 24..29 = 5
+gap 29..38 = 9
+closest pair: (23, 24)
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>sorted: [5 7 23 24 29 38]
+gap 5..7 = 2
+gap 7..23 = 16
+gap 23..24 = 1
+gap 24..29 = 5
+gap 29..38 = 9
+closest pair: (23, 24)
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>29. <a href="items/pattern-binary-search.html">Binary search</a></strong>
+          <small class="badge">go · Search &amp; ordering</small>
+        </div>
+        <p>Binary search · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{1, 3, 5, 7, 9, 11}
+  target := 7
+  l, r := 0, len(nums)
+  for l &lt; r {
+    m := l + (r-l)/2
+    fmt.Printf(&quot;l=%d r=%d m=%d nums[m]=%d\n&quot;, l, r, m, nums[m])
+    if nums[m] &lt; target {
+      l = m + 1
+    } else {
+      r = m
+    }
+  }
+  fmt.Printf(&quot;first index &gt;= %d is %d\n&quot;, target, l)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change the test to `nums[m] &lt;= target` and confirm the loop now finds the first index strictly greater than 7 (the upper bound).</p>
+        <div class="predict-box" data-predict-box data-expected="l=0 r=6 m=3 nums[m]=7
+l=0 r=3 m=1 nums[m]=3
+l=2 r=3 m=2 nums[m]=5
+first index &gt;= 7 is 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>l=0 r=6 m=3 nums[m]=7
+l=0 r=3 m=1 nums[m]=3
+l=2 r=3 m=2 nums[m]=5
+first index &gt;= 7 is 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>30. <a href="items/pattern-monotonic-stack.html">Monotonic stack</a></strong>
+          <small class="badge">go · Search &amp; ordering</small>
+        </div>
+        <p>Monotonic stack · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{2, 1, 4, 3, 6}
+  ans := make([]int, len(nums))
+  for i := range ans {
+    ans[i] = -1
+  }
+  st := []int{}
+  for i, v := range nums {
+    for len(st) &gt; 0 &amp;&amp; nums[st[len(st)-1]] &lt; v {
+      top := st[len(st)-1]
+      st = st[:len(st)-1]
+      ans[top] = v
+      fmt.Printf(&quot;%d arrives: pop %d, its next greater is %d\n&quot;, v, nums[top], v)
+    }
+    st = append(st, i)
+    fmt.Printf(&quot;push %d, stack holds %v\n&quot;, v, values(nums, st))
+  }
+  fmt.Println(&quot;answers:&quot;, ans)
+}
+
+func values(nums, idx []int) []int {
+  out := make([]int, len(idx))
+  for i, j := range idx {
+    out[i] = nums[j]
+  }
+  return out
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Flip the comparison to `nums[st[len(st)-1]] &gt; v` so the program computes each element&#39;s next smaller element instead.</p>
+        <div class="predict-box" data-predict-box data-expected="push 2, stack holds [2]
+push 1, stack holds [2 1]
+4 arrives: pop 1, its next greater is 4
+4 arrives: pop 2, its next greater is 4
+push 4, stack holds [4]
+push 3, stack holds [4 3]
+6 arrives: pop 3, its next greater is 6
+6 arrives: pop 4, its next greater is 6
+push 6, stack holds [6]
+answers: [4 4 6 6 -1]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>push 2, stack holds [2]
+push 1, stack holds [2 1]
+4 arrives: pop 1, its next greater is 4
+4 arrives: pop 2, its next greater is 4
+push 4, stack holds [4]
+push 3, stack holds [4 3]
+6 arrives: pop 3, its next greater is 6
+6 arrives: pop 4, its next greater is 6
+push 6, stack holds [6]
+answers: [4 4 6 6 -1]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>31. <a href="items/pattern-intervals.html">Merge intervals</a></strong>
+          <small class="badge">go · Search &amp; ordering</small>
+        </div>
+        <p>Merge intervals · runnable Go</p>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  iv := [][2]int{{5, 7}, {1, 3}, {2, 6}, {8, 10}}
+  sort.Slice(iv, func(a, b int) bool { return iv[a][0] &lt; iv[b][0] })
+  fmt.Println(&quot;sorted:&quot;, iv)
+  merged := [][2]int{iv[0]}
+  for _, next := range iv[1:] {
+    cur := &amp;merged[len(merged)-1]
+    if next[0] &lt;= cur[1] {
+      if next[1] &gt; cur[1] {
+        cur[1] = next[1]
+      }
+      fmt.Printf(&quot;%v overlaps, block grows to %v\n&quot;, next, *cur)
+    } else {
+      fmt.Printf(&quot;%v starts past end=%d, new block\n&quot;, next, cur[1])
+      merged = append(merged, next)
+    }
+  }
+  fmt.Println(&quot;merged:&quot;, merged)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Add the interval `{6, 9}` to the input and predict the full trace — every line — before running.</p>
+        <div class="predict-box" data-predict-box data-expected="sorted: [[1 3] [2 6] [5 7] [8 10]]
+[2 6] overlaps, block grows to [1 6]
+[5 7] overlaps, block grows to [1 7]
+[8 10] starts past end=7, new block
+merged: [[1 7] [8 10]]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>sorted: [[1 3] [2 6] [5 7] [8 10]]
+[2 6] overlaps, block grows to [1 6]
+[5 7] overlaps, block grows to [1 7]
+[8 10] starts past end=7, new block
+merged: [[1 7] [8 10]]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>32. <a href="items/pattern-heap-top-k.html">Heap / top-k</a></strong>
+          <small class="badge">go · Search &amp; ordering</small>
+        </div>
+        <p>Heap / top-k · runnable Go</p>
+        <pre><code>package main
+
+import (
+  &quot;container/heap&quot;
+  &quot;fmt&quot;
+)
+
+type MinHeap []int
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MinHeap) Push(x interface{}) { *h = append(*h, x.(int)) }
+func (h *MinHeap) Pop() interface{} {
+  old := *h
+  x := old[len(old)-1]
+  *h = old[:len(old)-1]
+  return x
+}
+
+func main() {
+  stream := []int{5, 1, 9, 3, 7, 2, 8}
+  k := 3
+  if k &lt;= 0 {
+    fmt.Println(&quot;k must be positive&quot;)
+    return
+  }
+  h := &amp;MinHeap{}
+  for _, v := range stream {
+    if h.Len() &lt; k {
+      heap.Push(h, v)
+      fmt.Printf(&quot;%d joins, heap=%v\n&quot;, v, *h)
+    } else if v &gt; (*h)[0] {
+      evicted := heap.Pop(h).(int)
+      heap.Push(h, v)
+      fmt.Printf(&quot;%d beats root %d, heap=%v\n&quot;, v, evicted, *h)
+    } else {
+      fmt.Printf(&quot;%d loses to root %d, skip\n&quot;, v, (*h)[0])
+    }
+  }
+  fmt.Printf(&quot;top %d: %v\n&quot;, k, *h)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Change `k` to 2 and predict which arrivals join, fight, or get skipped before running.</p>
+        <div class="predict-box" data-predict-box data-expected="5 joins, heap=[5]
+1 joins, heap=[1 5]
+9 joins, heap=[1 5 9]
+3 beats root 1, heap=[3 9 5]
+7 beats root 3, heap=[5 9 7]
+2 loses to root 5, skip
+8 beats root 5, heap=[7 9 8]
+top 3: [7 9 8]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>5 joins, heap=[5]
+1 joins, heap=[1 5]
+9 joins, heap=[1 5 9]
+3 beats root 1, heap=[3 9 5]
+7 beats root 3, heap=[5 9 7]
+2 loses to root 5, skip
+8 beats root 5, heap=[7 9 8]
+top 3: [7 9 8]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>33. <a href="items/pattern-cycle-detection.html">Fast &amp; slow pointers</a></strong>
+          <small class="badge">go · Pointers, tries &amp; bits</small>
+        </div>
+        <p>Fast &amp; slow pointers · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func traceList(next []int) {
+  slow, fast := 0, 0
+  for fast != -1 &amp;&amp; next[fast] != -1 {
+    slow, fast = next[slow], next[next[fast]]
+    fmt.Printf(&quot;slow=%d fast=%d\n&quot;, slow, fast)
+    if slow == fast {
+      fmt.Println(&quot;list: cycle, pointers met at node&quot;, slow)
+      return
+    }
+  }
+  fmt.Println(&quot;list: no cycle&quot;)
+}
+
+func main() {
+  traceList([]int{1, 2, 3, 4, 2})
+  traceList([]int{1, 2, -1})
+
+  graph := [][]int{{1}, {2}, {0, 3}, {}}
+  color := make([]int, len(graph))
+  var dfs func(u int) bool
+  dfs = func(u int) bool {
+    if color[u] == 1 {
+      fmt.Println(&quot;graph: edge into gray node&quot;, u, &quot;= cycle&quot;)
+      return true
+    }
+    if color[u] == 2 {
+      return false
+    }
+    color[u] = 1
+    for _, v := range graph[u] {
+      if dfs(v) {
+        return true
+      }
+    }
+    color[u] = 2
+    return false
+  }
+  fmt.Println(&quot;graph has cycle:&quot;, dfs(0))
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> After the pointers meet, reset `slow` to node 0 and step both one node at a time — print where they meet now (the cycle entry).</p>
+        <div class="predict-box" data-predict-box data-expected="slow=1 fast=2
+slow=2 fast=4
+slow=3 fast=3
+list: cycle, pointers met at node 3
+slow=1 fast=2
+list: no cycle
+graph: edge into gray node 0 = cycle
+graph has cycle: true
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>slow=1 fast=2
+slow=2 fast=4
+slow=3 fast=3
+list: cycle, pointers met at node 3
+slow=1 fast=2
+list: no cycle
+graph: edge into gray node 0 = cycle
+graph has cycle: true
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>34. <a href="items/pattern-linked-list-reversal.html">In-place list reversal</a></strong>
+          <small class="badge">go · Pointers, tries &amp; bits</small>
+        </div>
+        <p>In-place list reversal · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Node struct {
+  Val  int
+  Next *Node
+}
+
+func render(n *Node) string {
+  s := &quot;&quot;
+  for ; n != nil; n = n.Next {
+    s += fmt.Sprintf(&quot;%d&gt;&quot;, n.Val)
+  }
+  return s + &quot;nil&quot;
+}
+
+func main() {
+  var head *Node
+  for v := 4; v &gt;= 1; v-- {
+    head = &amp;Node{Val: v, Next: head}
+  }
+  var prev *Node
+  curr := head
+  for curr != nil {
+    next := curr.Next
+    curr.Next = prev
+    prev, curr = curr, next
+    fmt.Printf(&quot;done=%s todo=%s\n&quot;, render(prev), render(curr))
+  }
+  fmt.Println(&quot;new head:&quot;, prev.Val)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Reverse only the first two nodes (a k-group with k=2) and print how the flipped block reconnects to the untouched tail.</p>
+        <div class="predict-box" data-predict-box data-expected="done=1&gt;nil todo=2&gt;3&gt;4&gt;nil
+done=2&gt;1&gt;nil todo=3&gt;4&gt;nil
+done=3&gt;2&gt;1&gt;nil todo=4&gt;nil
+done=4&gt;3&gt;2&gt;1&gt;nil todo=nil
+new head: 4
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>done=1&gt;nil todo=2&gt;3&gt;4&gt;nil
+done=2&gt;1&gt;nil todo=3&gt;4&gt;nil
+done=3&gt;2&gt;1&gt;nil todo=4&gt;nil
+done=4&gt;3&gt;2&gt;1&gt;nil todo=nil
+new head: 4
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>35. <a href="items/pattern-trie.html">Trie prefix tree</a></strong>
+          <small class="badge">go · Pointers, tries &amp; bits</small>
+        </div>
+        <p>Trie prefix tree · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type node struct {
+  kids map[byte]*node
+  end  bool
+}
+
+func newNode() *node { return &amp;node{kids: map[byte]*node{}} }
+
+func (t *node) insert(word string) {
+  n := t
+  for i := 0; i &lt; len(word); i++ {
+    c := word[i]
+    if n.kids[c] == nil {
+      n.kids[c] = newNode()
+    }
+    n = n.kids[c]
+  }
+  n.end = true
+}
+
+func (t *node) walk(prefix string) *node {
+  n := t
+  for i := 0; n != nil &amp;&amp; i &lt; len(prefix); i++ {
+    n = n.kids[prefix[i]]
+  }
+  return n
+}
+
+func main() {
+  root := newNode()
+  for _, w := range []string{&quot;car&quot;, &quot;cart&quot;, &quot;cab&quot;} {
+    root.insert(w)
+  }
+  for _, q := range []string{&quot;car&quot;, &quot;ca&quot;, &quot;cat&quot;} {
+    n := root.walk(q)
+    fmt.Printf(&quot;%q prefix=%t word=%t\n&quot;, q, n != nil, n != nil &amp;&amp; n.end)
+  }
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Add a `delete(&quot;cart&quot;)` that clears the end flag, then re-run the queries to show &quot;car&quot; still survives as a word.</p>
+        <div class="predict-box" data-predict-box data-expected="&quot;car&quot; prefix=true word=true
+&quot;ca&quot; prefix=true word=false
+&quot;cat&quot; prefix=false word=false
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>&quot;car&quot; prefix=true word=true
+&quot;ca&quot; prefix=true word=false
+&quot;cat&quot; prefix=false word=false
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>36. <a href="items/pattern-bit-manipulation.html">Bit tricks</a></strong>
+          <small class="badge">go · Pointers, tries &amp; bits</small>
+        </div>
+        <p>Bit tricks · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{4, 7, 2, 7, 4}
+  single := 0
+  for _, n := range nums {
+    single ^= n
+    fmt.Printf(&quot;xor %d -&gt; %04b\n&quot;, n, single)
+  }
+  fmt.Println(&quot;single number:&quot;, single)
+
+  n, bits := 13, 0
+  for n != 0 {
+    n &amp;= n - 1
+    bits++
+    fmt.Printf(&quot;n&amp;(n-1) -&gt; %04b\n&quot;, n)
+  }
+  fmt.Println(&quot;popcount(13):&quot;, bits)
+
+  var mask uint64
+  mask |= uint64(1) &lt;&lt; 3
+  mask |= uint64(1) &lt;&lt; 5
+  fmt.Println(&quot;mask contains 3:&quot;, mask&amp;(uint64(1)&lt;&lt;3) != 0)
+  mask &amp;^= uint64(1) &lt;&lt; 3
+  fmt.Println(&quot;mask contains 3 after remove:&quot;, mask&amp;(uint64(1)&lt;&lt;3) != 0)
+
+  lo, hi := 2, 9
+  fmt.Println(&quot;safe mid:&quot;, lo+(hi-lo)/2)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Make two different values appear once in `nums`, XOR everything, then use `lowbit := x &amp; -x` to split the array into two groups and recover both singles.</p>
+        <div class="predict-box" data-predict-box data-expected="xor 4 -&gt; 0100
+xor 7 -&gt; 0011
+xor 2 -&gt; 0001
+xor 7 -&gt; 0110
+xor 4 -&gt; 0010
+single number: 2
+n&amp;(n-1) -&gt; 1100
+n&amp;(n-1) -&gt; 1000
+n&amp;(n-1) -&gt; 0000
+popcount(13): 3
+mask contains 3: true
+mask contains 3 after remove: false
+safe mid: 5
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>xor 4 -&gt; 0100
+xor 7 -&gt; 0011
+xor 2 -&gt; 0001
+xor 7 -&gt; 0110
+xor 4 -&gt; 0010
+single number: 2
+n&amp;(n-1) -&gt; 1100
+n&amp;(n-1) -&gt; 1000
+n&amp;(n-1) -&gt; 0000
+popcount(13): 3
+mask contains 3: true
+mask contains 3 after remove: false
+safe mid: 5
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>37. <a href="items/pattern-bfs.html">Breadth-first search</a></strong>
+          <small class="badge">go · Graph traversal</small>
+        </div>
+        <p>Breadth-first search · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  graph := [][]int{{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3, 5}, {4}}
+  dist := make([]int, len(graph))
+  for i := range dist {
+    dist[i] = -1
+  }
+  dist[0] = 0
+  queue := []int{0}
+  for len(queue) &gt; 0 {
+    u := queue[0]
+    queue = queue[1:]
+    fmt.Printf(&quot;pop %d dist=%d queue=%v\n&quot;, u, dist[u], queue)
+    for _, v := range graph[u] {
+      if dist[v] != -1 {
+        continue
+      }
+      dist[v] = dist[u] + 1
+      queue = append(queue, v)
+    }
+  }
+  fmt.Println(&quot;dist:&quot;, dist)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Seed the queue with nodes 0 and 5 at distance 0 and watch the multi-source distances shrink.</p>
+        <div class="predict-box" data-predict-box data-expected="pop 0 dist=0 queue=[]
+pop 1 dist=1 queue=[2]
+pop 2 dist=1 queue=[3]
+pop 3 dist=2 queue=[]
+pop 4 dist=3 queue=[]
+pop 5 dist=4 queue=[]
+dist: [0 1 1 2 3 4]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>pop 0 dist=0 queue=[]
+pop 1 dist=1 queue=[2]
+pop 2 dist=1 queue=[3]
+pop 3 dist=2 queue=[]
+pop 4 dist=3 queue=[]
+pop 5 dist=4 queue=[]
+dist: [0 1 1 2 3 4]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>38. <a href="items/pattern-dfs.html">Depth-first search</a></strong>
+          <small class="badge">go · Graph traversal</small>
+        </div>
+        <p>Depth-first search · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+var graph = [][]int{{1, 4}, {2, 3}, {}, {}, {5}, {}}
+var seen = make([]bool, 6)
+
+func dfs(u, depth int) {
+  seen[u] = true
+  fmt.Printf(&quot;%*senter %d\n&quot;, depth*2, &quot;&quot;, u)
+  for _, v := range graph[u] {
+    if !seen[v] {
+      dfs(v, depth+1)
+    }
+  }
+  fmt.Printf(&quot;%*sleave %d\n&quot;, depth*2, &quot;&quot;, u)
+}
+
+func main() {
+  dfs(0, 0)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Append each node to a `preorder` slice on enter and a `postorder` slice on leave, then print both after the walk.</p>
+        <div class="predict-box" data-predict-box data-expected="enter 0
+  enter 1
+    enter 2
+    leave 2
+    enter 3
+    leave 3
+  leave 1
+  enter 4
+    enter 5
+    leave 5
+  leave 4
+leave 0
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>enter 0
+  enter 1
+    enter 2
+    leave 2
+    enter 3
+    leave 3
+  leave 1
+  enter 4
+    enter 5
+    leave 5
+  leave 4
+leave 0
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>39. <a href="items/pattern-2-coloring.html">Two-coloring</a></strong>
+          <small class="badge">go · Graph traversal</small>
+        </div>
+        <p>Two-coloring · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func bipartite(graph [][]int) bool {
+  color := make([]int, len(graph))
+  for i := range color {
+    color[i] = -1
+  }
+  for s := range graph {
+    if color[s] != -1 {
+      continue
+    }
+    color[s] = 0
+    queue := []int{s}
+    for len(queue) &gt; 0 {
+      u := queue[0]
+      queue = queue[1:]
+      for _, v := range graph[u] {
+        if color[v] == -1 {
+          color[v] = color[u] ^ 1
+          fmt.Printf(&quot;paint %d color=%d\n&quot;, v, color[v])
+          queue = append(queue, v)
+        } else if color[v] == color[u] {
+          fmt.Printf(&quot;clash: edge %d-%d both color %d\n&quot;, u, v, color[u])
+          return false
+        }
+      }
+    }
+  }
+  return true
+}
+
+func main() {
+  square := [][]int{{1, 3}, {0, 2}, {1, 3}, {0, 2}}
+  fmt.Println(&quot;square ok:&quot;, bipartite(square))
+  triangle := [][]int{{1, 2}, {0, 2}, {0, 1}}
+  fmt.Println(&quot;triangle ok:&quot;, bipartite(triangle))
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Delete one triangle edge (turn it into a path) and confirm the clash disappears.</p>
+        <div class="predict-box" data-predict-box data-expected="paint 1 color=1
+paint 3 color=1
+paint 2 color=0
+square ok: true
+paint 1 color=1
+paint 2 color=1
+clash: edge 1-2 both color 1
+triangle ok: false
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>paint 1 color=1
+paint 3 color=1
+paint 2 color=0
+square ok: true
+paint 1 color=1
+paint 2 color=1
+clash: edge 1-2 both color 1
+triangle ok: false
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>40. <a href="items/pattern-topological-sort.html">Topological sort</a></strong>
+          <small class="badge">go · Graph traversal</small>
+        </div>
+        <p>Topological sort · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  names := []string{&quot;deps&quot;, &quot;compile&quot;, &quot;test&quot;, &quot;lint&quot;, &quot;release&quot;}
+  edges := [][2]int{{0, 1}, {1, 2}, {1, 3}, {2, 4}, {3, 4}}
+  n := len(names)
+  g := make([][]int, n)
+  indeg := make([]int, n)
+  for _, e := range edges {
+    g[e[0]] = append(g[e[0]], e[1])
+    indeg[e[1]]++
+  }
+  queue := []int{}
+  for i, d := range indeg {
+    if d == 0 {
+      queue = append(queue, i)
+    }
+  }
+  order := []string{}
+  for len(queue) &gt; 0 {
+    u := queue[0]
+    queue = queue[1:]
+    order = append(order, names[u])
+    for _, v := range g[u] {
+      indeg[v]--
+      fmt.Printf(&quot;%s done -&gt; %s indeg=%d\n&quot;, names[u], names[v], indeg[v])
+      if indeg[v] == 0 {
+        queue = append(queue, v)
+      }
+    }
+  }
+  fmt.Println(&quot;order:&quot;, order)
+  fmt.Println(&quot;all scheduled:&quot;, len(order) == n)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Add the edge `{4, 0}` (deps now waits on release!) and watch `all scheduled` flip to false — the shortfall is the cycle detector.</p>
+        <div class="predict-box" data-predict-box data-expected="deps done -&gt; compile indeg=0
+compile done -&gt; test indeg=0
+compile done -&gt; lint indeg=0
+test done -&gt; release indeg=1
+lint done -&gt; release indeg=0
+order: [deps compile test lint release]
+all scheduled: true
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>deps done -&gt; compile indeg=0
+compile done -&gt; test indeg=0
+compile done -&gt; lint indeg=0
+test done -&gt; release indeg=1
+lint done -&gt; release indeg=0
+order: [deps compile test lint release]
+all scheduled: true
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>41. <a href="items/pattern-union-find.html">Union-find</a></strong>
+          <small class="badge">go · Connectivity &amp; shortest paths</small>
+        </div>
+        <p>Union-find · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+var parent, size []int
+
+func find(x int) int {
+  for parent[x] != x {
+    parent[x] = parent[parent[x]]
+    x = parent[x]
+  }
+  return x
+}
+
+func union(a, b int) bool {
+  ra, rb := find(a), find(b)
+  if ra == rb {
+    return false
+  }
+  if size[ra] &lt; size[rb] {
+    ra, rb = rb, ra
+  }
+  parent[rb] = ra
+  size[ra] += size[rb]
+  return true
+}
+
+func main() {
+  n := 6
+  parent, size = make([]int, n), make([]int, n)
+  for i := range parent {
+    parent[i], size[i] = i, 1
+  }
+  components := n
+  for _, e := range [][2]int{{0, 1}, {1, 2}, {3, 4}, {0, 2}} {
+    if union(e[0], e[1]) {
+      components--
+      fmt.Printf(&quot;union(%d,%d) merged -&gt; %d components\n&quot;, e[0], e[1], components)
+    } else {
+      fmt.Printf(&quot;union(%d,%d) skipped: same root %d\n&quot;, e[0], e[1], find(e[0]))
+    }
+  }
+  fmt.Println(&quot;connected(2,4):&quot;, find(2) == find(4))
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Print the size of the component containing node 2 after each successful union.</p>
+        <div class="predict-box" data-predict-box data-expected="union(0,1) merged -&gt; 5 components
+union(1,2) merged -&gt; 4 components
+union(3,4) merged -&gt; 3 components
+union(0,2) skipped: same root 0
+connected(2,4): false
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>union(0,1) merged -&gt; 5 components
+union(1,2) merged -&gt; 4 components
+union(3,4) merged -&gt; 3 components
+union(0,2) skipped: same root 0
+connected(2,4): false
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>42. <a href="items/pattern-mst.html">Minimum spanning tree</a></strong>
+          <small class="badge">go · Connectivity &amp; shortest paths</small>
+        </div>
+        <p>Minimum spanning tree · runnable Go</p>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+var parent, size []int
+
+func find(x int) int {
+  for parent[x] != x {
+    parent[x] = parent[parent[x]]
+    x = parent[x]
+  }
+  return x
+}
+
+func main() {
+  n := 5
+  edges := [][3]int{
+    {0, 1, 4}, {1, 2, 2}, {0, 2, 5}, {2, 3, 3}, {3, 4, 1}, {1, 4, 7},
+  }
+  sort.Slice(edges, func(i, j int) bool { return edges[i][2] &lt; edges[j][2] })
+  parent, size = make([]int, n), make([]int, n)
+  for i := range parent {
+    parent[i], size[i] = i, 1
+  }
+  total, taken := 0, 0
+  for _, e := range edges {
+    ru, rv := find(e[0]), find(e[1])
+    if ru == rv {
+      fmt.Printf(&quot;skip %d-%d w=%d (cycle)\n&quot;, e[0], e[1], e[2])
+      continue
+    }
+    if size[ru] &lt; size[rv] {
+      ru, rv = rv, ru
+    }
+    parent[rv] = ru
+    size[ru] += size[rv]
+    total += e[2]
+    taken++
+    fmt.Printf(&quot;take %d-%d w=%d (total %d)\n&quot;, e[0], e[1], e[2], total)
+  }
+  fmt.Printf(&quot;tree: %d edges, weight %d\n&quot;, taken, total)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Break out of the loop once taken reaches n-1 and print how many edges you never had to inspect.</p>
+        <div class="predict-box" data-predict-box data-expected="take 3-4 w=1 (total 1)
+take 1-2 w=2 (total 3)
+take 2-3 w=3 (total 6)
+take 0-1 w=4 (total 10)
+skip 0-2 w=5 (cycle)
+skip 1-4 w=7 (cycle)
+tree: 4 edges, weight 10
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>take 3-4 w=1 (total 1)
+take 1-2 w=2 (total 3)
+take 2-3 w=3 (total 6)
+take 0-1 w=4 (total 10)
+skip 0-2 w=5 (cycle)
+skip 1-4 w=7 (cycle)
+tree: 4 edges, weight 10
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>43. <a href="items/pattern-dijkstra.html">Dijkstra&#39;s algorithm</a></strong>
+          <small class="badge">go · Connectivity &amp; shortest paths</small>
+        </div>
+        <p>Dijkstra&#39;s algorithm · runnable Go</p>
+        <pre><code>package main
+
+import (
+  &quot;container/heap&quot;
+  &quot;fmt&quot;
+)
+
+type entry struct{ dist, node int }
+type frontier []entry
+
+func (h frontier) Len() int { return len(h) }
+func (h frontier) Less(i, j int) bool {
+  if h[i].dist != h[j].dist { return h[i].dist &lt; h[j].dist }
+  return h[i].node &lt; h[j].node
+}
+func (h frontier) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *frontier) Push(x interface{}) { *h = append(*h, x.(entry)) }
+func (h *frontier) Pop() interface{} {
+  old := *h
+  last := len(old) - 1
+  x := old[last]
+  *h = old[:last]
+  return x
+}
+
+func main() {
+  const inf = 1 &lt;&lt; 30
+  adj := [][][2]int{
+    {{1, 4}, {2, 1}},
+    {{3, 1}},
+    {{1, 2}, {3, 5}},
+    {},
+  }
+  dist := []int{0, inf, inf, inf}
+  pq := &amp;frontier{{0, 0}}
+  heap.Init(pq)
+  for pq.Len() &gt; 0 {
+    current := heap.Pop(pq).(entry)
+    d, u := current.dist, current.node
+    if d &gt; dist[u] {
+      fmt.Printf(&quot;skip stale (%d, node %d)\n&quot;, d, u)
+      continue
+    }
+    fmt.Printf(&quot;settle node %d at dist %d\n&quot;, u, d)
+    for _, e := range adj[u] {
+      v, w := e[0], e[1]
+      if d+w &lt; dist[v] {
+        dist[v] = d + w
+        heap.Push(pq, entry{dist[v], v})
+        fmt.Printf(&quot;  relax %d -&gt; %d: dist %d\n&quot;, u, v, dist[v])
+      }
+    }
+  }
+  fmt.Println(&quot;final dist:&quot;, dist)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Record prev[v] during each relaxation and print the actual shortest path from node 0 to node 3.</p>
+        <div class="predict-box" data-predict-box data-expected="settle node 0 at dist 0
+  relax 0 -&gt; 1: dist 4
+  relax 0 -&gt; 2: dist 1
+settle node 2 at dist 1
+  relax 2 -&gt; 1: dist 3
+  relax 2 -&gt; 3: dist 6
+settle node 1 at dist 3
+  relax 1 -&gt; 3: dist 4
+skip stale (4, node 1)
+settle node 3 at dist 4
+skip stale (6, node 3)
+final dist: [0 3 1 4]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>settle node 0 at dist 0
+  relax 0 -&gt; 1: dist 4
+  relax 0 -&gt; 2: dist 1
+settle node 2 at dist 1
+  relax 2 -&gt; 1: dist 3
+  relax 2 -&gt; 3: dist 6
+settle node 1 at dist 3
+  relax 1 -&gt; 3: dist 4
+skip stale (4, node 1)
+settle node 3 at dist 4
+skip stale (6, node 3)
+final dist: [0 3 1 4]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>44. <a href="items/pattern-greedy.html">Greedy choice</a></strong>
+          <small class="badge">go · Choices &amp; tables</small>
+        </div>
+        <p>Greedy choice · runnable Go</p>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  meetings := [][2]int{{1, 4}, {3, 5}, {0, 6}, {5, 7}, {5, 9}, {8, 9}}
+  sort.SliceStable(meetings, func(i, j int) bool {
+    return meetings[i][1] &lt; meetings[j][1]
+  })
+  count, freeAt := 0, 0
+  for _, m := range meetings {
+    if count == 0 || m[0] &gt;= freeAt {
+      count, freeAt = count+1, m[1]
+      fmt.Printf(&quot;take [%d,%d) -&gt; free at %d\n&quot;, m[0], m[1], freeAt)
+    } else {
+      fmt.Printf(&quot;skip [%d,%d)    busy until %d\n&quot;, m[0], m[1], freeAt)
+    }
+  }
+  fmt.Println(&quot;scheduled:&quot;, count)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Sort by start time instead of end time and watch the schedule drop from 3 meetings to 2.</p>
+        <div class="predict-box" data-predict-box data-expected="take [1,4) -&gt; free at 4
+skip [3,5)    busy until 4
+skip [0,6)    busy until 4
+take [5,7) -&gt; free at 7
+skip [5,9)    busy until 7
+take [8,9) -&gt; free at 9
+scheduled: 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>take [1,4) -&gt; free at 4
+skip [3,5)    busy until 4
+skip [0,6)    busy until 4
+take [5,7) -&gt; free at 7
+skip [5,9)    busy until 7
+take [8,9) -&gt; free at 9
+scheduled: 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>45. <a href="items/pattern-backtracking.html">Backtracking</a></strong>
+          <small class="badge">go · Choices &amp; tables</small>
+        </div>
+        <p>Backtracking · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{2, 3, 5}
+  target := 5
+  cur, sum := []int{}, 0
+  var dfs func(i int)
+  dfs = func(i int) {
+    if sum == target {
+      hit := append([]int(nil), cur...)
+      fmt.Println(&quot;hit:  &quot;, hit)
+      return
+    }
+    if sum &gt; target {
+      fmt.Println(&quot;prune:&quot;, cur)
+      return
+    }
+    if i == len(nums) {
+      return
+    }
+    cur, sum = append(cur, nums[i]), sum+nums[i]
+    dfs(i + 1)
+    cur, sum = cur[:len(cur)-1], sum-nums[i]
+    dfs(i + 1)
+  }
+  dfs(0)
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Change the target to 8 and predict every hit and prune line before running.</p>
+        <div class="predict-box" data-predict-box data-expected="hit:   [2 3]
+prune: [2 5]
+prune: [3 5]
+hit:   [5]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>hit:   [2 3]
+prune: [2 5]
+prune: [3 5]
+hit:   [5]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>46. <a href="items/pattern-dp.html">Dynamic programming</a></strong>
+          <small class="badge">go · Choices &amp; tables</small>
+        </div>
+        <p>Dynamic programming · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func min(a, b int) int {
+  if a &lt; b {
+    return a
+  }
+  return b
+}
+
+func main() {
+  coins := []int{1, 3, 4}
+  target := 6
+  const inf = 1 &lt;&lt; 30
+  dp := make([]int, target+1)
+  for a := 1; a &lt;= target; a++ {
+    dp[a] = inf
+    for _, c := range coins {
+      if c &lt;= a {
+        dp[a] = min(dp[a], dp[a-c]+1)
+      }
+    }
+    fmt.Printf(&quot;dp[%d] = %d\n&quot;, a, dp[a])
+  }
+  fmt.Println(&quot;fewest coins for&quot;, target, &quot;=&gt;&quot;, dp[target])
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Remove the 1-coin so coins are {3, 4} and predict which dp cells stay at the inf sentinel.</p>
+        <div class="predict-box" data-predict-box data-expected="dp[1] = 1
+dp[2] = 2
+dp[3] = 1
+dp[4] = 1
+dp[5] = 2
+dp[6] = 2
+fewest coins for 6 =&gt; 2
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>dp[1] = 1
+dp[2] = 2
+dp[3] = 1
+dp[4] = 1
+dp[5] = 2
+dp[6] = 2
+fewest coins for 6 =&gt; 2
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>47. <a href="items/pattern-divide-and-conquer.html">Divide &amp; conquer</a></strong>
+          <small class="badge">go · Choices &amp; tables</small>
+        </div>
+        <p>Divide &amp; conquer · runnable Go</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func mergeSort(a []int) []int {
+  if len(a) &lt;= 1 {
+    return a
+  }
+  mid := len(a) / 2
+  left := mergeSort(a[:mid])
+  right := mergeSort(a[mid:])
+  merged := merge(left, right)
+  fmt.Printf(&quot;merge %v + %v -&gt; %v\n&quot;, left, right, merged)
+  return merged
+}
+
+func merge(l, r []int) []int {
+  out := make([]int, 0, len(l)+len(r))
+  i, j := 0, 0
+  for i &lt; len(l) &amp;&amp; j &lt; len(r) {
+    if l[i] &lt;= r[j] {
+      out, i = append(out, l[i]), i+1
+    } else {
+      out, j = append(out, r[j]), j+1
+    }
+  }
+  out = append(out, l[i:]...)
+  return append(out, r[j:]...)
+}
+
+func main() {
+  fmt.Println(&quot;sorted:&quot;, mergeSort([]int{5, 2, 8, 1, 9, 3}))
+}
+</code></pre>
+        
+        <p><strong>Challenge:</strong> Print the slice at the top of each mergeSort call to watch the split phase before any merge runs.</p>
+        <div class="predict-box" data-predict-box data-expected="merge [2] + [8] -&gt; [2 8]
+merge [5] + [2 8] -&gt; [2 5 8]
+merge [9] + [3] -&gt; [3 9]
+merge [1] + [3 9] -&gt; [1 3 9]
+merge [2 5 8] + [1 3 9] -&gt; [1 2 3 5 8 9]
+sorted: [1 2 3 5 8 9]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>merge [2] + [8] -&gt; [2 8]
+merge [5] + [2 8] -&gt; [2 5 8]
+merge [9] + [3] -&gt; [3 9]
+merge [1] + [3 9] -&gt; [1 3 9]
+merge [2 5 8] + [1 3 9] -&gt; [1 2 3 5 8 9]
+sorted: [1 2 3 5 8 9]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>48. <a href="items/pointer-memory-switching-paths.html">Why switching paths equalizes distance</a></strong>
+          <small class="badge">go · Two-Pointer Memory Class</small>
+        </div>
+        <p>Run the LCA III switch: each walker climbs, then restarts at the other node after nil.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// parent[v] is v&#39;s parent; -1 stands for nil above the root 3.
+var parent = map[int]int{3: -1, 5: 3, 1: 3, 6: 5, 2: 5, 7: 2, 4: 2, 0: 1, 8: 1}
+
+func name(v int) string {
+	if v == -1 {
+		return &quot;nil&quot;
+	}
+	return fmt.Sprint(v)
+}
+
+func main() {
+	p, q := 7, 8
+	a, b := p, q
+	for step := 0; a != b; step++ {
+		fmt.Printf(&quot;step %d: p-walker=%s q-walker=%s\n&quot;, step, name(a), name(b))
+		if a == -1 {
+			a = q // switch to the other start
+		} else {
+			a = parent[a]
+		}
+		if b == -1 {
+			b = p
+		} else {
+			b = parent[b]
+		}
+	}
+	fmt.Println(&quot;both walkers meet at&quot;, name(a))
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Set q to 4 (the sibling of 7 under 2) and predict where — and at which step — the walkers meet before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="step 0: p-walker=7 q-walker=8
+step 1: p-walker=2 q-walker=1
+step 2: p-walker=5 q-walker=3
+step 3: p-walker=3 q-walker=nil
+step 4: p-walker=nil q-walker=7
+step 5: p-walker=8 q-walker=2
+step 6: p-walker=1 q-walker=5
+both walkers meet at 3
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>step 0: p-walker=7 q-walker=8
+step 1: p-walker=2 q-walker=1
+step 2: p-walker=5 q-walker=3
+step 3: p-walker=3 q-walker=nil
+step 4: p-walker=nil q-walker=7
+step 5: p-walker=8 q-walker=2
+step 6: p-walker=1 q-walker=5
+both walkers meet at 3
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>49. <a href="items/pointer-memory-level-one.html">Level 1 · closest pointer relatives</a></strong>
+          <small class="badge">go · Two-Pointer Memory Class</small>
+        </div>
+        <p>Sorted rails: discard only the smaller unmatched value; a match advances both.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	a := []int{1, 2, 4, 5, 7}
+	b := []int{2, 3, 5, 7, 9}
+	i, j := 0, 0
+	both := []int{}
+	for i &lt; len(a) &amp;&amp; j &lt; len(b) {
+		switch {
+		case a[i] == b[j]:
+			fmt.Printf(&quot;match %d\n&quot;, a[i])
+			both = append(both, a[i])
+			i++
+			j++
+		case a[i] &lt; b[j]:
+			fmt.Printf(&quot;drop a[%d]=%d: smaller than %d\n&quot;, i, a[i], b[j])
+			i++
+		default:
+			fmt.Printf(&quot;drop b[%d]=%d: smaller than %d\n&quot;, j, b[j], a[i])
+			j++
+		}
+	}
+	fmt.Println(&quot;intersection:&quot;, both)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Append 9 to a and predict which new line prints before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="drop a[0]=1: smaller than 2
+match 2
+drop b[1]=3: smaller than 4
+drop a[2]=4: smaller than 5
+match 5
+match 7
+intersection: [2 5 7]
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>drop a[0]=1: smaller than 2
+match 2
+drop b[1]=3: smaller than 4
+drop a[2]=4: smaller than 5
+match 5
+match 7
+intersection: [2 5 7]
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>50. <a href="items/pointer-memory-level-two.html">Level 2 · read, write, and narrow</a></strong>
+          <small class="badge">go · Two-Pointer Memory Class</small>
+        </div>
+        <p>Container With Most Water: move the shorter wall, because it already bounds every narrower container.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	height := []int{1, 8, 6, 2, 5, 4, 8, 3, 7}
+	l, r := 0, len(height)-1
+	best := 0
+	for l &lt; r {
+		h := height[l]
+		if height[r] &lt; h {
+			h = height[r]
+		}
+		area := h * (r - l)
+		if area &gt; best {
+			best = area
+		}
+		fmt.Printf(&quot;l=%d r=%d area=%d best=%d\n&quot;, l, r, area, best)
+		if height[l] &lt; height[r] {
+			l++ // the shorter wall can never bound a larger area
+		} else {
+			r--
+		}
+	}
+	fmt.Println(&quot;max area:&quot;, best)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Make the last wall 9 tall and predict whether the best area changes before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="l=0 r=8 area=8 best=8
+l=1 r=8 area=49 best=49
+l=1 r=7 area=18 best=49
+l=1 r=6 area=40 best=49
+l=1 r=5 area=16 best=49
+l=1 r=4 area=15 best=49
+l=1 r=3 area=4 best=49
+l=1 r=2 area=6 best=49
+max area: 49
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>l=0 r=8 area=8 best=8
+l=1 r=8 area=49 best=49
+l=1 r=7 area=18 best=49
+l=1 r=6 area=40 best=49
+l=1 r=5 area=16 best=49
+l=1 r=4 area=15 best=49
+l=1 r=3 area=4 best=49
+l=1 r=2 area=6 best=49
+max area: 49
+</code></pre>
+        </div>
+      </article><article class="lab-card" data-lab-workbench>
+        <div class="roadmap-head">
+          <strong>51. <a href="items/pointer-memory-level-three.html">Level 3 · transfer the move proof</a></strong>
+          <small class="badge">go · Two-Pointer Memory Class</small>
+        </div>
+        <p>Trapping Rain Water: settle the side whose known maximum is lower.</p>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	height := []int{0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1}
+	l, r := 0, len(height)-1
+	leftMax, rightMax, water := 0, 0, 0
+	for l &lt; r {
+		if height[l] &lt; height[r] {
+			// The right side already holds a wall at least this tall,
+			// so leftMax alone decides the water above l.
+			if height[l] &gt;= leftMax {
+				leftMax = height[l]
+			} else {
+				water += leftMax - height[l]
+			}
+			fmt.Printf(&quot;settle l=%d leftMax=%d water=%d\n&quot;, l, leftMax, water)
+			l++
+		} else {
+			if height[r] &gt;= rightMax {
+				rightMax = height[r]
+			} else {
+				water += rightMax - height[r]
+			}
+			fmt.Printf(&quot;settle r=%d rightMax=%d water=%d\n&quot;, r, rightMax, water)
+			r--
+		}
+	}
+	fmt.Println(&quot;trapped:&quot;, water)
+}</code></pre>
+        
+        <p><strong>Challenge:</strong> Raise height[5] from 0 to 2 and predict the new total before re-running.</p>
+        <div class="predict-box" data-predict-box data-expected="settle l=0 leftMax=0 water=0
+settle r=11 rightMax=1 water=0
+settle l=1 leftMax=1 water=0
+settle l=2 leftMax=1 water=1
+settle r=10 rightMax=2 water=1
+settle r=9 rightMax=2 water=2
+settle r=8 rightMax=2 water=2
+settle l=3 leftMax=2 water=2
+settle l=4 leftMax=2 water=3
+settle l=5 leftMax=2 water=5
+settle l=6 leftMax=2 water=6
+trapped: 6
+">
+          <label>Predict exact stdout before checking:
+            <textarea rows="3" data-predict-input placeholder="Type expected program output…"></textarea>
+          </label>
+          <div class="item-study-row">
+            <button type="button" class="suite-btn primary" data-predict-check>Check stdout</button>
+            <button type="button" class="suite-btn" data-predict-reveal>Reveal expected output</button>
+          </div>
+          <p role="status" data-predict-status></p>
+          <pre data-predict-expected hidden><code>settle l=0 leftMax=0 water=0
+settle r=11 rightMax=1 water=0
+settle l=1 leftMax=1 water=0
+settle l=2 leftMax=1 water=1
+settle r=10 rightMax=2 water=1
+settle r=9 rightMax=2 water=2
+settle r=8 rightMax=2 water=2
+settle l=3 leftMax=2 water=2
+settle l=4 leftMax=2 water=3
+settle l=5 leftMax=2 water=5
+settle l=6 leftMax=2 water=6
+trapped: 6
+</code></pre>
+        </div>
+      </article></div></main>
+</html>

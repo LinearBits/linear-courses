@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bit tricks</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="../topics/patterns-links-bits/algorithm-patterns--patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="https://linearbits.com/learn/studio?item=pattern-bit-manipulation">Open in Learn</a></nav><h1>Bit tricks</h1><p>XOR cancellation, n&amp;(n-1), and fixed-width masks for compact sets.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-trie.html">Trie prefix tree</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Bit tricks applies and run its canonical Go version.</li><li>Apply this pattern rule: XOR of the whole array cancels every pair and leaves the value with odd multiplicity.</li><li>Apply this pattern rule: n &amp; (n-1) clears the lowest set bit; n &amp; -n isolates it; n &gt; 0 &amp;&amp; n&amp;(n-1) == 0 tests powers of two.</li></ul></section><p>When a problem whispers &#39;appears twice except one&#39;, &#39;count set bits&#39;, or &#39;subsets of at most 20 items&#39;, it is asking for bit arithmetic: <strong>XOR</strong> cancels pairs, <code>n &amp; (n-1)</code> deletes the lowest set bit, and a <code>uint64</code> can represent a set of positions 0 through 63. For nonnegative ordered index bounds, <code>lo + (hi-lo)/2</code> avoids the overflow risk of <code>(lo+hi)/2</code>.</p><aside><strong>The invariant</strong><p>XOR is associative, commutative, and self-canceling (x^x <mark> 0, x^0 </mark> x), so the XOR of a whole multiset depends only on the values that appear an odd number of times.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td>x ^ x == 0</td><td>pairs annihilate in any order — the lone value survives</td></tr><tr><td>n &amp; (n - 1)</td><td>clears the lowest set bit (popcount, power-of-two test)</td></tr><tr><td>n &amp; -n</td><td>isolates the lowest set bit as its own value</td></tr><tr><td>mask |= uint64(1) &lt;&lt; i</td><td>insert position i, where 0 &lt;= i &lt; 64</td></tr><tr><td>mask&amp;(uint64(1)&lt;&lt;i) != 0</td><td>O(1) membership test — parenthesize the shift</td></tr><tr><td>lo + (hi-lo)/2</td><td>safe midpoint for ordered nonnegative index bounds</td></tr><tr><td>n &amp;= n - 1</td><td>counting set bits takes one turn per set bit</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Bit tricks · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{4, 7, 2, 7, 4}
+  single := 0
+  for _, n := range nums {
+    single ^= n
+    fmt.Printf(&quot;xor %d -&gt; %04b\n&quot;, n, single)
+  }
+  fmt.Println(&quot;single number:&quot;, single)
+
+  n, bits := 13, 0
+  for n != 0 {
+    n &amp;= n - 1
+    bits++
+    fmt.Printf(&quot;n&amp;(n-1) -&gt; %04b\n&quot;, n)
+  }
+  fmt.Println(&quot;popcount(13):&quot;, bits)
+
+  var mask uint64
+  mask |= uint64(1) &lt;&lt; 3
+  mask |= uint64(1) &lt;&lt; 5
+  fmt.Println(&quot;mask contains 3:&quot;, mask&amp;(uint64(1)&lt;&lt;3) != 0)
+  mask &amp;^= uint64(1) &lt;&lt; 3
+  fmt.Println(&quot;mask contains 3 after remove:&quot;, mask&amp;(uint64(1)&lt;&lt;3) != 0)
+
+  lo, hi := 2, 9
+  fmt.Println(&quot;safe mid:&quot;, lo+(hi-lo)/2)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>xor 4 -&gt; 0100
+xor 7 -&gt; 0011
+xor 2 -&gt; 0001
+xor 7 -&gt; 0110
+xor 4 -&gt; 0010
+single number: 2
+n&amp;(n-1) -&gt; 1100
+n&amp;(n-1) -&gt; 1000
+n&amp;(n-1) -&gt; 0000
+popcount(13): 3
+mask contains 3: true
+mask contains 3 after remove: false
+safe mid: 5
+</code></pre></div>
+  </div></div></details>
+        <p>Make two different values appear once in <code>nums</code>, XOR everything, then use <code>lowbit := x &amp; -x</code> to split the array into two groups and recover both singles.</p></figure><aside><strong>Where this appears</strong><p>Unix permission words and feature flags, bitboards in chess engines, Bloom filters, subset-enumeration DP, and allocation bitmaps in filesystems.</p></aside><h2>Variations you will meet</h2><ul><li>Single number II: every value appears three times except one — count each bit position mod 3.</li><li>Two singles: XOR of everything gives a^b; split the array on any set bit of a^b and XOR each half.</li><li>Subset DP: iterate masks 0..(1&lt;&lt;n)-1; enumerate submasks with s = (s-1) &amp; mask.</li><li>Kernighan popcount: loop <code>n &amp;= n-1</code> and count turns — it runs once per set bit.</li><li>Swap without a temp (a^=b; b^=a; a^=b) — a party trick; use a plain temp in real code.</li></ul><aside><strong>Watch out</strong><p><code>(lo + hi) / 2</code> can overflow for large indexes; with 0 &lt;= lo &lt;= hi, write <code>lo + (hi-lo)/2</code>. An <code>int</code> is not always 64 bits, so use <code>uint64</code> for a 64-slot mask and keep i in 0..63. Parenthesize <code>mask &amp; (uint64(1) &lt;&lt; i)</code>: Go gives <code>&amp;</code> and <code>&lt;&lt;</code> the same precedence, so <code>mask &amp; uint64(1) &lt;&lt; i</code> means <code>(mask &amp; uint64(1)) &lt;&lt; i</code>.</p></aside><aside><strong>Say it in the interview</strong><p>State the algebra before the code: &#39;XOR is commutative and self-canceling, so duplicates vanish and the single survives.&#39; Explaining why n&amp;(n-1) drops the lowest set bit — borrow ripples through the trailing zeros — signals real bit fluency.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Math topic: <strong>Binary exponentiation by squaring</strong>.</p></aside><section><h2>Key points</h2><ul><li>XOR of the whole array cancels every pair and leaves the value with odd multiplicity.</li><li>n &amp; (n-1) clears the lowest set bit; n &amp; -n isolates it; n &gt; 0 &amp;&amp; n&amp;(n-1) == 0 tests powers of two.</li><li>A uint64 mask is a 64-slot set: <code>|= uint64(1)&lt;&lt;i</code> inserts, <code>&amp;^= uint64(1)&lt;&lt;i</code> removes, <code>&amp; (uint64(1)&lt;&lt;i)</code> tests, for i in 0..63.</li><li>For ordered nonnegative bounds, write midpoints as lo + (hi-lo)/2 to avoid overflow in the sum.</li><li>Individual bitwise operations take constant time on fixed-width words; the popcount loop takes one turn per set bit.</li></ul></section><aside><a href="prep-math-find-single-number.html">Find Single Number</a><p>XOR every value: pairs cancel to zero and the single value remains.</p></aside><section><h2>XOR CANCELLATION</h2><ul><li>single ^= n</li><li>n &amp;= n - 1</li><li>mask |= uint64(1) &lt;&lt; i</li></ul></section><details><summary>Anatomy of the core bit moves</summary><div><table><tbody><tr><td>single ^= n</td><td>pairs cancel: x^x == 0</td></tr><tr><td>n &amp;= n - 1</td><td>clears the lowest set bit</td></tr><tr><td>mask |= uint64(1) &lt;&lt; i</td><td>insert i into a uint64 set</td></tr><tr><td>mask&amp;(uint64(1)&lt;&lt;i) != 0</td><td>membership, 0 ≤ i &lt; 64</td></tr><tr><td>n &amp; -n</td><td>isolates the lowest bit</td></tr><tr><td>mid := lo + (hi-lo)/2</td><td>safe for 0 ≤ lo ≤ hi</td></tr><tr><td>n &gt; 0 &amp;&amp; n&amp;(n-1) == 0</td><td>power of two, excluding zero</td></tr></tbody></table><p>A uint64 mask has 64 positions; each individual bit operation takes constant time.</p></div></details><details><summary>The midpoint wrap</summary><div><div class="cards"><article><p>Average of two indexes — sixth-grade math, nothing can go wrong!</p><pre><code>mid := (lo + hi) / 2</code></pre><pre><code>mid=5</code></pre></article><article><p>lo+hi wrapped negative! With 0 ≤ lo ≤ hi, the difference form stays safe.</p><pre><code>lo, hi := int64(2), int64(math.MaxInt64)</code></pre><pre><code>mid=-4611686018427387903</code></pre></article></div></div></details><section><h2>Animation</h2><p>Because XOR ignores order, <code>x ^ x == 0</code>, and <code>x ^ 0 == x</code>, XOR-folding <code>[4, 7, 2, 7, 4]</code> mixes bits into <code>single</code>: <code>0100</code>, <code>0011</code>, <code>0001</code> as <code>4</code>, <code>7</code>, <code>2</code> arrive.</p><p>When the second <code>7</code> (<code>0111</code>) and second <code>4</code> (<code>0100</code>) arrive, each <strong>un-flips</strong> the exact bits its twin set (<code>0001 -&gt; 0110 -&gt; 0010</code>), leaving unique survivor <mark>2 (0010)</mark> in <code>O(1)</code> space!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i=0 (4 = 0100): 0000 ^ 0100 = 0100. Bit 2 turns on."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;XOR fold over [4, 7, 2, 7, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,7,2,7,4]},{&quot;label&quot;:&quot;xor&quot;,&quot;values&quot;:[&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=0 (4 = 0100): 0000 ^ 0100 = 0100. Bit 2 turns on.&quot;,&quot;values&quot;:[[4,7,2,7,4],[&quot;0100&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;v=4&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;single&quot;,&quot;value&quot;:&quot;0100 (4)&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>i=0 (4 = 0100): 0000 ^ 0100 = 0100. Bit 2 turns on.</figcaption>
+      <ul><li>single: 0100 (4)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i=1..2 (7=0111, 2=0010): xor becomes 0011 then 0001 — all three mixed together."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;XOR fold over [4, 7, 2, 7, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,7,2,7,4]},{&quot;label&quot;:&quot;xor&quot;,&quot;values&quot;:[&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=1..2 (7=0111, 2=0010): xor becomes 0011 then 0001 — all three mixed together.&quot;,&quot;values&quot;:[[4,7,2,7,4],[&quot;0100&quot;,&quot;0011&quot;,&quot;0001&quot;,&quot;----&quot;,&quot;----&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;v=2&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;after 7&quot;,&quot;value&quot;:&quot;0011 (3)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;after 2&quot;,&quot;value&quot;:&quot;0001 (1)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>i=1..2 (7=0111, 2=0010): xor becomes 0011 then 0001 — all three mixed together.</figcaption>
+      <ul><li>after 7: 0011 (3)</li><li>after 2: 0001 (1)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i=3 (second 7 = 0111): 0001 ^ 0111 = 0110 — both 7s have now cancelled!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;XOR fold over [4, 7, 2, 7, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,7,2,7,4]},{&quot;label&quot;:&quot;xor&quot;,&quot;values&quot;:[&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=3 (second 7 = 0111): 0001 ^ 0111 = 0110 — both 7s have now cancelled!&quot;,&quot;values&quot;:[[4,7,2,7,4],[&quot;0100&quot;,&quot;0011&quot;,&quot;0001&quot;,&quot;0110&quot;,&quot;----&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;v=7&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;7 ^ 7&quot;,&quot;value&quot;:&quot;0000 (gone)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;single&quot;,&quot;value&quot;:&quot;0110 (4 ^ 2)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>i=3 (second 7 = 0111): 0001 ^ 0111 = 0110 — both 7s have now cancelled!</figcaption>
+      <ul><li>7 ^ 7: 0000 (gone)</li><li>single: 0110 (4 ^ 2)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="i=4 (second 4 = 0100): 0110 ^ 0100 = 0010 = 2 — only the single number survives!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;XOR fold over [4, 7, 2, 7, 4]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,7,2,7,4]},{&quot;label&quot;:&quot;xor&quot;,&quot;values&quot;:[&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;,&quot;----&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=4 (second 4 = 0100): 0110 ^ 0100 = 0010 = 2 — only the single number survives!&quot;,&quot;values&quot;:[[4,7,2,7,4],[&quot;0100&quot;,&quot;0011&quot;,&quot;0001&quot;,&quot;0110&quot;,&quot;0010&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;v=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;4 ^ 4&quot;,&quot;value&quot;:&quot;0000 (gone)&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;survivor&quot;,&quot;value&quot;:&quot;0010 = 2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every pair cancelled to 0; 2 stands alone.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>i=4 (second 4 = 0100): 0110 ^ 0100 = 0010 = 2 — only the single number survives!</figcaption>
+      <ul><li>4 ^ 4: 0000 (gone)</li><li>survivor: 0010 = 2</li><li>Every pair cancelled to 0; 2 stands alone.</li></ul>
+    </figure></div><p>Cue: single-number parity, popcount n&amp;(n-1), or &lt;=64-item uint64 mask. Invariant: bit b of single holds the parity of bit b so far.</p></section><section><h2>How core bit tricks work in O(1)</h2><p>XOR parity, lowest-bit clearing n&amp;(n-1), and 64-slot uint64 bitmasks</p><details><summary>64 parallel booleans in one register</summary><div><p><strong>XOR CANCELLATION</strong> (<code>^=</code>), Kernighan’s lowest-bit clear (<code>n &amp;= n - 1</code>), and <code>uint64(1) &lt;&lt; i</code> masks turn loops and hash sets into single CPU instructions.</p><div class="cards"><article><strong>XOR &amp; lowbit</strong><ul><li>single ^= n (pairs-&gt;0)</li><li>n &amp;= n - 1 (drop 1)</li><li>n &amp; -n (isolate 1)</li></ul></article><article><strong>uint64 set</strong><ul><li>|= uint64(1) &lt;&lt; i</li><li>&amp;^= uint64(1) &lt;&lt; i</li><li>O(1) set for 0..63</li></ul></article></div></div></details><details><summary>Why n &amp; (n - 1) clears the lowest 1-bit</summary><div><p>Subtracting <code>1</code> flips the rightmost <code>1</code> to <code>0</code> and every <code>0</code> right of it to <code>1</code>; ANDing <code>n &amp; (n - 1)</code> zeroes that whole suffix while leaving higher bits untouched!</p><div class="cards"><article><strong>Popcount loop</strong><ul><li>for n != 0 {</li><li>  n &amp;= n - 1; bits++</li><li>1 turn per set bit</li></ul></article><article><strong>Power of two</strong><ul><li>n &gt; 0 &amp;&amp;</li><li>  n&amp;(n-1) == 0</li><li>exactly one 1-bit</li></ul></article></div></div></details><details><summary>Kernighan popcount on 13 (1101)</summary><div><p>Count set bits in <code>13 = 1101_2</code>: instead of shifting through all 64 bit positions, <code>n &amp;= n - 1</code> jumps straight across the <code>0</code> bit in <strong>3 turns</strong> (<code>1100 -&gt; 1000 -&gt; 0000</code>)!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start n = 13 (1101): three 1-bits sit at weights 8, 4, and 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;n &amp;= n - 1 on 13 = [1, 1, 0, 1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;bits&quot;,&quot;values&quot;:[1,1,0,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start n = 13 (1101): three 1-bits sit at weights 8, 4, and 1.&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;n&quot;,&quot;value&quot;:&quot;1101 (13)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;0&quot;}]}]}"></canvas>
+      <figcaption>Start n = 13 (1101): three 1-bits sit at weights 8, 4, and 1.</figcaption>
+      <ul><li>n: 1101 (13)</li><li>count: 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Turn 1: 1101 &amp; 1100 -&gt; 1100 (12), clearing lowest 1; count = 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;n &amp;= n - 1 on 13 = [1, 1, 0, 1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;bits&quot;,&quot;values&quot;:[1,1,0,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 1: 1101 &amp; 1100 -&gt; 1100 (12), clearing lowest 1; count = 1.&quot;,&quot;values&quot;:[[1,1,0,0]],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;n&quot;,&quot;value&quot;:&quot;1100 (12)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Turn 1: 1101 &amp; 1100 -&gt; 1100 (12), clearing lowest 1; count = 1.</figcaption>
+      <ul><li>n: 1100 (12)</li><li>count: 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Turn 2: 1100 &amp; 1011 -&gt; 1000 (8), skipping the 0-bit; count = 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;n &amp;= n - 1 on 13 = [1, 1, 0, 1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;bits&quot;,&quot;values&quot;:[1,1,0,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 2: 1100 &amp; 1011 -&gt; 1000 (8), skipping the 0-bit; count = 2.&quot;,&quot;values&quot;:[[1,0,0,0]],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;n&quot;,&quot;value&quot;:&quot;1000 (8)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Turn 2: 1100 &amp; 1011 -&gt; 1000 (8), skipping the 0-bit; count = 2.</figcaption>
+      <ul><li>n: 1000 (8)</li><li>count: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Turn 3: 1000 &amp; 0111 -&gt; 0000 (0), loop stops at count = 3!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;n &amp;= n - 1 on 13 = [1, 1, 0, 1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;bits&quot;,&quot;values&quot;:[1,1,0,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 3: 1000 &amp; 0111 -&gt; 0000 (0), loop stops at count = 3!&quot;,&quot;values&quot;:[[0,0,0,0]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;n&quot;,&quot;value&quot;:&quot;0000 (0)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;popcount&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Turn 3: 1000 &amp; 0111 -&gt; 0000 (0), loop stops at count = 3!</figcaption>
+      <ul><li>n: 0000 (0)</li><li>popcount: 3</li></ul>
+    </figure></div></div></details><details><summary>Signed (lo + hi) / 2 overflows near MaxInt</summary><div><p>When <code>0 &lt;= lo &lt;= hi</code>, adding <code>lo + hi</code> can spill into the sign bit and wrap negative! Writing <code>lo + (hi - lo)/2</code> keeps <code>hi - lo &lt;= hi</code> safely in range.</p><div class="cards"><article><strong>(lo + hi) / 2</strong><ul><li>lo=2, hi=MaxInt64</li><li>lo + hi wraps &lt; 0</li><li>negative midpoint!</li></ul></article><article><strong>lo + (hi-lo)/2</strong><ul><li>0 &lt;= lo &lt;= hi</li><li>hi - lo never wraps</li><li>mid stays in [lo,hi]</li></ul></article></div></div></details><details><summary>Runnable XOR, popcount, and uint64 mask</summary><div><p>Notice Go’s bit-clear operator <code>&amp;^=</code> (<code>AND NOT</code>): it removes bit <code>3</code> in one step instead of <code>mask &amp;= ^(uint64(1) &lt;&lt; 3)</code> (Go writes NOT as unary <code>^</code>).</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{4, 7, 2, 7, 4}
+  single := 0
+  for _, n := range nums {
+    single ^= n
+    fmt.Printf(&quot;xor %d -&gt; %04b\n&quot;, n, single)
+  }
+  fmt.Println(&quot;single number:&quot;, single)
+
+  n, bits := 13, 0
+  for n != 0 {
+    n &amp;= n - 1
+    bits++
+    fmt.Printf(&quot;n&amp;(n-1) -&gt; %04b\n&quot;, n)
+  }
+  fmt.Println(&quot;popcount(13):&quot;, bits)
+
+  var mask uint64
+  mask |= uint64(1) &lt;&lt; 3
+  mask |= uint64(1) &lt;&lt; 5
+  fmt.Println(&quot;mask contains 3:&quot;, mask&amp;(uint64(1)&lt;&lt;3) != 0)
+  mask &amp;^= uint64(1) &lt;&lt; 3
+  fmt.Println(&quot;mask contains 3 after remove:&quot;, mask&amp;(uint64(1)&lt;&lt;3) != 0)
+
+  lo, hi := 2, 9
+  fmt.Println(&quot;safe mid:&quot;, lo+(hi-lo)/2)
+}
+</code></pre><ul><li>single ^= n — pairs cancel via x^x == 0, leaving odd value</li><li>n &amp;= n - 1 — clear lowest set bit in O(1) per 1-bit</li><li>mask &amp;^= uint64(1) &lt;&lt; 3 — Go bit-clear removes element 3 from mask</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Every value appears twice except one. Why does XOR-ing all find it?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>XOR adds values without carrying, like a checksum</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Pairs cancel to 0 in any order; the lone value remains</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It only works when the array is sorted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>XOR sorts the values by bit count</span>
+      </label>
+      <p class="answer-note" hidden>XOR is commutative and x^x == 0, so duplicates vanish pairwise.</p></fieldset><fieldset><legend>What does n &amp;= n - 1 do to n = 0b1101?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Clears the lowest set bit, giving 0b1100</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Sets the lowest zero bit, giving 0b1111</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Shifts n one bit right, giving 0b0110</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Clears the highest bit, giving 0b0101</span>
+      </label>
+      <p class="answer-note" hidden>Subtracting 1 flips the low bit run and the AND erases it: 1101 to 1100.</p></fieldset><fieldset><legend>For 0 ≤ lo ≤ hi, why write lo + (hi-lo)/2?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It rounds toward hi, which binary search requires</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>lo+hi can overflow; hi-lo fits these bounds</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It is one instruction faster</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Go forbids adding two large ints</span>
+      </label>
+      <p class="answer-note" hidden>For ordered nonnegative indexes, hi-lo fits the integer range, so adding half of it to lo stays at or below hi.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bitwise">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-math-find-single-number.html">Find Single Number</a></li><li><a href="prep-math-count-set-bits-in-number.html">Count Set Bits in Number</a></li><li><a href="prep-math-hamming-distance.html">Hamming Distance</a></li><li><a href="prep-math-power-two.html">Power of Two</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-bit-manipulation" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-bit-manipulation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-bit-manipulation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-bit-manipulation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-bit-manipulation" hidden>
+      <label for="note-pattern-bit-manipulation">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-bit-manipulation" rows="4" data-note-input="pattern-bit-manipulation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-trie.html">← Trie prefix tree</a>
+      <a data-next-item href="pattern-bfs.html">Breadth-first search →</a>
+    </nav>
+  </div></main>
+</html>

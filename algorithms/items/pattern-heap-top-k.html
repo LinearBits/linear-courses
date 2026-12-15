@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heap / top-k</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-search-order.html">Search &amp; ordering</a><a href="../topics/patterns-search-order/algorithm-patterns--patterns-search-order.html">Search &amp; ordering</a><a href="https://linearbits.com/learn/studio?item=pattern-heap-top-k">Open in Learn</a></nav><h1>Heap / top-k</h1><p>Keep a size-k min-heap of the winners so far; each newcomer costs O(log(k+1)).</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-intervals.html">Merge intervals</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Heap / top-k applies and run its canonical Go version.</li><li>Apply this pattern rule: Top-k largest = size-k MIN-heap; top-k smallest = size-k max-heap. Evictions happen at the root.</li><li>Apply this pattern rule: For positive k, the core algorithm takes O(n log(k+1)) time and O(k) space; full-heap trace printing adds work.</li></ul></section><p>The smell: &quot;the k largest&quot; or &quot;k most frequent&quot; over data too big or too live to re-sort. A size-k min-heap keeps the current contenders and answers <mark>who is weakest</mark> in O(1), so each arrival costs at most O(log(k+1)) rather than a full sort. Streaming median uses a related two-heap pattern.</p><aside><strong>The invariant</strong><p>After at least k arrivals, the size-k min-heap holds the k largest elements seen so far — its root is the weakest winner, the single gatekeeper every newcomer must beat to get in.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>type MinHeap []int</code></td><td>implements <code>heap.Interface</code>: Len/Less/Swap plus Push/Pop</td></tr><tr><td><code>Less: h[i] &lt; h[j]</code></td><td>min-heap on purpose — for the k LARGEST, the weakest sits on top</td></tr><tr><td><code>h.Len() &lt; k</code></td><td>roster not full: <code>heap.Push</code> admits the value without eviction</td></tr><tr><td><code>v &gt; (*h)[0]</code></td><td>the gate — only newcomers that beat the weakest winner enter</td></tr><tr><td><code>heap.Pop</code>, then <code>heap.Push</code></td><td>evict the root, admit the newcomer, resift in O(log(k+1))</td></tr><tr><td><code>O(n log(k+1))</code> core</td><td>heap updates; printing the whole heap each step adds O(nk) trace work</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Heap / top-k · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+  &quot;container/heap&quot;
+  &quot;fmt&quot;
+)
+
+type MinHeap []int
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MinHeap) Push(x interface{}) { *h = append(*h, x.(int)) }
+func (h *MinHeap) Pop() interface{} {
+  old := *h
+  x := old[len(old)-1]
+  *h = old[:len(old)-1]
+  return x
+}
+
+func main() {
+  stream := []int{5, 1, 9, 3, 7, 2, 8}
+  k := 3
+  if k &lt;= 0 {
+    fmt.Println(&quot;k must be positive&quot;)
+    return
+  }
+  h := &amp;MinHeap{}
+  for _, v := range stream {
+    if h.Len() &lt; k {
+      heap.Push(h, v)
+      fmt.Printf(&quot;%d joins, heap=%v\n&quot;, v, *h)
+    } else if v &gt; (*h)[0] {
+      evicted := heap.Pop(h).(int)
+      heap.Push(h, v)
+      fmt.Printf(&quot;%d beats root %d, heap=%v\n&quot;, v, evicted, *h)
+    } else {
+      fmt.Printf(&quot;%d loses to root %d, skip\n&quot;, v, (*h)[0])
+    }
+  }
+  fmt.Printf(&quot;top %d: %v\n&quot;, k, *h)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>5 joins, heap=[5]
+1 joins, heap=[1 5]
+9 joins, heap=[1 5 9]
+3 beats root 1, heap=[3 9 5]
+7 beats root 3, heap=[5 9 7]
+2 loses to root 5, skip
+8 beats root 5, heap=[7 9 8]
+top 3: [7 9 8]
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>k</code> to 2 and predict which arrivals join, fight, or get skipped before running.</p></figure><aside><strong>Where this appears</strong><p>Leaderboards and trending-topics feeds, load balancers picking the least-loaded server, and the priority frontier inside Dijkstra and A*.</p></aside><h2>Variations you will meet</h2><ul><li><strong>K most frequent</strong> — count occurrences with a map first, then heap on the counts.</li><li><strong>Two heaps</strong> — a max-heap of the low half and a min-heap of the high half, rebalanced to within one element; the streaming median reads off the roots.</li><li><strong>K-way merge</strong> — a heap of &quot;next element from each list&quot; merges sorted streams in O(total log k).</li><li><strong>Priority frontier</strong> — Dijkstra, Prim, and A* are this pattern with &quot;weakest&quot; meaning cheapest.</li><li><strong>Quickselect</strong> — for a one-shot top-k on data that fits in memory, average O(n) beats the heap.</li></ul><aside><strong>Watch out</strong><p>The classic inversion: for the k <strong>largest</strong> you keep a <strong>min</strong>-heap (evict the weakest winner) — a max-heap&#39;s root blocks every viable newcomer. And in Go, Push/Pop need pointer receivers, and you must mutate only through <code>heap.Push</code>/<code>heap.Pop</code>; appending to the slice directly breaks the heap order.</p></aside><aside><strong>Say it in the interview</strong><p>Say &quot;min-heap of size k: the root is the weakest current winner, so each arrival fights exactly one gatekeeper in O(log(k+1))&quot; — then contrast with full sorting (O(n log n)) and one-shot quickselect (average O(n)).</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Heaps topic: <strong>The heap invariant &amp; sift-up/sift-down</strong>, <strong>Top-K with a priority queue</strong>.</p></aside><section><h2>Key points</h2><ul><li>Top-k largest = size-k MIN-heap; top-k smallest = size-k max-heap. Evictions happen at the root.</li><li>For positive k, the core algorithm takes O(n log(k+1)) time and O(k) space; full-heap trace printing adds work.</li><li>Streaming median = two heaps balanced to within one element; the answer sits on the roots.</li><li>Go&#39;s container/heap wants pointer-receiver Push/Pop; mutate only via heap.Push, heap.Pop, heap.Fix.</li></ul></section><aside><a href="imp-49-kth-largest-element-in-an-array.html">Kth Largest Element in an Array</a><p>Keep a min-heap of size k; after the scan its root is the kth largest.</p></aside><section><h2>GATEKEEPER ROOT</h2><ul><li>heap.Push(h, v)</li><li>v &gt; (*h)[0]</li><li>heap.Pop(h).(int)</li></ul></section><details><summary>Anatomy of a top-k min-heap</summary><div><table><tbody><tr><td>if k &lt;= 0 { return }</td><td>guard before reading a root</td></tr><tr><td>h := &amp;MinHeap{}</td><td>root is the weakest winner</td></tr><tr><td>for _, v := range stream {</td><td>n arrivals, one by one</td></tr><tr><td>  if h.Len() &lt; k { heap.Push(h, v)</td><td>not full: push, O(log(k+1))</td></tr><tr><td>  } else if v &gt; (*h)[0] {</td><td>beat the gatekeeper?</td></tr><tr><td>    heap.Pop(h); heap.Push(h, v)</td><td>evict weakest, admit v</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Only the k best survive — each positive-k arrival costs at most O(log(k+1)).</p></div></details><details><summary>The backwards bouncer</summary><div><div class="cards"><article><p>Top-k largest, so a MAX-heap, obviously — big values on top!</p><pre><code>Less: h[i] &gt; h[j] // max-heap</code></pre><pre><code>heap=[9 1 5]</code></pre></article><article><p>7 and 8 could never beat root 9 — my bouncer turned away the winners!</p><pre><code>else if v &gt; (*h)[0] { evict }</code></pre><pre><code>top 3: [9 1 5] (7, 8 skipped)</code></pre></article></div></div></details><section><h2>Animation</h2><p>To keep the <strong>3 largest</strong> from <code>[5, 1, 9, 3, 7, 2, 8]</code>, maintain a <strong>size-3 min-heap</strong> so the weakest survivor sits at <code>(*h)[0]</code>. First <code>5, 1, 9</code> fill <code>[1, 5, 9]</code> with gatekeeper <code>1</code>.</p><p><code>3 &gt; 1</code> evicts <code>1</code>, <code>7 &gt; 3</code> evicts <code>3</code> (<code>[5, 9, 7]</code>), <code>2 &lt;= 5</code> bounces off in <code>O(1)</code>, and <code>8 &gt; 5</code> evicts <code>5</code> — leaving top-3 winners <mark>[7, 9, 8</mark>] in <code>O(n log k)</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="First k=3 items (5, 1, 9) join freely: min-heap [1, 5, 9] puts weakest 1 at root."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 3 on stream [5, 1, 9, 3, 7, 2, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7,2,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;First k=3 items (5, 1, 9) join freely: min-heap [1, 5, 9] puts weakest 1 at root.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;v=9&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;5&quot;,&quot;9&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;root&quot;,&quot;value&quot;:&quot;1 (weakest)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;3 of 3&quot;}]}]}"></canvas>
+      <figcaption>First k=3 items (5, 1, 9) join freely: min-heap [1, 5, 9] puts weakest 1 at root.</figcaption>
+      <ul><li>root: 1 (weakest)</li><li>size: 3 of 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="v=3 beats root 1 -&gt; Pop 1, Push 3; v=7 beats new root 3 -&gt; heap [5, 9, 7]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 3 on stream [5, 1, 9, 3, 7, 2, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7,2,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;v=3 beats root 1 -&gt; Pop 1, Push 3; v=7 beats new root 3 -&gt; heap [5, 9, 7]!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;v=7&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;5&quot;,&quot;9&quot;,&quot;7&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;evicted&quot;,&quot;value&quot;:&quot;1, then 3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;root&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>v=3 beats root 1 -&gt; Pop 1, Push 3; v=7 beats new root 3 -&gt; heap [5, 9, 7]!</figcaption>
+      <ul><li>evicted: 1, then 3</li><li>root: 5</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="v=2 &lt;= gatekeeper 5: loses at the root in O(1) — skip without touching heap!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 3 on stream [5, 1, 9, 3, 7, 2, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7,2,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;v=2 &lt;= gatekeeper 5: loses at the root in O(1) — skip without touching heap!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:5,&quot;label&quot;:&quot;v=2&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;5&quot;,&quot;9&quot;,&quot;7&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;2 vs 5&quot;,&quot;value&quot;:&quot;2 &lt;= 5 (skip)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;cost&quot;,&quot;value&quot;:&quot;O(1) peek&quot;}]}]}"></canvas>
+      <figcaption>v=2 &lt;= gatekeeper 5: loses at the root in O(1) — skip without touching heap!</figcaption>
+      <ul><li>2 vs 5: 2 &lt;= 5 (skip)</li><li>cost: O(1) peek</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="v=8 &gt; root 5: evict 5, push 8 -&gt; final top-3 roster [7, 9, 8] (3rd largest = 7)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 3 on stream [5, 1, 9, 3, 7, 2, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7,2,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;v=8 &gt; root 5: evict 5, push 8 -&gt; final top-3 roster [7, 9, 8] (3rd largest = 7)!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:6,&quot;label&quot;:&quot;v=8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;7&quot;,&quot;9&quot;,&quot;8&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;top 3&quot;,&quot;value&quot;:&quot;[7, 9, 8]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;3rd best&quot;,&quot;value&quot;:&quot;root = 7&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Min-heap root is the bouncer for top-k largest!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>v=8 &gt; root 5: evict 5, push 8 -&gt; final top-3 roster [7, 9, 8] (3rd largest = 7)!</figcaption>
+      <ul><li>top 3: [7, 9, 8]</li><li>3rd best: root = 7</li><li>Min-heap root is the bouncer for top-k largest!</li></ul>
+    </figure></div><p>Cue: top-k largest/smallest in a stream. Invariant: a size-k MIN-heap holds the k largest seen so far, with kth best at root (*h)[0].</p></section><section><h2>How a size-k gatekeeper heap works</h2><p>Put the weakest winner at the root so every challenger tests one threshold</p><details><summary>Opposite heap polarity guards the door</summary><div><p><strong>GATEKEEPER ROOT</strong> uses a <strong>min-heap</strong> for top-<code>k</code> largest (and a max-heap for <code>k</code> smallest) so the <code>k</code>-th best element sits on top ready to be challenged in <code>O(1)</code>.</p><div class="cards"><article><strong>Bounded size k</strong><ul><li>h.Len() &lt;= k always</li><li>O(k) memory cap</li><li>fits infinite stream</li></ul></article><article><strong>Root threshold</strong><ul><li>(*h)[0] = kth best</li><li>v &gt; (*h)[0] -&gt; swap</li><li>O(log k) per swap</li></ul></article></div></div></details><details><summary>Fill to k first, then challenge the root</summary><div><p>Check <code>k &lt;= 0</code> before indexing <code>(*h)[0]</code>, fill freely while <code>h.Len() &lt; k</code>, and thereafter only call <code>heap.Pop</code> + <code>heap.Push</code> when <code>v &gt; (*h)[0]</code>.</p><div class="cards"><article><strong>Warmup &lt; k</strong><ul><li>if h.Len() &lt; k</li><li>  heap.Push(h, v)</li><li>fills initial slots</li></ul></article><article><strong>Bouncer check</strong><ul><li>else if v &gt; (*h)[0]</li><li>  Pop min; Push v</li><li>skip losers in O(1)</li></ul></article></div></div></details><details><summary>Challenge trace: k = 2 on [5, 1, 9, 3, 7]</summary><div><p>Shrink <code>k</code> to <strong>2</strong>: <code>5</code> and <code>1</code> fill <code>[1, 5]</code>, <code>9</code> evicts <code>1</code>, <code>3</code> bounces off root <code>5</code>, and <code>7</code> evicts <code>5</code> to leave <code>[7, 9]</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="5 and 1 fill k = 2 slots -&gt; min-heap [1, 5] with root 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 2 on [5, 1, 9, 3, 7]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;5 and 1 fill k = 2 slots -&gt; min-heap [1, 5] with root 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;v=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;5&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;root&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>5 and 1 fill k = 2 slots -&gt; min-heap [1, 5] with root 1.</figcaption>
+      <ul><li>root: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="9 &gt; 1 evicts 1 -&gt; heap [5, 9]; next 3 &lt;= root 5 gets skipped!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 2 on [5, 1, 9, 3, 7]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;9 &gt; 1 evicts 1 -&gt; heap [5, 9]; next 3 &lt;= root 5 gets skipped!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;v=3&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;5&quot;,&quot;9&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;3 vs 5&quot;,&quot;value&quot;:&quot;skip&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>9 &gt; 1 evicts 1 -&gt; heap [5, 9]; next 3 &lt;= root 5 gets skipped!</figcaption>
+      <ul><li>3 vs 5: skip</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="7 &gt; root 5 evicts 5 -&gt; final top-2 winners [7, 9]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Top k = 2 on [5, 1, 9, 3, 7]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[5,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;7 &gt; root 5 evicts 5 -&gt; final top-2 winners [7, 9]!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;v=7&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;7&quot;,&quot;9&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;top 2&quot;,&quot;value&quot;:&quot;[7, 9]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>7 &gt; root 5 evicts 5 -&gt; final top-2 winners [7, 9]!</figcaption>
+      <ul><li>top 2: [7, 9]</li></ul>
+    </figure></div></div></details><details><summary>A max-heap turns away 7 and 8!</summary><div><p>Using a <strong>max-heap</strong> puts <code>9</code> at <code>(*h)[0]</code>: then <code>7 &gt; 9</code> and <code>8 &gt; 9</code> are both false, leaving <code>1</code> and <code>5</code> hiding safely behind <code>9</code> forever!</p><div class="cards"><article><strong>Max-heap bug</strong><ul><li>root = 9 (strongest)</li><li>7 &gt; 9 is false!</li><li>keeps [9, 1, 5]</li></ul></article><article><strong>Min-heap fix</strong><ul><li>root = 1 (weakest)</li><li>7 and 8 evict 1, 5</li><li>keeps [7, 9, 8]</li></ul></article></div></div></details><details><summary>Runnable Go container/heap top-k</summary><div><p><code>MinHeap</code> uses value receivers for <code>Len/Less/Swap</code> and pointer receivers for <code>Push/Pop</code> (they resize the slice); always mutate through <code>heap.Push</code> and <code>heap.Pop</code> so <code>container/heap</code> keeps the order.</p><pre><code>package main
+
+import (
+  &quot;container/heap&quot;
+  &quot;fmt&quot;
+)
+
+type MinHeap []int
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MinHeap) Push(x interface{}) { *h = append(*h, x.(int)) }
+func (h *MinHeap) Pop() interface{} {
+  old := *h
+  x := old[len(old)-1]
+  *h = old[:len(old)-1]
+  return x
+}
+
+func main() {
+  stream := []int{5, 1, 9, 3, 7, 2, 8}
+  k := 3
+  if k &lt;= 0 {
+    fmt.Println(&quot;k must be positive&quot;)
+    return
+  }
+  h := &amp;MinHeap{}
+  for _, v := range stream {
+    if h.Len() &lt; k {
+      heap.Push(h, v)
+      fmt.Printf(&quot;%d joins, heap=%v\n&quot;, v, *h)
+    } else if v &gt; (*h)[0] {
+      evicted := heap.Pop(h).(int)
+      heap.Push(h, v)
+      fmt.Printf(&quot;%d beats root %d, heap=%v\n&quot;, v, evicted, *h)
+    } else {
+      fmt.Printf(&quot;%d loses to root %d, skip\n&quot;, v, (*h)[0])
+    }
+  }
+  fmt.Printf(&quot;top %d: %v\n&quot;, k, *h)
+}</code></pre><ul><li>func (h MinHeap) Less(i, j int) bool — min-heap keeps weakest winner at (*h)[0]</li><li>if h.Len() &lt; k { — fill freely until heap holds k elements</li><li>} else if v &gt; (*h)[0] { — evict gatekeeper when newcomer beats it</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>You want the k LARGEST elements of a stream. Which heap do you keep?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>A size-k max-heap — the root is the strongest winner</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>A size-k min-heap — the root is the weakest winner</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Two heaps balanced to within one element</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A max-heap of all n elements</span>
+      </label>
+      <p class="answer-note" hidden>The weakest winner guards the door; a bigger newcomer evicts it in O(log(k+1)).</p></fieldset><fieldset><legend>For k &gt; 0, streaming n items through a size-k heap costs how much?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>O(k log n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>O(n log n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>O(n log(k+1))</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>O(n + k) always</span>
+      </label>
+      <p class="answer-note" hidden>Each arrival performs at most one heap update capped at k items; the +1 keeps the bound meaningful at k=1.</p></fieldset><fieldset><legend>Why do MinHeap.Push and Pop need pointer receivers in Go?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>They append and reslice — a value receiver edits a throwaway copy</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Value receivers on slices do not compile</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Pointer receivers make Swap faster</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>heap.Interface names *MinHeap explicitly</span>
+      </label>
+      <p class="answer-note" hidden>Push and Pop replace the slice header itself, so the caller must see the new one.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/heap">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-streams-io-find-kth-largest-in-stream.html">Find Kth Largest in Stream</a></li><li><a href="imp-49-kth-largest-element-in-an-array.html">Kth Largest Element in an Array</a></li><li><a href="prep-streams-io-merge-k-sorted-streams-in-one.html">Merge K Sorted Streams in One</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-heap-top-k" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-heap-top-k">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-heap-top-k">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-heap-top-k">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-heap-top-k" hidden>
+      <label for="note-pattern-heap-top-k">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-heap-top-k" rows="4" data-note-input="pattern-heap-top-k" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-intervals.html">← Merge intervals</a>
+      <a data-next-item href="pattern-cycle-detection.html">Fast &amp; slow pointers →</a>
+    </nav>
+  </div></main>
+</html>

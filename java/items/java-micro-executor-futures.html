@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread pools run tasks and futures return results in order</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-streams-generics-concurrency.html">Streams, Generics &amp; Concurrency</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-executor-futures">Open in Learn</a></nav><h1>Thread pools run tasks and futures return results in order</h1>
+          <p>Submit Callable tasks to a fixed ExecutorService, read each Future in submission order, and always shut the pool down.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-stream-pipelines-collectors.html">Stream pipelines filter, map, reduce, and collect</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Thread pools run tasks and futures return results in order”.</li><li>Submit tasks to an ExecutorService instead of creating threads by hand.</li><li>Future.get waits for its task, so reading futures in submission order keeps output deterministic.</li></ul></section><p>An <code>ExecutorService</code> owns a pool of worker threads, so a program submits tasks instead of creating threads by hand. <code>submit</code> returns a <code>Future</code> at once; <code>get</code> waits for that task and returns its value. Reading the futures in the order you submitted them gives deterministic output even when the tasks finish in a different order.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>ExecutorService pool = Executors.newFixedThreadPool(3);</code></td><td>Create a pool with three worker threads.</td></tr><tr><td><code>Future&lt;Long&gt; part = pool.submit(() -&gt; sumRange(from, from + 25));</code></td><td>Start a value-returning task.</td></tr><tr><td><code>part.get()</code></td><td>Wait for that task and read its result.</td></tr><tr><td><code>pool.invokeAll(jobs)</code></td><td>Run a list of tasks and wait for all of them.</td></tr><tr><td><code>pool.shutdown();</code></td><td>Stop accepting tasks and let queued ones finish.</td></tr><tr><td><code>pool.awaitTermination(1, TimeUnit.SECONDS)</code></td><td>Wait for the workers to exit.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Thread pools run tasks and futures return results in order · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+import java.util.concurrent.*;
+
+public class Main {
+    static long sumRange(int from, int to) {
+        long total = 0;
+        for (int value = from; value &lt; to; value++) total += value;
+        return total;
+    }
+
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            List&lt;Future&lt;Long&gt;&gt; parts = new ArrayList&lt;&gt;();
+            for (int start = 0; start &lt; 100; start += 25) {
+                final int from = start;
+                parts.add(pool.submit(() -&gt; sumRange(from, from + 25)));
+            }
+            long total = 0;
+            for (Future&lt;Long&gt; part : parts) {
+                long value = part.get();
+                System.out.println(&quot;part &quot; + value);
+                total += value;
+            }
+            System.out.println(&quot;total &quot; + total);
+
+            List&lt;Callable&lt;String&gt;&gt; jobs = Arrays.asList(() -&gt; &quot;parse&quot;, () -&gt; &quot;index&quot;, () -&gt; &quot;rank&quot;);
+            List&lt;String&gt; names = new ArrayList&lt;&gt;();
+            for (Future&lt;String&gt; job : pool.invokeAll(jobs)) names.add(job.get());
+            System.out.println(names);
+        } finally {
+            pool.shutdown();
+        }
+        System.out.println(pool.awaitTermination(1, TimeUnit.SECONDS));
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>part 300
+part 925
+part 1550
+part 2175
+total 4950
+[parse, index, rank]
+true
+</code></pre></div>
+  </div></div></details>
+        <p>Split the range into 5 parts of 20 instead of 4 parts of 25 and predict every printed line.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in parallel batch jobs, sharded sums, independent API calls, background indexing, and fan-out/fan-in services.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>CompletableFuture.supplyAsync(task, pool)</code> and <code>join</code> when results should be chained without blocking in between.</li><li>Call <code>future.get(timeout, unit)</code> when a slow task must not stall the caller forever.</li><li>Use <code>Executors.newSingleThreadExecutor()</code> when tasks must run one at a time in submission order.</li></ul><aside><strong>Semantic trap</strong><p>A pool that is never shut down keeps its non-daemon threads alive, so the program may never exit. Exceptions thrown inside a task stay hidden until <code>get</code> rethrows them as <code>ExecutionException</code>.</p></aside><section><h2>Key points</h2><ul><li>Submit tasks to an ExecutorService instead of creating threads by hand.</li><li>Future.get waits for its task, so reading futures in submission order keeps output deterministic.</li><li>Shut the pool down in finally so its worker threads can exit.</li></ul></section><section><h2>EXECUTOR + FUTURE</h2><ul><li>Executors.newFixedThreadPool(3)</li><li>Future&lt;Long&gt; f = pool.submit(task);</li><li>f.get()</li><li>pool.shutdown();</li></ul></section><details><summary>Anatomy of a fan-out and fan-in</summary><div><table><tbody><tr><td>ExecutorService pool = Executors.newFixedThreadPool(3);</td><td>three workers</td></tr><tr><td>parts.add(pool.submit(() -&gt; sumRange(from, from + 25)));</td><td>returns at once</td></tr><tr><td>for (Future&lt;Long&gt; part : parts) {</td><td>submission order</td></tr><tr><td>  long value = part.get();</td><td>waits for that task</td></tr><tr><td>}</td><td></td></tr><tr><td>finally { pool.shutdown(); }</td><td>let threads exit</td></tr></tbody></table><p>Tasks may finish in any order; reading futures in order keeps the output fixed.</p></div></details><details><summary>The program that never ended</summary><div><div class="cards"><article><p>All my results printed, so the program is done!</p><pre><code>pool.submit(task); System.out.println(f.get());</code></pre><pre><code>total 4950 … (process keeps running)</code></pre></article><article><p>The pool threads were still waiting for work. Shut the pool down!</p><pre><code>finally { pool.shutdown(); }</code></pre><pre><code>total 4950 (process exits)</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each <code>submit</code> hands a range to the pool and returns a <strong>Future</strong> at once.</p><p>The loop calls <mark>get()</mark> on the futures in submission order, so it waits for a slow part and never prints out of order.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Four submits return four pending futures; three workers start on parts 0 to 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Range sums by part, 25 values each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;part&quot;,&quot;values&quot;:[0,1,2,3]},{&quot;label&quot;:&quot;sum&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Four submits return four pending futures; three workers start on parts 0 to 2.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;workers&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;futures&quot;,&quot;value&quot;:&quot;4 pending&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Four submits return four pending futures; three workers start on parts 0 to 2.</figcaption>
+      <ul><li>workers: 3</li><li>futures: 4 pending</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Parts 2 and 0 finish first. get() on part 0 returns 300 at once."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Range sums by part, 25 values each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;part&quot;,&quot;values&quot;:[0,1,2,3]},{&quot;label&quot;:&quot;sum&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Parts 2 and 0 finish first. get() on part 0 returns 300 at once.&quot;,&quot;values&quot;:[[0,1,2,3],[300,&quot;-&quot;,1550,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;get&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Parts 2 and 0 finish first. get() on part 0 returns 300 at once.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="get() on part 1 waits until its worker finishes, then returns 925."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Range sums by part, 25 values each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;part&quot;,&quot;values&quot;:[0,1,2,3]},{&quot;label&quot;:&quot;sum&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get() on part 1 waits until its worker finishes, then returns 925.&quot;,&quot;values&quot;:[[0,1,2,3],[300,925,1550,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;wait&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>get() on part 1 waits until its worker finishes, then returns 925.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Part 3 ran on the freed worker. Every part read in order: total 4950."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Range sums by part, 25 values each&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;part&quot;,&quot;values&quot;:[0,1,2,3]},{&quot;label&quot;:&quot;sum&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Part 3 ran on the freed worker. Every part read in order: total 4950.&quot;,&quot;values&quot;:[[0,1,2,3],[300,925,1550,2175]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;4950&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;pool&quot;,&quot;value&quot;:&quot;shut down&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Finish order varied; the printed order did not.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Part 3 ran on the freed worker. Every part read in order: total 4950.</figcaption>
+      <ul><li>total: 4950</li><li>pool: shut down</li><li>Finish order varied; the printed order did not.</li></ul>
+    </figure></div><p>Shut the pool down in finally, or its threads keep the program alive.</p></section><section><h2>Thread pools run tasks and futures…</h2><p>Tasks may finish in any order; reading futures in order keeps the output fixed.</p><details><summary>Recognize the pattern</summary><div><p>Submit Callable tasks to a fixed ExecutorService, read each Future in submission order, and always shut the pool down.</p><div class="cards"><article><strong>Concept</strong><ul><li>EXECUTOR + FUTURE</li></ul></article><article><strong>Examples</strong><ul><li>Executors.newFixedT…</li><li>Future&lt;Long&gt; f = po…</li><li>f.get()</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>three workers</p><p>returns at once</p><div class="cards"><article><strong>Line 1</strong><ul><li>ExecutorService poo…</li><li>three workers</li></ul></article><article><strong>Line 2</strong><ul><li>parts.add(pool.subm…</li><li>returns at once</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>All my results printed, so the program is done!</p><p>The pool threads were still waiting for work. Shut the pool down!</p><div class="cards"><article><strong>First example</strong><ul><li>pool.submit(task);…</li><li>total 4950 … (proce…</li></ul></article><article><strong>Second example</strong><ul><li>finally { pool.shut…</li><li>total 4950 (process…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Split the range into 5 parts of 20 instead of 4 parts of 25 and predict every printed line.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>part 300</li><li>part 925</li><li>part 1550</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+import java.util.concurrent.*;
+
+public class Main {
+    static long sumRange(int from, int to) {
+        long total = 0;
+        for (int value = from; value &lt; to; value++) total += value;
+        return total;
+    }
+
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            List&lt;Future&lt;Long&gt;&gt; parts = new ArrayList&lt;&gt;();
+            for (int start = 0; start &lt; 100; start += 25) {
+                final int from = start;
+                parts.add(pool.submit(() -&gt; sumRange(from, from + 25)));
+            }
+            long total = 0;
+            for (Future&lt;Long&gt; part : parts) {
+                long value = part.get();
+                System.out.println(&quot;part &quot; + value);
+                total += value;
+            }
+            System.out.println(&quot;total &quot; + total);
+
+            List&lt;Callable&lt;String&gt;&gt; jobs = Arrays.asList(() -&gt; &quot;parse&quot;, () -&gt; &quot;index&quot;, () -&gt; &quot;rank&quot;);
+            List&lt;String&gt; names = new ArrayList&lt;&gt;();
+            for (Future&lt;String&gt; job : pool.invokeAll(jobs)) names.add(job.get());
+            System.out.println(names);
+        } finally {
+            pool.shutdown();
+        }
+        System.out.println(pool.awaitTermination(1, TimeUnit.SECONDS));
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does pool.submit(() -&gt; sumRange(0, 25)) return?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The long 300, after the task finishes</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>A new Thread that has not started</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>A Future that will hold the result</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Nothing: submit is void</span>
+      </label>
+      <p class="answer-note" hidden>submit returns a Future immediately; get() later waits for and returns the value.</p></fieldset><fieldset><legend>Tasks finish in the order 3, 1, 4, 2. In which order does the lab print the parts?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>1, 2, 3, 4</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>By size of the result</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>3, 1, 4, 2</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Random on every run</span>
+      </label>
+      <p class="answer-note" hidden>The loop calls get() on futures in submission order, waiting where needed.</p></fieldset><fieldset><legend>A task throws IllegalStateException. Where does the caller see it?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Immediately, from submit</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>From shutdown()</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>From get(), wrapped in ExecutionException</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Never: pool threads swallow it</span>
+      </label>
+      <p class="answer-note" hidden>The exception is stored in the Future and rethrown by get() as ExecutionException.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-length-buckets.html">Word Length Buckets</a></li><li><a href="../items/ext-java-shard-sums.html">Parallel Shard Sums</a></li><li><a href="../items/ext-java-tag-tally.html">Concurrent Tag Tally</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-executor-futures" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-executor-futures">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-executor-futures">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-executor-futures">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-executor-futures" hidden>
+      <label for="note-java-micro-executor-futures">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-executor-futures" rows="4" data-note-input="java-micro-executor-futures" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-stream-pipelines-collectors.html">← Stream pipelines filter, map, reduce, and collect</a>
+      <a data-next-item href="java-micro-synchronized-concurrent-maps.html">Shared state needs synchronized, atomics, or concurrent maps →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A stack is a slice with discipline</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-stacks-queues.html">Stacks &amp; Queues</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-slice-stack">Open in Learn</a></nav><h1>A stack is a slice with discipline</h1>
+          <p>Push, peek, and pop from the end of a slice in constant amortized time.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “A stack is a slice with discipline”.</li><li>Apply this Go rule: The slice end is the natural stack top because append and reslicing are efficient.</li><li>Apply this Go rule: A stack element can be any algorithm state: an index, node pointer, pair, or struct.</li></ul></section><p>Go needs no special stack class for algorithm work. Keep the top at the slice end: <code>append</code> pushes, <code>len(stack)-1</code> peeks, and a shorter slice pops.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>stack := make([]int, 0)</code></td><td>Start an empty typed stack.</td></tr><tr><td><code>stack = append(stack, x)</code></td><td>Push one value.</td></tr><tr><td><code>top := stack[len(stack)-1]</code></td><td>Read the top without removing it.</td></tr><tr><td><code>stack = stack[:len(stack)-1]</code></td><td>Pop by shortening the visible slice.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>A stack is a slice with discipline · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	stack := make([]int, 0)
+	for _, value := range []int{3, 1, 4} {
+		stack = append(stack, value)
+	}
+
+	top := stack[len(stack)-1]
+	stack = stack[:len(stack)-1]
+	fmt.Println(top, stack)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>4 [3 1]
+</code></pre></div>
+  </div></div></details>
+        <p>Push 9, then pop twice. Predict the new top before running.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in iterative DFS, bracket matching, monotonic-stack scans, expression evaluation, and explicit tree traversal.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>[][2]int</code> or <code>[]State</code> when each stack frame carries multiple fields.</li><li>Clear a removed pointer slot before shrinking when a long-lived stack could retain large objects.</li><li>Treat <code>len(stack) == 0</code> as the empty check; never index the top first.</li></ul><aside><strong>Semantic trap</strong><p>Slicing an empty stack panics. The algorithm invariant must prove non-emptiness before every peek or pop.</p></aside><section><h2>Key points</h2><ul><li>The slice end is the natural stack top because append and reslicing are efficient.</li><li>A stack element can be any algorithm state: an index, node pointer, pair, or struct.</li><li>Check the length before indexing; Go deliberately exposes invalid stack access as a panic.</li></ul></section><section><h2>SLICE STACK</h2><ul><li>stack = append(stack, x)</li><li>top := stack[len(stack)-1]</li><li>stack = stack[:len(stack)-1]</li></ul></section><details><summary>Anatomy of a slice stack</summary><div><table><tbody><tr><td>stack := make([]int, 0)</td><td>an empty typed stack</td></tr><tr><td>for _, value := range []int{3, 1, 4} {</td><td></td></tr><tr><td>  stack = append(stack, value)</td><td>push = append at end</td></tr><tr><td>}</td><td></td></tr><tr><td>top := stack[len(stack)-1]</td><td>peek, never remove</td></tr><tr><td>stack = stack[:len(stack)-1]</td><td>pop by shortening!</td></tr><tr><td>fmt.Println(top, stack)</td><td>top is 4, rest [3 1]</td></tr></tbody></table><p>Push at the end, peek the last index, pop by reslicing — one slice is the whole stack.</p></div></details><details><summary>The empty pop</summary><div><div class="cards"><article><p>The end of the slice is always my top — peek then pop!</p><pre><code>top := stack[len(stack)-1]</code></pre><pre><code>4</code></pre></article><article><p>Nobody checked len first — Go panics instead of inventing a top!</p><pre><code>empty[len(empty)-1]</code></pre><pre><code>panic: index out of range [-1]</code></pre></article></div></div></details><section><h2>Animation</h2><p>A stack uses <mark>one end</mark> only: the top. Push 3, 1 and 4, and 4 ends up on top because it arrived last.</p><p>Peek reads the top without removing it; pop removes it. Keep popping and the values leave in the <mark>reverse</mark> of the order they came in.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start empty. The top is the end where new values arrive."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start empty. The top is the end where new values arrive.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:-1,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Empty: nothing to peek or pop yet.&quot;,&quot;tone&quot;:&quot;faint&quot;}}]}"></canvas>
+      <figcaption>Start empty. The top is the end where new values arrive.</figcaption>
+      <ul><li>Empty: nothing to peek or pop yet.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Push 3. It is the only value, so it is also the top."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Push 3. It is the only value, so it is also the top.&quot;,&quot;values&quot;:[[3,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;pushed&quot;,&quot;items&quot;:[&quot;3&quot;]}}]}"></canvas>
+      <figcaption>Push 3. It is the only value, so it is also the top.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Push 1. It lands on top of 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Push 1. It lands on top of 3.&quot;,&quot;values&quot;:[[3,1,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;pushed&quot;,&quot;items&quot;:[&quot;3&quot;,&quot;1&quot;]}}]}"></canvas>
+      <figcaption>Push 1. It lands on top of 3.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Push 4. The newest value is always the top."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Push 4. The newest value is always the top.&quot;,&quot;values&quot;:[[3,1,4,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;pushed&quot;,&quot;items&quot;:[&quot;3&quot;,&quot;1&quot;,&quot;4&quot;]}}]}"></canvas>
+      <figcaption>Push 4. The newest value is always the top.</figcaption>
+      
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Peek reads the top, 4, and leaves the stack unchanged."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Peek reads the top, 4, and leaves the stack unchanged.&quot;,&quot;values&quot;:[[3,1,4,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;peek&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Peek reads the top, 4, and leaves the stack unchanged.</figcaption>
+      <ul><li>peek: 4</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Pop removes the top and returns it: 4. The stack is now 3, 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop removes the top and returns it: 4. The stack is now 3, 1.&quot;,&quot;values&quot;:[[3,1,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;peek&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;pop&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;left&quot;,&quot;value&quot;:&quot;3, 1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Pop removes the top and returns it: 4. The stack is now 3, 1.</figcaption>
+      <ul><li>peek: 4</li><li>pop: 4</li><li>left: 3, 1</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Keep popping: 1 comes out, then 3. Exactly the reverse of the push order."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;push 3, 1, 4, then peek and pop&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Keep popping: 1 comes out, then 3. Exactly the reverse of the push order.&quot;,&quot;values&quot;:[[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:-1,&quot;label&quot;:&quot;top&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;popped&quot;,&quot;items&quot;:[&quot;4&quot;,&quot;1&quot;,&quot;3&quot;]},&quot;say&quot;:{&quot;text&quot;:&quot;Pushed 3 1 4, popped 4 1 3.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Keep popping: 1 comes out, then 3. Exactly the reverse of the push order.</figcaption>
+      <ul><li>Pushed 3 1 4, popped 4 1 3.</li></ul>
+    </figure></div><p>Bracket matching is the same move: push each opener, and pop the top when its closer arrives.</p></section><section><h2>A stack is a slice with discipline</h2><p>Push at the end, peek the last index, pop by reslicing — one slice is the…</p><details><summary>Recognize the pattern</summary><div><p>Push, peek, and pop from the end of a slice in constant amortized time.</p><div class="cards"><article><strong>Concept</strong><ul><li>SLICE STACK</li></ul></article><article><strong>Examples</strong><ul><li>stack = append(stac…</li><li>top := stack[len(st…</li><li>stack = stack[:len(…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>an empty typed stack</p><p>push = append at end</p><div class="cards"><article><strong>Line 1</strong><ul><li>stack := make([]int…</li><li>an empty typed stack</li></ul></article><article><strong>Line 2</strong><ul><li>stack = append(stac…</li><li>push = append at end</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>The end of the slice is always my top — peek then pop!</p><p>Nobody checked len first — Go panics instead of inventing a top!</p><div class="cards"><article><strong>First example</strong><ul><li>top := stack[len(st…</li><li>4</li></ul></article><article><strong>Second example</strong><ul><li>empty[len(empty)-1]</li><li>panic: index out of…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Push 9, then pop twice. Predict the new top before running.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>4 [3 1]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	stack := make([]int, 0)
+	for _, value := range []int{3, 1, 4} {
+		stack = append(stack, value)
+	}
+
+	top := stack[len(stack)-1]
+	stack = stack[:len(stack)-1]
+	fmt.Println(top, stack)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why is the slice end the natural stack top?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Go sorts slices automatically</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>append and reslicing at the end are efficient</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The front of a slice is read-only in Go</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Slices can only grow at index 0</span>
+      </label>
+      <p class="answer-note" hidden>Push (append) and pop (reslice) at the end run in amortized constant time.</p></fieldset><fieldset><legend>What happens when you peek or pop an empty stack?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>nil is returned silently</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The program panics with an index error</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The slice grows by one</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Go returns the zero value</span>
+      </label>
+      <p class="answer-note" hidden>Go deliberately exposes invalid stack access as a panic — check len first.</p></fieldset><fieldset><legend>What can a stack element be?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only comparable types</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Any algorithm state: index, pointer, pair, or struct</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Only int values</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Only pointers to heap objects</span>
+      </label>
+      <p class="answer-note" hidden>A stack frame can carry any state, including multi-field structs.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-checkpoint-stack.html">Checkpoint Stack</a></li><li><a href="../items/ext-go-warmer-day.html">Wait for a Warmer Day</a></li><li><a href="../items/ext-go-steady-signal.html">Steady Signal Stretch</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/brackets">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-slice-stack" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-slice-stack">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-slice-stack">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-slice-stack">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-slice-stack" hidden>
+      <label for="note-go-tiny-slice-stack">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-slice-stack" rows="4" data-note-input="go-tiny-slice-stack" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-structs-pointers-checkpoint.html">← Structs &amp; Pointers checkpoint</a>
+      <a data-next-item href="go-tiny-conditional-queue.html">Queue: push and pop on conditions →</a>
+    </nav>
+  </div></main>
+</html>

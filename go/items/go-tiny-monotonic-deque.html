@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A monotonic deque stores useful indices</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-stacks-queues.html">Stacks &amp; Queues</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-monotonic-deque">Open in Learn</a></nav><h1>A monotonic deque stores useful indices</h1>
+          <p>Discard expired and dominated indices to answer sliding-window extrema in O(n).</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-head-index-queue.html">A BFS queue with a head index</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “A monotonic deque stores useful indices”.</li><li>Apply this Go rule: Each index enters and leaves at most once, so the total work is O(n).</li><li>Apply this Go rule: The front expires by position; the back is pruned by value.</li></ul></section><p>A monotonic deque is still a slice. Its front is the current answer; its back is where worse candidates are removed before the next index is appended.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>deque[0] &lt;= right-k</code></td><td>The front index has left the window.</td></tr><tr><td><code>nums[deque[last]] &lt;= nums[right]</code></td><td>The back can never win a future maximum.</td></tr><tr><td><code>deque = deque[:len(deque)-1]</code></td><td>Pop from the back.</td></tr><tr><td><code>deque = deque[1:]</code></td><td>Pop the expired front.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>A monotonic deque stores useful indices · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func maxWindows(nums []int, k int) []int {
+	if k &lt;= 0 || k &gt; len(nums) {
+		return []int{}
+	}
+	deque := make([]int, 0)
+	answer := make([]int, 0, len(nums)-k+1)
+
+	for right := range nums {
+		if len(deque) &gt; 0 &amp;&amp; deque[0] &lt;= right-k {
+			deque = deque[1:]
+		}
+		for len(deque) &gt; 0 &amp;&amp; nums[deque[len(deque)-1]] &lt;= nums[right] {
+			deque = deque[:len(deque)-1]
+		}
+		deque = append(deque, right)
+		if right &gt;= k-1 {
+			answer = append(answer, nums[deque[0]])
+		}
+	}
+	return answer
+}
+
+func main() {
+	fmt.Println(maxWindows([]int{1, 3, -1, -3, 5, 3, 6, 7}, 3))
+	fmt.Println(maxWindows([]int{1, 2}, 0), maxWindows([]int{1, 2}, 3))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[3 3 5 5 6 7]
+[] []
+</code></pre></div>
+  </div></div></details>
+        <p>Reverse the comparison to produce window minimums.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in sliding-window maximums, shortest-subarray constraints, and next-greater or next-smaller scans.</p></aside><h2>Variations in the solution bank</h2><ul><li>Store indices when expiry matters; store values only when positions are irrelevant.</li><li>Use <code>&lt;</code> instead of <code>&lt;=</code> when equal values must remain as separate candidates.</li><li>For a monotonic stack, use the same back operations and omit all front operations.</li></ul><aside><strong>Semantic trap</strong><p>Guard <code>k &lt;= 0</code> and <code>k &gt; len(nums)</code> before allocating the result. The comparison direction then defines the invariant: decreasing answers maximums; increasing answers minimums.</p></aside><section><h2>Key points</h2><ul><li>Each index enters and leaves at most once, so the total work is O(n).</li><li>The front expires by position; the back is pruned by value.</li><li>Indices preserve both the candidate value and its lifetime inside the window.</li></ul></section><section><h2>MONOTONIC DEQUE</h2><ul><li>deque[0] &lt;= right-k</li><li>nums[deque[last]] &lt;= nums[right]</li><li>deque = deque[1:]</li></ul></section><details><summary>Anatomy of a monotonic deque</summary><div><table><tbody><tr><td>deque := make([]int, 0)</td><td>holds indices, not values</td></tr><tr><td>for right := range nums {</td><td>slide the window</td></tr><tr><td>  …</td><td></td></tr><tr><td>    deque = deque[1:]</td><td>expired front leaves</td></tr><tr><td>    deque = deque[:len(deque)-1]</td><td>dominated back leaves!</td></tr><tr><td>  deque = append(deque, right)</td><td>each index enters once</td></tr><tr><td>  answer = append(answer, nums[deque[0]])</td><td>front is the max</td></tr></tbody></table><p>The front answers the current window; the back is where weaker candidates die.</p></div></details><details><summary>The unguarded k</summary><div><div class="cards"><article><p>Sliding maximums in O(n) — every window answered!</p><pre><code>maxWindows(nums, 3)</code></pre><pre><code>[3 3 5 5 6 7]</code></pre></article><article><p>k &gt; len(nums) made my answer capacity negative. Guard k first!</p><pre><code>maxWindows(nums, 99)</code></pre><pre><code>panic: makeslice: cap out of range</code></pre></article></div></div></details><section><h2>Animation</h2><p>The deque holds indexes whose values <mark>decrease</mark> from front to back, so the front is always the window maximum.</p><p>Each new value removes smaller values from the <mark>back</mark>: they are older and smaller, so they can never win again. The <mark>front</mark> leaves once its index slides out of the size-3 window.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="right=0: the deque is empty, so index 0 (value 1) joins the back."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=0: the deque is empty, so index 0 (value 1) joins the back.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;window&quot;,&quot;value&quot;:&quot;not full yet&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>right=0: the deque is empty, so index 0 (value 1) joins the back.</figcaption>
+      <ul><li>window: not full yet</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="right=1: 3 beats 1 at the back, so index 0 can never be a max. Drop it, add 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=1: 3 beats 1 at the back, so index 0 can never be a max. Drop it, add 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped back&quot;,&quot;value&quot;:&quot;index 0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>right=1: 3 beats 1 at the back, so index 0 can never be a max. Drop it, add 1.</figcaption>
+      <ul><li>popped back: index 0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="right=2: -1 is smaller than 3, so it waits behind it. First full window: max 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=2: -1 is smaller than 3, so it waits behind it. First full window: max 3.&quot;,&quot;values&quot;:[[1,3,-1,-3,5,3,6,7],[&quot;&quot;,&quot;&quot;,3,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;front&quot;,&quot;value&quot;:&quot;index 1 = 3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>right=2: -1 is smaller than 3, so it waits behind it. First full window: max 3.</figcaption>
+      <ul><li>front: index 1 = 3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="right=3: -3 waits too. Front index 1 is still inside 1..3, so the max stays 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=3: -3 waits too. Front index 1 is still inside 1..3, so the max stays 3.&quot;,&quot;values&quot;:[[1,3,-1,-3,5,3,6,7],[&quot;&quot;,&quot;&quot;,3,3,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;front&quot;,&quot;value&quot;:&quot;index 1 = 3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>right=3: -3 waits too. Front index 1 is still inside 1..3, so the max stays 3.</figcaption>
+      <ul><li>front: index 1 = 3</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="right=4: front index 1 left the window, drop it. 5 beats -3 and -1: pop both."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=4: front index 1 left the window, drop it. 5 beats -3 and -1: pop both.&quot;,&quot;values&quot;:[[1,3,-1,-3,5,3,6,7],[&quot;&quot;,&quot;&quot;,3,3,5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;expired&quot;,&quot;value&quot;:&quot;index 1&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;popped back&quot;,&quot;value&quot;:&quot;index 3, 2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>right=4: front index 1 left the window, drop it. 5 beats -3 and -1: pop both.</figcaption>
+      <ul><li>expired: index 1</li><li>popped back: index 3, 2</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="right=5: 3 is smaller than 5, so it waits behind it. Window 3..5 has max 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=5: 3 is smaller than 5, so it waits behind it. Window 3..5 has max 5.&quot;,&quot;values&quot;:[[1,3,-1,-3,5,3,6,7],[&quot;&quot;,&quot;&quot;,3,3,5,5,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:5,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;to&quot;:5,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;4&quot;,&quot;5&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;front&quot;,&quot;value&quot;:&quot;index 4 = 5&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>right=5: 3 is smaller than 5, so it waits behind it. Window 3..5 has max 5.</figcaption>
+      <ul><li>front: index 4 = 5</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="right=6: 6 beats 3 and then 5 at the back. Only index 6 is left: max 6."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=6: 6 beats 3 and then 5 at the back. Only index 6 is left: max 6.&quot;,&quot;values&quot;:[[1,3,-1,-3,5,3,6,7],[&quot;&quot;,&quot;&quot;,3,3,5,5,6,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:6,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:4,&quot;to&quot;:6,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:6,&quot;tone&quot;:&quot;green&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;6&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped back&quot;,&quot;value&quot;:&quot;index 5, 4&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>right=6: 6 beats 3 and then 5 at the back. Only index 6 is left: max 6.</figcaption>
+      <ul><li>popped back: index 5, 4</li></ul>
+    </figure><figure class="scene" data-frame="7">
+      <canvas width="660" height="320" role="img" aria-label="right=7: 7 beats 6, so the max is 7. Answer: 3 3 5 5 6 7."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Maximum of every window of size 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,-1,-3,5,3,6,7]},{&quot;label&quot;:&quot;max&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;right=7: 7 beats 6, so the max is 7. Answer: 3 3 5 5 6 7.&quot;,&quot;values&quot;:[[1,3,-1,-3,5,3,6,7],[&quot;&quot;,&quot;&quot;,3,3,5,5,6,7]],&quot;pointers&quot;:[{&quot;at&quot;:7,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:5,&quot;to&quot;:7,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:6,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:7,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:7,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;deque&quot;,&quot;items&quot;:[&quot;7&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;3 3 5 5 6 7&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>right=7: 7 beats 6, so the max is 7. Answer: 3 3 5 5 6 7.</figcaption>
+      <ul><li>answer: 3 3 5 5 6 7</li></ul>
+    </figure></div><p>Every index enters once and leaves at most once, so the whole scan is linear.</p></section><section><h2>A monotonic deque stores useful indices</h2><p>The front answers the current window; the back is where weaker candidates die.</p><details><summary>Recognize the pattern</summary><div><p>Discard expired and dominated indices to answer sliding-window extrema in O(n).</p><div class="cards"><article><strong>Concept</strong><ul><li>MONOTONIC DEQUE</li></ul></article><article><strong>Examples</strong><ul><li>deque[0] &lt;= right-k</li><li>nums[deque[last]] &lt;…</li><li>deque = deque[1:]</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>holds indices, not values</p><p>slide the window</p><div class="cards"><article><strong>Line 1</strong><ul><li>deque := make([]int…</li><li>holds indices, not…</li></ul></article><article><strong>Line 2</strong><ul><li>for right := range…</li><li>slide the window</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Sliding maximums in O(n) — every window answered!</p><p>k &gt; len(nums) made my answer capacity negative. Guard k first!</p><div class="cards"><article><strong>First example</strong><ul><li>maxWindows(nums, 3)</li><li>[3 3 5 5 6 7]</li></ul></article><article><strong>Second example</strong><ul><li>maxWindows(nums, 99)</li><li>panic: makeslice: c…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Reverse the comparison to produce window minimums.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[3 3 5 5 6 7]</li><li>[] []</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func maxWindows(nums []int, k int) []int {
+	if k &lt;= 0 || k &gt; len(nums) {
+		return []int{}
+	}
+	deque := make([]int, 0)
+	answer := make([]int, 0, len(nums)-k+1)
+
+	for right := range nums {
+		if len(deque) &gt; 0 &amp;&amp; deque[0] &lt;= right-k {
+			deque = deque[1:]
+		}
+		for len(deque) &gt; 0 &amp;&amp; nums[deque[len(deque)-1]] &lt;= nums[right] {
+			deque = deque[:len(deque)-1]
+		}
+		deque = append(deque, right)
+		if right &gt;= k-1 {
+			answer = append(answer, nums[deque[0]])
+		}
+	}
+	return answer
+}
+
+func main() {
+	fmt.Println(maxWindows([]int{1, 3, -1, -3, 5, 3, 6, 7}, 3))
+	fmt.Println(maxWindows([]int{1, 2}, 0), maxWindows([]int{1, 2}, 3))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why is the whole scan O(n)?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Windows overlap by exactly one element</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Each index enters and leaves the deque at most once</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The deque is kept sorted with quicksort</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Go optimizes nested loops away</span>
+      </label>
+      <p class="answer-note" hidden>One entry and one exit per index bounds the total work linearly.</p></fieldset><fieldset><legend>How do front and back removals differ?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Front expires by position; back is pruned by value</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The back never shrinks</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Both are pruned by value</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Both expire by position</span>
+      </label>
+      <p class="answer-note" hidden>The front leaves the window by index; the back loses on value comparison.</p></fieldset><fieldset><legend>Why store indices instead of values?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Indices keep both the value and its window lifetime</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Slices cannot hold duplicate values</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Values would overflow int</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>append only accepts indices</span>
+      </label>
+      <p class="answer-note" hidden>An index recovers the value via nums and also tells you when it expires.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-checkpoint-stack.html">Checkpoint Stack</a></li><li><a href="../items/ext-go-warmer-day.html">Wait for a Warmer Day</a></li><li><a href="../items/ext-go-steady-signal.html">Steady Signal Stretch</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/deque">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-monotonic-deque" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-monotonic-deque">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-monotonic-deque">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-monotonic-deque">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-monotonic-deque" hidden>
+      <label for="note-go-tiny-monotonic-deque">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-monotonic-deque" rows="4" data-note-input="go-tiny-monotonic-deque" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-head-index-queue.html">← A BFS queue with a head index</a>
+      <a data-next-item href="ext-go-checkpoint-stack.html">Checkpoint Stack →</a>
+    </nav>
+  </div></main>
+</html>

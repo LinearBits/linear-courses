@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versioned state and time-travel reads</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-versioned-state">Open in Learn</a></nav><h1>Versioned state and time-travel reads</h1><p>Record per-key histories in version order and answer past reads with a binary search for the last version at or before the query.</p></header><aside><strong>Do first</strong><ul><li><a href="design-rate-limiters.html">Rate limiting with per-key timestamps</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Record per-key (version, value) histories instead of copying all state for every version.</li><li>Answer a past read with a binary search for the last pair at or before the requested version.</li><li>Compare per-key histories with full copies by write cost, read cost, and memory.</li></ul></section><p>Snapshot Array, Version Control Snapshot, and time-based key-value stores all promise reads of the past. Copying all state for every version is simple and makes reads O(1), but costs time and memory proportional to the number of keys on every version. Recording only changes is cheaper: each key keeps a history of (version, value) pairs in increasing version order, and a read finds the newest pair at or before the requested version.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Each key&#39;s history is sorted by strictly increasing version, and its value at version s is the value of the last pair stamped at or before s. A pair never changes once a newer version exists.</p></aside><ol><li><strong>Set</strong> If the key&#39;s last pair carries the current version, overwrite its value; otherwise append (version, value).</li><li><strong>Snap</strong> Return the current version id, then increment it. Nothing is copied.</li><li><strong>Get</strong> Binary-search the key&#39;s history for the last pair stamped at or before s and return its value.</li></ol><figure><figcaption>An upper-bound search returns the last pair at or before the snapshot, not an exact match.</figcaption>
+        <pre><code>get(index, snapId):
+  h = history[index]           // (version, value) pairs, sorted
+  lo = 0, hi = len(h)          // find the first pair with version &gt; snapId
+  while lo &lt; hi:
+    mid = (lo + hi) / 2
+    if h[mid].version &lt;= snapId: lo = mid + 1
+    else: hi = mid
+  if lo == 0: return 0         // nothing recorded at or before snapId
+  return h[lo - 1].value</code></pre>
+        
+        </figure><table><tbody><tr><th>Design</th><th>Write</th><th>Read</th><th>Memory</th></tr><tr><td>Per-key history (Snapshot Array)</td><td>O(1) per set and snap</td><td>O(log k) for k pairs on the key</td><td>O(n + sets)</td></tr><tr><td>Full copy per version (Version Control Snapshot)</td><td>O(keys) per version</td><td>O(1) average</td><td>O(versions × keys)</td></tr></tbody></table><aside><strong>Watch out</strong><p>Searching for an exact version misses unchanged keys. After set(0, 5), snap(), snap(), index 0 has no pair stamped 1, yet get(0, 1) must return 5.</p></aside><aside><strong>Interview edge</strong><p>If you choose full copies, append a real copy of the map for every version. Appending the same map object makes every version share it, so old versions show later writes.</p></aside><section><h2>Key points</h2><ul><li>Store changes, not copies: one sorted history per key.</li><li>A read takes the last version at or before the query, found by binary search.</li><li>Overwrite within the current version so each history stays strictly increasing.</li><li>Full copies trade O(keys) per version for O(1) reads, and they must be real copies.</li></ul></section><aside><a href="prep-design-snapshot-array.html">Snapshot Array</a><p>Seed every index, overwrite within the current snap id, and search for the last pair at or before snapId.</p></aside><aside><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a><p>Append a copy for every set and return (0, false) for versions out of range.</p></aside><section><h2>LAST AT OR BEFORE</h2><ul><li>h := hist[i]</li><li>return h[k].snap &gt; s</li><li>return h[j-1].val</li></ul></section><details><summary>Anatomy of a snapshot get</summary><div><table><tbody><tr><td>h := hist[i]</td><td>one sorted history per index</td></tr><tr><td>j := sort.Search(len(h), func(k int) bool {</td><td>binary search, O(log k)</td></tr><tr><td>  return h[k].snap &gt; s</td><td>first pair after the snapshot</td></tr><tr><td>})</td><td></td></tr><tr><td>if j == 0 { return 0 }</td><td>nothing set by snapshot s</td></tr><tr><td>return h[j-1].val</td><td>last pair at or before s</td></tr></tbody></table><p>An unchanged snapshot has no pair of its own, so read the newest pair at or before it.</p></div></details><details><summary>The exact-match miss</summary><div><div class="cards"><article><p>set(0,5), snap, snap. Snapshot 1 has no pair, so the value must be 0!</p><pre><code>if p.snap == s { return p.val } // exact</code></pre><pre><code>get(0, 1) = 0</code></pre></article><article><p>Nothing changed after snapshot 0, so 5 still holds. Take the last pair at or before s!</p><pre><code>return h[j-1].val // last snap &lt;= s</code></pre><pre><code>get(0, 1) = 5</code></pre></article></div></div></details><section><h2>Animation</h2><p>Instead of cloning the whole array on every <code>snap()</code>, index <code>0</code> keeps only its changed <code>(version, value)</code> pairs <code>[(1,4), (2,7), (5,9)]</code>. Query <code>get(0, snapId = 3)</code> has no exact <code>version == 3</code> entry.</p><p>Upper-bound binary search finds the first pair with <code>[[orange|version &gt; 3]]</code> at <code>lo = 2</code> (<code>version 5</code>), then steps back to <code>h[lo - 1] = (2, 7)</code> — the value still in force at snapshot <code>3</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Search [lo=0, hi=3) for the first pair with version &gt; 3"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;get(index=0, snapId=3) on [(1,4), (2,7), (5,9)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,2,5]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,7,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Search [lo=0, hi=3) for the first pair with version &gt; 3&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;lo&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(0, 3)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;range&quot;,&quot;value&quot;:&quot;[0, 3)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;seek&quot;,&quot;value&quot;:&quot;ver &gt; 3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Snapshot 3 never wrote index 0, so carry forward&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Search [lo=0, hi=3) for the first pair with version &gt; 3</figcaption>
+      <ul><li>call: get(0, 3)</li><li>range: [0, 3)</li><li>seek: ver &gt; 3</li><li>Snapshot 3 never wrote index 0, so carry forward</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="mid = 1 has version 2 &lt;= 3 -&gt; too early, advance lo = mid + 1 = 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;get(index=0, snapId=3) on [(1,4), (2,7), (5,9)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,2,5]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,7,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;mid = 1 has version 2 &lt;= 3 -&gt; too early, advance lo = mid + 1 = 2&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;lo&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;mid=1&quot;,&quot;value&quot;:&quot;ver 2 &lt;= 3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;move&quot;,&quot;value&quot;:&quot;lo = 2&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Version 2 is valid, but check if a newer &lt;= 3 exists&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>mid = 1 has version 2 &lt;= 3 -&gt; too early, advance lo = mid + 1 = 2</figcaption>
+      <ul><li>mid=1: ver 2 &lt;= 3</li><li>move: lo = 2</li><li>Version 2 is valid, but check if a newer &lt;= 3 exists</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="mid = 2 has version 5 &gt; 3 -&gt; past snapId, pull hi = mid = 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;get(index=0, snapId=3) on [(1,4), (2,7), (5,9)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,2,5]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,7,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;mid = 2 has version 5 &gt; 3 -&gt; past snapId, pull hi = mid = 2&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;lo=hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;mid=2&quot;,&quot;value&quot;:&quot;ver 5 &gt; 3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;stop&quot;,&quot;value&quot;:&quot;lo == hi == 2&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Index 2 is the first write strictly after snapId 3&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>mid = 2 has version 5 &gt; 3 -&gt; past snapId, pull hi = mid = 2</figcaption>
+      <ul><li>mid=2: ver 5 &gt; 3</li><li>stop: lo <mark> hi </mark> 2</li><li>Index 2 is the first write strictly after snapId 3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="lo &gt; 0, so return h[lo - 1] = h[1] -&gt; value 7 from version 2!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;get(index=0, snapId=3) on [(1,4), (2,7), (5,9)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,2,5]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,7,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;lo &gt; 0, so return h[lo - 1] = h[1] -&gt; value 7 from version 2!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;lo-1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pick&quot;,&quot;value&quot;:&quot;h[2 - 1]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;ver&quot;,&quot;value&quot;:&quot;2 &lt;= 3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;7&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;If lo == 0, nothing existed by snapId -&gt; return 0&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>lo &gt; 0, so return h[lo - 1] = h[1] -&gt; value 7 from version 2!</figcaption>
+      <ul><li>pick: h[2 - 1]</li><li>ver: 2 &lt;= 3</li><li>gives: 7</li><li>If lo == 0, nothing existed by snapId -&gt; return 0</li></ul>
+    </figure></div><p>Invariant: each key history is strictly increasing by version; lo - 1 is the newest &lt;= snapId.</p></section><section><h2>Versioned State &amp; Time-Travel Reads</h2><p>Unchanged snapshots add no pair; read the newest pair at or before snapId.</p><details><summary>Record deltas, binary-search the past</summary><div><p>Cloning an <code>n</code>-element array on every <code>snap()</code> wastes <code>O(n)</code> per snapshot. <strong>LAST AT OR BEFORE</strong> stores sorted <code>(version, value)</code> edits per key so <code>snap()</code> is just <code>snapId++</code>.</p><div class="cards"><article><strong>Clone whole arr</strong><ul><li>Copies all n keys</li><li>O(n) per snap()</li><li>O(snaps * n) RAM</li></ul></article><article><strong>Per-key history</strong><ul><li>Append (ver, val)</li><li>O(1) snap()</li><li>O(log k) binary get</li></ul></article></div><p>Overwrite in place when multiple sets happen inside the same active version.</p></div></details><details><summary>Anatomy of a snapshot get</summary><div><p>Search for the first entry strictly after <code>s</code> (<code>snap &gt; s</code>). Index <code>0</code> means every write happened <strong>after</strong> <code>s</code> (return default <code>0</code>); otherwise <code>j - 1</code> is the exact value in force.</p><div class="cards"><article><strong>Upper bound j</strong><ul><li>h := hist[i]</li><li>Find first snap &gt; s</li><li>O(log len(h)) steps</li></ul></article><article><strong>Read j - 1</strong><ul><li>if j == 0: return 0</li><li>return h[j-1].val</li><li>Newest snap &lt;= s</li></ul></article></div></div></details><details><summary>Quiet snapshots and pre-history reads</summary><div><p>Suppose index <code>0</code> is first set to <code>5</code> at version <code>1</code>, followed by two <code>snap()</code> calls (<code>1</code> and <code>2</code>). Querying <code>snapId = 0</code> gives <code>lo = 0 -&gt; 0</code>; querying <code>snapId = 2</code> gives <code>5</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="set(0, 5) at version 1, then snap() -&gt; 1 and snap() -&gt; 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;history[0] = [(ver=1, val=5)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ver&quot;,&quot;values&quot;:[1]},{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[5],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;set(0, 5) at version 1, then snap() -&gt; 1 and snap() -&gt; 2&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;hist[0]&quot;,&quot;value&quot;:&quot;[(1, 5)]&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;snaps&quot;,&quot;value&quot;:&quot;0, 1, 2&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>set(0, 5) at version 1, then snap() -&gt; 1 and snap() -&gt; 2</figcaption>
+      <ul><li>hist[0]: [(1, 5)]</li><li>snaps: 0, 1, 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="get(0, snapId=0): ver 1 &gt; 0 -&gt; lo = 0 -&gt; return default 0!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;history[0] = [(ver=1, val=5)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ver&quot;,&quot;values&quot;:[1]},{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[5],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(0, snapId=0): ver 1 &gt; 0 -&gt; lo = 0 -&gt; return default 0!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;lo=0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(0, 0)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;lo == 0&quot;,&quot;value&quot;:&quot;before v1&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>get(0, snapId=0): ver 1 &gt; 0 -&gt; lo = 0 -&gt; return default 0!</figcaption>
+      <ul><li>call: get(0, 0)</li><li>lo == 0: before v1</li><li>gives: 0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="get(0, snapId=2): ver 1 &lt;= 2 -&gt; lo = 1 -&gt; h[0].val = 5 carries forward!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;history[0] = [(ver=1, val=5)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ver&quot;,&quot;values&quot;:[1]},{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[5],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(0, snapId=2): ver 1 &lt;= 2 -&gt; lo = 1 -&gt; h[0].val = 5 carries forward!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;lo=1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(0, 2)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;h[lo-1]&quot;,&quot;value&quot;:&quot;(1, 5)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>get(0, snapId=2): ver 1 &lt;= 2 -&gt; lo = 1 -&gt; h[0].val = 5 carries forward!</figcaption>
+      <ul><li>call: get(0, 2)</li><li>h[lo-1]: (1, 5)</li><li>gives: 5</li></ul>
+    </figure></div></div></details><details><summary>Missing pair does not mean zero</summary><div><p>Searching for <code>p.snap == s</code> forgets that untouched keys keep their previous value, turning <code>get(0, 1)</code> after <code>set(0,5); snap(); snap()</code> into <code>0</code> instead of <code>5</code>.</p><div class="cards"><article><strong>Exact snap == s</strong><ul><li>set(0,5), snap, snap</li><li>No ver==1 recorded</li><li>get(0,1) = 0 (bug)</li></ul></article><article><strong>Last snap &lt;= s</strong><ul><li>Upper bound lo = 1</li><li>Reads h[0] = (0, 5)</li><li>get(0,1) = 5</li></ul></article></div></div></details><details><summary>Upper-bound snapshot lookup</summary><div><p>Binary search narrows <code>[lo, hi)</code> to the first version strictly greater than <code>snapId</code>, then returns <code>0</code> at <code>lo == 0</code> or <code>h[lo - 1].value</code>.</p><pre><code>get(index, snapId):
+  h = history[index]           // (version, value) pairs, sorted
+  lo = 0, hi = len(h)          // find the first pair with version &gt; snapId
+  while lo &lt; hi:
+    mid = (lo + hi) / 2
+    if h[mid].version &lt;= snapId: lo = mid + 1
+    else: hi = mid
+  if lo == 0: return 0         // nothing recorded at or before snapId
+  return h[lo - 1].value</code></pre><ul><li>if h[mid].version &lt;= snapId — valid candidate; search right for newer</li><li>if lo == 0: return 0 — no write existed at or before snapId</li><li>return h[lo - 1].value — newest version at or before snapId</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>set(0,4), set(0,7), snap(), then get(0,0). What is returned?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>7</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[4, 7]</span>
+      </label>
+      <p class="answer-note" hidden>Both sets happened in snapshot 0, and the second overwrote the first pair, so snapshot 0 holds 7.</p></fieldset><fieldset><legend>Why does a full map copy per version cost more than per-key histories?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Each version copies every key, changed or not: O(keys) per version</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Copies make every read O(log n), because versions must be searched</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Histories need no search on reads, so they are faster everywhere</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Copies cannot be indexed by version without a second map</span>
+      </label>
+      <p class="answer-note" hidden>Histories store only changes; full copies pay for unchanged keys on every version, in time and memory.</p></fieldset><fieldset><legend>A key&#39;s history is [(0,0), (2,9), (5,4)]. What is its value at snapshot 4?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Not found</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>9</span>
+      </label>
+      <p class="answer-note" hidden>The last pair stamped at or before 4 is (2, 9); the pair stamped 5 came later.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/binary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li></ul></section><div class="item-study-controls" data-item-controls="design-versioned-state" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-versioned-state">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-versioned-state">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-versioned-state">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-versioned-state" hidden>
+      <label for="note-design-versioned-state">Saved locally in this browser for Design</label>
+      <textarea id="note-design-versioned-state" rows="4" data-note-input="design-versioned-state" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-rate-limiters.html">← Rate limiting with per-key timestamps</a>
+      <a data-next-item href="design-resumable-iterators.html">Iterators that resume between calls →</a>
+    </nav>
+  </div></main>
+</html>

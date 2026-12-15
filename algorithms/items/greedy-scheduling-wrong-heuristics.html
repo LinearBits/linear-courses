@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy rules that look right but aren&#39;t</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/greedy.html">Greedy</a><a href="../topics/greedy/greedy--scheduling.html">Scheduling</a><a href="https://linearbits.com/learn/studio?item=greedy-scheduling-wrong-heuristics">Open in Learn</a></nav><h1>Greedy rules that look right but aren&#39;t</h1><p>Earliest start, shortest, and fewest conflicts can fail; earliest finish has an exchange proof.</p></header><aside><strong>Do first</strong><ul><li><a href="greedy-interval-scheduling.html">Interval scheduling by earliest finish time</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Disprove tempting greedy rules with minimal counterexamples.</li></ul></section><p>Interval scheduling has several <em>plausible</em> greedy rules. Of the four compared here, earliest finish is the one guaranteed to work. The others can look right on small examples, then fail on an input you didn&#39;t test.</p><h2>Rules that look right but aren&#39;t</h2><ul><li><strong>Earliest start time</strong> — grab whoever starts first. One long early interval can swallow several short ones that all fit.</li><li><strong>Shortest duration</strong> — <code>[3,5)</code> is shorter than <code>[0,4)</code> and <code>[4,8)</code>, but choosing it leaves one booking instead of two compatible bookings.</li><li><strong>Fewest conflicts</strong> — counting overlaps is not a proof: on some inputs the least-conflicted interval overlaps two intervals that an optimal schedule keeps, so the rule books fewer meetings.</li></ul><figure><figcaption>One input that sinks the tempting &#39;earliest start&#39; rule</figcaption>
+        <pre><code>type Interval struct{ Start, End int }
+
+// counterexample breaks the tempting &quot;earliest start&quot; rule. Minutes since
+// midnight: a 9:00-11:00 block hides two short, mutually compatible meetings.
+func counterexample() []Interval {
+	return []Interval{
+		{Start: 540, End: 660}, // All-hands  9:00-11:00  (starts first)
+		{Start: 570, End: 600}, // Standup    9:30-10:00
+		{Start: 615, End: 645}, // Coffee    10:15-10:45
+	}
+}
+
+// earliest start  -&gt; {All-hands}       = 1  (blocks both short meetings)
+// earliest finish -&gt; {Standup, Coffee} = 2  (optimal)</code></pre>
+        
+        </figure><aside><strong>Intuition is not a proof</strong><p>Every rule above can <em>feel</em> optimal. Among them, <strong>earliest finish time</strong> has the exchange argument that guarantees a maximum schedule.</p></aside><h2>How to vet a greedy rule</h2><ol><li><strong>Attack it</strong> Hand-build tiny adversarial inputs — nested intervals, a long interval hiding short ones inside its span.</li><li><strong>Prove it or break it</strong> Try the exchange argument. If a swap won&#39;t go through, that failed swap is your counterexample.</li></ol><aside><strong>Complexity</strong><p>The proven earliest-finish algorithm sorts n intervals and then scans them once, for O(n log n) time overall. The version in the previous lesson preserves its input and returns the schedule, using O(n) additional space.</p></aside><section><h2>Key points</h2><ul><li>Of the four rules compared here, earliest <strong>finish</strong> is guaranteed to maximize the number of bookings.</li><li>Stress-test a greedy rule with nested and adversarial intervals before you trust it.</li><li>A blocked exchange swap is exactly the counterexample that kills a bad rule.</li></ul></section><aside><a href="interval-scheduling.html">Interval Scheduling (Activity Selection)</a><p>Try beating it with &#39;earliest start&#39; first, then watch it lose a booking when one long early interval covers several short ones.</p></aside><section><h2>BREAK IT FIRST</h2><ul><li>{540, 660} // long and early</li><li>earliest start  -&gt; 1 booking</li><li>earliest finish -&gt; 2</li></ul></section><details><summary>Anatomy of a counterexample</summary><div><table><tbody><tr><td>ivs := []Interval{</td><td></td></tr><tr><td>  {540, 660}, // all-hands</td><td>starts first, ends last</td></tr><tr><td>  {570, 600}, // standup</td><td>short, ends at 10:00</td></tr><tr><td>  {615, 645}, // coffee</td><td>short, starts after 10:00</td></tr><tr><td>}</td><td></td></tr><tr><td>// earliest start:  {540 660}</td><td>books 1: blocks both</td></tr><tr><td>// earliest finish: {570 600} {615 645}</td><td>books 2: optimal</td></tr></tbody></table><p>One long early interval hides two short compatible ones, so earliest start books 1 where 2 were possible.</p></div></details><details><summary>Shortest isn’t safest</summary><div><div class="cards"><article><p>Short meetings waste the least time. From [0,4), [4,8), [3,5), book [3,5) first!</p><pre><code>return dur(ivs[i]) &lt; dur(ivs[j])</code></pre><pre><code>booked 1</code></pre></article><article><p>[3,5) straddles both of the others. Earliest finish books [0,4) and [4,8): two.</p><pre><code>return ivs[i].End &lt; ivs[j].End</code></pre><pre><code>booked 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Tempting rule #1: *“Book whichever meeting starts earliest!”* Feed it All-hands <code>9:00–11:00</code> (<code>[540, 660)</code>) alongside Standup <code>[570, 600)</code> and Coffee <code>[615, 645)</code>.</p><p>Earliest-start grabs the <mark>2-hour elephant</mark> and scores <strong>1</strong>; earliest-finish takes <strong>Standup + Coffee</strong> and scores <strong>2</strong>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Three candidates: All-hands [540,660), Standup [570,600), Coffee [615,645)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;9:00..11:00 slots: 1 elephant vs 2 short&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start-1st&quot;,&quot;values&quot;:[&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;]},{&quot;label&quot;:&quot;end-1st&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;STD&quot;,&quot;STD&quot;,&quot;—&quot;,&quot;COF&quot;,&quot;COF&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Three candidates: All-hands [540,660), Standup [570,600), Coffee [615,645).&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;540..660&quot;,&quot;value&quot;:&quot;starts earliest&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;short pair&quot;,&quot;value&quot;:&quot;570..600, 615..645&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Three candidates: All-hands [540,660), Standup [570,600), Coffee [615,645).</figcaption>
+      <ul><li>540..660: starts earliest</li><li>short pair: 570..600, 615..645</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Earliest-start picks All-hands at 540: room stays locked until 660 -&gt; score 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;9:00..11:00 slots: 1 elephant vs 2 short&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start-1st&quot;,&quot;values&quot;:[&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;]},{&quot;label&quot;:&quot;end-1st&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;STD&quot;,&quot;STD&quot;,&quot;—&quot;,&quot;COF&quot;,&quot;COF&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Earliest-start picks All-hands at 540: room stays locked until 660 -&gt; score 1!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;540&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;start-1st&quot;,&quot;value&quot;:&quot;1 booking&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;blocked&quot;,&quot;value&quot;:&quot;both short ones&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Starting early says nothing about ending early!&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Earliest-start picks All-hands at 540: room stays locked until 660 -&gt; score 1!</figcaption>
+      <ul><li>start-1st: 1 booking</li><li>blocked: both short ones</li><li>Starting early says nothing about ending early!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Earliest-finish sorts by End: Standup ends at 600, freeing the room at 10:00!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;9:00..11:00 slots: 1 elephant vs 2 short&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start-1st&quot;,&quot;values&quot;:[&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;]},{&quot;label&quot;:&quot;end-1st&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;STD&quot;,&quot;STD&quot;,&quot;—&quot;,&quot;COF&quot;,&quot;COF&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Earliest-finish sorts by End: Standup ends at 600, freeing the room at 10:00!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:3,&quot;label&quot;:&quot;600&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pick #1&quot;,&quot;value&quot;:&quot;Standup (600)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;free at&quot;,&quot;value&quot;:&quot;10:00&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Earliest-finish sorts by End: Standup ends at 600, freeing the room at 10:00!</figcaption>
+      <ul><li>pick #1: Standup (600)</li><li>free at: 10:00</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Coffee starts at 615 &gt;= 600 -&gt; booked! Earliest-finish scores 2 &gt; 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;9:00..11:00 slots: 1 elephant vs 2 short&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start-1st&quot;,&quot;values&quot;:[&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;,&quot;ALL&quot;]},{&quot;label&quot;:&quot;end-1st&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;STD&quot;,&quot;STD&quot;,&quot;—&quot;,&quot;COF&quot;,&quot;COF&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Coffee starts at 615 &gt;= 600 -&gt; booked! Earliest-finish scores 2 &gt; 1.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:6,&quot;label&quot;:&quot;645&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;end-1st&quot;,&quot;value&quot;:&quot;2 bookings!&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;start-1st&quot;,&quot;value&quot;:&quot;disproved&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Coffee starts at 615 &gt;= 600 -&gt; booked! Earliest-finish scores 2 &gt; 1.</figcaption>
+      <ul><li>end-1st: 2 bookings!</li><li>start-1st: disproved</li></ul>
+    </figure></div><p>Stress-test every greedy hunch with nested, straddling, and long-early adversarial inputs.</p></section><section><h2>Greedy rules that look right but fail</h2><p>Earliest start, shortest, and fewest conflicts all have counterexamples</p><details><summary>Three decoys, one survivor</summary><div><p>Before coding a greedy rule, play <strong>adversary</strong>: try to draw a few intervals where your rule grabs 1 and blocks 2!</p><p>Earliest <strong>start</strong>, <strong>shortest</strong> length, and <strong>fewest conflicts</strong> all break; only earliest <strong>finish</strong> survives.</p><div class="cards"><article><strong>3 Decoy rules</strong><ul><li>earliest start (long!)</li><li>shortest (straddles!)</li><li>fewest clashes</li></ul></article><article><strong>1 Proven rule</strong><ul><li>earliest finish time</li><li>exchange-proof safe</li><li>always max count</li></ul></article></div></div></details><details><summary>Anatomy of the 9:00–11:00 trap</summary><div><p>One outer wrapper <code>{540, 660}</code> swallowing two disjoint inner intervals <code>{570, 600}</code> and <code>{615, 645}</code> is the smallest possible counterexample (<code>n = 3</code>) to earliest-start.</p><div class="cards"><article><strong>Outer wrapper</strong><ul><li>{540, 660} (2 hrs)</li><li>wins &quot;earliest start&quot;</li><li>hogs whole morning</li></ul></article><article><strong>Inner pair</strong><ul><li>{570, 600} + {615, 645}</li><li>compatible with each</li><li>2 bookings beat 1</li></ul></article></div></div></details><details><summary>How [3, 5) breaks &quot;shortest first&quot;</summary><div><p>What about *“pick the shortest meeting first”*? On <code>[0, 4)</code>, <code>[4, 8)</code>, and bridge <code>[3, 5)</code>, shortest <code>[3, 5)</code> (length 2) <strong>straddles</strong> hour 4 and kills both length-4 neighbors!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Two length-4 meetings [0,4) and [4,8) sit cleanly side by side (score 2)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bridge [3,5) straddles [0,4) and [4,8)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;optimal&quot;,&quot;values&quot;:[&quot;0..4&quot;,&quot;0..4&quot;,&quot;0..4&quot;,&quot;0..4&quot;,&quot;4..8&quot;,&quot;4..8&quot;,&quot;4..8&quot;,&quot;4..8&quot;]},{&quot;label&quot;:&quot;shortest&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;—&quot;,&quot;3..5&quot;,&quot;3..5&quot;,&quot;—&quot;,&quot;—&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Two length-4 meetings [0,4) and [4,8) sit cleanly side by side (score 2).&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:4,&quot;to&quot;:7,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;earliest end&quot;,&quot;value&quot;:&quot;2 meetings&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Two length-4 meetings [0,4) and [4,8) sit cleanly side by side (score 2).</figcaption>
+      <ul><li>earliest end: 2 meetings</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Shortest-first grabs length-2 bridge [3,5) because 2 &lt; 4!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bridge [3,5) straddles [0,4) and [4,8)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;optimal&quot;,&quot;values&quot;:[&quot;0..4&quot;,&quot;0..4&quot;,&quot;0..4&quot;,&quot;0..4&quot;,&quot;4..8&quot;,&quot;4..8&quot;,&quot;4..8&quot;,&quot;4..8&quot;]},{&quot;label&quot;:&quot;shortest&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;—&quot;,&quot;3..5&quot;,&quot;3..5&quot;,&quot;—&quot;,&quot;—&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Shortest-first grabs length-2 bridge [3,5) because 2 &lt; 4!&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pick [3,5)&quot;,&quot;value&quot;:&quot;len 2 (shortest)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Shortest-first grabs length-2 bridge [3,5) because 2 &lt; 4!</figcaption>
+      <ul><li>pick [3,5): len 2 (shortest)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="[3,5) overlaps [0,4) at hour 3 AND [4,8) at hour 4 -&gt; stuck at 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bridge [3,5) straddles [0,4) and [4,8)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;optimal&quot;,&quot;values&quot;:[&quot;0..4&quot;,&quot;0..4&quot;,&quot;0..4&quot;,&quot;0..4&quot;,&quot;4..8&quot;,&quot;4..8&quot;,&quot;4..8&quot;,&quot;4..8&quot;]},{&quot;label&quot;:&quot;shortest&quot;,&quot;values&quot;:[&quot;—&quot;,&quot;—&quot;,&quot;—&quot;,&quot;3..5&quot;,&quot;3..5&quot;,&quot;—&quot;,&quot;—&quot;,&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[3,5) overlaps [0,4) at hour 3 AND [4,8) at hour 4 -&gt; stuck at 1!&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;shortest&quot;,&quot;value&quot;:&quot;only 1!&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;earliest end&quot;,&quot;value&quot;:&quot;2 (wins)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>[3,5) overlaps [0,4) at hour 3 AND [4,8) at hour 4 -&gt; stuck at 1!</figcaption>
+      <ul><li>shortest: only 1!</li><li>earliest end: 2 (wins)</li></ul>
+    </figure></div></div></details><details><summary>Shortest isn’t safest</summary><div><p>A short interval centered on a seam can destroy <strong>two</strong> compatible neighbors; earliest finish never straddles past <code>optFirst.End</code>.</p><div class="cards"><article><strong>Shortest dur</strong><ul><li>picks [3, 5) (len 2)</li><li>clashes with 0..4 &amp; 4..8</li><li>books 1 interval</li></ul><p>booked 1</p></article><article><strong>Earliest end</strong><ul><li>picks [0, 4) then [4, 8)</li><li>avoids straddle trap</li><li>books 2 intervals</li></ul><p>booked 2</p></article></div></div></details><details><summary>Three-interval counterexample in Go</summary><div><p>Keep tiny adversarial fixtures like <code>counterexample()</code> in unit tests whenever you design a greedy pass.</p><pre><code>type Interval struct{ Start, End int }
+
+// counterexample breaks the tempting &quot;earliest start&quot; rule. Minutes since
+// midnight: a 9:00-11:00 block hides two short, mutually compatible meetings.
+func counterexample() []Interval {
+	return []Interval{
+		{Start: 540, End: 660}, // All-hands  9:00-11:00  (starts first)
+		{Start: 570, End: 600}, // Standup    9:30-10:00
+		{Start: 615, End: 645}, // Coffee    10:15-10:45
+	}
+}
+
+// earliest start  -&gt; {All-hands}       = 1  (blocks both short meetings)
+// earliest finish -&gt; {Standup, Coffee} = 2  (optimal)</code></pre><ul><li>{Start: 540, End: 660} — starts first, blocks whole window</li><li>{Start: 570, End: 600} — finishes earliest at 10:00</li><li>{Start: 615, End: 645} — fits right after 10:00</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Intervals [0,10), [1,2), [3,4). Which rule books only one?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Shortest duration</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Earliest finish</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Earliest start</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>None of them</span>
+      </label>
+      <p class="answer-note" hidden>[0,10) starts first and covers both short meetings, so earliest start books 1 while 2 compatible meetings were available.</p></fieldset><fieldset><legend>Why is “pick the interval with the fewest conflicts” not a proof of optimality?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It always books zero intervals</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>On some inputs its lowest-conflict pick blocks a bigger set</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It never looks at interval end times</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Counting conflicts is too slow to finish</span>
+      </label>
+      <p class="answer-note" hidden>A local count is a heuristic, not an exchange proof; known inputs make it pick an interval that blocks a larger set.</p></fieldset><fieldset><legend>What is the fastest way to vet a new greedy rule?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Attack it with tiny adversarial inputs, then try an exchange</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Run it once on a large random input</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Check that it runs in O(n log n)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Confirm it beats brute force on time</span>
+      </label>
+      <p class="answer-note" hidden>Tiny nested layouts, such as one long interval covering two short ones, expose most bad rules quickly; if none break it, an exchange argument either proves the rule or shows where it fails.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/greedy-intervals">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="interval-scheduling.html">Interval Scheduling (Activity Selection)</a></li></ul></section><div class="item-study-controls" data-item-controls="greedy-scheduling-wrong-heuristics" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="greedy-scheduling-wrong-heuristics">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="greedy-scheduling-wrong-heuristics">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="greedy-scheduling-wrong-heuristics">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="greedy-scheduling-wrong-heuristics" hidden>
+      <label for="note-greedy-scheduling-wrong-heuristics">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-greedy-scheduling-wrong-heuristics" rows="4" data-note-input="greedy-scheduling-wrong-heuristics" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="greedy-interval-scheduling.html">← Interval scheduling by earliest finish time</a>
+      <a data-next-item href="interval-scheduling.html">Interval Scheduling (Activity Selection) →</a>
+    </nav>
+  </div></main>
+</html>

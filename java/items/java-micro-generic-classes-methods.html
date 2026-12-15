@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generic classes and bounded methods reuse one shape safely</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-streams-generics-concurrency.html">Streams, Generics &amp; Concurrency</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-generic-classes-methods">Open in Learn</a></nav><h1>Generic classes and bounded methods reuse one shape safely</h1>
+          <p>Declare a type-parameterized class, bound a generic method by Comparable, and accept read-only inputs with a wildcard.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Generic classes and bounded methods reuse one shape safely”.</li><li>Type parameters move type checks to compile time and remove casts at every use.</li><li>A bound such as <code>T extends Comparable&lt;T&gt;</code> is what lets generic code call <code>compareTo</code>.</li></ul></section><p>A type parameter lets one class or method work for many element types while the compiler still checks every use. <code>Pair&lt;A, B&gt;</code> stores two typed values without casts, a bound such as <code>&lt;T extends Comparable&lt;T&gt;&gt;</code> lets a method call <code>compareTo</code>, and <code>List&lt;? extends Number&gt;</code> accepts a list of any numeric subtype for reading.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>static final class Pair&lt;A, B&gt; { ... }</code></td><td>Declare a class with two type parameters.</td></tr><tr><td><code>new Pair&lt;&gt;(&quot;ada&quot;, 91)</code></td><td>Let the diamond infer <code>Pair&lt;String, Integer&gt;</code>.</td></tr><tr><td><code>static &lt;T extends Comparable&lt;T&gt;&gt; T maxOf(List&lt;T&gt; values)</code></td><td>Declare a generic method whose type must be comparable.</td></tr><tr><td><code>value.compareTo(best) &gt; 0</code></td><td>Call a method the bound guarantees.</td></tr><tr><td><code>List&lt;? extends Number&gt; values</code></td><td>Read numbers from a list of any Number subtype.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Generic classes and bounded methods reuse one shape safely · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    static final class Pair&lt;A, B&gt; {
+        private final A first;
+        private final B second;
+
+        Pair(A first, B second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        A first() {
+            return first;
+        }
+
+        B second() {
+            return second;
+        }
+
+        @Override
+        public String toString() {
+            return &quot;(&quot; + first + &quot;, &quot; + second + &quot;)&quot;;
+        }
+    }
+
+    static &lt;T extends Comparable&lt;T&gt;&gt; T maxOf(List&lt;T&gt; values) {
+        T best = values.get(0);
+        for (T value : values) {
+            if (value.compareTo(best) &gt; 0) best = value;
+        }
+        return best;
+    }
+
+    static double total(List&lt;? extends Number&gt; values) {
+        double sum = 0;
+        for (Number value : values) sum += value.doubleValue();
+        return sum;
+    }
+
+    public static void main(String[] args) {
+        Pair&lt;String, Integer&gt; score = new Pair&lt;&gt;(&quot;ada&quot;, 91);
+        String name = score.first();
+        int points = score.second();
+        System.out.println(score + &quot; &quot; + name.length() + &quot; &quot; + (points + 1));
+
+        System.out.println(maxOf(Arrays.asList(4, 9, 2)));
+        System.out.println(maxOf(Arrays.asList(&quot;pear&quot;, &quot;apple&quot;, &quot;fig&quot;)));
+
+        List&lt;Integer&gt; counts = Arrays.asList(1, 2, 3);
+        List&lt;Double&gt; weights = Arrays.asList(0.5, 0.25);
+        System.out.println(total(counts) + &quot; &quot; + total(weights));
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>(ada, 91) 3 92
+9
+pear
+6.0 0.75
+</code></pre></div>
+  </div></div></details>
+        <p>Add a generic <code>minOf</code> with the same bound, then call it on a list of <code>Character</code> values.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in typed result pairs, reusable heaps and caches, comparator helpers, graph edges with weights, and library-style utility methods.</p></aside><h2>Variations in the solution bank</h2><ul><li>A Java 16+ <code>record Pair&lt;A, B&gt;(A first, B second) {}</code> writes the constructor, accessors, <code>equals</code>, <code>hashCode</code> and <code>toString</code> for you, but records are not runnable in Linear Pad (Java 15 runner); write the final class by hand, adding <code>equals</code> and <code>hashCode</code> when pairs become map keys.</li><li>Use <code>Comparator&lt;? super T&gt;</code> as a parameter when callers should supply the ordering instead of relying on <code>Comparable</code>.</li><li>Write <code>List&lt;? super Integer&gt;</code> for a destination you only add to, and <code>List&lt;? extends Number&gt;</code> for a source you only read.</li></ul><aside><strong>Semantic trap</strong><p>Generics are erased at run time: <code>new T[n]</code> and <code>instanceof List&lt;String&gt;</code> do not compile, and a <code>List&lt;Integer&gt;</code> is not a <code>List&lt;Number&gt;</code>, so accept <code>List&lt;? extends Number&gt;</code> when you only read.</p></aside><section><h2>Key points</h2><ul><li>Type parameters move type checks to compile time and remove casts at every use.</li><li>A bound such as <code>T extends Comparable&lt;T&gt;</code> is what lets generic code call <code>compareTo</code>.</li><li>Use <code>? extends</code> for inputs you read from and <code>? super</code> for outputs you write into.</li></ul></section><section><h2>GENERICS</h2><ul><li>class Pair&lt;A, B&gt; { ... }</li><li>&lt;T extends Comparable&lt;T&gt;&gt; T maxOf(...)</li><li>List&lt;? extends Number&gt; values</li></ul></section><details><summary>Anatomy of a generic class and method</summary><div><table><tbody><tr><td>static final class Pair&lt;A, B&gt; {</td><td>two type slots</td></tr><tr><td>  private final A first;</td><td>typed by the caller</td></tr><tr><td>}</td><td></td></tr><tr><td>static &lt;T extends Comparable&lt;T&gt;&gt; T maxOf(List&lt;T&gt; v)</td><td>bound unlocks compareTo</td></tr><tr><td>  if (value.compareTo(best) &gt; 0) best = value;</td><td>legal only via bound</td></tr><tr><td>static double total(List&lt;? extends Number&gt; v)</td><td>read any Number list</td></tr></tbody></table><p>Type parameters are checked at compile time and erased at run time.</p></div></details><details><summary>Which lists total() accepts</summary><div><ol><li>List&lt;? extends Number&gt;</li><li>List&lt;Integer&gt;</li><li>List&lt;Double&gt;</li><li>List&lt;Object&gt; rejected</li></ol><p>The wildcard admits a list of any Number subtype, for reading only.</p></div></details><details><summary>The list that was not a List&lt;Number&gt;</summary><div><div class="cards"><article><p>Integer IS a Number, so List&lt;Integer&gt; must be a List&lt;Number&gt;!</p><pre><code>static double total(List&lt;Number&gt; v)</code></pre><pre><code>total(counts) → incompatible types</code></pre></article><article><p>Generic lists are invariant: ? extends Number reads both lists safely.</p><pre><code>static double total(List&lt;? extends Number&gt; v)</code></pre><pre><code>6.0 0.75</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>maxOf</code> knows nothing about Integer, only that <strong>T extends Comparable&lt;T&gt;</strong>. That bound is what lets it call <code>value.compareTo(best)</code>.</p><p>It keeps a running <mark>best</mark> and replaces it only when compareTo reports a larger value.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Called with List&lt;Integer&gt;, so T is Integer. best starts at values.get(0) = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One generic method, checked for each T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[4,9,2]},{&quot;label&quot;:&quot;best&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Called with List&lt;Integer&gt;, so T is Integer. best starts at values.get(0) = 4.&quot;,&quot;values&quot;:[[4,9,2],[4,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;start&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;T&quot;,&quot;value&quot;:&quot;Integer&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Called with List&lt;Integer&gt;, so T is Integer. best starts at values.get(0) = 4.</figcaption>
+      <ul><li>T: Integer</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="9.compareTo(4) is positive, so 9 replaces the best."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One generic method, checked for each T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[4,9,2]},{&quot;label&quot;:&quot;best&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;9.compareTo(4) is positive, so 9 replaces the best.&quot;,&quot;values&quot;:[[4,9,2],[4,9,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;value&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>9.compareTo(4) is positive, so 9 replaces the best.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="2.compareTo(9) is negative, so best stays 9 and maxOf returns it."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One generic method, checked for each T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[4,9,2]},{&quot;label&quot;:&quot;best&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;2.compareTo(9) is negative, so best stays 9 and maxOf returns it.&quot;,&quot;values&quot;:[[4,9,2],[4,9,9]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;value&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The same bytecode runs for String: it returns pear.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>2.compareTo(9) is negative, so best stays 9 and maxOf returns it.</figcaption>
+      <ul><li>returns: 9</li><li>The same bytecode runs for String: it returns pear.</li></ul>
+    </figure></div><p>Without the bound, T offers only Object methods and compareTo does not compile.</p></section><section><h2>Generic classes and bounded methods…</h2><p>Type parameters are checked at compile time and erased at run time.</p><details><summary>Recognize the pattern</summary><div><p>Declare a type-parameterized class, bound a generic method by Comparable, and accept read-only inputs with a wildcard.</p><div class="cards"><article><strong>Concept</strong><ul><li>GENERICS</li></ul></article><article><strong>Examples</strong><ul><li>class Pair&lt;A, B&gt; {…</li><li>&lt;T extends Comparab…</li><li>List&lt;? extends Numb…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>two type slots</p><p>typed by the caller</p><div class="cards"><article><strong>Line 1</strong><ul><li>static final class…</li><li>two type slots</li></ul></article><article><strong>Line 2</strong><ul><li>private final A fir…</li><li>typed by the caller</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Integer IS a Number, so List&lt;Integer&gt; must be a List&lt;Number&gt;!</p><p>Generic lists are invariant: ? extends Number reads both lists safely.</p><div class="cards"><article><strong>First example</strong><ul><li>static double total…</li><li>total(counts) → inc…</li></ul></article><article><strong>Second example</strong><ul><li>static double total…</li><li>6.0 0.75</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Add a generic <code>minOf</code> with the same bound, then call it on a list of <code>Character</code> values.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>(ada, 91) 3 92</li><li>9</li><li>pear</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    static final class Pair&lt;A, B&gt; {
+        private final A first;
+        private final B second;
+
+        Pair(A first, B second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        A first() {
+            return first;
+        }
+
+        B second() {
+            return second;
+        }
+
+        @Override
+        public String toString() {
+            return &quot;(&quot; + first + &quot;, &quot; + second + &quot;)&quot;;
+        }
+    }
+
+    static &lt;T extends Comparable&lt;T&gt;&gt; T maxOf(List&lt;T&gt; values) {
+        T best = values.get(0);
+        for (T value : values) {
+            if (value.compareTo(best) &gt; 0) best = value;
+        }
+        return best;
+    }
+
+    static double total(List&lt;? extends Number&gt; values) {
+        double sum = 0;
+        for (Number value : values) sum += value.doubleValue();
+        return sum;
+    }
+
+    public static void main(String[] args) {
+        Pair&lt;String, Integer&gt; score = new Pair&lt;&gt;(&quot;ada&quot;, 91);
+        String name = score.first();
+        int points = score.second();
+        System.out.println(score + &quot; &quot; + name.length() + &quot; &quot; + (points + 1));
+
+        System.out.println(maxOf(Arrays.asList(4, 9, 2)));
+        System.out.println(maxOf(Arrays.asList(&quot;pear&quot;, &quot;apple&quot;, &quot;fig&quot;)));
+
+        List&lt;Integer&gt; counts = Arrays.asList(1, 2, 3);
+        List&lt;Double&gt; weights = Arrays.asList(0.5, 0.25);
+        System.out.println(total(counts) + &quot; &quot; + total(weights));
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why can maxOf call value.compareTo(best)?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It is resolved by a cast at run time</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The diamond operator adds the method</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Every Java object has compareTo</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The bound T extends Comparable&lt;T&gt; guarantees it</span>
+      </label>
+      <p class="answer-note" hidden>A bare T only offers Object methods; the Comparable bound is what makes compareTo available.</p></fieldset><fieldset><legend>Which call compiles with static double total(List&lt;Number&gt; values)?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>total(weights), where weights is a List&lt;Double&gt;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>All three compile</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>total(counts), where counts is a List&lt;Integer&gt;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>total(numbers), where numbers is a List&lt;Number&gt;</span>
+      </label>
+      <p class="answer-note" hidden>Generic types are invariant: only a List&lt;Number&gt; fits. Accept List&lt;? extends Number&gt; to take the others.</p></fieldset><fieldset><legend>What does maxOf(Arrays.asList(&quot;pear&quot;, &quot;apple&quot;, &quot;fig&quot;)) return?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It does not compile</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>apple</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>fig</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>pear</span>
+      </label>
+      <p class="answer-note" hidden>String implements Comparable&lt;String&gt;, and &quot;pear&quot; sorts last alphabetically.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-length-buckets.html">Word Length Buckets</a></li><li><a href="../items/ext-java-shard-sums.html">Parallel Shard Sums</a></li><li><a href="../items/ext-java-tag-tally.html">Concurrent Tag Tally</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/running-scan">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-generic-classes-methods" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-generic-classes-methods">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-generic-classes-methods">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-generic-classes-methods">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-generic-classes-methods" hidden>
+      <label for="note-java-micro-generic-classes-methods">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-generic-classes-methods" rows="4" data-note-input="java-micro-generic-classes-methods" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-bits-math-strings-checkpoint.html">← Bits, Math &amp; Strings checkpoint</a>
+      <a data-next-item href="java-micro-stream-pipelines-collectors.html">Stream pipelines filter, map, reduce, and collect →</a>
+    </nav>
+  </div></main>
+</html>

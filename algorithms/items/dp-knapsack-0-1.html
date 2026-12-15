@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0/1 knapsack: take or skip each item once</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/dynamic-programming.html">Dynamic Programming</a><a href="../topics/dynamic-programming/dynamic-programming--two-dimensional.html">2-D tables</a><a href="https://linearbits.com/learn/studio?item=dp-knapsack-0-1">Open in Learn</a></nav><h1>0/1 knapsack: take or skip each item once</h1><p>Take or skip each item once, recover the items, and sweep one row downward.</p></header><aside><strong>Do first</strong><ul><li><a href="dp-2d-reconstruction.html">Reconstructing the answer from a 2-D table</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Define dp[i][w] for 0/1 knapsack and fill it with the take-or-skip recurrence.</li><li>Recover the chosen items by walking the table back from dp[n][W].</li><li>Explain why the one-row version sweeps capacity downward and why O(nW) is pseudo-polynomial.</li></ul></section><p>You have n items, each with a weight and a value, and a bag that holds total weight at most W. Each item goes in <strong>once or not at all</strong>; that is the 0/1. Two things move as you decide: how many items you have considered and how much capacity you allow, so the state is 2-D: <code>dp[i][w]</code> is the best value using only the first i items with total weight at most w.</p><ul><li><strong>Base:</strong> row 0 (no items) is all 0, and with positive weights so is column 0. Go zero-fills new slices, so here the zero border is already right, unlike edit distance.</li><li><strong>Skip</strong> item i-1: keep <code>dp[i-1][w]</code>.</li><li><strong>Take</strong> item i-1 if it fits (<code>wt &lt;= w</code>): <code>dp[i-1][w-wt] + val</code>.</li><li><strong>Answer:</strong> <code>dp[n][W]</code>, after filling rows 1 to n.</li></ul><figure><figcaption>Take or skip: both choices read row i-1</figcaption>
+        <pre><code>wt, val := weights[i-1], values[i-1]
+dp[i][w] = dp[i-1][w] // skip item i-1
+if wt &lt;= w {
+	dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) // take it once
+}</code></pre>
+        
+        </figure><p>Both branches read row <code>i-1</code>, the table from <strong>before</strong> item i-1 was considered. That is the whole 0/1 rule: taking the item jumps to a state that cannot contain it, so it is never counted twice. Fill rows in order of i; inside a row any order of w works, because nothing reads the row being written.</p><h2>Walking the table back to the items</h2><p>The value sits in <code>dp[n][W]</code>; the items come from the same backward walk as edit distance. Start at <code>(n, W)</code>. If <code>dp[i][w] == dp[i-1][w]</code>, skipping item i-1 already explains the value, so step up to <code>(i-1, w)</code>. Otherwise item i-1 was taken: record it and step to <code>(i-1, w-wt)</code>. After n steps you reach row 0 holding one optimal set of items.</p><h2>One row is enough, swept downward</h2><p>Row i reads only row i-1, so one array <code>dp[0..W]</code> can hold both: when item i&#39;s pass starts, it still holds the previous row. The take branch reads <code>dp[w-wt]</code>, a cell to the <strong>left</strong> of w. Sweep w from W down to wt and every cell on the left is untouched in this pass, so it still means &quot;without item i&quot;.</p><figure><figcaption>The rolling row: capacity from high to low</figcaption>
+        <pre><code>for w := capacity; w &gt;= wt; w-- {
+	dp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] still excludes item i
+}</code></pre>
+        
+        </figure><aside><strong>Upward reuses the item</strong><p>Sweep w upward and <code>dp[w-wt]</code> may already have been updated for the same item in this pass, so taking it again packs a second copy. That is the unbounded knapsack (and coin change) recurrence, not 0/1. In the lab below the upward row answers 14 by packing item 1 twice; the real 0/1 best is 11.</p></aside><h2>Run it</h2><figure><figcaption>Fill dp[i][w], walk it back to the items, then compare the two one-row sweep directions</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func max(a, b int) int {
+	if a &gt; b {
+		return a
+	}
+	return b
+}
+
+// table fills dp[i][w]: the best value using the first i items within capacity w.
+func table(weights, values []int, capacity int) [][]int {
+	n := len(weights)
+	dp := make([][]int, n+1)
+	for i := range dp {
+		dp[i] = make([]int, capacity+1) // row 0: no items, value 0
+	}
+	for i := 1; i &lt;= n; i++ {
+		wt, val := weights[i-1], values[i-1]
+		for w := 0; w &lt;= capacity; w++ {
+			dp[i][w] = dp[i-1][w] // skip item i-1
+			if wt &lt;= w {
+				dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) // take it once
+			}
+		}
+	}
+	return dp
+}
+
+// chosen walks back from dp[n][capacity] and returns the taken items in order.
+func chosen(dp [][]int, weights []int, capacity int) []int {
+	var items []int
+	w := capacity
+	for i := len(weights); i &gt;= 1; i-- {
+		if dp[i][w] != dp[i-1][w] { // skipping cannot explain the value: item i-1 was taken
+			items = append([]int{i - 1}, items...)
+			w -= weights[i-1]
+		}
+	}
+	return items
+}
+
+// rolling keeps one row of the table; downward selects 0/1, upward allows reuse.
+func rolling(weights, values []int, capacity int, downward bool) int {
+	dp := make([]int, capacity+1)
+	for i := range weights {
+		wt, val := weights[i], values[i]
+		if downward {
+			for w := capacity; w &gt;= wt; w-- {
+				dp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] still excludes item i
+			}
+		} else {
+			for w := wt; w &lt;= capacity; w++ {
+				dp[w] = max(dp[w], dp[w-wt]+val) // dp[w-wt] may already include item i
+			}
+		}
+	}
+	return dp[capacity]
+}
+
+func main() {
+	weights := []int{2, 3, 4, 5}
+	values := []int{3, 7, 8, 2}
+	capacity := 6
+
+	dp := table(weights, values, capacity)
+	for i, row := range dp {
+		fmt.Printf(&quot;i=%d %v\n&quot;, i, row)
+	}
+	fmt.Println(&quot;best value:&quot;, dp[len(weights)][capacity])
+	for _, item := range chosen(dp, weights, capacity) {
+		fmt.Printf(&quot;take item %d (weight %d, value %d)\n&quot;, item, weights[item], values[item])
+	}
+	fmt.Println(&quot;1-D, w downward:&quot;, rolling(weights, values, capacity, true))
+	fmt.Println(&quot;1-D, w upward:  &quot;, rolling(weights, values, capacity, false))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>i=0 [0 0 0 0 0 0 0]
+i=1 [0 0 3 3 3 3 3]
+i=2 [0 0 3 7 7 10 10]
+i=3 [0 0 3 7 8 10 11]
+i=4 [0 0 3 7 8 10 11]
+best value: 11
+take item 0 (weight 2, value 3)
+take item 2 (weight 4, value 8)
+1-D, w downward: 11
+1-D, w upward:   14
+</code></pre></div>
+  </div></div></details>
+        <p>Set <code>capacity</code> to 7 and predict the best value, the chosen items, and whether the upward sweep still disagrees before re-running.</p></figure><aside><strong>Complexity: pseudo-polynomial</strong><p>Filling (n+1)×(W+1) cells takes O(nW) time. Recovering the items needs the full O(nW) table; the value alone needs only the O(W) rolling row. O(nW) is <strong>pseudo-polynomial</strong>: W is a number in the input, written in about log W bits, so each extra bit of W can double the work. The table is fast for small capacities and hopeless when W is in the billions; 0/1 knapsack is NP-hard, so no known algorithm is polynomial in n and log W.</p></aside><section><h2>Key points</h2><ul><li><code>dp[i][w]</code> = best value from the first i items within capacity w; the answer is <code>dp[n][W]</code>.</li><li>Skip reads <code>dp[i-1][w]</code>, take reads <code>dp[i-1][w-wt] + val</code>: both come from the previous row, so each item is used at most once.</li><li>Walk back from <code>(n, W)</code>: a value that differs from the cell above means that item was taken.</li><li>One rolling row works only with w swept downward; upward lets an item be reused, which is unbounded knapsack.</li><li>O(nW) is pseudo-polynomial: it grows with the value of W, not with the number of digits that write it.</li></ul></section><aside><a href="imp-63-0-1-knapsack.html">0/1 Knapsack</a><p>Fill the 2-D table first, then collapse it to one row and test the sweep direction on a case where reusing an item would pay.</p></aside><section><h2>TAKE OR SKIP, ONCE</h2><ul><li>dp[i][w] = dp[i-1][w]</li><li>dp[i-1][w-wt] + val</li><li>for w := W; w &gt;= wt; w--</li></ul></section><details><summary>Anatomy of 0/1 knapsack</summary><div><table><tbody><tr><td>dp[0][w] = 0</td><td>no items: nothing to gain</td></tr><tr><td>wt, val := weights[i-1], values[i-1]</td><td>row i decides item i-1</td></tr><tr><td>dp[i][w] = dp[i-1][w]</td><td>skip: the cell above</td></tr><tr><td>if wt &lt;= w {</td><td></td></tr><tr><td>  dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val)</td><td>take: row above, wt to the left</td></tr><tr><td>}</td><td></td></tr><tr><td>return dp[n][W]</td><td>best value; walk back for items</td></tr></tbody></table><p>Both branches read row i-1, so an item enters the bag at most once; the one-row version keeps that true only by sweeping w downward.</p></div></details><details><summary>The upward sweep</summary><div><div class="cards"><article><p>One row is enough, and loops run upward. Done!</p><pre><code>for w := wt; w &lt;= W; w++ {
+  dp[w] = max(dp[w], dp[w-wt]+val)</code></pre><pre><code>best = 14</code></pre></article><article><p>Upward, dp[6] read dp[3] after item 1 was already in it: item 1 went in twice. Downward gives 11.</p><pre><code>for w := W; w &gt;= wt; w-- {
+  dp[w] = max(dp[w], dp[w-wt]+val)</code></pre><pre><code>best = 11</code></pre></article></div></div></details><section><h2>Animation</h2><p>Four items with weight/value <code>2/3</code>, <code>3/7</code>, <code>4/8</code>, <code>5/2</code> and capacity <code>6</code>. Row i adds item i-1: each cell keeps the <strong>skip</strong> value from above or <strong>takes</strong> the item from row i-1, <code>wt</code> columns left.</p><p>The answer <code>dp[4][6] = 11</code> comes from items 0 and 2, and walking back from that cell recovers them with no extra bookkeeping.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Row 0 (no items) and column 0 (no room) are 0: nothing fits, nothing gained."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Items by capacity: best value in each cell&quot;,&quot;rowLabels&quot;:[&quot;none&quot;,&quot;2/3&quot;,&quot;3/7&quot;,&quot;4/8&quot;,&quot;5/2&quot;],&quot;colLabels&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;],&quot;cells&quot;:[[0,0,0,0,0,0,0],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 0 (no items) and column 0 (no room) are 0: nothing fits, nothing gained.&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:0,&quot;c2&quot;:6,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;items w/v&quot;,&quot;value&quot;:&quot;2/3 3/7 4/8 5/2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;capacity&quot;,&quot;value&quot;:&quot;W = 6&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Row 0 (no items) and column 0 (no room) are 0: nothing fits, nothing gained.</figcaption>
+      <ul><li>items w/v: 2/3 3/7 4/8 5/2</li><li>capacity: W = 6</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Item 0 (2/3): from w = 2 on, taking it beats skipping, so row 1 reads 3."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Items by capacity: best value in each cell&quot;,&quot;rowLabels&quot;:[&quot;none&quot;,&quot;2/3&quot;,&quot;3/7&quot;,&quot;4/8&quot;,&quot;5/2&quot;],&quot;colLabels&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;],&quot;cells&quot;:[[0,0,0,0,0,0,0],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Item 0 (2/3): from w = 2 on, taking it beats skipping, so row 1 reads 3.&quot;,&quot;values&quot;:[[0,0,0,0,0,0,0],[0,0,3,3,3,3,3],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;r&quot;:1,&quot;c&quot;:2,&quot;r2&quot;:1,&quot;c2&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;take +3&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[1][2]&quot;,&quot;value&quot;:&quot;0 + 3 = 3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Item 0 (2/3): from w = 2 on, taking it beats skipping, so row 1 reads 3.</figcaption>
+      <ul><li>dp[1][2]: 0 + 3 = 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Item 1 (3/7): dp[2][5] takes it on top of dp[1][2] = 3, for 10."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Items by capacity: best value in each cell&quot;,&quot;rowLabels&quot;:[&quot;none&quot;,&quot;2/3&quot;,&quot;3/7&quot;,&quot;4/8&quot;,&quot;5/2&quot;],&quot;colLabels&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;],&quot;cells&quot;:[[0,0,0,0,0,0,0],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Item 1 (3/7): dp[2][5] takes it on top of dp[1][2] = 3, for 10.&quot;,&quot;values&quot;:[[0,0,0,0,0,0,0],[0,0,3,3,3,3,3],[0,0,3,7,7,10,10],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[1,2],&quot;to&quot;:[2,5],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;+7&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[2][5]&quot;,&quot;value&quot;:&quot;max(3, 3 + 7) = 10&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Item 1 (3/7): dp[2][5] takes it on top of dp[1][2] = 3, for 10.</figcaption>
+      <ul><li>dp[2][5]: max(3, 3 + 7) = 10</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Item 2 (4/8): dp[3][6] = max(skip 10, take dp[2][2] + 8 = 11) = 11."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Items by capacity: best value in each cell&quot;,&quot;rowLabels&quot;:[&quot;none&quot;,&quot;2/3&quot;,&quot;3/7&quot;,&quot;4/8&quot;,&quot;5/2&quot;],&quot;colLabels&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;],&quot;cells&quot;:[[0,0,0,0,0,0,0],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Item 2 (4/8): dp[3][6] = max(skip 10, take dp[2][2] + 8 = 11) = 11.&quot;,&quot;values&quot;:[[0,0,0,0,0,0,0],[0,0,3,3,3,3,3],[0,0,3,7,7,10,10],[0,0,3,7,8,10,11],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;r&quot;:3,&quot;c&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[2,6],&quot;to&quot;:[3,6],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;skip 10&quot;},{&quot;from&quot;:[2,2],&quot;to&quot;:[3,6],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;take 11&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[3][6]&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Item 2 (4/8): dp[3][6] = max(skip 10, take dp[2][2] + 8 = 11) = 11.</figcaption>
+      <ul><li>dp[3][6]: 11</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Item 3 (5/2) never beats skipping, so row 4 copies row 3. Best: dp[4][6] = 11."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Items by capacity: best value in each cell&quot;,&quot;rowLabels&quot;:[&quot;none&quot;,&quot;2/3&quot;,&quot;3/7&quot;,&quot;4/8&quot;,&quot;5/2&quot;],&quot;colLabels&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;],&quot;cells&quot;:[[0,0,0,0,0,0,0],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Item 3 (5/2) never beats skipping, so row 4 copies row 3. Best: dp[4][6] = 11.&quot;,&quot;values&quot;:[[0,0,0,0,0,0,0],[0,0,3,3,3,3,3],[0,0,3,7,7,10,10],[0,0,3,7,8,10,11],[0,0,3,7,8,10,11]],&quot;marks&quot;:[{&quot;r&quot;:4,&quot;c&quot;:6,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;dp[4][6] = 11&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Item 3 (5/2) never beats skipping, so row 4 copies row 3. Best: dp[4][6] = 11.</figcaption>
+      <ul><li>best: dp[4][6] = 11</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Walk back: equal to the cell above means skip; different means take, move wt left."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Items by capacity: best value in each cell&quot;,&quot;rowLabels&quot;:[&quot;none&quot;,&quot;2/3&quot;,&quot;3/7&quot;,&quot;4/8&quot;,&quot;5/2&quot;],&quot;colLabels&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;],&quot;cells&quot;:[[0,0,0,0,0,0,0],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Walk back: equal to the cell above means skip; different means take, move wt left.&quot;,&quot;values&quot;:[[0,0,0,0,0,0,0],[0,0,3,3,3,3,3],[0,0,3,7,7,10,10],[0,0,3,7,8,10,11],[0,0,3,7,8,10,11]],&quot;path&quot;:{&quot;cells&quot;:[[4,6],[3,6],[2,2],[1,2],[0,0]],&quot;tone&quot;:&quot;green&quot;},&quot;arrows&quot;:[{&quot;from&quot;:[4,6],&quot;to&quot;:[3,6],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;skip 3&quot;},{&quot;from&quot;:[3,6],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;take 2&quot;},{&quot;from&quot;:[2,2],&quot;to&quot;:[1,2],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;skip 1&quot;},{&quot;from&quot;:[1,2],&quot;to&quot;:[0,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;take 0&quot;}],&quot;marks&quot;:[{&quot;r&quot;:4,&quot;c&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;taken&quot;,&quot;value&quot;:&quot;items 0 and 2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;weight&quot;,&quot;value&quot;:&quot;2 + 4 = 6&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Same as the cell above? Skip. Otherwise the item is in.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Walk back: equal to the cell above means skip; different means take, move wt left.</figcaption>
+      <ul><li>taken: items 0 and 2</li><li>weight: 2 + 4 = 6</li><li>Same as the cell above? Skip. Otherwise the item is in.</li></ul>
+    </figure></div><p>Both choices read the row above, so each item enters the bag at most once.</p></section><section><h2>0/1 knapsack: take or skip</h2><p>A table of items by capacity, walked back for the items and squeezed into one row swept right to left</p><details><summary>Items decided, capacity allowed</summary><div><p>Each item is in or out, once. The state needs <strong>how many items</strong> you have decided and <strong>how much room</strong> you allow: <code>dp[i][w]</code> is the best value from the first <code>i</code> items within weight <code>w</code>.</p><p>Row 0 stays <code>0</code> (and column 0 too, when weights are positive); Go&#39;s zeroed slices already hold it, unlike the edit-distance borders.</p><div class="cards"><article><strong>Skip item i-1</strong><ul><li>dp[i-1][w]</li><li>same room, one row up</li><li>always allowed</li></ul></article><article><strong>Take item i-1</strong><ul><li>dp[i-1][w-wt] + val</li><li>only if wt &lt;= w</li><li>still reads row i-1</li></ul></article></div></div></details><details><summary>Upward sweep packs item 1 twice</summary><div><p>Keep one row <code>dp[0..6]</code>. After item 0 it is <code>[0 0 3 3 3 3 3]</code>; item 1 (<code>3/7</code>) now updates it in place.</p><p>The take branch reads <code>dp[w-3]</code>, a cell to the <strong>left</strong>. Sweep left to right and that cell may already include item 1.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="After item 0, every w &gt;= 2 holds 3. Item 1 (weight 3, value 7) now sweeps the row."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One row, item 1 (weight 3, value 7)&quot;,&quot;showIndex&quot;:true,&quot;rows&quot;:[{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[0,0,3,3,3,3,3]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After item 0, every w &gt;= 2 holds 3. Item 1 (weight 3, value 7) now sweeps the row.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;w=3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;item 1&quot;,&quot;value&quot;:&quot;weight 3, value 7&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>After item 0, every w &gt;= 2 holds 3. Item 1 (weight 3, value 7) now sweeps the row.</figcaption>
+      <ul><li>item 1: weight 3, value 7</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Upward: w = 3 becomes 7 first; later w = 6 reads that new 7 and adds 7 again: 14."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One row, item 1 (weight 3, value 7)&quot;,&quot;showIndex&quot;:true,&quot;rows&quot;:[{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[0,0,3,3,3,3,3]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Upward: w = 3 becomes 7 first; later w = 6 reads that new 7 and adds 7 again: 14.&quot;,&quot;values&quot;:[[0,0,3,7,7,10,14]],&quot;pointers&quot;:[{&quot;at&quot;:6,&quot;label&quot;:&quot;w=6&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;hops&quot;:[{&quot;from&quot;:3,&quot;to&quot;:6,&quot;tone&quot;:&quot;red&quot;,&quot;label&quot;:&quot;7 + 7&quot;}],&quot;marks&quot;:[{&quot;from&quot;:6,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[6]&quot;,&quot;value&quot;:&quot;14: item 1 twice&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Upward: w = 3 becomes 7 first; later w = 6 reads that new 7 and adds 7 again: 14.</figcaption>
+      <ul><li>dp[6]: 14: item 1 twice</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Downward: w = 6 reads dp[3] = 3 before item 1 changes it: 3 + 7 = 10."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One row, item 1 (weight 3, value 7)&quot;,&quot;showIndex&quot;:true,&quot;rows&quot;:[{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[0,0,3,3,3,3,3]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Downward: w = 6 reads dp[3] = 3 before item 1 changes it: 3 + 7 = 10.&quot;,&quot;values&quot;:[[0,0,3,7,7,10,10]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;at&quot;:6,&quot;label&quot;:&quot;w=6&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;hops&quot;:[{&quot;from&quot;:3,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;3 + 7&quot;}],&quot;marks&quot;:[{&quot;from&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[6]&quot;,&quot;value&quot;:&quot;10: item 1 once&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Right to left, the cells you read still hold the last row.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Downward: w = 6 reads dp[3] = 3 before item 1 changes it: 3 + 7 = 10.</figcaption>
+      <ul><li>dp[6]: 10: item 1 once</li><li>Right to left, the cells you read still hold the last row.</li></ul>
+    </figure></div></div></details><details><summary>The upward sweep</summary><div><p>The same one-row code with the loop flipped answers a different question: upward is the <strong>unbounded</strong> knapsack (and coin change), where an item can go in again and again.</p><div class="cards"><article><strong>w upward</strong><ul><li>for w := wt; w &lt;= W; w++</li><li>dp[w-wt] may hold item</li><li>item 1 packed twice</li></ul><p>best = 14</p></article><article><strong>w downward</strong><ul><li>for w := W; w &gt;= wt; w--</li><li>dp[w-wt] is the last row</li><li>each item at most once</li></ul><p>best = 11</p></article></div></div></details><details><summary>O(nW) follows the value of W</summary><div><p>The table has <code>(n+1)(W+1)</code> cells, so time is <code>O(nW)</code>. But W is written in about <code>log W</code> bits: every extra bit can double the row length.</p><p>That is <strong>pseudo-polynomial</strong>: polynomial in the value of W, exponential in its size. Small capacities are cheap; W in the billions is not.</p><table><tbody><tr><td>W = 100</td><td>101 cells</td></tr><tr><td>W = 10^4</td><td>10,001 cells</td></tr><tr><td>W = 10^6</td><td>about 10^6 cells</td></tr><tr><td>W = 10^9</td><td>about 10^9 cells</td></tr></tbody></table><p>One more decimal digit in W: up to ten times the work</p></div></details><details><summary>The take-or-skip cell</summary><div><p><code>wt</code> and <code>val</code> belong to item <code>i-1</code>: row <code>i</code> counts items considered, while the slices are 0-based.</p><pre><code>wt, val := weights[i-1], values[i-1]
+dp[i][w] = dp[i-1][w] // skip item i-1
+if wt &lt;= w {
+	dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) // take it once
+}</code></pre><ul><li>wt, val := weights[i-1], values[i-1] — row i decides item i-1</li><li>dp[i][w] = dp[i-1][w] — skip: copy the cell above</li><li>if wt &lt;= w { — take only if it fits</li><li>dp[i][w] = max(dp[i][w], dp[i-1][w-wt]+val) — take: row above, wt to the left</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>In 0/1 knapsack, what does dp[i][w] store?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Number of subsets of the first i items with weight exactly w</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Best value of item i alone at weight exactly w</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Best value from the first i items within capacity w</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Best value of the first w items within capacity i</span>
+      </label>
+      <p class="answer-note" hidden>i counts the items considered and w caps the total weight; the answer is dp[n][W], and each cell chooses between skipping and taking item i-1.</p></fieldset><fieldset><legend>A one-row knapsack loops <code>for w := wt; w &lt;= W; w++</code>. What goes wrong?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Nothing: one row gives the same answer in either direction</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>dp[w-wt] still holds the previous row, so new values are lost</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>dp[w-wt] may already include this item, so it is packed twice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It reads past the end of dp whenever w is close to W</span>
+      </label>
+      <p class="answer-note" hidden>Upward, dp[w-wt] was already updated for this item in the same pass, so the take branch can add it again: that is unbounded knapsack. Downward keeps dp[w-wt] at the previous row.</p></fieldset><fieldset><legend>Why is the O(nW) knapsack table called pseudo-polynomial?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Walking the table back can branch into exponentially many paths</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>W&#39;s value can be exponential in the bits used to write it</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Each cell takes O(W) work, so the real cost is O(nW²)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It is polynomial only when the item values are small</span>
+      </label>
+      <p class="answer-note" hidden>The input stores W in about log W bits, so O(nW) is exponential in the input size even though it is polynomial in the number W itself.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/knapsack">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="imp-63-0-1-knapsack.html">0/1 Knapsack</a></li></ul></section><div class="item-study-controls" data-item-controls="dp-knapsack-0-1" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="dp-knapsack-0-1">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="dp-knapsack-0-1">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="dp-knapsack-0-1">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="dp-knapsack-0-1" hidden>
+      <label for="note-dp-knapsack-0-1">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-dp-knapsack-0-1" rows="4" data-note-input="dp-knapsack-0-1" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="dp-2d-reconstruction.html">← Reconstructing the answer from a 2-D table</a>
+      <a data-next-item href="climbing-stairs.html">Climbing Stairs →</a>
+    </nav>
+  </div></main>
+</html>

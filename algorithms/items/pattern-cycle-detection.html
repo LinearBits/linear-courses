@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast &amp; slow pointers</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="../topics/patterns-links-bits/algorithm-patterns--patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="https://linearbits.com/learn/studio?item=pattern-cycle-detection">Open in Learn</a></nav><h1>Fast &amp; slow pointers</h1><p>Detect loops with two pointer speeds on a list, or a gray stack in a digraph.</p></header><section><h2>Learning objectives</h2><ul><li>Recognize when Fast &amp; slow pointers applies and run its canonical Go version.</li><li>Apply this pattern rule: Fast moves two, slow moves one: they meet iff the list cycles — O(n) time, O(1) space.</li><li>Apply this pattern rule: Null-check <code>fast</code> and <code>fast.Next</code> before every double hop; the acyclic case must exit cleanly.</li></ul></section><p>When a structure can loop back on itself — a linked list whose tail rejoins the chain, a dependency graph that eats its own tail — naive walking never terminates. Two moves detect the loop without a visited set: send a <strong>hare</strong> two steps for every <strong>tortoise</strong> step (they meet iff there is a cycle), or DFS with three colors, where an edge into a still-active <mark>gray</mark> node proves a directed cycle.</p><aside><strong>The invariant</strong><p>Once both pointers are inside a cycle, the hare gains one position per turn modulo the cycle length, so they must meet; in a digraph, an edge into a gray (on-stack) node is a back edge into the active path — a cycle by definition.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td>slow = slow.Next</td><td>tortoise: one step per turn</td></tr><tr><td>fast = fast.Next.Next</td><td>hare: two steps — gains one position modulo the cycle length</td></tr><tr><td>slow == fast</td><td>meeting inside the loop proves a cycle</td></tr><tr><td>fast <mark> nil || fast.Next </mark> nil</td><td>hare ran off the end — no cycle, exit cleanly</td></tr><tr><td>color[v] == Gray</td><td>digraph: back edge into the active DFS path</td></tr><tr><td>color[u] = Black</td><td>node fully explored — later edges into it are safe</td></tr><tr><td>O(n) time, O(1) space</td><td>two pointers replace an O(n) set of seen nodes</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Fast &amp; slow pointers · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func traceList(next []int) {
+  slow, fast := 0, 0
+  for fast != -1 &amp;&amp; next[fast] != -1 {
+    slow, fast = next[slow], next[next[fast]]
+    fmt.Printf(&quot;slow=%d fast=%d\n&quot;, slow, fast)
+    if slow == fast {
+      fmt.Println(&quot;list: cycle, pointers met at node&quot;, slow)
+      return
+    }
+  }
+  fmt.Println(&quot;list: no cycle&quot;)
+}
+
+func main() {
+  traceList([]int{1, 2, 3, 4, 2})
+  traceList([]int{1, 2, -1})
+
+  graph := [][]int{{1}, {2}, {0, 3}, {}}
+  color := make([]int, len(graph))
+  var dfs func(u int) bool
+  dfs = func(u int) bool {
+    if color[u] == 1 {
+      fmt.Println(&quot;graph: edge into gray node&quot;, u, &quot;= cycle&quot;)
+      return true
+    }
+    if color[u] == 2 {
+      return false
+    }
+    color[u] = 1
+    for _, v := range graph[u] {
+      if dfs(v) {
+        return true
+      }
+    }
+    color[u] = 2
+    return false
+  }
+  fmt.Println(&quot;graph has cycle:&quot;, dfs(0))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>slow=1 fast=2
+slow=2 fast=4
+slow=3 fast=3
+list: cycle, pointers met at node 3
+slow=1 fast=2
+list: no cycle
+graph: edge into gray node 0 = cycle
+graph has cycle: true
+</code></pre></div>
+  </div></div></details>
+        <p>After the pointers meet, reset <code>slow</code> to node 0 and step both one node at a time — print where they meet now (the cycle entry).</p></figure><aside><strong>Where this appears</strong><p>Deadlock detectors on lock graphs, circular-dependency checks in build systems and package managers, and corrupted-list audits inside allocators and garbage collectors.</p></aside><h2>Variations you will meet</h2><ul><li>Cycle entry (Floyd phase 2): after the meeting, restart one pointer at the head — stepping both singly meets exactly at the loop start.</li><li>Iterated functions: fast/slow works on any <code>x = f(x)</code> sequence — happy numbers, duplicate-finding in arrays (<code>nums[i]</code> as the next pointer).</li><li>Middle of a list: when fast hits the end, slow is halfway — same two speeds, different question.</li><li>Undirected graphs: DFS with a parent check — any visited neighbor that is not the parent closes a cycle.</li><li>Kahn&#39;s alternative: a topological sort that cannot consume every node has detected a cycle without recursion.</li></ul><aside><strong>Watch out</strong><p>The hare dereferences two nodes per hop, so on an acyclic list it reaches nil first — guard with <code>fast != nil &amp;&amp; fast.Next != nil</code> before every double step or the no-cycle case panics. The indexed demo uses -1 for nil. In digraph DFS, a plain visited set cannot tell a cross edge from a back edge; you need the third (gray) state.</p></aside><aside><strong>Say it in the interview</strong><p>Name the invariant out loud: &#39;inside the cycle, the hare gains one position per turn modulo its length, so they must meet.&#39; Then compare O(1)-space tortoise-and-hare with the O(n) hash-set-of-seen-nodes baseline.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Linked lists topic: <strong>Fast and slow: detecting a cycle</strong>, <strong>Fast and slow: finding the middle</strong>.</p></aside><section><h2>Key points</h2><ul><li>Fast moves two, slow moves one: they meet iff the list cycles — O(n) time, O(1) space.</li><li>Null-check <code>fast</code> and <code>fast.Next</code> before every double hop; the acyclic case must exit cleanly.</li><li>Directed graphs need three colors: gray = on the current path, black = finished and safe.</li><li>An edge into gray is a back edge (cycle); an edge into black is a forward or cross edge — never a cycle.</li><li>Floyd phase 2 finds the cycle entry: restart one pointer at the head, step both singly.</li></ul></section><aside><a href="https://linearbits.com/learn/studio?item=prep-arrays-find-duplicate-number">Find the Duplicate Number</a><p>Read the array as next pointers i -&gt; nums[i]; the duplicate is where the cycle begins.</p></aside><section><h2>TORTOISE &amp; HARE</h2><ul><li>slow = slow.Next</li><li>fast = fast.Next.Next</li><li>if color[v] == Gray</li></ul></section><details><summary>Anatomy of a tortoise-hare loop</summary><div><table><tbody><tr><td>slow, fast := head, head</td><td>both start at the head</td></tr><tr><td>for fast != nil &amp;&amp; fast.Next != nil {</td><td>null-check BEFORE the hop</td></tr><tr><td>  slow = slow.Next</td><td>tortoise: one step</td></tr><tr><td>  fast = fast.Next.Next</td><td>hare: two steps</td></tr><tr><td>  if slow == fast { return true }</td><td>same node = cycle proven</td></tr><tr><td>}</td><td></td></tr><tr><td>return false</td><td>hare fell off: no cycle</td></tr></tbody></table><p>Inside the cycle, the hare gains one position per turn modulo its length, so it must meet the tortoise.</p></div></details><details><summary>The eager hare</summary><div><div class="cards"><article><p>Two hops per turn — no cycle can ever hide from me!</p><pre><code>fast = fast.Next.Next</code></pre><pre><code>slow=3 fast=3 — cycle!</code></pre></article><article><p>On the straight list the hare hit nil mid-hop — check before you leap twice!</p><pre><code>straight = 1&gt;2&gt;3&gt;nil</code></pre><pre><code>panic: nil pointer dereference</code></pre></article></div></div></details><section><h2>Animation</h2><p>In <code>next = [1, 2, 3, 4, 2]</code>, node <code>4</code> points back to <code>2</code> (a 3-node loop). <strong>slow</strong> advances 1 link per turn while <strong>fast</strong> leaps 2 links after checking <code>fast != -1 &amp;&amp; next[fast] != -1</code>.</p><p>Turn 1 reaches <code>(1, 2)</code>, Turn 2 reaches <code>(2, 4)</code>, and Turn 3 lands <strong>both</strong> on node <mark>3</mark>! Inside the cycle, <code>fast</code> closes the gap by <code>1 (mod 3)</code> every turn, so it can never jump past <code>slow</code> without meeting.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start both slow and fast at node 0; next[4] = 2 forms cycle 2 -&gt; 3 -&gt; 4 -&gt; 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Floyd chase on next = [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start both slow and fast at node 0; next[4] = 2 forms cycle 2 -&gt; 3 -&gt; 4 -&gt; 2.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;s,f&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;slow, fast&quot;,&quot;value&quot;:&quot;0, 0&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;loop&quot;,&quot;value&quot;:&quot;2 -&gt; 3 -&gt; 4 -&gt; 2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Start both slow and fast at node 0; next[4] = 2 forms cycle 2 -&gt; 3 -&gt; 4 -&gt; 2.</figcaption>
+      <ul><li>slow, fast: 0, 0</li><li>loop: 2 -&gt; 3 -&gt; 4 -&gt; 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Turn 1: slow steps 0 -&gt; 1; fast leaps twice 0 -&gt; 1 -&gt; 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Floyd chase on next = [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 1: slow steps 0 -&gt; 1; fast leaps twice 0 -&gt; 1 -&gt; 2.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;2 hops&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;slow&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;fast&quot;,&quot;value&quot;:&quot;2 (in loop)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Turn 1: slow steps 0 -&gt; 1; fast leaps twice 0 -&gt; 1 -&gt; 2.</figcaption>
+      <ul><li>slow: 1</li><li>fast: 2 (in loop)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Turn 2: slow enters loop at 2; fast leaps 2 -&gt; 3 -&gt; 4 (1 step behind slow!)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Floyd chase on next = [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 2: slow enters loop at 2; fast leaps 2 -&gt; 3 -&gt; 4 (1 step behind slow!).&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;hops&quot;:[{&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;2 hops&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;slow&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;fast&quot;,&quot;value&quot;:&quot;4 (gap = 1)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Turn 2: slow enters loop at 2; fast leaps 2 -&gt; 3 -&gt; 4 (1 step behind slow!).</figcaption>
+      <ul><li>slow: 2</li><li>fast: 4 (gap = 1)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Turn 3: slow steps 2 -&gt; 3 and fast wraps 4 -&gt; 2 -&gt; 3 — collision proves cycle!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Floyd chase on next = [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 3: slow steps 2 -&gt; 3 and fast wraps 4 -&gt; 2 -&gt; 3 — collision proves cycle!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;s==f&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;hops&quot;:[{&quot;from&quot;:4,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;4-&gt;2-&gt;3&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;met at&quot;,&quot;value&quot;:&quot;node 3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;space&quot;,&quot;value&quot;:&quot;O(1)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Gap shrank by 1 -&gt; 0: cycle proven in O(1) memory!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Turn 3: slow steps 2 -&gt; 3 and fast wraps 4 -&gt; 2 -&gt; 3 — collision proves cycle!</figcaption>
+      <ul><li>met at: node 3</li><li>space: O(1)</li><li>Gap shrank by 1 -&gt; 0: cycle proven in O(1) memory!</li></ul>
+    </figure></div><p>Cue: linked-list loop, f(x) chain, or 3-color digraph cycle. Invariant: +1 relative speed in a length-L loop meets within L turns.</p></section><section><h2>How cycle detection proves a loop</h2><p>Two pointer speeds for out-degree-1 chains; three colors for general digraphs</p><details><summary>Pick Floyd for chains, 3-color for graphs</summary><div><p>When each node has <strong>one outgoing pointer</strong>, <strong>TORTOISE &amp; HARE</strong> detects cycles in <code>O(1)</code> space; when nodes branch into many edges, <strong>White/Gray/Black DFS</strong> spots back-edges into the active stack.</p><div class="cards"><article><strong>List / chain</strong><ul><li>slow = next[slow]</li><li>fast = next[next[f]]</li><li>O(n) time, O(1) mem</li></ul></article><article><strong>Directed graph</strong><ul><li>1 = Gray (active)</li><li>2 = Black (safe)</li><li>edge-&gt;Gray = cycle</li></ul></article></div></div></details><details><summary>Guard double hops; separate Gray vs Black</summary><div><p>In Floyd, <code>fast != -1 &amp;&amp; next[fast] != -1</code> makes straight lists exit cleanly; in digraph DFS, hitting <strong>Black (<code>2</code>)</strong> is just a harmless cross-edge, whereas <strong>Gray (<code>1</code>)</strong> is an ancestor cycle.</p><div class="cards"><article><strong>Two-hop guard</strong><ul><li>fast != -1 &amp;&amp;</li><li>  next[fast] != -1</li><li>safe on odd/even len</li></ul></article><article><strong>Gray vs Black</strong><ul><li>color==1 -&gt; cycle!</li><li>color==2 -&gt; safe diamond</li><li>set 2 on DFS exit</li></ul></article></div></div></details><details><summary>Floyd phase 2 finds the cycle entry</summary><div><p>Once <code>slow == fast == 3</code> in <code>[1, 2, 3, 4, 2]</code>, resetting one pointer to <code>0</code> and stepping <strong>both by 1</strong> (<code>0-&gt;1-&gt;2</code> vs <code>3-&gt;4-&gt;2</code>) meets at cycle entry <strong>node 2</strong>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="After collision at 3, reset slow = 0 (head) and keep fast = 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Phase 2: finding cycle entry on [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After collision at 3, reset slow = 0 (head) and keep fast = 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reset&quot;,&quot;value&quot;:&quot;slow=0, fast=3&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>After collision at 3, reset slow = 0 (head) and keep fast = 3.</figcaption>
+      <ul><li>reset: slow=0, fast=3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Step BOTH by 1 link: slow moves 0 -&gt; 1, fast moves 3 -&gt; 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Phase 2: finding cycle entry on [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step BOTH by 1 link: slow moves 0 -&gt; 1, fast moves 3 -&gt; 4.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;slow&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;fast&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step 1&quot;,&quot;value&quot;:&quot;slow=1, fast=4&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Step BOTH by 1 link: slow moves 0 -&gt; 1, fast moves 3 -&gt; 4.</figcaption>
+      <ul><li>step 1: slow=1, fast=4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Step BOTH by 1 again: slow moves 1 -&gt; 2 and fast wraps 4 -&gt; 2 (cycle entry)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Phase 2: finding cycle entry on [1, 2, 3, 4, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;node&quot;,&quot;values&quot;:[0,1,2,3,4],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[1,2,3,4,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step BOTH by 1 again: slow moves 1 -&gt; 2 and fast wraps 4 -&gt; 2 (cycle entry)!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;entry&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;entry node&quot;,&quot;value&quot;:&quot;node 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Step BOTH by 1 again: slow moves 1 -&gt; 2 and fast wraps 4 -&gt; 2 (cycle entry)!</figcaption>
+      <ul><li>entry node: node 2</li></ul>
+    </figure></div></div></details><details><summary>Unchecked leaps panic on straight lists</summary><div><p>On <code>1 -&gt; 2 -&gt; 3 -&gt; nil</code>, <code>fast</code> lands on <code>3</code> (<code>fast != nil</code> passes!), and <code>fast.Next.Next</code> dereferences <code>nil.Next</code> mid-leap unless <code>fast.Next != nil</code> is checked too.</p><div class="cards"><article><strong>for fast != nil</strong><ul><li>1 -&gt; 2 -&gt; 3 -&gt; nil</li><li>fast=3, fast.Next=nil</li><li>nil deref panic!</li></ul></article><article><strong>Check Next too</strong><ul><li>fast != nil &amp;&amp;</li><li>  fast.Next != nil</li><li>exits false cleanly</li></ul></article></div></div></details><details><summary>Runnable Floyd chase + 3-color DFS</summary><div><p>The lab runs Floyd on cyclic <code>[1, 2, 3, 4, 2]</code> and straight <code>[1, 2, -1]</code>, then runs 3-color DFS on a 4-node digraph.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func traceList(next []int) {
+  slow, fast := 0, 0
+  for fast != -1 &amp;&amp; next[fast] != -1 {
+    slow, fast = next[slow], next[next[fast]]
+    fmt.Printf(&quot;slow=%d fast=%d\n&quot;, slow, fast)
+    if slow == fast {
+      fmt.Println(&quot;list: cycle, pointers met at node&quot;, slow)
+      return
+    }
+  }
+  fmt.Println(&quot;list: no cycle&quot;)
+}
+
+func main() {
+  traceList([]int{1, 2, 3, 4, 2})
+  traceList([]int{1, 2, -1})
+
+  graph := [][]int{{1}, {2}, {0, 3}, {}}
+  color := make([]int, len(graph))
+  var dfs func(u int) bool
+  dfs = func(u int) bool {
+    if color[u] == 1 {
+      fmt.Println(&quot;graph: edge into gray node&quot;, u, &quot;= cycle&quot;)
+      return true
+    }
+    if color[u] == 2 {
+      return false
+    }
+    color[u] = 1
+    for _, v := range graph[u] {
+      if dfs(v) {
+        return true
+      }
+    }
+    color[u] = 2
+    return false
+  }
+  fmt.Println(&quot;graph has cycle:&quot;, dfs(0))
+}
+</code></pre><ul><li>for fast != -1 &amp;&amp; next[fast] != -1 { — verify both hops exist before advancing</li><li>slow, fast = next[slow], next[next[fast]] — hare closes cycle gap by 1 each turn</li><li>if color[u] == 1 { — edge into gray ancestor proves a cycle</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why must fast and slow meet once both are inside the loop?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The runtime detects revisited addresses</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Relative position advances one step modulo the cycle length</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Both pointers move at the same speed inside a loop</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>fast teleports to slow after one lap</span>
+      </label>
+      <p class="answer-note" hidden>Once both are in the cycle, their relative position moves through every residue modulo the cycle length, including zero.</p></fieldset><fieldset><legend>In directed-graph DFS, which edge proves a cycle?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>An edge that goes to a node with two parents</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>An edge into a black node — it was visited before</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>An edge into a gray node — its call is still on the stack</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Any edge into a node you have seen at any time</span>
+      </label>
+      <p class="answer-note" hidden>Black means finished and safe; only gray means the path is still active.</p></fieldset><fieldset><legend>What does a plain visited set get wrong on a directed graph?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It only works on trees</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It runs in exponential time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It misses every cycle</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>It calls two paths meeting at one node a cycle</span>
+      </label>
+      <p class="answer-note" hidden>A cross edge to a finished node is not a cycle — you need the gray state.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/orbit-chase">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="https://linearbits.com/learn/studio?item=linked-list-cycle">Linked List Cycle</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-linked-lists-detect-loop">Linked List Cycle II</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-arrays-find-duplicate-number">Find the Duplicate Number</a></li><li><a href="imp-23-detect-cycle.html">Detect Cycle</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-cycle-detection" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-cycle-detection">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-cycle-detection">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-cycle-detection">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-cycle-detection" hidden>
+      <label for="note-pattern-cycle-detection">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-cycle-detection" rows="4" data-note-input="pattern-cycle-detection" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-heap-top-k.html">← Heap / top-k</a>
+      <a data-next-item href="pattern-linked-list-reversal.html">In-place list reversal →</a>
+    </nav>
+  </div></main>
+</html>

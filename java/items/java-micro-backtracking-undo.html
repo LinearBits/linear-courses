@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking chooses, snapshots, and undoes</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-dp-backtracking.html">DP &amp; Backtracking</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-backtracking-undo">Open in Learn</a></nav><h1>Backtracking chooses, snapshots, and undoes</h1>
+          <p>Explore one choice, copy a completed path, remove the choice, and continue with the next branch.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-grid-dp-memo.html">Grid memoization keys each reachable cell</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Backtracking chooses, snapshots, and undoes”.</li><li>Choose and undo must be symmetric around the recursive call.</li><li>Completed paths require a snapshot.</li></ul></section><p>Backtracking reuses one mutable path across a decision tree. Add a choice before recursion, copy the path when storing an answer, and remove the exact last choice before the next branch.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>answer.add(new ArrayList&lt;&gt;(path))</code></td><td>Snapshot the current path.</td></tr><tr><td><code>path.add(values[index])</code></td><td>Choose one value.</td></tr><tr><td><code>search(index + 1, ...)</code></td><td>Explore the smaller decision.</td></tr><tr><td><code>path.remove(path.size() - 1)</code></td><td>Undo the choice.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Backtracking chooses, snapshots, and undoes · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    static void subsets(
+        int[] values,
+        int index,
+        List&lt;Integer&gt; path,
+        List&lt;List&lt;Integer&gt;&gt; answer
+    ) {
+        if (index == values.length) {
+            answer.add(new ArrayList&lt;&gt;(path));
+            return;
+        }
+
+        subsets(values, index + 1, path, answer);
+        path.add(values[index]);
+        subsets(values, index + 1, path, answer);
+        path.remove(path.size() - 1);
+    }
+
+    public static void main(String[] args) {
+        List&lt;List&lt;Integer&gt;&gt; answer = new ArrayList&lt;&gt;();
+        subsets(new int[]{1, 2}, 0, new ArrayList&lt;&gt;(), answer);
+        System.out.println(answer);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[[], [2], [1], [1, 2]]
+</code></pre></div>
+  </div></div></details>
+        <p>Generate only subsets whose sum is at most two and prune a branch as soon as it exceeds the limit.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in subsets, permutations, combination sums, word search, constraint placement, and path enumeration.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a used array when choices are positions that can be selected in any order.</li><li>Sort first to skip duplicate sibling choices.</li><li>Prune before recursion when a partial path can no longer become valid.</li></ul><aside><strong>Semantic trap</strong><p>Storing the mutable <code>path</code> reference directly makes every saved answer change with later undo operations.</p></aside><section><h2>Key points</h2><ul><li>Choose and undo must be symmetric around the recursive call.</li><li>Completed paths require a snapshot.</li><li>Pruning is safe only when the invariant proves a branch cannot recover.</li></ul></section><section><h2>CHOOSE, THEN UNDO</h2><ul><li>path.add(values[index]);</li><li>answer.add(new ArrayList&lt;&gt;(path));</li><li>path.remove(path.size() - 1);</li></ul></section><details><summary>Anatomy of the subsets explorer</summary><div><table><tbody><tr><td>if (index == values.length) {</td><td>no decisions left</td></tr><tr><td>  answer.add(new ArrayList&lt;&gt;(path));</td><td>snapshot, not the live list!</td></tr><tr><td>  return;</td><td></td></tr><tr><td>subsets(values, index + 1, path, answer);</td><td>branch 1: skip this value</td></tr><tr><td>path.add(values[index]);</td><td>choose the value</td></tr><tr><td>subsets(values, index + 1, path, answer);</td><td>branch 2: keep it</td></tr><tr><td>path.remove(path.size() - 1);</td><td>undo the exact choice</td></tr></tbody></table><p>One shared path, mutated on the way down and restored before the caller looks again.</p></div></details><details><summary>One frame of the decision tree</summary><div><pre><code>skip → choose → undo (index = 0)</code></pre><table><tbody><tr><td>skip 1</td><td>path stays []</td><td>collects [] and [2]</td></tr><tr><td>choose 1</td><td>path.add(1) → [1]</td><td>collects [1] and [1, 2]</td></tr><tr><td>undo 1</td><td>remove last → []</td><td>caller sees a clean path</td></tr></tbody></table><pre><code>[[], [2], [1], [1, 2]]</code></pre><p>Skip-first ordering is why the empty set prints before anything containing 1.</p></div></details><details><summary>The vanishing answers</summary><div><div class="cards"><article><p>Printing at the base case works, so storing path must work too!</p><pre><code>System.out.println(path);</code></pre><pre><code>[]⏎[2]⏎[1]⏎[1, 2]</code></pre></article><article><p>Four seats, ONE list — every undo emptied all my saved answers!</p><pre><code>answer.add(path);</code></pre><pre><code>[[], [], [], []]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Subsets of <strong>[1, 2]</strong>: at each index, first <mark>skip</mark> the value, then <mark>choose</mark> it, explore, and <mark>undo</mark> it. One shared path grows and shrinks.</p><p>When the index reaches the end, save a <strong>copy</strong> of the path. The answer order is <strong>[], [2], [1], [1, 2]</strong>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Skip 1, skip 2: the index reaches the end with an empty path. Save a copy of []."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Skip 1, skip 2: the index reaches the end with an empty path. Save a copy of [].&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Skip 1, skip 2: the index reaches the end with an empty path. Save a copy of [].</figcaption>
+      <ul><li>answer: [[]]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Back at index 1: choose 2, path [2], explore to the end, save a copy of [2]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Back at index 1: choose 2, path [2], explore to the end, save a copy of [2].&quot;,&quot;values&quot;:[[1,2],[2,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;choose&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Back at index 1: choose 2, path [2], explore to the end, save a copy of [2].</figcaption>
+      <ul><li>answer: [[],[2]]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Undo: pop 2, the path is empty again, and we return to index 0."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Undo: pop 2, the path is empty again, and we return to index 0.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every choose has exactly one undo.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Undo: pop 2, the path is empty again, and we return to index 0.</figcaption>
+      <ul><li>answer: [[],[2]]</li><li>Every choose has exactly one undo.</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Choose 1: path [1]. Skip 2, reach the end, save a copy of [1]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Choose 1: path [1]. Skip 2, reach the end, save a copy of [1].&quot;,&quot;values&quot;:[[1,2],[1,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;choose&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2],[1]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Choose 1: path [1]. Skip 2, reach the end, save a copy of [1].</figcaption>
+      <ul><li>answer: [[],[2],[1]]</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Choose 2 as well: path [1, 2]. At the end, save a copy of [1, 2]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Choose 2 as well: path [1, 2]. At the end, save a copy of [1, 2].&quot;,&quot;values&quot;:[[1,2],[1,2]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;choose&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Choose 2 as well: path [1, 2]. At the end, save a copy of [1, 2].</figcaption>
+      <ul><li>answer: [[],[2],[1],[1,2]]</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Unwind: pop 2, then pop 1. The shared path is empty, exactly as it started."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Unwind: pop 2, then pop 1. The shared path is empty, exactly as it started.&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Unwind: pop 2, then pop 1. The shared path is empty, exactly as it started.</figcaption>
+      <ul><li>answer: [[],[2],[1],[1,2]]</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Why copy? Without copies, all four saves are the same path, which ends empty."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Why copy? Without copies, all four saves are the same path, which ends empty.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;with copies&quot;,&quot;value&quot;:&quot;[[],[2],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;no copies&quot;,&quot;value&quot;:&quot;[[],[],[],[]]&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Snapshot the path; never store the live one.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Why copy? Without copies, all four saves are the same path, which ends empty.</figcaption>
+      <ul><li>with copies: [[],[2],[1],[1,2]]</li><li>no copies: [[],[],[],[]]</li><li>Snapshot the path; never store the live one.</li></ul>
+    </figure></div><p>Saving the path itself saves one list four times; it ends empty.</p></section><section><h2>Backtracking chooses, snapshots, and…</h2><p>One shared path, mutated on the way down and restored before the caller looks…</p><details><summary>Recognize the pattern</summary><div><p>Explore one choice, copy a completed path, remove the choice, and continue with the next branch.</p><div class="cards"><article><strong>Concept</strong><ul><li>CHOOSE, THEN UNDO</li></ul></article><article><strong>Examples</strong><ul><li>path.add(values[ind…</li><li>answer.add(new Arra…</li><li>path.remove(path.si…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>no decisions left</p><p>snapshot, not the live list!</p><div class="cards"><article><strong>Line 1</strong><ul><li>if (index == values…</li><li>no decisions left</li></ul></article><article><strong>Line 2</strong><ul><li>answer.add(new Arra…</li><li>snapshot, not the…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Printing at the base case works, so storing path must work too!</p><p>Four seats, ONE list — every undo emptied all my saved answers!</p><div class="cards"><article><strong>First example</strong><ul><li>System.out.println(…</li><li>[]⏎[2]⏎[1]⏎[1, 2]</li></ul></article><article><strong>Second example</strong><ul><li>answer.add(path);</li><li>[[], [], [], []]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Generate only subsets whose sum is at most two and prune a branch as soon as it exceeds the limit.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[[], [2], [1], [1,…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    static void subsets(
+        int[] values,
+        int index,
+        List&lt;Integer&gt; path,
+        List&lt;List&lt;Integer&gt;&gt; answer
+    ) {
+        if (index == values.length) {
+            answer.add(new ArrayList&lt;&gt;(path));
+            return;
+        }
+
+        subsets(values, index + 1, path, answer);
+        path.add(values[index]);
+        subsets(values, index + 1, path, answer);
+        path.remove(path.size() - 1);
+    }
+
+    public static void main(String[] args) {
+        List&lt;List&lt;Integer&gt;&gt; answer = new ArrayList&lt;&gt;();
+        subsets(new int[]{1, 2}, 0, new ArrayList&lt;&gt;(), answer);
+        System.out.println(answer);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>For values {1, 2}, in which order does the lab print the subsets?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[[1], [2], [1, 2], []]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[[1, 2], [1], [2], []]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>[[], [2], [1], [1, 2]]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[[], [1], [2], [1, 2]]</span>
+      </label>
+      <p class="answer-note" hidden>Each frame recurses on skip before choose, so subsets without 1 finish first.</p></fieldset><fieldset><legend>Why does the base case wrap path in new ArrayList&lt;&gt;(path)?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A fresh ArrayList prints faster</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>List.add rejects a list it already contains</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Generics require a new type parameter per subset</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>The stored answer must not change when path is undone later</span>
+      </label>
+      <p class="answer-note" hidden>answer.add(path) would store four references to one list that ends up empty.</p></fieldset><fieldset><legend>Subsets must sum to at most 2. When may a branch be pruned before recursing?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Whenever path holds more than one element</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Only after reaching the base case</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>As soon as the partial sum exceeds 2 — positive values can never shrink it</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Never — pruning always changes the answer</span>
+      </label>
+      <p class="answer-note" hidden>Pruning is safe only when the invariant proves the branch cannot recover.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-choose-demos.html">Choose Workshop Demos</a></li><li><a href="../items/ext-java-robot-routes.html">Warehouse Robot Routes</a></li><li><a href="../items/ext-java-greenhouse-modes.html">Greenhouse Climate Plan</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/backtrack">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-backtracking-undo" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-backtracking-undo">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-backtracking-undo">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-backtracking-undo">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-backtracking-undo" hidden>
+      <label for="note-java-micro-backtracking-undo">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-backtracking-undo" rows="4" data-note-input="java-micro-backtracking-undo" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-grid-dp-memo.html">← Grid memoization keys each reachable cell</a>
+      <a data-next-item href="ext-java-choose-demos.html">Choose Workshop Demos →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concurrency &amp; Testing checkpoint</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=go-concurrency-testing-checkpoint">Open in Learn</a></nav><h1>Concurrency &amp; Testing checkpoint</h1>
+          <p>Predict channel, select, mutex and context behavior, and read table-driven test output.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-table-driven-tests.html">Table-driven tests with the testing package</a></li></ul></aside><form data-quiz data-pass="100">
+    <fieldset><legend>main runs ch := make(chan int); ch &lt;- 1; fmt.Println(&lt;-ch) with no other goroutine. What happens?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It skips the send because no goroutine is listening</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It prints 0, because nothing was received in time</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>It prints 1, since every channel holds one value until read</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>It deadlocks: the send waits for a receiver</span>
+      </label>
+      <p class="answer-note" hidden>An unbuffered channel has no storage, so a send blocks until another goroutine receives. main is the only goroutine, so the runtime stops with fatal error: all goroutines are asleep - deadlock!</p></fieldset><fieldset><legend>ch := make(chan int, 2); ch &lt;- 7; close(ch); a, ok1 := &lt;-ch; b, ok2 := &lt;-ch. What does fmt.Println(a, ok1, b, ok2) print?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It panics: you cannot receive from a closed channel</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>7 true 7 false</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>7 false 0 false</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>7 true 0 false</span>
+      </label>
+      <p class="answer-note" hidden>Closing keeps values already buffered, so the first receive gets 7 with ok true. Once the channel is drained, every receive returns at once with the zero value and ok false. Only sending on a closed channel panics.</p></fieldset><fieldset><legend>Two channels both hold a value when a select with one receive case for each of them starts. Which case runs?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The case written first in the select</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>One of them, chosen pseudo-randomly</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The case whose channel was filled first</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Both of them, one after the other</span>
+      </label>
+      <p class="answer-note" hidden>When several cases are ready, select picks one uniformly at random, so no channel can starve the others. Code that needs a priority checks the preferred channel in its own select first.</p></fieldset><fieldset><legend>type Counter struct { mu sync.Mutex; n int } has func (c Counter) Inc() { c.mu.Lock(); c.n++; c.mu.Unlock() }. What goes wrong?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>It deadlocks, because a method cannot lock its own mutex</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="true">
+        <span>Inc works on a copy, so the shared count never changes</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>It fails to compile: a struct cannot embed a sync.Mutex</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>Nothing: the mutex makes Inc safe to call from goroutines</span>
+      </label>
+      <p class="answer-note" hidden>A value receiver copies the whole struct, mutex included. Each call locks its own copy and increments a copy of n, so callers see no change and get no mutual exclusion. Use a pointer receiver; go vet&#39;s copylocks check reports the copy.</p></fieldset><fieldset><legend>child, cancelChild := context.WithCancel(parent); cancelChild(). What do parent.Err() and child.Err() return?</legend><label>
+        <input type="radio" required name="question-4" value="3" data-correct="true">
+        <span>nil and context.Canceled</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="1" data-correct="false">
+        <span>nil for both until a deadline passes</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="0" data-correct="false">
+        <span>context.Canceled for both</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="2" data-correct="false">
+        <span>context.Canceled and nil</span>
+      </label>
+      <p class="answer-note" hidden>Cancellation flows down a context tree, never up. Cancelling the child closes its Done channel and sets its error to context.Canceled, while the parent and any siblings keep running.</p></fieldset><fieldset><legend>ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond); defer cancel(); then a select waits on ctx.Done() and on time.After(time.Second). What is ctx.Err() right after the select?</legend><label>
+        <input type="radio" required name="question-5" value="2" data-correct="false">
+        <span>nil, because the timer channel fired first</span>
+      </label><label>
+        <input type="radio" required name="question-5" value="0" data-correct="true">
+        <span>context.DeadlineExceeded</span>
+      </label><label>
+        <input type="radio" required name="question-5" value="1" data-correct="false">
+        <span>context.Canceled, since defer cancel() has run</span>
+      </label>
+      <p class="answer-note" hidden>The 10 ms deadline expires long before the one-second timer, so ctx.Done() is ready first and ctx.Err() reports context.DeadlineExceeded. The deferred cancel only runs when the function returns, and it releases the timer.</p></fieldset><fieldset><legend>In a table-driven test, how do t.Errorf and t.Fatalf differ?</legend><label>
+        <input type="radio" required name="question-6" value="1" data-correct="true">
+        <span>Errorf records a failure and continues; Fatalf also stops</span>
+      </label><label>
+        <input type="radio" required name="question-6" value="2" data-correct="false">
+        <span>Errorf fails the whole package; Fatalf fails one subtest</span>
+      </label><label>
+        <input type="radio" required name="question-6" value="0" data-correct="false">
+        <span>Errorf only logs a message; Fatalf is what marks the failure</span>
+      </label><label>
+        <input type="radio" required name="question-6" value="3" data-correct="false">
+        <span>Both stop the test at once; Fatalf also exits the process</span>
+      </label>
+      <p class="answer-note" hidden>Both mark the test as failed. Errorf lets the test keep checking the remaining rows, while Fatalf calls FailNow and ends the current test or subtest at once, so use it when later lines cannot run.</p></fieldset><fieldset><legend>Inside TestClamp, t.Run(&quot;above range&quot;, f) runs a subtest. Which full name does go test -v report?</legend><label>
+        <input type="radio" required name="question-7" value="2" data-correct="false">
+        <span>TestClamp.above-range</span>
+      </label><label>
+        <input type="radio" required name="question-7" value="0" data-correct="false">
+        <span>TestClamp/above range</span>
+      </label><label>
+        <input type="radio" required name="question-7" value="1" data-correct="true">
+        <span>TestClamp/above_range</span>
+      </label><label>
+        <input type="radio" required name="question-7" value="3" data-correct="false">
+        <span>above range (TestClamp)</span>
+      </label>
+      <p class="answer-note" hidden>A subtest&#39;s full name is the parent name, a slash, and the subtest name with every space turned into an underscore. That is the name go test -v prints and the one a -run pattern such as TestClamp/above selects.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form><div class="item-study-controls" data-item-controls="go-concurrency-testing-checkpoint" data-item-kind="checkpoint">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-concurrency-testing-checkpoint">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-concurrency-testing-checkpoint">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-concurrency-testing-checkpoint">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-concurrency-testing-checkpoint" hidden>
+      <label for="note-go-concurrency-testing-checkpoint">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-concurrency-testing-checkpoint" rows="4" data-note-input="go-concurrency-testing-checkpoint" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="ext-go-subtest-names.html">← Subtest Names</a>
+      <a data-next-item href="go-micro-checkpoint.html">Go Micro checkpoint →</a>
+    </nav>
+  </div></main>
+</html>

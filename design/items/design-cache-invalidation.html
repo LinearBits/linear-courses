@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caching reads and invalidating on writes</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-cache-invalidation">Open in Learn</a></nav><h1>Caching reads and invalidating on writes</h1><p>Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.</p></header><aside><strong>Do first</strong><ul><li><a href="design-capacity-estimates.html">Back-of-the-envelope capacity estimates</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Read through a cache with cache-aside: return a hit, or load a miss from the source and fill it with a TTL.</li><li>Invalidate by deleting the cached key after the source write commits, and bound leftover staleness with a TTL.</li><li>Stop stampedes on hot keys by letting one caller load a missing key while the others wait for its result.</li></ul></section><p>An LRU cache decides which entries to keep. A cache in front of a database must also decide when an entry is wrong. With cache-aside, readers check the cache first and fill it from the database on a miss; writers update the database and then delete the cached key, so the next reader loads the new value. Data that never changes, such as an issued Tiny URL link, can be cached with no invalidation at all.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>A cached value is either absent or a value the database committed, and every committed write deletes its key after the commit. A TTL caps how long any entry the delete missed can stay stale.</p></aside><ol><li><strong>Read</strong> Look up the key in the cache; on a hit, return it without touching the database.</li><li><strong>Miss</strong> Load the value from the database, store it with a TTL, and return it. Never cache a failed load.</li><li><strong>Write</strong> Commit the new value to the database first, then delete the key from the cache.</li><li><strong>Expire</strong> When the TTL passes, the entry disappears and the next read reloads it.</li></ol><figure><figcaption>Deleting after the commit sends the next reader to the committed value; the TTL bounds the rare race that slips past.</figcaption>
+        <pre><code>get(key):
+  v = cache.get(key)
+  if v is not missing: return v      // hit
+  v = db.read(key)                   // miss: load from the source
+  cache.set(key, v, ttl)
+  return v
+
+update(key, v):
+  db.write(key, v)                   // commit first
+  cache.delete(key)                  // then invalidate</code></pre>
+        
+        </figure><table><tbody><tr><th>Pattern</th><th>Write path</th><th>Trade-off</th></tr><tr><td>Cache-aside, delete on write</td><td>commit to the database, then delete the key</td><td>the next read pays one miss; a reader that loaded just before the write can refill the old value until the TTL</td></tr><tr><td>Write-through</td><td>write the cache and the database together</td><td>reads usually see the latest write, but concurrent writers can set the cache out of commit order; every write pays twice, and rarely read keys fill the cache</td></tr><tr><td>Write-back</td><td>write the cache now, flush to the database later</td><td>fastest writes, but a crash before the flush loses them</td></tr><tr><td>Immutable values</td><td>never rewritten</td><td>no invalidation at all; Tiny URL links can be cached forever</td></tr></tbody></table><h2>Stampedes on hot keys</h2><p>When a hot key expires, every reader misses at the same moment and all of them query the database for the same row. Let one caller load it: the first miss records a pending load for the key, and later misses wait for that result instead of loading again, a pattern often called single-flight. Adding a little random jitter to each TTL keeps keys that were cached together from expiring together.</p><aside><strong>Interview edge</strong><p>Delete rather than update the cached value on a write. Two writers that each set the cache can finish in the opposite order from their database commits and leave the older value cached until the next write or the TTL; a delete leaves nothing to reorder.</p></aside><aside><strong>Watch out</strong><p>Deleting the cached key before writing the database reopens the window: a reader can miss, load the old row, and refill the cache before the write commits, so the old value stays cached after the update. Write the database first, then delete.</p></aside><h2>Race a reader against a writer</h2><figure><figcaption>The same four steps in two orders, with a 30-second TTL. Deleting first lets the reader refill the old price before the commit, so it stays stale until the entry expires at t=33; committing first sends the reader to the new value.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type entry struct {
+	value   int
+	expires int
+}
+
+// Store is a database with a cache-aside cache in front of it.
+type Store struct {
+	db    map[string]int
+	cache map[string]entry
+	ttl   int
+}
+
+func (s *Store) fill(key string, v, now int) {
+	s.cache[key] = entry{v, now + s.ttl}
+}
+
+// get is cache-aside: a hit returns, a miss loads the db and fills the cache.
+func (s *Store) get(key string, now int) {
+	e, ok := s.cache[key]
+	how := &quot;hit&quot;
+	if !ok || now &gt;= e.expires {
+		how = &quot;miss&quot;
+		s.fill(key, s.db[key], now)
+		e = s.cache[key]
+	}
+	if e.value != s.db[key] {
+		how += fmt.Sprintf(&quot;, stale: db has %d&quot;, s.db[key])
+	}
+	fmt.Printf(&quot;t=%-2d get price = %d (%s)\n&quot;, now, e.value, how)
+}
+
+// run plays one update of price from 10 to 12 against one reader that misses.
+func run(title string, order []string, ttl int) {
+	fmt.Println(title)
+	s := &amp;Store{db: map[string]int{&quot;price&quot;: 10}, cache: map[string]entry{}, ttl: ttl}
+	s.fill(&quot;price&quot;, 10, 0) // warm cache before the update
+	loaded := 0
+	for i, action := range order {
+		t := i + 1
+		switch action {
+		case &quot;commit&quot;:
+			s.db[&quot;price&quot;] = 12
+			fmt.Printf(&quot;t=%-2d writer commits price=12\n&quot;, t)
+		case &quot;delete&quot;:
+			delete(s.cache, &quot;price&quot;)
+			fmt.Printf(&quot;t=%-2d writer deletes price from the cache\n&quot;, t)
+		case &quot;load&quot;:
+			loaded = s.db[&quot;price&quot;]
+			fmt.Printf(&quot;t=%-2d reader misses and loads price=%d\n&quot;, t, loaded)
+		case &quot;fill&quot;:
+			s.fill(&quot;price&quot;, loaded, t)
+			fmt.Printf(&quot;t=%-2d reader fills the cache: price=%d until t=%d\n&quot;, t, loaded, t+ttl)
+		}
+	}
+	s.get(&quot;price&quot;, len(order)+1)
+	s.get(&quot;price&quot;, s.cache[&quot;price&quot;].expires)
+}
+
+func main() {
+	ttl := 30
+	run(&quot;delete, then commit (wrong order)&quot;, []string{&quot;delete&quot;, &quot;load&quot;, &quot;fill&quot;, &quot;commit&quot;}, ttl)
+	run(&quot;commit, then delete (right order)&quot;, []string{&quot;commit&quot;, &quot;delete&quot;, &quot;load&quot;, &quot;fill&quot;}, ttl)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>delete, then commit (wrong order)
+t=1  writer deletes price from the cache
+t=2  reader misses and loads price=10
+t=3  reader fills the cache: price=10 until t=33
+t=4  writer commits price=12
+t=5  get price = 10 (hit, stale: db has 12)
+t=33 get price = 12 (miss)
+commit, then delete (right order)
+t=1  writer commits price=12
+t=2  writer deletes price from the cache
+t=3  reader misses and loads price=12
+t=4  reader fills the cache: price=12 until t=34
+t=5  get price = 12 (hit)
+t=34 get price = 12 (miss)
+</code></pre></div>
+  </div></div></details>
+        <p>Lower <code>ttl</code> to 5 and predict when the wrong-order run first reads 12 before re-running.</p></figure><section><h2>Key points</h2><ul><li>Cache-aside: a hit returns, a miss loads from the source and fills the cache with a TTL.</li><li>On a write, commit to the source first, then delete the key instead of updating it.</li><li>A TTL is the safety net that bounds any staleness invalidation misses.</li><li>Let one caller load a missing hot key while the others wait, and jitter TTLs so keys do not expire together.</li></ul></section><aside><a href="lru-cache-core.html">LRU Cache</a><p>Capacity decides which entries stay; deletes and TTLs decide which entries are still true.</p></aside><aside><a href="prep-design-tiny-url.html">Tiny URL</a><p>Issued links never change, so decode can be cached with no invalidation; a miss falls back to toLong.</p></aside><section><h2>DELETE AFTER COMMIT</h2><ul><li>v, ok := cache.Get(key)</li><li>db.Write(key, v); cache.Delete(key)</li><li>cache.Set(key, v, ttl)</li></ul></section><details><summary>Anatomy of a cache-aside read</summary><div><table><tbody><tr><td>if v, ok := cache.Get(key); ok {</td><td>hit: no database trip</td></tr><tr><td>  return v, nil</td><td>served from memory</td></tr><tr><td>}</td><td></td></tr><tr><td>v, err := db.Read(key)</td><td>miss: load from the source</td></tr><tr><td>if err != nil { return &quot;&quot;, err }</td><td>a failed load is never cached</td></tr><tr><td>cache.Set(key, v, 5*time.Minute)</td><td>the TTL bounds any staleness</td></tr><tr><td>return v, nil</td><td>the next read is a hit</td></tr></tbody></table><p>Reads fill the cache and writes only delete from it, so every cached value came from a committed read.</p></div></details><details><summary>The early delete</summary><div><div class="cards"><article><p>Clear the cache first, then write. Nobody can read the old value now!</p><pre><code>cache.Delete(k); db.Write(k, v2)</code></pre><pre><code>after update: cache k = v1 until TTL</code></pre></article><article><p>A reader refilled v1 between your delete and your write. Commit first, then delete!</p><pre><code>db.Write(k, v2); cache.Delete(k)</code></pre><pre><code>after update: next get(k) = v2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Cache-aside keeps the <strong>db</strong> as the source of truth. <code>get(b)</code> misses, loads <code>b:2</code> from the db, and fills the cache. Writes never put values into the cache; they only remove them.</p><p><code>update(c, 9)</code> commits <code>c:9</code> first, then <mark>deletes c from the cache</mark>. Between the two steps a reader could still get <code>c:5</code>, but after the delete the next <code>get(c)</code> reloads <code>9</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="get(b) misses the cache, loads b:2 from the db, and fills the cache"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A cache in front of a db with keys a, b, c&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cache&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;-&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(b) misses the cache, loads b:2 from the db, and fills the cache&quot;,&quot;values&quot;:[[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;],[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;]],&quot;links&quot;:[{&quot;from&quot;:[1,1],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;load&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(b)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;cache&quot;,&quot;value&quot;:&quot;miss, then fill&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A miss loads from the source and fills the cache&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>get(b) misses the cache, loads b:2 from the db, and fills the cache</figcaption>
+      <ul><li>call: get(b)</li><li>gives: 2</li><li>cache: miss, then fill</li><li>A miss loads from the source and fills the cache</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="update(c, 9) commits c:9 to the db first; the cache still holds c:5"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A cache in front of a db with keys a, b, c&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cache&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;-&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;update(c, 9) commits c:9 to the db first; the cache still holds c:5&quot;,&quot;values&quot;:[[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;],[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:9&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;update(c, 9)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;db&quot;,&quot;value&quot;:&quot;c = 9&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;cache&quot;,&quot;value&quot;:&quot;c:5 is stale&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;For a moment the cache is behind the db&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>update(c, 9) commits c:9 to the db first; the cache still holds c:5</figcaption>
+      <ul><li>call: update(c, 9)</li><li>db: c = 9</li><li>cache: c:5 is stale</li><li>For a moment the cache is behind the db</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Then delete c from the cache: nothing stale is left for a reader to find"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A cache in front of a db with keys a, b, c&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cache&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;-&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Then delete c from the cache: nothing stale is left for a reader to find&quot;,&quot;values&quot;:[[&quot;a:1&quot;,&quot;b:2&quot;,&quot;-&quot;],[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:9&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;delete&quot;,&quot;value&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;cache&quot;,&quot;value&quot;:&quot;a, b&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Delete after the commit, never before it&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Then delete c from the cache: nothing stale is left for a reader to find</figcaption>
+      <ul><li>delete: c</li><li>cache: a, b</li><li>Delete after the commit, never before it</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="get(c) misses and reloads c:9: the cache matches the db again"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;A cache in front of a db with keys a, b, c&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cache&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;-&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db&quot;,&quot;values&quot;:[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:5&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(c) misses and reloads c:9: the cache matches the db again&quot;,&quot;values&quot;:[[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:9&quot;],[&quot;a:1&quot;,&quot;b:2&quot;,&quot;c:9&quot;]],&quot;links&quot;:[{&quot;from&quot;:[1,2],&quot;to&quot;:[0,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;load&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;get(c)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The next read repairs the cache&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>get(c) misses and reloads c:9: the cache matches the db again</figcaption>
+      <ul><li>call: get(c)</li><li>gives: 9</li><li>The next read repairs the cache</li></ul>
+    </figure></div><p>Invariant: a cached value is absent or a committed db value, and each write deletes its key after commit.</p></section><section><h2>Cache-Aside and Invalidation</h2><p>Reads fill the cache, writes delete from it, and a TTL catches the rest.</p><details><summary>The database decides; the cache copies</summary><div><p>A cache answers fast but can be wrong. With <strong>DELETE AFTER COMMIT</strong>, reads fill misses from the database and writes remove the cached key once the database holds the new value.</p><div class="cards"><article><strong>Cache</strong><ul><li>fast, may be stale</li><li>filled on a miss</li><li>entries expire (TTL)</li></ul></article><article><strong>Database</strong><ul><li>source of truth</li><li>writes commit here</li><li>then the key is deleted</li></ul></article></div><p>Values that never change, like issued short links, never need invalidating.</p></div></details><details><summary>Anatomy of a cache-aside read</summary><div><p>A hit returns at once. A miss reads the database, caches the value with a TTL, and returns it; a failed load is returned as an error and never cached.</p><div class="cards"><article><strong>Hit</strong><ul><li>v, ok := cache.Get(k)</li><li>if ok: return v</li><li>no database trip</li></ul></article><article><strong>Miss</strong><ul><li>v := db.Read(k)</li><li>cache.Set(k, v, ttl)</li><li>return v</li></ul></article></div></div></details><details><summary>One load per hot key, not one per reader</summary><div><p>Hot key <code>h</code> expires while <code>4</code> readers ask for it. Without coordination all <code>4</code> read the database; with single-flight the first miss loads <code>h</code> and the other <code>3</code> wait for its result.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="h expires, and R1 to R4 all miss it at the same moment"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;4 readers miss hot key h at the same moment&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;reader&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;,&quot;R4&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db reads&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;h expires, and R1 to R4 all miss it at the same moment&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cache[h]&quot;,&quot;value&quot;:&quot;expired&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;misses&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every reader wants the same row&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>h expires, and R1 to R4 all miss it at the same moment</figcaption>
+      <ul><li>cache[h]: expired</li><li>misses: 4</li><li>Every reader wants the same row</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Without single-flight, each miss reads the db: 4 identical queries"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;4 readers miss hot key h at the same moment&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;reader&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;,&quot;R4&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db reads&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Without single-flight, each miss reads the db: 4 identical queries&quot;,&quot;values&quot;:[[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;,&quot;R4&quot;],[1,1,1,1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;db reads&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;rows&quot;,&quot;value&quot;:&quot;4 x the same&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;At 1,000 readers this floods the database&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Without single-flight, each miss reads the db: 4 identical queries</figcaption>
+      <ul><li>db reads: 4</li><li>rows: 4 x the same</li><li>At 1,000 readers this floods the database</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="With single-flight, R1 loads h once and R2 to R4 wait to share its result"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;4 readers miss hot key h at the same moment&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;reader&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;,&quot;R4&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;db reads&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;With single-flight, R1 loads h once and R2 to R4 wait to share its result&quot;,&quot;values&quot;:[[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;,&quot;R4&quot;],[1,0,0,0]],&quot;fresh&quot;:true,&quot;hops&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;wait&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;db reads&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;shared by&quot;,&quot;value&quot;:&quot;3 waiters&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One load per key, however many readers&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>With single-flight, R1 loads h once and R2 to R4 wait to share its result</figcaption>
+      <ul><li>db reads: 1</li><li>shared by: 3 waiters</li><li>One load per key, however many readers</li></ul>
+    </figure></div></div></details><details><summary>Deleting before the write refills old data</summary><div><p>If <code>update</code> deletes first, a reader can miss, load the <strong>old</strong> row, and refill the cache before the write commits. The cache then serves <code>v1</code> until its TTL runs out.</p><div class="cards"><article><strong>Delete first</strong><ul><li>cache.Delete(k)</li><li>a reader refills v1</li><li>db.Write(k, v2)</li></ul></article><article><strong>Commit first</strong><ul><li>db.Write(k, v2)</li><li>cache.Delete(k)</li><li>next read loads v2</li></ul></article></div></div></details><details><summary>Cache-aside get and update</summary><div><p>Reads fill the cache on a miss with a TTL; updates commit to the database and then delete the key, so the next read loads the committed value.</p><pre><code>get(key):
+  v = cache.get(key)
+  if v is not missing: return v      // hit
+  v = db.read(key)                   // miss: load from the source
+  cache.set(key, v, ttl)
+  return v
+
+update(key, v):
+  db.write(key, v)                   // commit first
+  cache.delete(key)                  // then invalidate</code></pre><ul><li>if v is not missing: return v — hit: answer from memory</li><li>cache.set(key, v, ttl) — fill on a miss, with an expiry</li><li>db.write(key, v) — commit to the source first</li><li>cache.delete(key) — then drop the stale copy</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>With cache-aside, what should update(key, v) do?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Write the database and leave the old entry until its TTL</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Set the cache to v, then write the database</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Delete the cached key, then write the database</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Write the database, then delete the cached key</span>
+      </label>
+      <p class="answer-note" hidden>Deleting after the commit makes the next read load the new value; deleting first lets a reader refill the old one.</p></fieldset><fieldset><legend>A hot key expires and 1,000 requests miss at the same moment. What keeps the database from serving 1,000 identical reads?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>A longer TTL on every key</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A larger LRU capacity</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Letting the first miss load the key while the others wait for its result</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Deleting the key again after every read</span>
+      </label>
+      <p class="answer-note" hidden>Single-flight turns 1,000 identical misses into one database read whose result every waiter shares.</p></fieldset><fieldset><legend>Why can Tiny URL cache decode results with no invalidation at all?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Base-62 codes never collide</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>decode is called less often than encode</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>An issued link&#39;s long URL never changes</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The cache holds more entries than the database</span>
+      </label>
+      <p class="answer-note" hidden>Invalidation exists to remove values that changed; a value that never changes can stay cached until it is evicted.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/hash-map">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="lru-cache-core.html">LRU Cache</a></li><li><a href="prep-design-tiny-url.html">Tiny URL</a></li></ul></section><div class="item-study-controls" data-item-controls="design-cache-invalidation" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-cache-invalidation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-cache-invalidation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-cache-invalidation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-cache-invalidation" hidden>
+      <label for="note-design-cache-invalidation">Saved locally in this browser for Design</label>
+      <textarea id="note-design-cache-invalidation" rows="4" data-note-input="design-cache-invalidation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-capacity-estimates.html">← Back-of-the-envelope capacity estimates</a>
+      <a data-next-item href="design-consistent-hashing.html">Partitioning keys with consistent hashing →</a>
+    </nav>
+  </div></main>
+</html>

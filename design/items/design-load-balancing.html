@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assigning requests to servers</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-load-balancing">Open in Learn</a></nav><h1>Assigning requests to servers</h1><p>Rotate a cursor for round robin, release finished servers by end time, and choose the next free server by rule.</p></header><aside><strong>Do first</strong><ul><li><a href="design-tries-and-stacks.html">Tries and stacks as structured state</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Maintain a round-robin cursor that stays fair as servers are added and removed.</li><li>Release finished servers from a min-heap by end time before assigning a request.</li><li>Explain why consistent hashing moves far fewer keys than hash mod n when the pool changes.</li></ul></section><p>Load-balancing designs decide which server answers each request while servers join, leave, or stay busy. Round robin needs only a cursor into the server list. Assignment with busy periods needs two views: a min-heap of busy servers ordered by end time, so finished servers come back in time order, and a free set that finds the next eligible server quickly.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>For round robin, the cursor always names the server that answers the next call and stays in [0, length). For busy assignment, before a request arriving at t is placed, every server whose end time is at or before t is back in the free set.</p></aside><ol><li><strong>Release</strong> Pop every busy server whose end time is at or before the arrival and return it to the free set.</li><li><strong>Choose</strong> Apply the rule: the next server in rotation, the lowest free id, or the first free id at or after i mod k, wrapping around.</li><li><strong>Book</strong> Push the chosen server onto the busy heap with its new end time, or drop the request when nothing is free.</li></ol><figure><figcaption>Removing a server before the cursor shifts the cursor left, so the same server still answers next.</figcaption>
+        <pre><code>next():
+  if servers is empty: return none
+  s = servers[idx]
+  idx = (idx + 1) % len(servers)
+  return s
+
+remove(name):
+  i = indexOf(name)
+  servers.removeAt(i)
+  if i &lt; idx: idx -= 1
+  if idx &gt;= len(servers): idx = 0</code></pre>
+        
+        </figure><figure><figcaption><code>firstAtOrAfter</code> is a sorted-set ceiling or a Fenwick-tree rank query; both take O(log k).</figcaption>
+        <pre><code>for i, (arrival, load) in requests:
+  while busy not empty and busy.top.end &lt;= arrival:
+    free.add(busy.pop().id)
+  if free is empty: continue           // request dropped
+  id = free.firstAtOrAfter(i % k) or free.first()
+  free.remove(id)
+  busy.push((arrival + load, id))
+  handled[id] += 1</code></pre>
+        
+        </figure><p>Round robin spreads requests evenly when any server can answer any request. When a key must keep reaching the same server, such as a cache shard, routing hashes the key instead. Plain <code>hash(key) % n</code> moves most keys when n changes; consistent hashing places servers and keys on a hash ring and sends each key to the next server clockwise, so adding or removing one server moves only the keys in its arc, about 1/n of them.</p><aside><strong>Watch out</strong><p>Release with end &lt;= arrival, not end &lt; arrival. A server busy until 5 can take a request that arrives at 5; the strict test drops requests that should have been served.</p></aside><section><h2>Key points</h2><ul><li>Round robin reads the cursor&#39;s server first, then advances modulo the current length.</li><li>Shift the cursor on removal so the next server in turn does not change.</li><li>Busy servers wait in a min-heap by end time; release every one with end &lt;= arrival first.</li><li>Keys that must stick to a server need consistent hashing, which moves about 1/n of them per change.</li></ul></section><aside><a href="prep-design-load-balancer.html">Load Balancer</a><p>Read before advancing, and fix the cursor after a removal.</p></aside><aside><a href="prep-design-find-servers-that-handled-most-number-of-requests.html">Find Servers That Handled Most Number of Requests</a><p>Release by end time, then take the first free id at or after i mod k, wrapping around.</p></aside><section><h2>RELEASE THEN ASSIGN</h2><ul><li>busy[0].end &lt;= t</li><li>idx = (idx + 1) % len(s)</li><li>heap.Push(busy, job{end, id})</li></ul></section><details><summary>Anatomy of round robin with removal</summary><div><table><tbody><tr><td>if len(s) == 0 { return &quot;&quot; }</td><td>never compute % 0</td></tr><tr><td>srv := s[idx]</td><td>read first</td></tr><tr><td>idx = (idx + 1) % len(s)</td><td>then advance, wrapping</td></tr><tr><td>return srv</td><td>a fair rotation</td></tr><tr><td>s = slices.Delete(s, i, i+1)</td><td>remove position i</td></tr><tr><td>if i &lt; idx { idx-- }</td><td>shift with the list</td></tr><tr><td>if idx &gt;= len(s) { idx = 0 }</td><td>wrap a cursor past the end</td></tr></tbody></table><p>The cursor always names the next server, even after the list shifts under it.</p></div></details><details><summary>The early advance</summary><div><div class="cards"><article><p>Advance, then serve. Same rotation, one line shorter!</p><pre><code>idx = (idx + 1) % len(s); return s[idx]</code></pre><pre><code>next: B A B</code></pre></article><article><p>A never got the first request! Read the cursor&#39;s server first, then advance.</p><pre><code>srv := s[idx]; idx = (idx + 1) % len(s)</code></pre><pre><code>next: A B A</code></pre></article></div></div></details><section><h2>Animation</h2><p>In round robin over <code>[&quot;A&quot;, &quot;B&quot;, &quot;C&quot;, &quot;D&quot;]</code>, <strong>idx</strong> always names the server due next: <code>next()</code> reads <code>servers[idx]</code> <strong>first</strong> and advances <code>idx = (idx + 1) % len</code>. After serving <code>A</code> and <code>B</code>, <code>idx = 2</code> points at <code>C</code>.</p><p>When <code>remove(&quot;A&quot;)</code> deletes index <code>i = 0 &lt; idx</code>, the slice shifts left to <code>[&quot;B&quot;, &quot;C&quot;, &quot;D&quot;]</code>. Decrementing <code>[[pink|idx -= 1]]</code> (<code>2 -&gt; 1</code>) keeps <code>idx</code> pointing squarely at <code>C</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start idx = 0: next() serves s[0] = &quot;A&quot;, then advances idx to 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Round robin + remove(\&quot;A\&quot;) on [A, B, C, D]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;servers&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start idx = 0: next() serves s[0] = \&quot;A\&quot;, then advances idx to 1&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;serve&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;idx=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;next()&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;A&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;idx&quot;,&quot;value&quot;:&quot;0 -&gt; 1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Read servers[idx] before advancing idx&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Start idx = 0: next() serves s[0] = &quot;A&quot;, then advances idx to 1</figcaption>
+      <ul><li>call: next()</li><li>gives: A</li><li>idx: 0 -&gt; 1</li><li>Read servers[idx] before advancing idx</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Second next() serves s[1] = &quot;B&quot; and sets idx = 2 (&quot;C&quot; is due next)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Round robin + remove(\&quot;A\&quot;) on [A, B, C, D]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;servers&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Second next() serves s[1] = \&quot;B\&quot; and sets idx = 2 (\&quot;C\&quot; is due next)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;idx=2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;next()&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;B&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;due next&quot;,&quot;value&quot;:&quot;C (@2)&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;C sits at idx = 2 waiting for the next request&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Second next() serves s[1] = &quot;B&quot; and sets idx = 2 (&quot;C&quot; is due next)</figcaption>
+      <ul><li>call: next()</li><li>gives: B</li><li>due next: C (@2)</li><li>C sits at idx = 2 waiting for the next request</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="remove(&quot;A&quot;) at i = 0 &lt; idx (2): list shifts left AND idx-- (2 -&gt; 1)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Round robin + remove(\&quot;A\&quot;) on [A, B, C, D]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;servers&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;remove(\&quot;A\&quot;) at i = 0 &lt; idx (2): list shifts left AND idx-- (2 -&gt; 1)!&quot;,&quot;values&quot;:[[&quot;B&quot;,&quot;C&quot;,&quot;D&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;idx=1&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;remove(A)&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;i &lt; idx&quot;,&quot;value&quot;:&quot;0 &lt; 2 -&gt; idx--&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;s[idx]&quot;,&quot;value&quot;:&quot;still C!&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Without idx--, idx=2 would skip C and serve D&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>remove(&quot;A&quot;) at i = 0 &lt; idx (2): list shifts left AND idx-- (2 -&gt; 1)!</figcaption>
+      <ul><li>call: remove(A)</li><li>i &lt; idx: 0 &lt; 2 -&gt; idx--</li><li>s[idx]: still C!</li><li>Without idx--, idx=2 would skip C and serve D</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Third next() reads s[1] = &quot;C&quot; fairly and advances idx = (1+1)%3 = 2 (&quot;D&quot;)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Round robin + remove(\&quot;A\&quot;) on [A, B, C, D]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;servers&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Third next() reads s[1] = \&quot;C\&quot; fairly and advances idx = (1+1)%3 = 2 (\&quot;D\&quot;)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;idx=2&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;next()&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;C&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;idx&quot;,&quot;value&quot;:&quot;1 -&gt; 2 (D)&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;If removal leaves idx == len, wrap idx = 0&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Third next() reads s[1] = &quot;C&quot; fairly and advances idx = (1+1)%3 = 2 (&quot;D&quot;)</figcaption>
+      <ul><li>call: next()</li><li>gives: C</li><li>idx: 1 -&gt; 2 (D)</li><li>If removal leaves idx == len, wrap idx = 0</li></ul>
+    </figure></div><p>Invariant: servers[idx] is always the next server in line, even across removals.</p></section><section><h2>Assigning Requests to Servers</h2><p>The cursor always names the next server, even after the list shifts under it.</p><details><summary>Cursor rotation and timed server pools</summary><div><p>Stateless pools rotate a cursor <code>idx</code>; timed request pools follow <strong>RELEASE THEN ASSIGN</strong>: pop every server in <code>busy</code> with <code>end &lt;= arrival</code> into <code>free</code> before picking a server.</p><div class="cards"><article><strong>Round robin</strong><ul><li>srv := s[idx]</li><li>idx = (idx+1) % len</li><li>Shift idx on remove</li></ul></article><article><strong>Timed pool</strong><ul><li>Pop busy.end &lt;= t</li><li>Pick from free set</li><li>Push (t+load, id)</li></ul></article></div><p>A min-heap ordered by end time always exposes the earliest-finishing server at top.</p></div></details><details><summary>Anatomy of round robin with removal</summary><div><p>Guard empty pools (<code>% 0</code> panics!), read <code>s[idx]</code> before advancing, and adjust <code>idx</code> whenever an earlier server <code>i &lt; idx</code> or the tail server at <code>idx == len(s)</code> is removed.</p><div class="cards"><article><strong>Fair next()</strong><ul><li>if len == 0: return</li><li>srv := s[idx]</li><li>idx = (idx+1) % len</li></ul></article><article><strong>Safe remove(i)</strong><ul><li>Delete slot i</li><li>if i &lt; idx: idx--</li><li>if idx &gt;= len: idx=0</li></ul></article></div></div></details><details><summary>Releasing finished servers at arrival time</summary><div><p>Two servers <code>S0, S1</code> handle <code>(t=1, load=5)</code>, <code>(t=2, load=2)</code>, <code>(t=3, load=3)</code>, <code>(t=4, load=3)</code>: <code>t=3</code> drops when both are busy, then <code>t=4</code> frees <code>S1</code> (<code>end 4 &lt;= 4</code>)!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="t=1 (load 5) takes S0 till 6; t=2 (load 2) takes S1 till 4"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;2 servers [S0, S1]: end times + busy heap&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;free?&quot;,&quot;values&quot;:[&quot;free&quot;,&quot;free&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=1 (load 5) takes S0 till 6; t=2 (load 2) takes S1 till 4&quot;,&quot;values&quot;:[[&quot;@6&quot;,&quot;@4&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;4:S1&quot;,&quot;6:S0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;t=1,2&quot;,&quot;value&quot;:&quot;S0, S1 busy&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;top&quot;,&quot;value&quot;:&quot;end=4 (S1)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>t=1 (load 5) takes S0 till 6; t=2 (load 2) takes S1 till 4</figcaption>
+      <ul><li>t=1,2: S0, S1 busy</li><li>top: end=4 (S1)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="t=3 (load 3): heap top end=4 &gt; 3 -&gt; nobody freed, free empty -&gt; drop!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;2 servers [S0, S1]: end times + busy heap&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;free?&quot;,&quot;values&quot;:[&quot;free&quot;,&quot;free&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=3 (load 3): heap top end=4 &gt; 3 -&gt; nobody freed, free empty -&gt; drop!&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;4:S1&quot;,&quot;6:S0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;t=3&quot;,&quot;value&quot;:&quot;4 &gt; 3 busy&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;req 2&quot;,&quot;value&quot;:&quot;dropped&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>t=3 (load 3): heap top end=4 &gt; 3 -&gt; nobody freed, free empty -&gt; drop!</figcaption>
+      <ul><li>t=3: 4 &gt; 3 busy</li><li>req 2: dropped</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="t=4 (load 3): end=4 &lt;= 4 pops S1 to free, then assigns S1 till 7!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;2 servers [S0, S1]: end times + busy heap&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;free?&quot;,&quot;values&quot;:[&quot;free&quot;,&quot;free&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t=4 (load 3): end=4 &lt;= 4 pops S1 to free, then assigns S1 till 7!&quot;,&quot;values&quot;:[[&quot;@6&quot;,&quot;@7&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;6:S0&quot;,&quot;7:S1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;release&quot;,&quot;value&quot;:&quot;S1 (4 &lt;= 4)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;assign&quot;,&quot;value&quot;:&quot;S1 -&gt; @7&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>t=4 (load 3): end=4 &lt;= 4 pops S1 to free, then assigns S1 till 7!</figcaption>
+      <ul><li>release: S1 (4 &lt;= 4)</li><li>assign: S1 -&gt; @7</li></ul>
+    </figure></div></div></details><details><summary>Advancing before reading skips server 0</summary><div><p>Starting <code>idx = 0</code> and running <code>idx = (idx + 1) % len</code> <strong>before</strong> reading <code>s[idx]</code> skips <code>A</code> on the very first request (<code>B, A, B</code> instead of <code>A, B, A</code>).</p><div class="cards"><article><strong>Advance first</strong><ul><li>idx = (idx+1) % len</li><li>return s[idx]</li><li>Serves B, A, B!</li></ul></article><article><strong>Read first</strong><ul><li>srv := s[idx]</li><li>idx = (idx+1) % len</li><li>Serves A, B, A</li></ul></article></div></div></details><details><summary>Round robin with safe removal</summary><div><p>Read before modulo-advancing in <code>next()</code>, and shift or wrap <code>idx</code> whenever <code>servers</code> shrinks.</p><pre><code>next():
+  if servers is empty: return none
+  s = servers[idx]
+  idx = (idx + 1) % len(servers)
+  return s
+
+remove(name):
+  i = indexOf(name)
+  servers.removeAt(i)
+  if i &lt; idx: idx -= 1
+  if idx &gt;= len(servers): idx = 0</code></pre><ul><li>s = servers[idx] — serve current cursor before advancing</li><li>if i &lt; idx: idx -= 1 — shift cursor left when earlier item leaves</li><li>if idx &gt;= len(servers): idx = 0 — wrap when the last slot was removed</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>[A, B, C] has answered A and B, so idx = 2. You remove A. Who answers next?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>B</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Nobody until a reset</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>C</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A</span>
+      </label>
+      <p class="answer-note" hidden>A sat before the cursor, so idx shifts to 1, which now holds C.</p></fieldset><fieldset><legend>A server is busy until time 5 and a request arrives at time 5. Is the server free?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It depends on the request&#39;s load</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Yes: release every server with end ≤ arrival</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>No, it frees at time 6</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Only if no other server is free</span>
+      </label>
+      <p class="answer-note" hidden>A busy period ends exactly when a request at that time may start, so release uses ≤.</p></fieldset><fieldset><legend>Keys route by hash(key) % n. Roughly how many keys move when a server is added?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>About 1/n of them</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Most of them</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Exactly one</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>None</span>
+      </label>
+      <p class="answer-note" hidden>Changing n changes almost every remainder; consistent hashing limits the move to about 1/n.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/design-desk">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-load-balancer.html">Load Balancer</a></li><li><a href="prep-design-find-servers-that-handled-most-number-of-requests.html">Find Servers That Handled Most Number of Requests</a></li></ul></section><div class="item-study-controls" data-item-controls="design-load-balancing" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-load-balancing">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-load-balancing">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-load-balancing">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-load-balancing" hidden>
+      <label for="note-design-load-balancing">Saved locally in this browser for Design</label>
+      <textarea id="note-design-load-balancing" rows="4" data-note-input="design-load-balancing" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-tries-and-stacks.html">← Tries and stacks as structured state</a>
+      <a data-next-item href="design-invariants-and-tests.html">Choosing invariants and testing an API →</a>
+    </nav>
+  </div></main>
+</html>

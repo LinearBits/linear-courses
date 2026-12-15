@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lazy line iteration and bounded memory</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/streams-io.html">Streams &amp; I/O</a><a href="../topics/streams-io/streams-io--streams-io-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=streams-io-lazy-iteration">Open in Learn</a></nav><h1>Lazy line iteration and bounded memory</h1><p>Read only enough input to produce the next value, then release it.</p></header><section><h2>Learning objectives</h2><ul><li>Separate advancing a stream from consuming its current value.</li><li>Preserve only the buffer needed for the next line.</li><li>Handle end-of-stream and I/O errors explicitly.</li></ul></section><p>A stream may be larger than memory or may never end. A lazy iterator separates <strong>advance</strong> from <strong>consume</strong>: each advance reads just enough data to expose one line and reports whether iteration can continue.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>After a successful advance, the current value is one complete unread line and the next advance resumes immediately after it, even though the scanner may already have buffered bytes beyond it from the underlying reader. No previously consumed line is required.</p></aside><ol><li><strong>Advance</strong> Ask the buffered scanner to locate the next line boundary.</li><li><strong>Consume</strong> Read the scanner’s current line only after advance succeeds.</li><li><strong>Finish explicitly</strong> Distinguish clean end-of-stream from an I/O or token-size error.</li></ol><figure><figcaption>Memory is bounded by the scanner buffer, not the entire file.</figcaption>
+        <pre><code>func visitLines(r io.Reader, visit func(string)) error {
+	scanner := bufio.NewScanner(r)
+	for scanner.Scan() {
+		visit(scanner.Text())
+	}
+	return scanner.Err()
+}</code></pre>
+        
+        </figure><aside><strong>Interview edge</strong><p>Scanner APIs often impose a maximum token size. Raise the buffer deliberately for large records or use a buffered reader when lines are unbounded.</p></aside><aside><strong>Complexity</strong><p>For B total input bytes and maximum line length L, the iterator takes O(B) time and O(L) buffered space, excluding memory retained by the visitor.</p></aside><aside><strong>Watch out</strong><p>A scanner returning false means stop, not success. Check the scanner&#39;s Err after the loop and return it, or an oversized line or read error is reported as the end of input.</p></aside><section><h2>Key points</h2><ul><li>Lazy iteration decouples the source size from process memory.</li><li>Consume a current value only after a successful advance.</li><li>End-of-stream and read failure are different outcomes and need different handling.</li></ul></section><aside><a href="file-line-iterator-core.html">File Line Iterator</a><p>Trace line boundaries, empty lines, final lines, and end-of-stream behavior.</p></aside><section><h2>ADVANCE, THEN READ</h2><ul><li>for scanner.Scan() {</li><li>line := scanner.Text()</li><li>return scanner.Err()</li></ul></section><details><summary>Anatomy of a lazy line loop</summary><div><table><tbody><tr><td>scanner := bufio.NewScanner(r)</td><td>reads in buffer-sized chunks</td></tr><tr><td>scanner.Buffer(buf, 1&lt;&lt;20)</td><td>optional: allow longer lines</td></tr><tr><td>for scanner.Scan() {</td><td>advance: is there a next line?</td></tr><tr><td>  visit(scanner.Text())</td><td>consume only after Scan is true</td></tr><tr><td>}</td><td></td></tr><tr><td>return scanner.Err()</td><td>nil at EOF; non-nil on failure</td></tr></tbody></table><p>Memory holds one buffer, not the file, and Err separates a clean end from a failed read once Scan says false.</p></div></details><details><summary>The silent failure</summary><div><div class="cards"><article><p>Scan said false, so we reached the end. Returning nil: the caller’s count is complete!</p><pre><code>return nil // Scan stopped: EOF</code></pre><pre><code>1 &lt;nil&gt;</code></pre></article><article><p>Line 2 hit the 64 KB token limit and line 3 was never read. Return Err so the caller knows.</p><pre><code>return scanner.Err()</code></pre><pre><code>1 bufio.Scanner: token too long</code></pre></article></div></div></details><section><h2>Animation</h2><p>Eagerly calling <code>os.ReadFile</code> + <code>strings.Split</code> loads gigabytes into RAM at once. <code>bufio.Scanner</code> instead reuses <strong>one bounded buffer</strong>: <code>Scan()</code> advances to the next line, and <code>Text()</code> reads it before the next overwrite.</p><p>When <code>Scan()</code> returns <code>false</code>, <strong>both</strong> clean <code>EOF</code> and read errors exit the loop — returning <mark>scanner.Err()</mark> separates success (<code>nil</code>) from failure!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Scan() #1 returns true: L1 fills the single buffer slot; visit(Text()) runs."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream [L1..L4, EOF] through one reusable buffer&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;]},{&quot;label&quot;:&quot;buffer&quot;,&quot;values&quot;:[&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan() #1 returns true: L1 fills the single buffer slot; visit(Text()) runs.&quot;,&quot;values&quot;:[[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;],[&quot;L1&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;Scan()&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;load&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;Scan()&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;RAM used&quot;,&quot;value&quot;:&quot;1 buffer&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Scan() #1 returns true: L1 fills the single buffer slot; visit(Text()) runs.</figcaption>
+      <ul><li>Scan(): true</li><li>RAM used: 1 buffer</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Scan() #2 overwrites the SAME buffer with L2 — L1 memory is reclaimed!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream [L1..L4, EOF] through one reusable buffer&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;]},{&quot;label&quot;:&quot;buffer&quot;,&quot;values&quot;:[&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan() #2 overwrites the SAME buffer with L2 — L1 memory is reclaimed!&quot;,&quot;values&quot;:[[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;],[&quot;L2&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;Scan()&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;reuse&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;visited&quot;,&quot;value&quot;:&quot;2 lines&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;RAM used&quot;,&quot;value&quot;:&quot;still 1 buf!&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;10 lines or 10 million: one buffer, 4 KB up to 64 KB!&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>Scan() #2 overwrites the SAME buffer with L2 — L1 memory is reclaimed!</figcaption>
+      <ul><li>visited: 2 lines</li><li>RAM used: still 1 buf!</li><li>10 lines or 10 million: one buffer, 4 KB up to 64 KB!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Scan() streams L3, then L4, through one buffer; memory tracks the longest line."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream [L1..L4, EOF] through one reusable buffer&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;]},{&quot;label&quot;:&quot;buffer&quot;,&quot;values&quot;:[&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan() streams L3, then L4, through one buffer; memory tracks the longest line.&quot;,&quot;values&quot;:[[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;],[&quot;L4&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;Scan()&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;visited&quot;,&quot;value&quot;:&quot;4 lines&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Scan() streams L3, then L4, through one buffer; memory tracks the longest line.</figcaption>
+      <ul><li>visited: 4 lines</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="At EOF, Scan() returns false; scanner.Err() == nil confirms clean completion!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream [L1..L4, EOF] through one reusable buffer&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;stream&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;]},{&quot;label&quot;:&quot;buffer&quot;,&quot;values&quot;:[&quot;—&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;At EOF, Scan() returns false; scanner.Err() == nil confirms clean completion!&quot;,&quot;values&quot;:[[&quot;L1&quot;,&quot;L2&quot;,&quot;L3&quot;,&quot;L4&quot;,&quot;EOF&quot;],[&quot;done&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:4,&quot;label&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;Scan()&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Err()&quot;,&quot;value&quot;:&quot;nil (clean EOF)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>At EOF, Scan() returns false; scanner.Err() == nil confirms clean completion!</figcaption>
+      <ul><li>Scan(): false</li><li>Err(): nil (clean EOF)</li></ul>
+    </figure></div><p>Memory scales with the longest single line (buffer size), never the total file size.</p></section><section><h2>Lazy line iteration &amp; bounded memory</h2><p>Advance with Scan(), consume Text(), and always inspect Err() after the loop</p><details><summary>Decouple file size from RAM</summary><div><p>Lazy iterators separate <strong>advancing</strong> (<code>Scan() bool</code>) from <strong>reading</strong> (<code>Text() string</code>), holding only one chunk in memory at a time.</p><p>And because <code>Scan()</code> returns a boolean, any I/O error or oversized line is stashed in <code>scanner.Err()</code> for post-loop inspection.</p><div class="cards"><article><strong>Bounded RAM</strong><ul><li>bufio.NewScanner(r)</li><li>one buffer, ≤ 64 KB</li><li>O(maxLine), not O(file)</li></ul></article><article><strong>Two-part stop</strong><ul><li>Scan() == false means</li><li>EOF OR read failure!</li><li>return scanner.Err()</li></ul></article></div></div></details><details><summary>Three-step scanner protocol</summary><div><p>Wrap <code>io.Reader</code>, call <code>Text()</code> <strong>only</strong> after <code>Scan()</code> returns <code>true</code>, and return <code>scanner.Err()</code> when the loop exits.</p><div class="cards"><article><strong>Loop guard</strong><ul><li>for scanner.Scan() {</li><li>  visit(scanner.Text())</li><li>}</li></ul></article><article><strong>Post-loop Err</strong><ul><li>return scanner.Err()</li><li>nil on true EOF</li><li>ErrTooLong if &gt;64KB</li></ul></article></div></div></details><details><summary>Line 2 &gt; 64KB stops Scan() before EOF!</summary><div><p>Watch stream <code>[&quot;L1&quot;, &quot;70KB&quot;, &quot;L3&quot;]</code> with default 64 KB max token: <code>Scan()</code> stops at <code>&quot;70KB&quot;</code>, skipping <code>&quot;L3&quot;</code> — only <code>scanner.Err()</code> reveals the truncation!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Line 1 (&quot;L1&quot;) fits inside 64 KB -&gt; Scan() = true, count = 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Oversized 70KB line aborts Scan() mid-file&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;file&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;70KB&quot;,&quot;L3&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Line 1 (\&quot;L1\&quot;) fits inside 64 KB -&gt; Scan() = true, count = 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;read&quot;,&quot;value&quot;:&quot;1 line&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Line 1 (&quot;L1&quot;) fits inside 64 KB -&gt; Scan() = true, count = 1.</figcaption>
+      <ul><li>read: 1 line</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Line 2 is 70 KB &gt; 64 KB limit -&gt; Scan() returns false; L3 is NEVER read!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Oversized 70KB line aborts Scan() mid-file&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;file&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;70KB&quot;,&quot;L3&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Line 2 is 70 KB &gt; 64 KB limit -&gt; Scan() returns false; L3 is NEVER read!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;false!&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;Scan()&quot;,&quot;value&quot;:&quot;false (aborted)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;L3&quot;,&quot;value&quot;:&quot;dropped!&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Line 2 is 70 KB &gt; 64 KB limit -&gt; Scan() returns false; L3 is NEVER read!</figcaption>
+      <ul><li>Scan(): false (aborted)</li><li>L3: dropped!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="scanner.Err() returns &quot;token too long&quot; so caller catches the partial read!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Oversized 70KB line aborts Scan() mid-file&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;file&quot;,&quot;values&quot;:[&quot;L1&quot;,&quot;70KB&quot;,&quot;L3&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;scanner.Err() returns \&quot;token too long\&quot; so caller catches the partial read!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;Err!&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;Err()&quot;,&quot;value&quot;:&quot;token too long&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>scanner.Err() returns &quot;token too long&quot; so caller catches the partial read!</figcaption>
+      <ul><li>Err(): token too long</li></ul>
+    </figure></div></div></details><details><summary>The silent failure</summary><div><p>Returning <code>nil</code> unconditionally turns every disk drop or <code>ErrTooLong</code> overflow into silent data loss!</p><div class="cards"><article><strong>return nil</strong><ul><li>assumes false == EOF</li><li>hides 70KB overflow</li><li>silently drops line 3</li></ul><p>1, &lt;nil&gt;</p></article><article><strong>scanner.Err()</strong><ul><li>nil at clean EOF</li><li>surfaces ErrTooLong</li><li>caller knows it failed</li></ul><p>ErrTooLong</p></article></div></div></details><details><summary>Bounded-memory line visitor in Go</summary><div><p>Add <code>scanner.Buffer(buf, maxToken)</code> before the loop whenever valid lines can exceed 64 KB.</p><pre><code>func visitLines(r io.Reader, visit func(string)) error {
+	scanner := bufio.NewScanner(r)
+	for scanner.Scan() {
+		visit(scanner.Text())
+	}
+	return scanner.Err()
+}</code></pre><ul><li>scanner := bufio.NewScanner(r) — wrap reader with chunk buffer</li><li>for scanner.Scan() — advance one token at a time</li><li>return scanner.Err() — distinguish EOF from failure</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A 10 GB log is scanned line by line with bufio.Scanner. What bounds the iterator’s memory?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The file size</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The number of lines</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The disk block size</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The longest line (the scanner buffer), not the file</span>
+      </label>
+      <p class="answer-note" hidden>The scanner keeps only the bytes needed to expose the current line, so memory tracks the longest line while time stays O(B).</p></fieldset><fieldset><legend>The Scan loop exits. How do you tell end-of-file from a read error?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Call Scan again and compare the results</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Compare the line count with the file size</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Check whether the last line was empty</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Check scanner.Err(): nil means a clean end</span>
+      </label>
+      <p class="answer-note" hidden>Scan returns false in both cases; Err reports nil at a clean EOF and the failure, such as ErrTooLong, otherwise.</p></fieldset><fieldset><legend>A record line can be 5 MB long. What should you do?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Read the whole file with os.ReadFile instead</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Split the record across several Text calls</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Nothing: Scanner grows its buffer without limit</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Raise the limit with scanner.Buffer, or use a bufio.Reader</span>
+      </label>
+      <p class="answer-note" hidden>Scanner’s default token limit is 64 KB; set a larger maximum deliberately, or use a Reader when lines have no reasonable bound.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/running-scan">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="file-line-iterator-core.html">File Line Iterator</a></li></ul></section><div class="item-study-controls" data-item-controls="streams-io-lazy-iteration" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="streams-io-lazy-iteration">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="streams-io-lazy-iteration">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="streams-io-lazy-iteration">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="streams-io-lazy-iteration" hidden>
+      <label for="note-streams-io-lazy-iteration">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-streams-io-lazy-iteration" rows="4" data-note-input="streams-io-lazy-iteration" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="math-pattern-quest.html">← Math Pattern Quest</a>
+      <a data-next-item href="file-line-iterator-core.html">File Line Iterator →</a>
+    </nav>
+  </div></main>
+</html>

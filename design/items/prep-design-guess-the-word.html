@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Word</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-guess-the-word">Open in Learn</a></nav><h1>Guess the Word</h1><p>Guess the candidate whose largest match-count group is smallest, then keep only the words with the same positional-match count as the reply.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-guess-the-word">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-guess-the-word&amp;anim=prep-design-guess-the-word">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>The candidate list shrinks each round based on match feedback.</p><div class="cards"><article><strong>candidates list</strong><ul><li>all plausible words</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>Pick the candidate whose largest same-score group is smallest, guess it, then keep only words that share the reported count.</p><div class="cards"><article><strong>pick(candidates)</strong><ul><li>smallest largest group</li></ul></article><article><strong>guess(word)</strong></article><article><strong>Master API</strong><ul><li>returns match count</li></ul></article><article><strong>filter candidates</strong><ul><li>keep same match count</li></ul></article></div><ul><li>pick(candidates) → guess(word)</li><li>guess(word) → Master API</li><li>Master API → filter candidates · score</li><li>filter candidates → pick(candidates) · repeat</li></ul></div></details><details><summary>Complexity</summary><div><p>At most 10 rounds; each minimax pick scores every candidate pair in O(n²·L), then the filter costs O(n·L).</p><div class="cards"><article><strong>Guesses</strong><ul><li>≤ 10 rounds</li><li>list chosen so a careful pick fits</li></ul></article><article><strong>Round cost</strong><ul><li>O(n²·L) pick + O(n·L) filter</li><li>L = word length</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A single shrinking candidate list plus the match-count feedback from the Master — no auxiliary index.</p><pre><code>classDiagram
+  direction LR
+  class Solver {
+    -cands string[]
+    +findSecretWord(words, master) void
+    -match(a, b) int
+  }
+  class Master {
+    &lt;&lt;interface&gt;&gt;
+    +guess(word) int
+  }
+  class Candidates {
+    &lt;&lt;state&gt;&gt;
+    +size int
+  }
+  Solver *-- Candidates : owns
+  Solver --&gt; Master : guesses
+  note for Candidates &quot;match count from Master keeps only consistent words; shrinks each round&quot;</code></pre></div></details><details><summary>Round flow</summary><div><p>Guess the survivor whose largest same-score group is smallest, read its match count, then keep only candidates with the same positional match count.</p><pre><code>flowchart TD
+  in([&quot;g = candidate with the smallest largest match-count group&quot;]) --&gt; ask[&quot;m = master.guess(g)&quot;]
+  ask --&gt; chk{&quot;m == len(g) ?&quot;}
+  chk -- yes --&gt; win([&quot;stop — g is the secret&quot;])
+  chk -- no --&gt; filt[&quot;keep w where w != g and match(w, g) == m&quot;]
+  filt --&gt; loop([&quot;repeat with smaller cands&quot;])</code></pre></div></details><details><summary>Example trace</summary><div><p>Secret abcczz: acckzz splits the others into groups of one (scores 3, 2, 4), so it is guessed first; its reply prunes the pool to one survivor, and the next guess confirms it.</p><pre><code>sequenceDiagram
+  autonumber
+  participant S as Solver
+  participant M as Master
+  S-&gt;&gt;S: acckzz largest group 1 · ccbazz 2 · eiowzz 3 · abcczz 2
+  S-&gt;&gt;M: guess acckzz
+  M--&gt;&gt;S: 4 matches
+  S-&gt;&gt;S: keep words with exactly 4 aligned matches — only abcczz
+  S-&gt;&gt;M: guess abcczz
+  M--&gt;&gt;S: 6 matches — full length
+  S-&gt;&gt;S: secret found</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the problem that forces it.</p><details><summary>The Master answers each guess with a single number — the count of matching positions</summary><div><p>That number is a consistency filter</p><p>The secret shares that same overlap with your guess, so keep only words whose match with the guess equals it.</p></div></details><details><summary>matchCount compares a[i] to b[i] position by position</summary><div><p>Overlap is measured index-aligned, never as a letter set</p><p>Matches count the same letter in the same slot, so two anagrams can score zero — the compare must stay positional.</p></div></details><details><summary>The loop allows at most 10 guesses over a whole word list</summary><div><p>Guess the candidate whose worst reply leaves the fewest survivors</p><p>The budget is far smaller than the pool, so each guess must split the survivors well: score every candidate against the others and pick the one whose largest same-score group is smallest.</p></div></details><details><summary>After a guess the filter drops the guessed word and keeps only w where w differs from guess</summary><div><p>The candidate list is the whole state and only shrinks</p><p>Nothing but the surviving list persists between rounds, and each round it monotonically shrinks toward the secret.</p></div></details><details><summary>A trie of every word for prefix lookup</summary><div><p>Feedback is a whole-word positional match count, not a shared prefix — a trie indexes prefixes this problem never queries.</p></div></details><details><summary>Guess the first surviving word every round</summary><div><p>It ignores how well a guess splits the survivors; on random 100-word lists it runs past 10 guesses for a few percent of secrets.</p></div></details><details><summary>Solution insight</summary><div><p>You are not searching a dictionary — you are filtering candidates until only the secret survives.</p><pre><code>cands = words
+repeat up to 10 rounds:
+  g = cand whose largest match-count group is smallest
+  m = master.guess(g)
+  if m == len(g): return   # g is the secret
+  cands = [w in cands where w != g and match(w, g) == m]</code></pre><p>per round · O(n²·L) time · O(n) space</p></div></details></section><section><h2>Memory card</h2><p>Given a word list containing a hidden secret and master.guess(word), which returns how many positions match exactly, find the secret within 10 guesses. Match-count feedback signals guessing the word that splits the survivors best, then filtering by the reply.</p><p><strong>Guess the best splitter; keep only the equally scored.</strong></p><p>Every surviving candidate matches each past guess in exactly as many positions as the secret did, so the secret is never filtered out and the candidate list only shrinks.</p><ul><li>For each candidate, group the candidates by how many positions they share with it; guess the one whose largest group is smallest (earliest on ties).</li><li>Read its score m from master.guess; if m equals the word length (6), that guess was the secret, so stop.</li><li>Otherwise keep only words w ≠ guess with exactly m same-position matches against the guess, and repeat for at most 10 guesses.</li></ul><p>Filtering by shared letters instead of same positions drops the secret (acckzz vs abcczz: 5 shared letters, score 4). Always guessing the first survivor overruns 10 guesses in about 1 of 15 random 100-word games.</p><ul><li>Secret acckzz: it splits the other words into groups of one (scores 3, 2, 4), so it is guessed first and scores 6.</li><li>Secret abcczz: acckzz scores 4 and only abcczz also scores 4 against it → found on guess 2.</li><li>A score of 0 still prunes: every word sharing any position with the guess is dropped.</li><li>Two survivors left: each leaves groups of one, so the earlier is guessed; a wrong guess leaves the other.</li></ul><p>O(G · n² · L) time · O(n) space (G ≤ 10 guesses)</p><p>A codebreaker slides in the card whose worst reply leaves the fewest cards standing, reads how many positions light up, and sweeps away every card that would light a different count.</p></section><section><h2>Memory Room</h2><p>Ness slides one word card into a family puzzle frame; only cards with the same lit positions survive on the far shelf.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-guess-the-word&amp;memroom=prep-design-guess-the-word">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>If the secret is acckzz and the first guess is acckzz, what feedback ends the search?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Six matching letters in any order but another guess is required</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Three matching positions</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>Six matching positions; the word is found in one guess</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Zero matching positions</span>
+      </label>
+      <p class="answer-note" hidden>Feedback counts characters at the same positions, so the complete match identifies the secret.</p></fieldset><fieldset><legend>What does a useful next guess try to minimize?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The number of repeated letters in the secret</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>The largest candidate group remaining after any possible match count</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The length of the candidate list before feedback</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The alphabetical position of the guessed word</span>
+      </label>
+      <p class="answer-note" hidden>Minimax partitioning reduces the worst possible remaining search space.</p></fieldset><fieldset><legend>A guess receives feedback of two matching positions. Which candidates remain?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only words differing in exactly two positions</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Only words matching that guess in exactly two positions</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>All words sharing any two letters with the guess</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Every word not yet guessed</span>
+      </label>
+      <p class="answer-note" hidden>The feedback is positional, so each survivor must produce the same count.</p></fieldset><fieldset><legend>Why can a word with the same letters in a different order be eliminated?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="true">
+        <span>The game compares letters at the same indices, not unordered letter sets</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>A guess is valid only when its letters are sorted</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>The game ignores repeated letters entirely</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>The game compares word lengths only</span>
+      </label>
+      <p class="answer-note" hidden>Anagrams can have different positional match counts.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-load-balancer.html">Load Balancer</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-guess-the-word" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-guess-the-word">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-guess-the-word">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-guess-the-word">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-guess-the-word" hidden>
+      <label for="note-prep-design-guess-the-word">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-guess-the-word" rows="4" data-note-input="prep-design-guess-the-word" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-find-servers-that-handled-most-number-of-requests.html">← Find Servers That Handled Most Number of Requests</a>
+      <a data-next-item href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1) →</a>
+    </nav>
+  </div></main>
+</html>

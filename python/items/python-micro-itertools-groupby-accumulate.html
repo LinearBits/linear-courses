@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming runs with itertools.groupby and accumulate</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-control-flow.html">Control Flow</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-itertools-groupby-accumulate">Open in Learn</a></nav><h1>Streaming runs with itertools.groupby and accumulate</h1>
+          <p>Collapse consecutive equal runs lazily and compute running folds in one pass.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-two-pointers-window.html">Two pointers maintain one sliding-window invariant</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Streaming runs with itertools.groupby and accumulate”.</li><li><code>groupby</code> groups contiguous runs, making it natural for run-length and plateau problems.</li><li>Consume each <code>group</code> iterator before advancing the outer <code>groupby</code> loop.</li></ul></section><p><code>itertools.groupby</code> yields consecutive runs sharing a key without allocating sublists up front, while <code>itertools.accumulate</code> emits every intermediate fold of sums, maxima, or custom binary operators.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>groupby(signal)</code></td><td>Yield <code>(key, group_iter)</code> for each contiguous equal run.</td></tr><tr><td><code>sum(1 for _ in group)</code></td><td>Consume a lazy run iterator to count its width in O(1) space.</td></tr><tr><td><code>accumulate(values, initial=0)</code></td><td>Stream running sums starting with a leading zero.</td></tr><tr><td><code>accumulate(values, max)</code></td><td>Stream running prefix maxima across an iterable.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Streaming runs with itertools.groupby and accumulate · runnable Python</figcaption>
+        <pre><code>from itertools import accumulate, groupby
+
+
+signal = [2, 2, 5, 5, 5, 1, 8, 8]
+runs = [(value, sum(1 for _ in group)) for value, group in groupby(signal)]
+prefix = list(accumulate([length for _, length in runs], initial=0))
+
+print(runs)
+print(prefix)
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[(2, 2), (5, 3), (1, 1), (8, 2)]
+[0, 2, 5, 6, 8]
+</code></pre></div>
+  </div></div></details>
+        <p>Group words by <code>key=len</code> with <code>groupby</code> before and after sorting by length to observe adjacency.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in run-length encoding, plateau detection, log deduplication, monotonic envelopes, and streaming prefix scans.</p></aside><h2>Variations in the solution bank</h2><ul><li>Sort by the same <code>key</code> first only when you want global grouping rather than contiguous runs.</li><li>Materialize <code>list(group)</code> immediately inside the loop if you need random access to the run.</li><li>Pass <code>operator.mul</code> or a lambda to <code>accumulate</code> for running products or custom state transitions.</li></ul><aside><strong>Semantic trap</strong><p><code>groupby</code> shares the underlying stream across groups: advancing to the next <code>(key, group)</code> exhausts the previous <code>group</code> iterator, and non-adjacent equal values form separate groups.</p></aside><section><h2>Key points</h2><ul><li><code>groupby</code> groups contiguous runs, making it natural for run-length and plateau problems.</li><li>Consume each <code>group</code> iterator before advancing the outer <code>groupby</code> loop.</li><li><code>accumulate</code> generalizes prefix sums to any binary fold with optional <code>initial</code>.</li></ul></section><section><h2>STREAMING RUNS</h2><ul><li>groupby(signal)</li><li>sum(1 for _ in group)</li><li>accumulate(runs, initial=0)</li></ul></section><details><summary>Anatomy of lazy run grouping &amp; prefix folds</summary><div><table><tbody><tr><td>from itertools import accumulate, groupby</td><td></td></tr><tr><td>signal = [2, 2, 5, 5, 5, 1, 8, 8]</td><td>four contiguous runs</td></tr><tr><td>for value, group in groupby(signal):</td><td>yields key + lazy run iterator</td></tr><tr><td>    width = sum(1 for _ in group)</td><td>consume run before next step!</td></tr><tr><td>prefix = list(accumulate(lengths, initial=0))</td><td>running sum from 0</td></tr></tbody></table><p>groupby collapses adjacent equal keys on the fly, and accumulate emits every running fold.</p></div></details><details><summary>Adjacent runs, not SQL GROUP BY</summary><div><div class="cards"><article><p>Wait — why did &quot;a&quot; show up TWICE instead of merging into one bucket?!</p><pre><code>[k for k, _ in groupby(&quot;aba&quot;)]</code></pre><pre><code>[&#39;a&#39;, &#39;b&#39;, &#39;a&#39;]</code></pre></article><article><p>groupby streams contiguous runs! Sort first if you want global buckets.</p><pre><code>[k for k, _ in groupby(sorted(&quot;aba&quot;))]</code></pre><pre><code>[&#39;a&#39;, &#39;b&#39;]</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>groupby</code> walks the sequence once, starting a new group each time a neighbor changes value.</p><p>Feeding run lengths into <code>accumulate(..., initial=0)</code> produces the exact start offset of every run.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="First contiguous run: two 2s -&gt; (2, 2), prefix advances from 0 to 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;signal = [2, 2, 5, 5, 5, 1, 8, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;signal&quot;,&quot;values&quot;:[2,2,5,5,5,1,8,8]},{&quot;label&quot;:&quot;prefix&quot;,&quot;values&quot;:[0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;First contiguous run: two 2s -&gt; (2, 2), prefix advances from 0 to 2.&quot;,&quot;values&quot;:[[2,2,5,5,5,1,8,8],[0,2,0,0,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;run 1&quot;,&quot;value&quot;:&quot;(2, 2)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>First contiguous run: two 2s -&gt; (2, 2), prefix advances from 0 to 2.</figcaption>
+      <ul><li>run 1: (2, 2)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Value changes to 5: groupby yields three 5s -&gt; (5, 3), prefix reaches 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;signal = [2, 2, 5, 5, 5, 1, 8, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;signal&quot;,&quot;values&quot;:[2,2,5,5,5,1,8,8]},{&quot;label&quot;:&quot;prefix&quot;,&quot;values&quot;:[0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Value changes to 5: groupby yields three 5s -&gt; (5, 3), prefix reaches 5.&quot;,&quot;values&quot;:[[2,2,5,5,5,1,8,8],[0,2,5,0,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;run 2&quot;,&quot;value&quot;:&quot;(5, 3)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Value changes to 5: groupby yields three 5s -&gt; (5, 3), prefix reaches 5.</figcaption>
+      <ul><li>run 2: (5, 3)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Single 1 forms its own run (1, 1); prefix advances to 6."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;signal = [2, 2, 5, 5, 5, 1, 8, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;signal&quot;,&quot;values&quot;:[2,2,5,5,5,1,8,8]},{&quot;label&quot;:&quot;prefix&quot;,&quot;values&quot;:[0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Single 1 forms its own run (1, 1); prefix advances to 6.&quot;,&quot;values&quot;:[[2,2,5,5,5,1,8,8],[0,2,5,6,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:5,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;run 3&quot;,&quot;value&quot;:&quot;(1, 1)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Single 1 forms its own run (1, 1); prefix advances to 6.</figcaption>
+      <ul><li>run 3: (1, 1)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Final run of two 8s completes [(2,2),(5,3),(1,1),(8,2)] and prefix [0,2,5,6,8]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;signal = [2, 2, 5, 5, 5, 1, 8, 8]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;signal&quot;,&quot;values&quot;:[2,2,5,5,5,1,8,8]},{&quot;label&quot;:&quot;prefix&quot;,&quot;values&quot;:[0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Final run of two 8s completes [(2,2),(5,3),(1,1),(8,2)] and prefix [0,2,5,6,8].&quot;,&quot;values&quot;:[[2,2,5,5,5,1,8,8],[0,2,5,6,8]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:6,&quot;to&quot;:7,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;runs&quot;,&quot;value&quot;:&quot;4 runs, total 8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One lazy pass, zero slice copies.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Final run of two 8s completes [(2,2),(5,3),(1,1),(8,2)] and prefix [0,2,5,6,8].</figcaption>
+      <ul><li>runs: 4 runs, total 8</li><li>One lazy pass, zero slice copies.</li></ul>
+    </figure></div><p>Consume each group iterator immediately before advancing the outer groupby loop.</p></section><section><h2>Streaming runs with itertools.groupby…</h2><p>groupby collapses adjacent equal keys on the fly, and accumulate emits every…</p><details><summary>Recognize the pattern</summary><div><p>Collapse consecutive equal runs lazily and compute running folds in one pass.</p><div class="cards"><article><strong>Concept</strong><ul><li>STREAMING RUNS</li></ul></article><article><strong>Examples</strong><ul><li>groupby(signal)</li><li>sum(1 for _ in grou…</li><li>accumulate(runs, in…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>four contiguous runs</p><p>yields key + lazy run iterator</p><div class="cards"><article><strong>Line 1</strong><ul><li>signal = [2, 2, 5,…</li><li>four contiguous runs</li></ul></article><article><strong>Line 2</strong><ul><li>for value, group in…</li><li>yields key + lazy…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Wait — why did &quot;a&quot; show up TWICE instead of merging into one bucket?!</p><p>groupby streams contiguous runs! Sort first if you want global buckets.</p><div class="cards"><article><strong>First example</strong><ul><li>[k for k, _ in grou…</li><li>[&#39;a&#39;, &#39;b&#39;, &#39;a&#39;]</li></ul></article><article><strong>Second example</strong><ul><li>[k for k, _ in grou…</li><li>[&#39;a&#39;, &#39;b&#39;]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Group words by <code>key=len</code> with <code>groupby</code> before and after sorting by length to observe adjacency.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[(2, 2), (5, 3), (1…</li><li>[0, 2, 5, 6, 8]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from itertools import accumulate, groupby
+
+
+signal = [2, 2, 5, 5, 5, 1, 8, 8]
+runs = [(value, sum(1 for _ in group)) for value, group in groupby(signal)]
+prefix = list(accumulate([length for _, length in runs], initial=0))
+
+print(runs)
+print(prefix)
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does [(k, len(list(g))) for k, g in groupby([1, 1, 2, 1])] evaluate to?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[(1, 1), (2, 1)]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It raises ValueError because 1 repeats later</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[(1, 3), (2, 1)]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>[(1, 2), (2, 1), (1, 1)]</span>
+      </label>
+      <p class="answer-note" hidden>groupby breaks a new group whenever the key changes, so the trailing 1 forms its own run.</p></fieldset><fieldset><legend>saved = list(groupby(&quot;aab&quot;)); what happens if you later read list(saved[0][1])?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It returns [&#39;a&#39;, &#39;a&#39;]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It returns [&#39;b&#39;]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It raises RuntimeError</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>It returns [] because advancing groupby exhausted the earlier group&#39;s shared iterator</span>
+      </label>
+      <p class="answer-note" hidden>Group iterators share the underlying stream; advancing the outer groupby skips past unconsumed items.</p></fieldset><fieldset><legend>What does list(accumulate([3, 1, 4], max)) produce?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>[3, 3, 4]</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>[4]</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>[0, 3, 3, 4]</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>[3, 4, 8]</span>
+      </label>
+      <p class="answer-note" hidden>Without initial, accumulate starts at the first item (3) and applies max at each step: 3, max(3,1)=3, max(3,4)=4.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-load-trays.html">Load Trays in Order</a></li><li><a href="../items/ext-python-shortest-target-run.html">Shortest Run Reaching the Target</a></li><li><a href="../items/ext-python-longest-flat-stretch.html">Longest Plateau Run</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/running-scan">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-itertools-groupby-accumulate" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-itertools-groupby-accumulate">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-itertools-groupby-accumulate">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-itertools-groupby-accumulate">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-itertools-groupby-accumulate" hidden>
+      <label for="note-python-micro-itertools-groupby-accumulate">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-itertools-groupby-accumulate" rows="4" data-note-input="python-micro-itertools-groupby-accumulate" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-two-pointers-window.html">← Two pointers maintain one sliding-window invariant</a>
+      <a data-next-item href="ext-python-load-trays.html">Load Trays in Order →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Calendar I</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-my-calendar-i">Open in Learn</a></nav><h1>My Calendar I</h1><p>Store non-overlapping bookings and reject any new interval that intersects an existing event.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-my-calendar-i">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-my-calendar-i&amp;anim=prep-design-my-calendar-i">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>Accepted bookings sit in a plain list; they are pairwise disjoint, and the scan needs no order.</p><div class="cards"><article><strong>events: [start, end) list</strong><ul><li>append order</li><li>all disjoint</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>Book only if no stored interval overlaps [start, end).</p><div class="cards"><article><strong>book(start, end)</strong></article><article><strong>scan every booking e</strong><ul><li>in append order</li></ul></article><article><strong>overlap?</strong><ul><li>start &lt; e.end</li><li>and e.start &lt; end</li></ul></article><article><strong>append [start,end)</strong></article><article><strong>→ false</strong></article></div><ul><li>book(start, end) → scan every booking e</li><li>scan every booking e → overlap?</li><li>overlap? → append [start,end) · no overlap</li><li>overlap? → → false · overlap</li></ul></div></details><details><summary>Complexity</summary><div><p>This list scan costs O(n) per booking; a start-sorted tree map would cut the search to O(log n).</p><div class="cards"><article><strong>List scan (this solution)</strong><ul><li>O(n) per booking</li><li>O(n²) over n calls</li></ul></article><article><strong>Sorted map (speed-up)</strong><ul><li>O(log n) search</li></ul></article><article><strong>Space</strong><ul><li>O(n)</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>One class owns a list of disjoint half-open intervals — nothing per minute.</p><pre><code>classDiagram
+  direction LR
+  class MyCalendar {
+    -events List
+    +MyCalendar()
+    +book(start, end) bool
+  }
+  class Interval {
+    &lt;&lt;state&gt;&gt;
+    +start int
+    +end int
+  }
+  MyCalendar *-- Interval : owns many
+  note for Interval &quot;kept in append order, all disjoint; clash when start before other end and end after other start&quot;</code></pre></div></details><details><summary>book flow</summary><div><p>book tests the new interval against every stored booking, then appends it when none clashes.</p><pre><code>flowchart TD
+  in([&quot;book(start, end)&quot;]) --&gt; more{&quot;another stored booking e ?&quot;}
+  more -- yes --&gt; c1{&quot;start &lt; e.end and e.start &lt; end ?&quot;}
+  c1 -- yes --&gt; no([&quot;return false&quot;])
+  c1 -- no --&gt; more
+  more -- no --&gt; ins[&quot;append start to end&quot;]
+  ins --&gt; ok([&quot;return true&quot;])</code></pre></div></details><details><summary>Example trace</summary><div><p>10 to 20 books, 15 to 25 overlaps and is refused, 20 to 30 only touches so it books.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant M as MyCalendar
+  C-&gt;&gt;M: book 10 20
+  M--&gt;&gt;C: true — first interval stored
+  C-&gt;&gt;M: book 15 25
+  M--&gt;&gt;C: false — overlaps 10 to 20
+  C-&gt;&gt;M: book 20 30
+  M--&gt;&gt;C: true — touches 20 no overlap</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the statement that forces it.</p><details><summary>book(start, end) answers only true or false — nothing ever asks which event sits where</summary><div><p>State is just the [start,end) endpoints — no event identity</p><p>No query ever names a booking, so only the endpoints that decide overlap are worth storing.</p></div></details><details><summary>Intervals are half-open [start,end): book(10,20) then book(20,30) both succeed</summary><div><p>Clash is start &lt; e.end AND end &gt; e.start — strict, never equality</p><p>Shared endpoints coincide without overlapping, so a touch (20 == 20) must not count as a clash.</p></div></details><details><summary>There is no unbook — an accepted booking is never removed</summary><div><p>The interval set only grows; every success is one insert</p><p>With no deletion path, the structure only ever appends, so no removal or rebalancing case exists.</p></div></details><details><summary>A booking is accepted only when it overlaps nothing, so stored intervals stay mutually disjoint</summary><div><p>One clashing booking is enough to refuse — test each stored one</p><p>Every stored booking is disjoint from the rest, so the new interval is legal exactly when the strict test fails against all of them; at most 1000 calls make an O(n) scan per booking enough.</p></div></details><details><summary>Boolean array marking every busy minute</summary><div><p>start and end span an enormous sparse range, so you would store vast empty stretches to answer what two endpoint comparisons already settle.</p></div></details><details><summary>Min-heap of intervals keyed by end time</summary><div><p>A clash can come from any stored interval; a heap only surfaces the earliest end, not the booking that actually overlaps.</p></div></details><details><summary>Solution insight</summary><div><p>You are not blocking out a timeline — you are keeping a list of disjoint intervals and testing the new one against each.</p><pre><code>book(start, end):
+  for (s, e) in events:
+    if start &lt; e and s &lt; end:  return false   // shared middle
+  events.append((start, end))
+  return true</code></pre><p>book · O(n) time · O(n) space</p></div></details></section><section><h2>Memory card</h2><p>Given book(start, end) calls for half-open intervals, return true and keep the booking only if it overlaps no accepted booking; touching ends are fine. Accepting or rejecting against a growing set of intervals signals a strict pairwise overlap test.</p><p><strong>Share a middle, lose the booking; touch an end, keep it.</strong></p><p>Accepted bookings are pairwise disjoint, so a new booking is legal exactly when start &lt; otherEnd &amp;&amp; otherStart &lt; end is false for every stored booking.</p><ul><li>Keep every accepted booking in a list.</li><li>For book(start, end), test each stored [s, e) with start &lt; e &amp;&amp; s &lt; end; on the first hit return false.</li><li>If nothing clashes, append [start, end) and return true.</li></ul><p>Using ≤ in the overlap test: 20 ≤ 20 makes [20,30) clash with [10,20), so the example returns true, false, false instead of true, false, true.</p><ul><li>Touching ends both book: [10,20) then [20,30) → true, true.</li><li>Containment is overlap: [12,15) inside [10,20) and [5,25) around it are both refused.</li><li>A booking that exactly fills a gap, [20,30) between [10,20) and [30,40), is accepted.</li><li>The first booking on an empty calendar always succeeds.</li></ul><p>O(n) per booking time · O(n) space</p><p>A clerk lays each new booking strip against every strip on the board; if any pair shares even a sliver of middle the new strip goes back, but strips that only kiss at an edge both stay pinned.</p></section><section><h2>Memory Room</h2><p>Bruno slides one booking strip toward the family hall board; a spring gate stops it where two strips share a sliver of time.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-my-calendar-i&amp;memroom=prep-design-my-calendar-i">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>Starting empty, what do book(10,20), book(15,25), and book(20,30) return?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[true, false, false]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[true, true, false]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[false, true, true]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>[true, false, true]</span>
+      </label>
+      <p class="answer-note" hidden>The middle booking overlaps [10,20); the final booking starts exactly where it ends.</p></fieldset><fieldset><legend>When do half-open bookings [a,b) and [c,d) overlap?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Only when a equals c</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>When a &lt;= d and c &lt;= b</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Whenever the two durations are equal</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>When a &lt; d and c &lt; b</span>
+      </label>
+      <p class="answer-note" hidden>Strict inequalities allow one event to start exactly when another ends.</p></fieldset><fieldset><legend>A booking attempt overlaps an existing event. What happens to the calendar?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Return false and leave stored events unchanged</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Shorten the older event automatically</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Return false but store the overlap anyway</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Move the new event to the next free time</span>
+      </label>
+      <p class="answer-note" hidden>A rejected booking does not reserve time.</p></fieldset><fieldset><legend>Why is book(20,30) allowed after book(10,20)?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The second event uses a different room</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="true">
+        <span>20 is excluded from the first half-open interval</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Only equal-length events may touch</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>The calendar ignores the first booking after one call</span>
+      </label>
+      <p class="answer-note" hidden>Adjacent [start,end) intervals do not overlap.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li><li><a href="prep-design-random-pick-index.html">Random Pick Index</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-my-calendar-i" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-my-calendar-i">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-my-calendar-i">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-my-calendar-i">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-my-calendar-i" hidden>
+      <label for="note-prep-design-my-calendar-i">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-my-calendar-i" rows="4" data-note-input="prep-design-my-calendar-i" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-logger-rate-limiter.html">← Logger Rate Limiter</a>
+      <a data-next-item href="prep-design-phone-directory.html">Phone Directory →</a>
+    </nav>
+  </div></main>
+</html>

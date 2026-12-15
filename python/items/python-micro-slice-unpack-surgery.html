@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starred unpacking and slice assignment reshape sequences in place</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-lists-grids.html">Lists &amp; Grids</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-slice-unpack-surgery">Open in Learn</a></nav><h1>Starred unpacking and slice assignment reshape sequences in place</h1>
+          <p>Peel head and tail elements with star unpacking and splice or rotate a list in place.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-prefix-accumulation.html">Prefix sums turn ranges into subtraction</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Starred unpacking and slice assignment reshape sequences in place”.</li><li>A starred unpacking target always produces a list, even when zero items remain.</li><li>Contiguous slice assignment can grow, shrink, or clear a region in one C-level move.</li></ul></section><p>A starred target captures whatever middle items remain during unpacking, while assigning to <code>items[left:right]</code> or <code>items[:]</code> mutates the existing list object so every caller reference sees the update.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>head, *middle, tail = row</code></td><td>Bind outer slots and collect remaining items into a list.</td></tr><tr><td><code>row[left:right] = replacement</code></td><td>Splice a contiguous slice to any replacement length.</td></tr><tr><td><code>items[:] = items[k:] + items[:k]</code></td><td>Overwrite all slots of an existing list in place.</td></tr><tr><td><code>row[::-1]</code></td><td>Build a reversed shallow copy with a negative step.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Starred unpacking and slice assignment reshape sequences in place · runnable Python</figcaption>
+        <pre><code>def rotate_in_place(items: list[int], k: int) -&gt; None:
+    if not items:
+        return
+    k %= len(items)
+    items[:] = items[k:] + items[:k]
+
+
+row = [10, 20, 30, 40, 50]
+head, *middle, tail = row
+row[1:4] = [99]
+rotate_in_place(row, 1)
+print(head, middle, tail)
+print(row)
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>10 [20, 30, 40] 50
+[99, 50, 10]
+</code></pre></div>
+  </div></div></details>
+        <p>Delete the middle slice cleanly with <code>row[1:2] = []</code> and verify the remaining length.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in in-place array rotations, interval merging, deque-free buffer compaction, and sequence destructuring.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>first, *rest = items</code> when only the leading element needs special handling.</li><li>Assign <code>items[i:i] = extra</code> to insert multiple items at index <code>i</code> without a loop.</li><li>Reverse three slices in place when auxiliary list allocation is forbidden.</li></ul><aside><strong>Semantic trap</strong><p>Rebinding <code>items = items[k:] + items[:k]</code> inside a function only rebinds the local parameter name and leaves the caller list unchanged; use <code>items[:] = ...</code> to mutate the shared list.</p></aside><section><h2>Key points</h2><ul><li>A starred unpacking target always produces a list, even when zero items remain.</li><li>Contiguous slice assignment can grow, shrink, or clear a region in one C-level move.</li><li><code>items[:] = ...</code> mutates the list object in place instead of rebinding the local variable.</li></ul></section><section><h2>SLICE SURGERY</h2><ul><li>head, *mid, tail = row</li><li>row[1:4] = [99]</li><li>items[:] = rotated</li></ul></section><details><summary>Anatomy of star unpacking &amp; slice assignment</summary><div><table><tbody><tr><td>row = [10, 20, 30, 40, 50]</td><td>five-item list object</td></tr><tr><td>head, *middle, tail = row</td><td>middle grabs [20, 30, 40]</td></tr><tr><td>row[1:4] = [99]</td><td>3 slots shrink to 1 in place!</td></tr><tr><td>items[:] = items[k:] + items[:k]</td><td>mutates caller list in place</td></tr><tr><td>print(row)</td><td>[99, 50, 10]</td></tr></tbody></table><p>Starred targets unpack variable-width middles; slice targets rewrite list storage in place.</p></div></details><details><summary>The local rebind illusion</summary><div><div class="cards"><article><p>I assigned xs = [] inside clear_all — why does the caller still see [1, 2, 3]?!</p><pre><code>def clear_all(xs):
+    xs = []</code></pre><pre><code>caller_xs == [1, 2, 3]</code></pre></article><article><p>xs = [] only moved your local tag! xs[:] = [] rewrites the shared list slots.</p><pre><code>def clear_all(xs):
+    xs[:] = []</code></pre><pre><code>caller_xs == []</code></pre></article></div></div></details><section><h2>Animation</h2><p>Star unpacking peels <strong>head</strong> and <strong>tail</strong> while collecting whatever sits between them into a list.</p><p>Assigning to <code>row[1:4]</code> and <code>row[:]</code> rewrites the <mark>existing list</mark> in place so every caller sees the update.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start with five items in row before unpacking or splicing."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;row = [10, 20, 30, 40, 50]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;row&quot;,&quot;values&quot;:[10,20,30,40,50]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start with five items in row before unpacking or splicing.&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len(row)&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One list object in memory.&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Start with five items in row before unpacking or splicing.</figcaption>
+      <ul><li>len(row): 5</li><li>One list object in memory.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="head, *middle, tail = row binds 10 and 50 and packs [20, 30, 40] into middle."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;row = [10, 20, 30, 40, 50]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;row&quot;,&quot;values&quot;:[10,20,30,40,50]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;head, *middle, tail = row binds 10 and 50 and packs [20, 30, 40] into middle.&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;head / tail&quot;,&quot;value&quot;:&quot;10 / 50&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;middle&quot;,&quot;value&quot;:&quot;[20, 30, 40]&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>head, *middle, tail = row binds 10 and 50 and packs [20, 30, 40] into middle.</figcaption>
+      <ul><li>head / tail: 10 / 50</li><li>middle: [20, 30, 40]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="row[1:4] = [99] replaces three middle slots with one value in place."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;row = [10, 20, 30, 40, 50]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;row&quot;,&quot;values&quot;:[10,20,30,40,50]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;row[1:4] = [99] replaces three middle slots with one value in place.&quot;,&quot;values&quot;:[[10,99,50,&quot;—&quot;,&quot;—&quot;]],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len(row)&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Three slots shrank to one.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>row[1:4] = [99] replaces three middle slots with one value in place.</figcaption>
+      <ul><li>len(row): 3</li><li>Three slots shrank to one.</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="row[:] = row[1:] + row[:1] rotates [10, 99, 50] to [99, 50, 10] in place."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;row = [10, 20, 30, 40, 50]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;row&quot;,&quot;values&quot;:[10,20,30,40,50]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;row[:] = row[1:] + row[:1] rotates [10, 99, 50] to [99, 50, 10] in place.&quot;,&quot;values&quot;:[[99,50,10,&quot;—&quot;,&quot;—&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;rotated&quot;,&quot;value&quot;:&quot;[99, 50, 10]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Same list id, rotated slots.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>row[:] = row[1:] + row[:1] rotates [10, 99, 50] to [99, 50, 10] in place.</figcaption>
+      <ul><li>rotated: [99, 50, 10]</li><li>Same list id, rotated slots.</li></ul>
+    </figure></div><p>Rebinding <code>items = ...</code> only moves a local label; <code>items[:] = ...</code> mutates the list itself.</p></section><section><h2>Starred unpacking and slice assignment…</h2><p>Starred targets unpack variable-width middles; slice targets rewrite list…</p><details><summary>Recognize the pattern</summary><div><p>Peel head and tail elements with star unpacking and splice or rotate a list in place.</p><div class="cards"><article><strong>Concept</strong><ul><li>SLICE SURGERY</li></ul></article><article><strong>Examples</strong><ul><li>head, *mid, tail =…</li><li>row[1:4] = [99]</li><li>items[:] = rotated</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>five-item list object</p><p>middle grabs [20, 30, 40]</p><div class="cards"><article><strong>Line 1</strong><ul><li>row = [10, 20, 30,…</li><li>five-item list…</li></ul></article><article><strong>Line 2</strong><ul><li>head, *middle, tail…</li><li>middle grabs [20…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>I assigned xs = [] inside clear_all — why does the caller still see [1, 2, 3]?!</p><p>xs = [] only moved your local tag! xs[:] = [] rewrites the shared list slots.</p><div class="cards"><article><strong>First example</strong><ul><li>def clear_all(xs):…</li><li>caller_xs == [1, 2,…</li></ul></article><article><strong>Second example</strong><ul><li>def clear_all(xs):…</li><li>caller_xs == []</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Delete the middle slice cleanly with <code>row[1:2] = []</code> and verify the remaining length.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>10 [20, 30, 40] 50</li><li>[99, 50, 10]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>def rotate_in_place(items: list[int], k: int) -&gt; None:
+    if not items:
+        return
+    k %= len(items)
+    items[:] = items[k:] + items[:k]
+
+
+row = [10, 20, 30, 40, 50]
+head, *middle, tail = row
+row[1:4] = [99]
+rotate_in_place(row, 1)
+print(head, middle, tail)
+print(row)
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>first, *mid, last = [7, 8]. What is mid?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>[]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[7, 8]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>None</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It raises ValueError</span>
+      </label>
+      <p class="answer-note" hidden>A starred target always binds a list, collecting zero items as [] when the fixed targets consume everything.</p></fieldset><fieldset><legend>nums = [1, 2, 3, 4]; nums[1:3] = [9]. What is nums?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>[1, 9, 4]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>ValueError</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>[1, 9, 3, 4]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>[1, [9], 4]</span>
+      </label>
+      <p class="answer-note" hidden>Contiguous slice assignment replaces the two-element slice [2, 3] with the single element 9.</p></fieldset><fieldset><legend>Inside rotate(xs), why write <code>xs[:] = xs[1:] + xs[:1]</code> instead of <code>xs = xs[1:] + xs[:1]</code>?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Plain assignment is a SyntaxError on parameters</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It works on tuples as well as lists</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>It mutates the existing list object so callers observe the rotation</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It avoids allocating the right-hand temporary list</span>
+      </label>
+      <p class="answer-note" hidden>Assigning to xs[:] replaces the elements inside the list object passed by the caller rather than rebinding a local name.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-independent-grid.html">Independent Grid Rows</a></li><li><a href="../items/ext-python-orchard-harvest.html">Orchard Plot Harvests</a></li><li><a href="../items/ext-python-splice-commands.html">In-Place Buffer Splices</a></li><li><a href="../items/ext-python-stamp-turns.html">Rotate and Flip the Stamp</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/reversal">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-slice-unpack-surgery" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-slice-unpack-surgery">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-slice-unpack-surgery">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-slice-unpack-surgery">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-slice-unpack-surgery" hidden>
+      <label for="note-python-micro-slice-unpack-surgery">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-slice-unpack-surgery" rows="4" data-note-input="python-micro-slice-unpack-surgery" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-prefix-accumulation.html">← Prefix sums turn ranges into subtraction</a>
+      <a data-next-item href="ext-python-independent-grid.html">Independent Grid Rows →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComputeIfAbsent and merge update grouped maps in one lookup</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-maps-sets.html">Maps &amp; Sets</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-compute-merge-maps">Open in Learn</a></nav><h1>ComputeIfAbsent and merge update grouped maps in one lookup</h1>
+          <p>Build sparse adjacency tables and auto-pruning sliding-window counts without double lookups.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-sets-frequency-groups.html">Sets answer membership while maps retain counts</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “ComputeIfAbsent and merge update grouped maps in one lookup”.</li><li>ComputeIfAbsent initializes and returns a nested list in a single hash probe.</li><li>Returning null from merge deletes zeroed counters so map.size() equals active distinct keys.</li></ul></section><p><code>computeIfAbsent</code> returns the existing bucket or creates one on first touch, eliminating check-then-put boilerplate for labeled graphs. <code>merge</code> combines an incoming delta with the stored value and deletes the key automatically when the remapping lambda returns <code>null</code>.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>graph.computeIfAbsent(u, k -&gt; new ArrayList&lt;&gt;()).add(v)</code></td><td>Append an outgoing edge in one lookup.</td></tr><tr><td><code>indegree.putIfAbsent(u, 0)</code></td><td>Ensure source-only vertices appear in the degree map.</td></tr><tr><td><code>indegree.merge(v, 1, Integer::sum)</code></td><td>Increment a target vertex indegree.</td></tr><tr><td><code>window.merge(key, -1, (a, b) -&gt; a + b == 0 ? null : a + b)</code></td><td>Decrement a count and evict zero-count keys.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>ComputeIfAbsent and merge update grouped maps in one lookup · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        String[][] edges = {{&quot;auth&quot;, &quot;db&quot;}, {&quot;auth&quot;, &quot;cache&quot;}, {&quot;api&quot;, &quot;auth&quot;}};
+        Map&lt;String, List&lt;String&gt;&gt; graph = new LinkedHashMap&lt;&gt;();
+        Map&lt;String, Integer&gt; indegree = new LinkedHashMap&lt;&gt;();
+
+        for (String[] edge : edges) {
+            graph.computeIfAbsent(edge[0], k -&gt; new ArrayList&lt;&gt;()).add(edge[1]);
+            indegree.putIfAbsent(edge[0], 0);
+            indegree.merge(edge[1], 1, Integer::sum);
+        }
+
+        Map&lt;String, Integer&gt; window = new HashMap&lt;&gt;();
+        window.merge(&quot;db&quot;, 1, Integer::sum);
+        window.merge(&quot;db&quot;, -1, (oldVal, delta) -&gt; oldVal + delta == 0 ? null : oldVal + delta);
+
+        System.out.println(graph.get(&quot;auth&quot;));
+        System.out.println(indegree);
+        System.out.println(window.size());
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[db, cache]
+{auth=1, db=1, cache=1, api=0}
+0
+</code></pre></div>
+  </div></div></details>
+        <p>Track out-degrees alongside in-degrees and print the single vertex whose in-degree is zero.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in string-keyed topological sorts, sliding-window distinct counts, anagram indices, and sparse coordinate maps.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>LinkedHashMap</code> when vertex insertion order should stay deterministic.</li><li>Use <code>computeIfPresent</code> when updates apply only to keys already tracked.</li><li>Return <code>null</code> from <code>compute</code> or <code>merge</code> to remove stale entries cleanly.</li></ul><aside><strong>Semantic trap</strong><p>Never insert or remove other keys inside the <code>computeIfAbsent</code> lambda on the same <code>HashMap</code>; mutating the map during computation throws <code>ConcurrentModificationException</code>.</p></aside><section><h2>Key points</h2><ul><li>ComputeIfAbsent initializes and returns a nested list in a single hash probe.</li><li>Returning null from merge deletes zeroed counters so map.size() equals active distinct keys.</li><li>Seed source vertices with putIfAbsent(u, 0) before scanning indegrees for topological roots.</li></ul></section><section><h2>SINGLE-PROBE MAP</h2><ul><li>computeIfAbsent(u, k -&gt; list)</li><li>map.merge(v, 1, Integer::sum)</li><li>putIfAbsent(u, 0)</li></ul></section><details><summary>Anatomy of single-lookup grouping and pruning</summary><div><table><tbody><tr><td>graph.computeIfAbsent(edge[0], k -&gt; new ArrayList&lt;&gt;())</td><td>create bucket once on miss</td></tr><tr><td>  .add(edge[1]);</td><td>append neighbor immediately</td></tr><tr><td>indegree.putIfAbsent(edge[0], 0);</td><td>keep zero-indegree roots!</td></tr><tr><td>indegree.merge(edge[1], 1, Integer::sum);</td><td>1st time = 1, later +1</td></tr><tr><td>window.merge(&quot;db&quot;, -1, (a, b) -&gt; a + b == 0 ? null : a + b);</td><td>null return deletes key!</td></tr></tbody></table><p>computeIfAbsent builds nested buckets lazily while merge updates and auto-prunes counts.</p></div></details><details><summary>Increment then auto-evict on zero</summary><div><pre><code>window.merge(&quot;db&quot;, delta, remapper)</code></pre><table><tbody><tr><td>enter +1</td><td>key absent → stores 1</td><td>{db=1}</td></tr><tr><td>leave -1</td><td>1 + (-1) == 0 → null</td><td>{}</td></tr><tr><td>size()</td><td>zeroed keys already gone</td><td>0</td></tr></tbody></table><pre><code>window.size() == 0</code></pre><p>Returning null from merge removes the key so map.size() stays exact.</p></div></details><details><summary>The ghost counter</summary><div><div class="cards"><article><p>Decremented db to zero — now window.size() counts my active distinct tags!</p><pre><code>window.put(&quot;db&quot;, window.get(&quot;db&quot;) - 1);</code></pre><pre><code>window = {db=0}, size = 1</code></pre></article><article><p>A zero value is still a key! Return null from merge so ghosts leave the map!</p><pre><code>window.merge(&quot;db&quot;, -1, (a, b) -&gt; a + b == 0 ? null : a + b);</code></pre><pre><code>window = {}, size = 0</code></pre></article></div></div></details><section><h2>Animation</h2><p><strong>computeIfAbsent</strong> allocates a neighbor list on the first edge from a vertex and reuses it on later edges.</p><p><strong>merge</strong> updates counts in one probe, and returning <code>null</code> deletes a zeroed key so <mark>map.size()</mark> stays exact.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Edge auth -&gt; db creates auth&#39;s bucket and bumps db indegree to 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Single-probe grouping and zero eviction&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;]},{&quot;label&quot;:&quot;indeg&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge auth -&gt; db creates auth&#39;s bucket and bumps db indegree to 1.&quot;,&quot;values&quot;:[[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;],[0,1,0,0]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;from&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;to&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;auth list&quot;,&quot;value&quot;:&quot;[db]&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Edge auth -&gt; db creates auth&#39;s bucket and bumps db indegree to 1.</figcaption>
+      <ul><li>auth list: [db]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Edge auth -&gt; cache reuses auth&#39;s existing list without a second put."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Single-probe grouping and zero eviction&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;]},{&quot;label&quot;:&quot;indeg&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge auth -&gt; cache reuses auth&#39;s existing list without a second put.&quot;,&quot;values&quot;:[[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;],[0,1,1,0]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;reuse&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:2,&quot;label&quot;:&quot;to&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;auth list&quot;,&quot;value&quot;:&quot;[db, cache]&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Edge auth -&gt; cache reuses auth&#39;s existing list without a second put.</figcaption>
+      <ul><li>auth list: [db, cache]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Edge api -&gt; auth seeds api at 0 with putIfAbsent and bumps auth to 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Single-probe grouping and zero eviction&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;]},{&quot;label&quot;:&quot;indeg&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge api -&gt; auth seeds api at 0 with putIfAbsent and bumps auth to 1.&quot;,&quot;values&quot;:[[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;],[1,1,1,0]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:3,&quot;label&quot;:&quot;root&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;+1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;zero root&quot;,&quot;value&quot;:&quot;api=0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Edge api -&gt; auth seeds api at 0 with putIfAbsent and bumps auth to 1.</figcaption>
+      <ul><li>zero root: api=0</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="In window map, merge(&#39;db&#39;, -1, ...) hits 0, returns null, and deletes db."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Single-probe grouping and zero eviction&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;]},{&quot;label&quot;:&quot;indeg&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;In window map, merge(&#39;db&#39;, -1, ...) hits 0, returns null, and deletes db.&quot;,&quot;values&quot;:[[&quot;auth&quot;,&quot;db&quot;,&quot;cach&quot;,&quot;api&quot;],[1,1,1,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;window&quot;,&quot;value&quot;:&quot;size=0&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Null from merge evicts the key cleanly.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>In window map, merge(&#39;db&#39;, -1, ...) hits 0, returns null, and deletes db.</figcaption>
+      <ul><li>window: size=0</li><li>Null from merge evicts the key cleanly.</li></ul>
+    </figure></div><p>A key mapped to 0 still counts toward size(); returning null from merge removes it.</p></section><section><h2>ComputeIfAbsent and merge update…</h2><p>computeIfAbsent builds nested buckets lazily while merge updates and…</p><details><summary>Recognize the pattern</summary><div><p>Build sparse adjacency tables and auto-pruning sliding-window counts without double lookups.</p><div class="cards"><article><strong>Concept</strong><ul><li>SINGLE-PROBE MAP</li></ul></article><article><strong>Examples</strong><ul><li>computeIfAbsent(u,…</li><li>map.merge(v, 1, Int…</li><li>putIfAbsent(u, 0)</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>create bucket once on miss</p><p>append neighbor immediately</p><div class="cards"><article><strong>Line 1</strong><ul><li>graph.computeIfAbse…</li><li>create bucket once…</li></ul></article><article><strong>Line 2</strong><ul><li>.add(edge[1]);</li><li>append neighbor…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Decremented db to zero — now window.size() counts my active distinct tags!</p><p>A zero value is still a key! Return null from merge so ghosts leave the map!</p><div class="cards"><article><strong>First example</strong><ul><li>window.put(&quot;db&quot;, wi…</li><li>window = {db=0}, si…</li></ul></article><article><strong>Second example</strong><ul><li>window.merge(&quot;db&quot;,…</li><li>window = {}, size =…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Track out-degrees alongside in-degrees and print the single vertex whose in-degree is zero.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[db, cache]</li><li>{auth=1, db=1, cach…</li><li>0</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        String[][] edges = {{&quot;auth&quot;, &quot;db&quot;}, {&quot;auth&quot;, &quot;cache&quot;}, {&quot;api&quot;, &quot;auth&quot;}};
+        Map&lt;String, List&lt;String&gt;&gt; graph = new LinkedHashMap&lt;&gt;();
+        Map&lt;String, Integer&gt; indegree = new LinkedHashMap&lt;&gt;();
+
+        for (String[] edge : edges) {
+            graph.computeIfAbsent(edge[0], k -&gt; new ArrayList&lt;&gt;()).add(edge[1]);
+            indegree.putIfAbsent(edge[0], 0);
+            indegree.merge(edge[1], 1, Integer::sum);
+        }
+
+        Map&lt;String, Integer&gt; window = new HashMap&lt;&gt;();
+        window.merge(&quot;db&quot;, 1, Integer::sum);
+        window.merge(&quot;db&quot;, -1, (oldVal, delta) -&gt; oldVal + delta == 0 ? null : oldVal + delta);
+
+        System.out.println(graph.get(&quot;auth&quot;));
+        System.out.println(indegree);
+        System.out.println(window.size());
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does window.merge(&quot;db&quot;, -1, (a, b) -&gt; a + b == 0 ? null : a + b) do when &quot;db&quot; had count 1?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Stores &quot;db&quot; mapped to null</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Leaves &quot;db&quot; mapped to 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Throws NullPointerException</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Removes &quot;db&quot; from the map and returns null</span>
+      </label>
+      <p class="answer-note" hidden>When the remapping function of Map.merge returns null, the entry is removed rather than stored.</p></fieldset><fieldset><legend>Why call indegree.putIfAbsent(edge[0], 0) when building a labeled directed graph?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>To sort the map keys alphabetically</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Because merge throws if a key was not pre-inserted</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>To overwrite existing positive counts back to zero</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>To ensure source vertices with no incoming edges still appear in the map</span>
+      </label>
+      <p class="answer-note" hidden>A pure source never appears as edge[1], so putIfAbsent registers it at 0 without clobbering existing counts.</p></fieldset><fieldset><legend>Inside graph.computeIfAbsent(u, k -&gt; ...), the lambda also inserts another key into graph. Result?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Both keys are inserted cleanly</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>HashMap throws ConcurrentModificationException</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The inner insert is ignored</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Only the inner key survives</span>
+      </label>
+      <p class="answer-note" hidden>HashMap forbids structural edits to the same map from inside computeIfAbsent.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-exhibit-votes.html">Exhibit Votes</a></li><li><a href="../items/ext-java-anagram-shelves.html">Anagram Shelves</a></li><li><a href="../items/ext-java-window-distinct.html">Distinct Window Kinds</a></li><li><a href="../items/ext-java-shuttle-departures.html">Next Shuttle Departure</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/hash-map">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-compute-merge-maps" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-compute-merge-maps">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-compute-merge-maps">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-compute-merge-maps">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-compute-merge-maps" hidden>
+      <label for="note-java-micro-compute-merge-maps">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-compute-merge-maps" rows="4" data-note-input="java-micro-compute-merge-maps" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-sets-frequency-groups.html">← Sets answer membership while maps retain counts</a>
+      <a data-next-item href="java-micro-treemap-navigable-bounds.html">TreeMap answers floor and ceiling bounds on sorted keys →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pruning dead branches early</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/backtracking.html">Backtracking</a><a href="../topics/backtracking/backtracking--placement.html">Constraint placement</a><a href="https://linearbits.com/learn/studio?item=backtracking-pruning">Open in Learn</a></nav><h1>Pruning dead branches early</h1><p>Kill a subtree the moment a constraint breaks — before you build the rest of it.</p></header><aside><strong>Do first</strong><ul><li><a href="backtracking-recursion-tree.html">The recursion tree is the search space</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Prune partial choices as soon as they violate a constraint.</li></ul></section><p>A correct-but-slow backtracker builds every candidate and only tests it at the leaf. Pruning moves the test up: check constraints <em>as</em> you build, so a violated constraint kills the entire subtree instead of enumerating it. Same choose / explore / un-choose skeleton — you just refuse to explore doomed branches.</p><h2>Test before you recurse</h2><p>Move the feasibility check from the leaf onto each edge. If placing a candidate already breaks a constraint, <code>continue</code> past it — you skip every one of the (branching ^ remaining) leaves that lived under it.</p><figure><figcaption>N-Queens: reject an attacked square, skipping its whole subtree</figcaption>
+        <pre><code>// Place one queen per row. Reject a column the moment it conflicts,
+// so the whole subtree of later rows is never explored.
+func solveNQueens(n int) int {
+	cols := make([]bool, n)
+	diag1 := make([]bool, 2*n) // r + c
+	diag2 := make([]bool, 2*n) // r - c + n
+	count := 0
+	var place func(r int)
+	place = func(r int) {
+		if r == n {
+			count++ // a full, valid placement (a leaf)
+			return
+		}
+		for c := 0; c &lt; n; c++ {
+			if cols[c] || diag1[r+c] || diag2[r-c+n] {
+				continue // prune: this square is attacked
+			}
+			cols[c], diag1[r+c], diag2[r-c+n] = true, true, true // choose
+			place(r + 1)                                         // explore
+			cols[c], diag1[r+c], diag2[r-c+n] = false, false, false // un-choose
+		}
+	}
+	place(0)
+	return count
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;n&quot;:4}</code></pre></div>
+    <div><h3>Output</h3><pre><code>2</code></pre></div>
+  </div></div></details>
+        <p>Change <code>n</code> to 6 and predict whether the count grows or collapses before re-running.</p></figure><aside><strong>Prune high in the tree</strong><p>The cheaper and more selective a check, the earlier you should apply it. Cutting a branch near the root removes exponentially more work than cutting one near the leaves.</p></aside><h2>Two kinds of pruning</h2><ul><li><strong>Feasibility pruning</strong> — the partial solution already breaks a hard constraint; abandon it (N-Queens columns and diagonals).</li><li><strong>Bound pruning</strong> — the best possible completion of this branch still cannot beat a solution you already have; abandon it (branch and bound).</li></ul><aside><strong>Keep the check O(1)</strong><p>Prune on state you maintain incrementally. Re-scanning the whole board at every node to ask &quot;is this safe?&quot; can cost more than the branches you save — keep column and diagonal markers instead, flipped on choose and un-choose.</p></aside><section><h2>Key points</h2><ul><li>Pruning = reject a candidate before recursing, not after.</li><li>One cut near the root deletes an entire exponential subtree.</li><li>Feasibility pruning enforces hard constraints; bound pruning drops hopeless branches.</li><li>Maintain incremental state so each constraint check stays O(1).</li></ul></section><aside><a href="n-queens.html">N-Queens</a><p>Prune with column and both-diagonal markers so every safety check is O(1).</p></aside><section><h2>CUT BEFORE YOU DIVE</h2><ul><li>if attacked(r, c) { continue }</li><li>diag2[r-c+n] = true</li><li>place(r + 1)</li></ul></section><details><summary>Anatomy of a pruned placement</summary><div><table><tbody><tr><td>for c := 0; c &lt; n; c++ {</td><td>try each column in row r</td></tr><tr><td>  if cols[c] || d1[r+c] || d2[r-c+n] {</td><td>O(1) attack check</td></tr><tr><td>    continue</td><td>prune the whole subtree</td></tr><tr><td>  }</td><td></td></tr><tr><td>  mark(r, c, true)</td><td>choose: flip three markers</td></tr><tr><td>  place(r + 1)</td><td>explore the next row</td></tr><tr><td>  mark(r, c, false)</td><td>un-choose: flip them back</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Checking before the call skips every placement under an attacked square; a leaf check would build them all.</p></div></details><details><summary>The leaf inspector</summary><div><div class="cards"><article><p>Test the finished board at each leaf. N-Queens for n=4 is tiny anyway!</p><pre><code>if r == n { if valid() { count++ } }</code></pre><pre><code>calls: 341, solutions: 2</code></pre></article><article><p>Same 2 answers, but rejecting an attacked square skips every board built on top of it.</p><pre><code>if cols[c] || d1[r+c] || d2[r-c+n] {
+  continue
+}</code></pre><pre><code>calls: 17, solutions: 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Suppose row 0 places a queen at <code>(0, 1)</code>. In row 1, columns <code>0</code>, <code>1</code>, and <code>2</code> hit <mark>diag1, col, and diag2</mark> conflicts — <code>continue</code> kills all <strong>3 subtrees</strong> before <code>place(2)</code> is ever called!</p><p>Only column <code>3</code> (<code>(1, 3)</code>) survives, threading straight through <code>(2, 0)</code> and <code>(3, 2)</code> to a valid 4-Queens board; the full pruned search makes <strong>17 calls instead of 341</strong>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Place queen at (0,1): mark cols[1], diag1[1], diag2[3] as occupied."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;4-Queens after (0,1): 3 of 4 row-1 branches die&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;q01&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c0&quot;,&quot;x&quot;:14,&quot;y&quot;:42},{&quot;id&quot;:&quot;c1&quot;,&quot;x&quot;:38,&quot;y&quot;:42},{&quot;id&quot;:&quot;c2&quot;,&quot;x&quot;:62,&quot;y&quot;:42},{&quot;id&quot;:&quot;c3&quot;,&quot;x&quot;:86,&quot;y&quot;:42},{&quot;id&quot;:&quot;r20&quot;,&quot;x&quot;:68,&quot;y&quot;:72},{&quot;id&quot;:&quot;r32&quot;,&quot;x&quot;:86,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c0&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c1&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c2&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;},{&quot;from&quot;:&quot;c3&quot;,&quot;to&quot;:&quot;r20&quot;},{&quot;from&quot;:&quot;r20&quot;,&quot;to&quot;:&quot;r32&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Place queen at (0,1): mark cols[1], diag1[1], diag2[3] as occupied.&quot;,&quot;labels&quot;:{&quot;q01&quot;:&quot;0,1&quot;,&quot;c0&quot;:&quot;1,0&quot;,&quot;c1&quot;:&quot;1,1&quot;,&quot;c2&quot;:&quot;1,2&quot;,&quot;c3&quot;:&quot;1,3&quot;},&quot;nodes&quot;:{&quot;q01&quot;:&quot;current&quot;},&quot;hide&quot;:[&quot;r20&quot;,&quot;r32&quot;],&quot;tags&quot;:{&quot;q01&quot;:&quot;row 0&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;queen 0&quot;,&quot;value&quot;:&quot;(0, 1)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;marked&quot;,&quot;value&quot;:&quot;col1, d1, d2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Place queen at (0,1): mark cols[1], diag1[1], diag2[3] as occupied.</figcaption>
+      <ul><li>queen 0: (0, 1)</li><li>marked: col1, d1, d2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Row 1 tests c=0 (diag1!), c=1 (cols!), c=2 (diag2!) — all 3 pruned in O(1)!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;4-Queens after (0,1): 3 of 4 row-1 branches die&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;q01&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c0&quot;,&quot;x&quot;:14,&quot;y&quot;:42},{&quot;id&quot;:&quot;c1&quot;,&quot;x&quot;:38,&quot;y&quot;:42},{&quot;id&quot;:&quot;c2&quot;,&quot;x&quot;:62,&quot;y&quot;:42},{&quot;id&quot;:&quot;c3&quot;,&quot;x&quot;:86,&quot;y&quot;:42},{&quot;id&quot;:&quot;r20&quot;,&quot;x&quot;:68,&quot;y&quot;:72},{&quot;id&quot;:&quot;r32&quot;,&quot;x&quot;:86,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c0&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c1&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c2&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;},{&quot;from&quot;:&quot;c3&quot;,&quot;to&quot;:&quot;r20&quot;},{&quot;from&quot;:&quot;r20&quot;,&quot;to&quot;:&quot;r32&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 1 tests c=0 (diag1!), c=1 (cols!), c=2 (diag2!) — all 3 pruned in O(1)!&quot;,&quot;labels&quot;:{&quot;q01&quot;:&quot;0,1&quot;,&quot;c0&quot;:&quot;1,0&quot;,&quot;c1&quot;:&quot;1,1&quot;,&quot;c2&quot;:&quot;1,2&quot;,&quot;c3&quot;:&quot;1,3&quot;},&quot;nodes&quot;:{&quot;q01&quot;:&quot;visited&quot;,&quot;c0&quot;:&quot;dim&quot;,&quot;c1&quot;:&quot;dim&quot;,&quot;c2&quot;:&quot;dim&quot;,&quot;c3&quot;:&quot;frontier&quot;},&quot;hide&quot;:[&quot;r20&quot;,&quot;r32&quot;],&quot;tags&quot;:{&quot;c0&quot;:&quot;d1!&quot;,&quot;c1&quot;:&quot;col!&quot;,&quot;c2&quot;:&quot;d2!&quot;,&quot;c3&quot;:&quot;safe&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c0&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c1&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pruned&quot;,&quot;value&quot;:&quot;3 subtrees&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;saved&quot;,&quot;value&quot;:&quot;48 leaves&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Three dead subtrees never even spawn!&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Row 1 tests c=0 (diag1!), c=1 (cols!), c=2 (diag2!) — all 3 pruned in O(1)!</figcaption>
+      <ul><li>pruned: 3 subtrees</li><li>saved: 48 leaves</li><li>Three dead subtrees never even spawn!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Choose safe (1,3), then in row 2 only (2,0) escapes attack."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;4-Queens after (0,1): 3 of 4 row-1 branches die&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;q01&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c0&quot;,&quot;x&quot;:14,&quot;y&quot;:42},{&quot;id&quot;:&quot;c1&quot;,&quot;x&quot;:38,&quot;y&quot;:42},{&quot;id&quot;:&quot;c2&quot;,&quot;x&quot;:62,&quot;y&quot;:42},{&quot;id&quot;:&quot;c3&quot;,&quot;x&quot;:86,&quot;y&quot;:42},{&quot;id&quot;:&quot;r20&quot;,&quot;x&quot;:68,&quot;y&quot;:72},{&quot;id&quot;:&quot;r32&quot;,&quot;x&quot;:86,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c0&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c1&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c2&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;},{&quot;from&quot;:&quot;c3&quot;,&quot;to&quot;:&quot;r20&quot;},{&quot;from&quot;:&quot;r20&quot;,&quot;to&quot;:&quot;r32&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Choose safe (1,3), then in row 2 only (2,0) escapes attack.&quot;,&quot;labels&quot;:{&quot;q01&quot;:&quot;0,1&quot;,&quot;c0&quot;:&quot;1,0&quot;,&quot;c1&quot;:&quot;1,1&quot;,&quot;c2&quot;:&quot;1,2&quot;,&quot;c3&quot;:&quot;1,3&quot;,&quot;r20&quot;:&quot;2,0&quot;},&quot;nodes&quot;:{&quot;q01&quot;:&quot;visited&quot;,&quot;c0&quot;:&quot;dim&quot;,&quot;c1&quot;:&quot;dim&quot;,&quot;c2&quot;:&quot;dim&quot;,&quot;c3&quot;:&quot;visited&quot;,&quot;r20&quot;:&quot;current&quot;},&quot;hide&quot;:[&quot;r32&quot;],&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c0&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c1&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c2&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c3&quot;,&quot;to&quot;:&quot;r20&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;row 1..2&quot;,&quot;value&quot;:&quot;(1,3)-&gt;(2,0)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Choose safe (1,3), then in row 2 only (2,0) escapes attack.</figcaption>
+      <ul><li>row 1..2: (1,3)-&gt;(2,0)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Row 3 lands on (3,2) -&gt; r == 4 leaf! Complete valid 4-Queens solution found."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;4-Queens after (0,1): 3 of 4 row-1 branches die&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;q01&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c0&quot;,&quot;x&quot;:14,&quot;y&quot;:42},{&quot;id&quot;:&quot;c1&quot;,&quot;x&quot;:38,&quot;y&quot;:42},{&quot;id&quot;:&quot;c2&quot;,&quot;x&quot;:62,&quot;y&quot;:42},{&quot;id&quot;:&quot;c3&quot;,&quot;x&quot;:86,&quot;y&quot;:42},{&quot;id&quot;:&quot;r20&quot;,&quot;x&quot;:68,&quot;y&quot;:72},{&quot;id&quot;:&quot;r32&quot;,&quot;x&quot;:86,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c0&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c1&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c2&quot;},{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;},{&quot;from&quot;:&quot;c3&quot;,&quot;to&quot;:&quot;r20&quot;},{&quot;from&quot;:&quot;r20&quot;,&quot;to&quot;:&quot;r32&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 3 lands on (3,2) -&gt; r == 4 leaf! Complete valid 4-Queens solution found.&quot;,&quot;labels&quot;:{&quot;q01&quot;:&quot;0,1&quot;,&quot;c0&quot;:&quot;1,0&quot;,&quot;c1&quot;:&quot;1,1&quot;,&quot;c2&quot;:&quot;1,2&quot;,&quot;c3&quot;:&quot;1,3&quot;,&quot;r20&quot;:&quot;2,0&quot;,&quot;r32&quot;:&quot;3,2&quot;},&quot;nodes&quot;:{&quot;q01&quot;:&quot;done&quot;,&quot;c0&quot;:&quot;dim&quot;,&quot;c1&quot;:&quot;dim&quot;,&quot;c2&quot;:&quot;dim&quot;,&quot;c3&quot;:&quot;done&quot;,&quot;r20&quot;:&quot;done&quot;,&quot;r32&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;r32&quot;:&quot;valid&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;q01&quot;,&quot;to&quot;:&quot;c3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c3&quot;,&quot;to&quot;:&quot;r20&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;r20&quot;,&quot;to&quot;:&quot;r32&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;board&quot;,&quot;value&quot;:&quot;[1, 3, 0, 2]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;total calls&quot;,&quot;value&quot;:&quot;17 (vs 341)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Row 3 lands on (3,2) -&gt; r == 4 leaf! Complete valid 4-Queens solution found.</figcaption>
+      <ul><li>board: [1, 3, 0, 2]</li><li>total calls: 17 (vs 341)</li></ul>
+    </figure></div><p>Check constraints BEFORE recursing: one O(1) guard near the root deletes an exponential subtree.</p></section><section><h2>Pruning dead branches early</h2><p>Maintain O(1) incremental state so illegal moves die before recursing</p><details><summary>Kill broken prefixes immediately</summary><div><p>Testing validity only at <code>r == n</code> builds every doomed completion underneath an early conflict.</p><p><strong>Pruning</strong> moves the check *inside* the candidate loop so broken subtrees cost <strong>zero</strong> recursive calls.</p><div class="cards"><article><strong>Feasibility cut</strong><ul><li>if attacked(r, c)</li><li>  continue</li><li>hard rule broken</li></ul></article><article><strong>O(1) invariants</strong><ul><li>cols[c]</li><li>diag1[r+c]</li><li>diag2[r-c+n]</li></ul></article></div></div></details><details><summary>Three boolean slices track attacks</summary><div><p>Squares on a <code>/</code> diagonal share <code>r + c</code>; squares on a <code>\</code> diagonal share <code>r - c</code> (shifted by <code>+ n</code> to stay non-negative).</p><p>Choose flips all three <code>true</code>; un-choose flips all three <code>false</code>.</p><div class="cards"><article><strong>O(1) guard</strong><ul><li>cols[c] ||</li><li>diag1[r+c] ||</li><li>diag2[r-c+n]</li></ul></article><article><strong>Mirror undo</strong><ul><li>set 3 flags true</li><li>place(r + 1)</li><li>set 3 flags false</li></ul></article></div></div></details><details><summary>Winning 4x4 placement [1, 3, 0, 2]</summary><div><p>See the finished 4×4 board produced by our pruned trace: one queen per row, column, and diagonal.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Row 0 puts Q at (0,1), crossing out c0, c1, c2 in row 1!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Valid 4-Queens board from pruned search&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;,&quot;r3&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;.&quot;,&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 0 puts Q at (0,1), crossing out c0, c1, c2 in row 1!&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:1,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;row 1 open&quot;,&quot;value&quot;:&quot;only c3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Row 0 puts Q at (0,1), crossing out c0, c1, c2 in row 1!</figcaption>
+      <ul><li>row 1 open: only c3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Row 1 takes (1,3), leaving only (2,0) unattacked in row 2."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Valid 4-Queens board from pruned search&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;,&quot;r3&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;.&quot;,&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 1 takes (1,3), leaving only (2,0) unattacked in row 2.&quot;,&quot;values&quot;:[[&quot;.&quot;,&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;Q&quot;],[&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;]],&quot;marks&quot;:[{&quot;r&quot;:1,&quot;c&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:1,&quot;r2&quot;:2,&quot;c2&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;row 2 open&quot;,&quot;value&quot;:&quot;only c0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Row 1 takes (1,3), leaving only (2,0) unattacked in row 2.</figcaption>
+      <ul><li>row 2 open: only c0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Row 3 finishes at (3,2) — no two queens share row, col, or diagonal!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Valid 4-Queens board from pruned search&quot;,&quot;rowLabels&quot;:[&quot;r0&quot;,&quot;r1&quot;,&quot;r2&quot;,&quot;r3&quot;],&quot;colLabels&quot;:[&quot;c0&quot;,&quot;c1&quot;,&quot;c2&quot;,&quot;c3&quot;],&quot;cells&quot;:[[&quot;.&quot;,&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Row 3 finishes at (3,2) — no two queens share row, col, or diagonal!&quot;,&quot;values&quot;:[[&quot;.&quot;,&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;.&quot;,&quot;Q&quot;],[&quot;Q&quot;,&quot;.&quot;,&quot;.&quot;,&quot;.&quot;],[&quot;.&quot;,&quot;.&quot;,&quot;Q&quot;,&quot;.&quot;]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:3,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;4-Queens&quot;,&quot;value&quot;:&quot;solved!&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Row 3 finishes at (3,2) — no two queens share row, col, or diagonal!</figcaption>
+      <ul><li>4-Queens: solved!</li></ul>
+    </figure></div></div></details><details><summary>The leaf inspector</summary><div><p>Even on tiny <code>n = 4</code>, waiting until <code>r == n</code> makes <strong>20× more calls</strong>; by <code>n = 10</code>, leaf inspection explodes past ten billion.</p><div class="cards"><article><strong>Check at leaf</strong><ul><li>builds attacked boards</li><li>validates at r == n</li><li>341 calls for 2 sols</li></ul><p>341 calls</p></article><article><strong>Prune at row r</strong><ul><li>continue on conflict</li><li>skips dead subtrees</li><li>17 calls for 2 sols</li></ul><p>17 calls</p></article></div></div></details><details><summary>Pruned N-Queens in Go</summary><div><p>Notice how <code>cols</code>, <code>diag1</code>, and <code>diag2</code> keep the conflict test <code>O(1)</code> inside the column loop.</p><pre><code>// Place one queen per row. Reject a column the moment it conflicts,
+// so the whole subtree of later rows is never explored.
+func solveNQueens(n int) int {
+	cols := make([]bool, n)
+	diag1 := make([]bool, 2*n) // r + c
+	diag2 := make([]bool, 2*n) // r - c + n
+	count := 0
+	var place func(r int)
+	place = func(r int) {
+		if r == n {
+			count++ // a full, valid placement (a leaf)
+			return
+		}
+		for c := 0; c &lt; n; c++ {
+			if cols[c] || diag1[r+c] || diag2[r-c+n] {
+				continue // prune: this square is attacked
+			}
+			cols[c], diag1[r+c], diag2[r-c+n] = true, true, true // choose
+			place(r + 1)                                         // explore
+			cols[c], diag1[r+c], diag2[r-c+n] = false, false, false // un-choose
+		}
+	}
+	place(0)
+	return count
+}</code></pre><ul><li>if cols[c] || diag1[r+c] || diag2[r-c+n] — O(1) attack test before dive</li><li>cols[c], diag1[r+c], diag2[r-c+n] = true — choose: mark 3 lines</li><li>cols[c], diag1[r+c], diag2[r-c+n] = false — un-choose: clear 3 lines</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why run a cheap constraint check before recursing instead of at the leaf?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It changes the number of solutions</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Leaf checks give wrong answers</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Recursion cannot return a boolean</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>A failed check removes the whole subtree below that choice</span>
+      </label>
+      <p class="answer-note" hidden>Rejecting a choice at depth d skips all its descendants; a leaf check builds every one of them before discarding them.</p></fieldset><fieldset><legend>Why does the code index the second diagonal with r-c+n instead of r-c?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It skips the main diagonal</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It makes the check O(n) instead of O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>r-c can be negative; +n shifts it to a valid index</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>It flips the diagonal’s direction</span>
+      </label>
+      <p class="answer-note" hidden>r−c ranges from −(n−1) to n−1; adding n maps every diagonal into 1..2n−1, inside the slice of length 2n.</p></fieldset><fieldset><legend>How does bound pruning differ from feasibility pruning?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It removes duplicate inputs before the search</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It drops branches that break a hard constraint</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It stops the search after the first solution</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>It drops branches whose best completion cannot beat a known one</span>
+      </label>
+      <p class="answer-note" hidden>Feasibility pruning rejects invalid partial states; bound pruning rejects valid ones that provably cannot beat the best so far.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/backtrack">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="n-queens.html">N-Queens</a></li></ul></section><div class="item-study-controls" data-item-controls="backtracking-pruning" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="backtracking-pruning">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="backtracking-pruning">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="backtracking-pruning">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="backtracking-pruning" hidden>
+      <label for="note-backtracking-pruning">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-backtracking-pruning" rows="4" data-note-input="backtracking-pruning" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="backtracking-recursion-tree.html">← The recursion tree is the search space</a>
+      <a data-next-item href="subsets.html">Subsets →</a>
+    </nav>
+  </div></main>
+</html>

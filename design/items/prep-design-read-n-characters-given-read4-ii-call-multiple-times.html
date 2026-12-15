@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read N Characters Given Read4 II - Call Multiple Times</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-read-n-characters-given-read4-ii-call-multiple-times">Open in Learn</a></nav><h1>Read N Characters Given Read4 II - Call Multiple Times</h1><p>Buffer unread characters across calls so repeated read requests neither lose nor duplicate read4 output.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-read-n-characters-given-read4-ii-call-multiple-times">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-read-n-characters-given-read4-ii-call-multiple-times&amp;anim=prep-design-read-n-characters-given-read4-ii-call-multiple-times">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>An internal 4-byte buffer carries leftover characters between calls.</p><div class="cards"><article><strong>buf4[4]</strong><ul><li>internal 4-byte buffer</li></ul></article><article><strong>bufPtr</strong><ul><li>read position in buf4</li></ul></article><article><strong>bufCnt</strong><ul><li>valid bytes in buf4</li></ul></article></div><ul><li>buf4[4] → bufPtr</li><li>buf4[4] → bufCnt</li></ul></div></details><details><summary>Operations</summary><div><p>Drain the internal buffer first; then call read4 to refill until n bytes are read.</p><div class="cards"><article><strong>read(buf, n)</strong></article><article><strong>drain buf4</strong><ul><li>copy leftover to buf</li></ul></article><article><strong>read4 → buf4</strong><ul><li>refill if needed</li></ul></article><article><strong>bytes written</strong></article></div><ul><li>read(buf, n) → drain buf4</li><li>drain buf4 → read4 → buf4 · still need more</li><li>read4 → buf4 → drain buf4</li><li>drain buf4 → bytes written</li></ul></div></details><details><summary>Complexity</summary><div><p>O(n) per call; buf4 keeps the characters read4 delivered beyond n for the next call.</p><div class="cards"><article><strong>Time</strong><ul><li>O(n)</li></ul></article><article><strong>Space</strong><ul><li>O(1) — just buf4</li></ul></article><article><strong>Key</strong><ul><li>state persists between calls</li><li>via bufPtr / bufCnt</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>One reader owns a fixed 4-char buffer plus two indices that persist between calls.</p><pre><code>classDiagram
+  direction LR
+  class Reader {
+    -buf4 char array of 4
+    -i4 int
+    -n4 int
+    +read(buf, n) int
+    -read4(buf4) int
+  }
+  class State {
+    &lt;&lt;state&gt;&gt;
+    buf4 holds leftover chars
+    i4 next unread position
+    n4 valid char count
+  }
+  Reader *-- State : persists between calls
+  note for State &quot;refill only when i4 == n4&quot;</code></pre></div></details><details><summary>read flow</summary><div><p>Drain buf4 first; refill via read4 only when empty; stop at n chars or EOF.</p><pre><code>flowchart TD
+  in([&quot;read(buf, n)&quot;]) --&gt; chk{&quot;copied &lt; n ?&quot;}
+  chk -- no --&gt; done([&quot;return copied&quot;])
+  chk -- yes --&gt; empty{&quot;i4 == n4 ?&quot;}
+  empty -- no --&gt; copy[&quot;buf[copied++] = buf4[i4++]&quot;]
+  empty -- yes --&gt; rf[&quot;n4 = read4(buf4); i4 = 0&quot;]
+  rf --&gt; eof{&quot;n4 == 0 ?&quot;}
+  eof -- yes --&gt; done
+  eof -- no --&gt; copy
+  copy --&gt; chk</code></pre></div></details><details><summary>Example trace</summary><div><p>file abcd, reads 3 then 2: the d leftover from call one is served first in call two.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant R as Reader
+  participant S as read4 source
+  C-&gt;&gt;R: read n is 3
+  R-&gt;&gt;S: read4 — buffer empty
+  S--&gt;&gt;R: returns abcd — n4 is 4
+  R--&gt;&gt;C: 3 chars abc — d kept in buf4
+  C-&gt;&gt;R: read n is 2
+  R--&gt;&gt;C: leftover d copied first
+  R-&gt;&gt;S: read4 — buffer drained
+  S--&gt;&gt;R: returns 0 — EOF
+  R--&gt;&gt;C: 1 char d — stopped early</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the statement that forces it.</p><details><summary>The method read may be called multiple times — this is the II variant</summary><div><p>Leftover chars must survive as instance state</p><p>One read can stop mid-chunk, so unused chars from read4 must persist to the next call as fields, not locals.</p></div></details><details><summary>read4 hands back up to 4 chars at once, but read(n) may want fewer</summary><div><p>A fixed 4-slot buffer holds the overflow</p><p>At most 3 chars are ever left dangling after a call, so a tiny 4-char buf4 captures every possible remainder.</p></div></details><details><summary>Calling read4 again would discard chars already sitting in the buffer</summary><div><p>Two indices i4 and n4; refill only when i4 equals n4</p><p>i4 marks the next unread slot and n4 the valid count, so read4 fires only once the buffer is truly drained.</p></div></details><details><summary>read4 returns 0 once the source file is exhausted</summary><div><p>Break early and return fewer than n</p><p>A zero-length refill means nothing is left, so the copy loop stops and reports the count actually copied.</p></div></details><details><summary>Read every chunk into one big string up front</summary><div><p>read4 is a streaming tap over a possibly huge file — buffering the whole source spends O(file) space to avoid keeping just 3 spare chars.</p></div></details><details><summary>A growable Queue of pending characters</summary><div><p>No more than 3 chars are ever pending, so a dynamic deque is heavyweight allocation where a fixed buf4 plus two ints already suffices.</p></div></details><details><summary>Solution insight</summary><div><p>You are not reading a file — you are carrying at most 3 leftover chars between calls.</p><pre><code>read(buf, n):
+  copied = 0
+  while copied &lt; n:
+    if i4 == n4:                 # buffer drained
+      n4 = read4(buf4); i4 = 0   # refill; 0 means EOF
+    if n4 == 0: break            # end of file
+    buf[copied++] = buf4[i4++]
+  return copied</code></pre><p>read · O(n) time per call · O(1) space — fixed buf4 plus two indices</p></div></details></section><section><h2>Memory card</h2><p>Given read4(buf4), which reads up to 4 characters of a file, implement read(buf, n) returning how many characters it copied — and read is called many times, so characters fetched past n must survive to the next call.</p><p><strong>Drain the tin before refilling it; whatever is left stays in the tin.</strong></p><p>Between calls buf4 holds read4&#39;s last delivery with i4 of its n4 characters handed out, so every character read4 produced is either already returned or waiting in buf4[i4:n4].</p><ul><li>Keep buf4, i4 and n4 as fields, not locals, so unread characters survive between read calls.</li><li>While fewer than n characters are copied: if i4 == n4, set n4 = read4(buf4) and i4 = 0, and stop when n4 is 0.</li><li>Copy buf[copied++] = buf4[i4++]; return copied — anything left in buf4 waits for the next call.</li></ul><p>Calling read4 at the start of every read: over the file abc, read(1) then read(3) overwrites the tin still holding b and c with read4&#39;s empty result, so the second call returns 0, not 2.</p><ul><li>File abc, reads 1, 3, 1 → 1 (a), 2 (bc), 0.</li><li>File abcd, reads 3, 2 → 3 (abc), then 1: d comes from buf4 before read4 returns 0.</li><li>File abcde, reads 3, 3 → 3 (abc), then 2 (de): drain d, refill with e, stop at end of file.</li><li>read(buf, 500) on a 3-character file → 3; every later read → 0.</li></ul><p>O(n) per read time · O(1) space</p><p>A clerk keeps a four-slot tin beside the file cabinet: each request is served from the tin first, the tin is refilled only once it is empty, and leftovers wait there for the next customer.</p></section><section><h2>Memory Room</h2><p>Buffer serves the next library tray from tiles left in one four-cubby shuttle while the source gate stays shut.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-read-n-characters-given-read4-ii-call-multiple-times&amp;memroom=prep-design-read-n-characters-given-read4-ii-call-multiple-times">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>The source is abc. Consecutive reads request 1, then 3, then 1 characters. What do they return?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>abc (3), then empty (0), then empty (0)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>a (1), abc (3), then a (1)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>a (1), bc (3), then empty (1)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>a (1), bc (2), then empty (0)</span>
+      </label>
+      <p class="answer-note" hidden>The first read retains bc; the second reaches EOF and returns only the two remaining characters.</p></fieldset><fieldset><legend>What state must survive between separate read(n) calls?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A fresh read4 result with no cursor</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The previous caller’s output array only</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The total number of read calls only</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>The unread chars from the last read4 call and the current buffer offset</span>
+      </label>
+      <p class="answer-note" hidden>read4 can fetch more characters than the current caller requested.</p></fieldset><fieldset><legend>The first read requests one character but read4 fetches abc. Where do b and c go?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>They remain buffered for later reads</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>They are returned with a claimed count of one</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>They are discarded permanently</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>They are pushed back into the source file</span>
+      </label>
+      <p class="answer-note" hidden>Persistent leftovers prevent characters from being lost between calls.</p></fieldset><fieldset><legend>At EOF, a caller requests three characters but only two remain. What count is returned?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="true">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>3</span>
+      </label>
+      <p class="answer-note" hidden>The read count is the number actually copied, not the requested amount.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li><li><a href="prep-design-range-module.html">Range Module</a></li><li><a href="prep-design-rle-iterator.html">RLE Iterator</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-read-n-characters-given-read4-ii-call-multiple-times" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-read-n-characters-given-read4-ii-call-multiple-times">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-read-n-characters-given-read4-ii-call-multiple-times">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-read-n-characters-given-read4-ii-call-multiple-times">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-read-n-characters-given-read4-ii-call-multiple-times" hidden>
+      <label for="note-prep-design-read-n-characters-given-read4-ii-call-multiple-times">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-read-n-characters-given-read4-ii-call-multiple-times" rows="4" data-note-input="prep-design-read-n-characters-given-read4-ii-call-multiple-times" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-range-module.html">← Range Module</a>
+      <a data-next-item href="prep-design-rle-iterator.html">RLE Iterator →</a>
+    </nav>
+  </div></main>
+</html>

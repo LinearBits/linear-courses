@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Negative weights and all pairs: Bellman–Ford and Floyd–Warshall</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/graphs.html">Graphs</a><a href="../topics/graphs/graphs--weighted.html">Weighted graphs</a><a href="https://linearbits.com/learn/studio?item=graphs-bellman-ford-floyd-warshall">Open in Learn</a></nav><h1>Negative weights and all pairs: Bellman–Ford and Floyd–Warshall</h1><p>Relax every edge V − 1 times to survive negative weights, or fill an all-pairs table with k as the outer loop.</p></header><aside><strong>Do first</strong><ul><li><a href="graphs-weighted-paths-and-trees.html">Weighted graphs: paths, trees, and the right greedy move</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Explain why negative edges break Dijkstra and run Bellman–Ford with early exit and negative-cycle detection.</li><li>Compute all-pairs shortest paths with Floyd–Warshall and justify why k is the outermost loop.</li><li>Choose among BFS, Dijkstra, Bellman–Ford, and Floyd–Warshall from the question and the edge weights.</li></ul></section><p>Dijkstra is fast because of one promise: a node popped at the smallest tentative distance is final. A negative edge breaks that promise. This lesson covers the two classic replacements, <strong>Bellman–Ford</strong> for one source and <strong>Floyd–Warshall</strong> for every pair. Both also detect <strong>negative cycles</strong>, where no shortest path exists because every lap gets cheaper.</p><h2>Why one negative edge breaks Dijkstra</h2><p>Graph A has the directed edges <code>0→1 (4)</code>, <code>0→2 (5)</code>, <code>2→1 (−3)</code>, <code>1→4 (3)</code>, <code>4→3 (2)</code> and <code>2→3 (6)</code>. A settle-once Dijkstra closes node 1 at distance 4, then pops node 2 and finds <code>0→2→1</code> costs <code>5 − 3 = 2</code>, too late. Nodes 4 and 3 were priced from the stale 4, so it reports <code>[0 4 5 9 7]</code>; the true distances are <code>[0 2 5 7 5]</code>.</p><aside><strong>What about the lazy heap?</strong><p>The lazy Dijkstra from the previous lesson pushes node 1 again when its distance drops, so it happens to repair graph A. Each repair can cascade, though: the worst case grows exponentially, and a negative cycle keeps it relaxing forever. Switch algorithms instead.</p></aside><h2>Bellman–Ford: relax every edge, V − 1 times</h2><ol><li><strong>Seed</strong> Set dist[src] = 0 and every other distance to INF.</li><li><strong>Relax every edge</strong> For each edge (u, v, w) with dist[u] != INF, lower dist[v] to dist[u] + w when that is smaller.</li><li><strong>Repeat V − 1 rounds</strong> After round r, every node whose shortest path uses at most r edges holds its final distance.</li><li><strong>Stop early</strong> If a round changes nothing, no later round can: the distances are final and no negative cycle is reachable.</li><li><strong>Check once more</strong> After V − 1 rounds, run one more pass. If any edge still relaxes, a negative cycle is reachable from the source.</li></ol><figure><figcaption>Bellman–Ford: up to V − 1 rounds over the edge list, then one check pass</figcaption>
+        <pre><code>for round := 1; round &lt; n; round++ {
+	changed := false
+	for _, e := range edges {
+		if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+			dist[e.v] = dist[e.u] + e.w
+			changed = true
+		}
+	}
+	if !changed {
+		break // stable: final, and no negative cycle is reachable
+	}
+}
+negCycle := false
+for _, e := range edges {
+	if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+		negCycle = true // still improving after V - 1 rounds
+	}
+}</code></pre>
+        
+        </figure><aside><strong>Why V − 1 rounds are enough</strong><p>After round r, dist[v] is no worse than the cheapest path to v with at most r edges. Without a negative cycle, some shortest path repeats no node, so it has at most V − 1 edges, and V − 1 rounds make every distance final. An edge that still relaxes after that means some walk keeps getting cheaper, which only a negative cycle allows.</p></aside><aside><strong>Never add to INF</strong><p>Skip every edge whose start is still INF. With INF = 1 &lt;&lt; 60, INF + (−3) is smaller than INF, so an unreachable node would receive a fake distance; with INF = math.MaxInt64, INF + 1 wraps to a negative number. Pick an INF larger than any real path (V − 1 times the largest |w|) and guard each addition.</p></aside><aside><strong>Cost and reach</strong><p>Bellman–Ford runs at most V − 1 rounds over E edges: O(V · E) time and O(V) extra space, sweeping the graph as an edge list. It only sees cycles the source can reach; to test the whole graph, seed every dist with 0 instead of INF.</p></aside><h2>Floyd–Warshall: every pair in one table</h2><p>For distances between all pairs, start from an adjacency matrix: <code>d[i][i] = 0</code>, <code>d[u][v] = w</code> for each edge (keep the cheaper of parallel edges), INF elsewhere. Then admit the nodes one at a time as middlemen: after round <code>k</code>, <code>d[i][j]</code> is the cheapest <code>i → j</code> path whose intermediate nodes all lie in <code>0…k</code>.</p><figure><figcaption>Floyd–Warshall: k is the outer loop</figcaption>
+        <pre><code>for k := 0; k &lt; n; k++ {
+	for i := 0; i &lt; n; i++ {
+		for j := 0; j &lt; n; j++ {
+			if d[i][k] != inf &amp;&amp; d[k][j] != inf &amp;&amp; d[i][k]+d[k][j] &lt; d[i][j] {
+				d[i][j] = d[i][k] + d[k][j]
+			}
+		}
+	}
+}</code></pre>
+        
+        </figure><aside><strong>Why k must be the outer loop</strong><p>Round k combines d[i][k] and d[k][j], which must already be final for middlemen 0…k − 1, and that holds only after the previous round has finished every pair. With k innermost, a cell is closed while the cells it needs are still INF: on graph A, d[0][3] stays 11 instead of 7, because the path 0→2→1→4→3 can only be assembled through d[1][3] or d[0][4], and neither is computed yet. Updating in place is safe because, with d[k][k] = 0, round k never changes row k or column k.</p></aside><aside><strong>Negative cycles and cost</strong><p>After the run, d[i][i] &lt; 0 means node i lies on a negative cycle, and any pair whose path can touch that cycle has no shortest distance. The table costs O(V³) time and O(V²) space, which suits V in the hundreds; on a sparse graph with non-negative weights, Dijkstra from every node is usually faster.</p></aside><h2>Run both on two graphs</h2><figure><figcaption>Bellman–Ford rounds, a negative-cycle verdict, and the Floyd–Warshall table</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+const inf = 1 &lt;&lt; 60 // larger than any real path; never added to
+
+type edge struct{ u, v, w int }
+
+func bellmanFord(n int, edges []edge, src int) ([]int, bool) {
+	dist := make([]int, n)
+	for i := range dist {
+		dist[i] = inf
+	}
+	dist[src] = 0
+	for round := 1; round &lt; n; round++ {
+		changed := false
+		for _, e := range edges {
+			if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+				dist[e.v] = dist[e.u] + e.w
+				changed = true
+			}
+		}
+		if !changed {
+			fmt.Printf(&quot;round %d: no edge relaxed, stop early\n&quot;, round)
+			return dist, false
+		}
+		fmt.Printf(&quot;round %d: %s\n&quot;, round, show(dist))
+	}
+	for _, e := range edges {
+		if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+			fmt.Printf(&quot;check round: %d-&gt;%d still relaxes\n&quot;, e.u, e.v)
+			return dist, true
+		}
+	}
+	fmt.Println(&quot;check round: nothing relaxes&quot;)
+	return dist, false
+}
+
+func floydWarshall(n int, edges []edge) [][]int {
+	d := make([][]int, n)
+	for i := range d {
+		d[i] = make([]int, n)
+		for j := range d[i] {
+			if i != j {
+				d[i][j] = inf
+			}
+		}
+	}
+	for _, e := range edges {
+		if e.w &lt; d[e.u][e.v] {
+			d[e.u][e.v] = e.w // keep the cheapest parallel edge
+		}
+	}
+	for k := 0; k &lt; n; k++ { // k outermost: admit one more middleman per round
+		for i := 0; i &lt; n; i++ {
+			for j := 0; j &lt; n; j++ {
+				if d[i][k] != inf &amp;&amp; d[k][j] != inf &amp;&amp; d[i][k]+d[k][j] &lt; d[i][j] {
+					d[i][j] = d[i][k] + d[k][j]
+				}
+			}
+		}
+	}
+	return d
+}
+
+func show(dist []int) string {
+	s := &quot;[&quot;
+	for i, d := range dist {
+		if i &gt; 0 {
+			s += &quot; &quot;
+		}
+		if d == inf {
+			s += &quot;inf&quot;
+		} else {
+			s += fmt.Sprint(d)
+		}
+	}
+	return s + &quot;]&quot;
+}
+
+func main() {
+	a := []edge{{1, 4, 3}, {4, 3, 2}, {2, 1, -3}, {0, 1, 4}, {0, 2, 5}, {2, 3, 6}}
+	fmt.Println(&quot;graph A (one negative edge 2-&gt;1), source 0&quot;)
+	dist, cycle := bellmanFord(5, a, 0)
+	fmt.Println(&quot;dist:&quot;, show(dist), &quot;negative cycle:&quot;, cycle)
+
+	b := []edge{{0, 1, 1}, {1, 2, 2}, {2, 3, -4}, {3, 1, 1}}
+	fmt.Println(&quot;graph B (cycle 1-&gt;2-&gt;3-&gt;1 weighs -1), source 0&quot;)
+	_, cycle = bellmanFord(4, b, 0)
+	fmt.Println(&quot;negative cycle:&quot;, cycle)
+
+	fmt.Println(&quot;Floyd-Warshall on graph A, row i = from i:&quot;)
+	for i, r := range floydWarshall(5, a) {
+		fmt.Println(i, show(r))
+	}
+	d := floydWarshall(4, b)
+	diag := make([]int, 4)
+	negative := false
+	for i := range d {
+		diag[i] = d[i][i]
+		if d[i][i] &lt; 0 {
+			negative = true
+		}
+	}
+	fmt.Println(&quot;Floyd-Warshall on graph B, diagonal:&quot;, show(diag), &quot;negative cycle:&quot;, negative)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>graph A (one negative edge 2-&gt;1), source 0
+round 1: [0 4 5 11 inf]
+round 2: [0 2 5 9 7]
+round 3: [0 2 5 7 5]
+round 4: no edge relaxed, stop early
+dist: [0 2 5 7 5] negative cycle: false
+graph B (cycle 1-&gt;2-&gt;3-&gt;1 weighs -1), source 0
+round 1: [0 0 3 -1]
+round 2: [0 -1 2 -2]
+round 3: [0 -2 1 -3]
+check round: 1-&gt;2 still relaxes
+negative cycle: true
+Floyd-Warshall on graph A, row i = from i:
+0 [0 2 5 7 5]
+1 [inf 0 inf 5 3]
+2 [inf -3 0 2 0]
+3 [inf inf inf 0 inf]
+4 [inf inf inf 2 0]
+Floyd-Warshall on graph B, diagonal: [0 -1 -1 -2] negative cycle: true
+</code></pre></div>
+  </div></div></details>
+        <p>Move the <code>k</code> loop inside the <code>j</code> loop and re-run: predict which cell of graph A’s table goes wrong, and why.</p></figure><aside><strong>Reading the output</strong><p>Graph A settles in three rounds, so round 4 changes nothing and the run stops early; row 0 of the Floyd–Warshall table repeats the Bellman–Ford distances. Graph B still relaxes after V − 1 = 3 rounds. Its diagonal is negative for nodes 1, 2 and 3, and d[3][3] = −2 although the cycle weighs −1: values on a negative cycle keep shrinking during the run, so only their sign means anything.</p></aside><h2>Pick by question and weights</h2><table><tbody><tr><th>Algorithm</th><th>Answers</th><th>Edge weights</th><th>Time</th><th>Space</th><th>Reads the graph as</th></tr><tr><td>Dijkstra</td><td>one source</td><td>non-negative</td><td>O((V + E) log V)</td><td>O(V + E)</td><td>adjacency list + min-heap</td></tr><tr><td>Bellman–Ford</td><td>one source</td><td>any; detects negative cycles</td><td>O(V · E)</td><td>O(V)</td><td>edge list</td></tr><tr><td>Floyd–Warshall</td><td>all pairs</td><td>any; detects negative cycles</td><td>O(V³)</td><td>O(V²)</td><td>adjacency matrix</td></tr><tr><td>BFS</td><td>one source</td><td>unweighted (every edge costs 1)</td><td>O(V + E)</td><td>O(V)</td><td>adjacency list</td></tr></tbody></table><section><h2>Key points</h2><ul><li>Dijkstra’s settle-once promise needs non-negative weights; one negative edge can make it report wrong distances.</li><li>Bellman–Ford relaxes every edge for up to V − 1 rounds, stops on a quiet round, and flags a reachable negative cycle if one more pass still relaxes: O(V · E).</li><li>Floyd–Warshall keeps k outermost so each round admits one more middleman: O(V³) time, O(V²) space, and d[i][i] &lt; 0 marks a negative cycle.</li><li>Never add to INF: an INF start plus a negative weight is not a real distance.</li></ul></section><aside><a href="imp-4-floyd-city-of-blinding-lights.html">Floyd: City of Blinding Lights</a><p>Many pair queries on a small graph: fill one Floyd–Warshall table, then answer each query with a lookup.</p></aside><section><h2>RELAX EVERY EDGE</h2><ul><li>dist[e.u]+e.w &lt; dist[e.v]</li><li>d[i][k]+d[k][j] &lt; d[i][j]</li><li>if d[i][i] &lt; 0 {</li></ul></section><details><summary>Anatomy of Bellman–Ford</summary><div><table><tbody><tr><td>for round := 1; round &lt; n; round++ {</td><td>at most V − 1 rounds</td></tr><tr><td>  changed := false</td><td></td></tr><tr><td>  for _, e := range edges {</td><td>sweep the whole edge list</td></tr><tr><td>    if dist[e.u] != inf &amp;&amp;</td><td>never add to INF</td></tr><tr><td>      dist[e.u]+e.w &lt; dist[e.v] {</td><td>cheaper through u: relax</td></tr><tr><td>  if !changed { break }</td><td>quiet round: final early</td></tr><tr><td>// one more pass: any relax =&gt; neg cycle</td><td>the V-th round check</td></tr></tbody></table><p>Round r fixes every shortest path of at most r edges; V − 1 rounds cover any path that repeats no node.</p></div></details><details><summary>The INF that went negative</summary><div><div class="cards"><article><p>INF is huge, so INF plus any edge stays huge. No guard needed!</p><pre><code>if dist[e.u]+e.w &lt; dist[e.v] { // e = 5→6, w = -3</code></pre><pre><code>dist[6] = 1152921504606846973</code></pre></article><article><p>INF − 3 beats INF, so unreachable node 6 got a fake distance. Skip edges that start at INF.</p><pre><code>if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {</code></pre><pre><code>dist[6] = inf</code></pre></article></div></div></details><section><h2>Animation</h2><p>Graph A has one negative edge, <code>2 → 1 (−3)</code>. Each round sweeps all six edges in the fixed order <code>1→4, 4→3, 2→1, 0→1, 0→2, 2→3</code> and lowers any <code>dist[v]</code> that <code>dist[u] + w</code> beats.</p><p>Three rounds change something; round 4 changes nothing, so the run <mark>stops early</mark> with <code>[0 2 5 7 5]</code> and no negative cycle.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed: dist[0] = 0 and every other node INF. Each round sweeps the same six edges."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Bellman–Ford on graph A, source 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:38,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:90,&quot;y&quot;:56}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:-3},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed: dist[0] = 0 and every other node INF. Each round sweeps the same six edges.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;inf&quot;,&quot;2&quot;:&quot;inf&quot;,&quot;3&quot;:&quot;inf&quot;,&quot;4&quot;:&quot;inf&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;0 (seed)&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;rounds max&quot;,&quot;value&quot;:&quot;V − 1 = 4&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Seed: dist[0] = 0 and every other node INF. Each round sweeps the same six edges.</figcaption>
+      <ul><li>round: 0 (seed)</li><li>rounds max: V − 1 = 4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Round 1: 0→1, 0→2 and then 2→3 fire; 2→1 came before 0→2, so it waits."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Bellman–Ford on graph A, source 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:38,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:90,&quot;y&quot;:56}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:-3},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 1: 0→1, 0→2 and then 2→3 fire; 2→1 came before 0→2, so it waits.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;4&quot;,&quot;2&quot;:&quot;5&quot;,&quot;3&quot;:&quot;11&quot;,&quot;4&quot;:&quot;inf&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;dist&quot;,&quot;value&quot;:&quot;[0 4 5 11 inf]&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Round 1: 0→1, 0→2 and then 2→3 fire; 2→1 came before 0→2, so it waits.</figcaption>
+      <ul><li>round: 1</li><li>dist: [0 4 5 11 inf]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Round 2: 1→4 gives 7, 4→3 gives 9, and 2→1 lowers dist[1] to 5 − 3 = 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Bellman–Ford on graph A, source 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:38,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:90,&quot;y&quot;:56}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:-3},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 2: 1→4 gives 7, 4→3 gives 9, and 2→1 lowers dist[1] to 5 − 3 = 2.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;3&quot;:&quot;frontier&quot;,&quot;4&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;2&quot;,&quot;2&quot;:&quot;5&quot;,&quot;3&quot;:&quot;9&quot;,&quot;4&quot;:&quot;7&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;dist[1]&quot;,&quot;value&quot;:&quot;4 -&gt; 2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The negative edge lands a round late, and that is fine.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Round 2: 1→4 gives 7, 4→3 gives 9, and 2→1 lowers dist[1] to 5 − 3 = 2.</figcaption>
+      <ul><li>round: 2</li><li>dist[1]: 4 -&gt; 2</li><li>The negative edge lands a round late, and that is fine.</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Round 3: the cheaper dist[1] flows on: 1→4 gives 5, then 4→3 gives 7."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Bellman–Ford on graph A, source 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:38,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:90,&quot;y&quot;:56}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:-3},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 3: the cheaper dist[1] flows on: 1→4 gives 5, then 4→3 gives 7.&quot;,&quot;nodes&quot;:{&quot;3&quot;:&quot;current&quot;,&quot;4&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;2&quot;,&quot;2&quot;:&quot;5&quot;,&quot;3&quot;:&quot;7&quot;,&quot;4&quot;:&quot;5&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;dist&quot;,&quot;value&quot;:&quot;[0 2 5 7 5]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Round 3: the cheaper dist[1] flows on: 1→4 gives 5, then 4→3 gives 7.</figcaption>
+      <ul><li>round: 3</li><li>dist: [0 2 5 7 5]</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Round 4: no edge relaxes, so stop early. The distances are final; no negative cycle."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Bellman–Ford on graph A, source 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:38,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:90,&quot;y&quot;:56}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:-3},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;weight&quot;:3},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:6}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 4: no edge relaxes, so stop early. The distances are final; no negative cycle.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;2&quot;,&quot;2&quot;:&quot;5&quot;,&quot;3&quot;:&quot;7&quot;,&quot;4&quot;:&quot;5&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;relaxed&quot;,&quot;value&quot;:&quot;0 edges&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A quiet round ends the run early.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Round 4: no edge relaxes, so stop early. The distances are final; no negative cycle.</figcaption>
+      <ul><li>round: 4</li><li>relaxed: 0 edges</li><li>A quiet round ends the run early.</li></ul>
+    </figure></div><p>Round r fixes every shortest path of at most r edges, so V − 1 rounds suffice when no negative cycle exists.</p></section><section><h2>Bellman–Ford and Floyd–Warshall</h2><p>Relax every edge for one source; admit one middleman per round for all pairs</p><details><summary>A negative edge breaks settle-once</summary><div><p>Settle-once Dijkstra closes node 1 at distance 4, then finds <code>0 → 2 → 1</code> costs <code>5 − 3 = 2</code> too late.</p><p>Bellman–Ford never closes a node: it relaxes <strong>every</strong> edge each round, so a late discount still <mark>flows downstream</mark>.</p><div class="cards"><article><strong>Dijkstra</strong><ul><li>pops 1 at 4: final</li><li>misses 5 − 3 = 2</li><li>gives [0 4 5 9 7]</li></ul><p>wrong</p></article><article><strong>Bellman–Ford</strong><ul><li>relaxes all edges</li><li>up to V − 1 rounds</li><li>gives [0 2 5 7 5]</li></ul><p>right</p></article></div></div></details><details><summary>Guarded relax and the extra round</summary><div><p>Every relaxation first checks <code>dist[u] != inf</code>: INF plus a negative weight would look reachable.</p><p>After V − 1 rounds, one more pass that still relaxes proves a <mark>negative cycle</mark> the source can reach.</p><div class="cards"><article><strong>Guarded relax</strong><ul><li>dist[u] != inf</li><li>dist[u]+w &lt; dist[v]</li><li>then lower dist[v]</li></ul></article><article><strong>Check round</strong><ul><li>after V − 1 rounds</li><li>any edge relaxes?</li><li>negative cycle</li></ul></article></div></div></details><details><summary>Graph B never settles</summary><div><p>Graph B: <code>0→1 (1)</code>, <code>1→2 (2)</code>, <code>2→3 (−4)</code>, <code>3→1 (1)</code>. The loop <code>1→2→3→1</code> weighs <code>2 − 4 + 1 = −1</code>.</p><p>Every lap takes 1 more off each node on the loop, so after <code>V − 1 = 3</code> rounds the check pass still relaxes <code>1→2</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Round 1: [0 0 3 -1]. The last edge, 3→1, already lowers dist[1] from 1 to 0."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;A loop of weight −1 keeps lowering dist&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:42,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:76,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-4},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 1: [0 0 3 -1]. The last edge, 3→1, already lowers dist[1] from 1 to 0.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;0&quot;,&quot;2&quot;:&quot;3&quot;,&quot;3&quot;:&quot;-1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Round 1: [0 0 3 -1]. The last edge, 3→1, already lowers dist[1] from 1 to 0.</figcaption>
+      <ul><li>round: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Round 2: [0 -1 2 -2]. One more lap, and every node on the loop drops by 1."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;A loop of weight −1 keeps lowering dist&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:42,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:76,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-4},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 2: [0 -1 2 -2]. One more lap, and every node on the loop drops by 1.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;-1&quot;,&quot;2&quot;:&quot;2&quot;,&quot;3&quot;:&quot;-2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Round 2: [0 -1 2 -2]. One more lap, and every node on the loop drops by 1.</figcaption>
+      <ul><li>round: 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Round 3: [0 -2 1 -3]. That was round V − 1, yet the numbers are still falling."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;A loop of weight −1 keeps lowering dist&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:42,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:76,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-4},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Round 3: [0 -2 1 -3]. That was round V − 1, yet the numbers are still falling.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;-2&quot;,&quot;2&quot;:&quot;1&quot;,&quot;3&quot;:&quot;-3&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;round&quot;,&quot;value&quot;:&quot;3 = V − 1&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;loop weight&quot;,&quot;value&quot;:&quot;−1&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Round 3: [0 -2 1 -3]. That was round V − 1, yet the numbers are still falling.</figcaption>
+      <ul><li>round: 3 = V − 1</li><li>loop weight: −1</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Check pass: 1→2 gives −2 + 2 = 0 &lt; 1, so it still relaxes. Negative cycle!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;A loop of weight −1 keeps lowering dist&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:42,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:76,&quot;y&quot;:20},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:76,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-4},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Check pass: 1→2 gives −2 + 2 = 0 &lt; 1, so it still relaxes. Negative cycle!&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;1&quot;:&quot;red&quot;,&quot;2&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;0&quot;,&quot;1&quot;:&quot;-2&quot;,&quot;2&quot;:&quot;1&quot;,&quot;3&quot;:&quot;-3&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;verdict&quot;,&quot;value&quot;:&quot;negative cycle&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;No shortest path exists to 1, 2 or 3.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Check pass: 1→2 gives −2 + 2 = 0 &lt; 1, so it still relaxes. Negative cycle!</figcaption>
+      <ul><li>verdict: negative cycle</li><li>No shortest path exists to 1, 2 or 3.</li></ul>
+    </figure></div></div></details><details><summary>k outermost, or the table goes wrong</summary><div><p>With <code>k</code> innermost, cell <code>(0, 3)</code> of graph A is closed while <code>d[1][3]</code> and <code>d[0][4]</code> are still INF, so it keeps <code>11</code>.</p><p>With <code>k</code> outermost, each round admits one more middleman for <strong>every</strong> pair, and <code>d[0][3]</code> reaches <code>7</code>.</p><div class="cards"><article><strong>i, j, k order</strong><ul><li>closes (0,3) early</li><li>d[1][3] still INF</li><li>d[0][3] = 11</li></ul><p>wrong</p></article><article><strong>k, i, j order</strong><ul><li>one middleman a round</li><li>every pair each round</li><li>d[0][3] = 7</li></ul><p>right</p></article></div></div></details><details><summary>Floyd–Warshall with k outside</summary><div><p>Start <code>d</code> from the adjacency matrix with 0 on the diagonal, then run the triple loop. Afterwards <code>d[i][i] &lt; 0</code> marks a node on a negative cycle.</p><pre><code>for k := 0; k &lt; n; k++ {
+	for i := 0; i &lt; n; i++ {
+		for j := 0; j &lt; n; j++ {
+			if d[i][k] != inf &amp;&amp; d[k][j] != inf &amp;&amp; d[i][k]+d[k][j] &lt; d[i][j] {
+				d[i][j] = d[i][k] + d[k][j]
+			}
+		}
+	}
+}</code></pre><ul><li>for k := 0; k &lt; n; k++ { — middleman loop outermost</li><li>d[i][k] != inf &amp;&amp; d[k][j] != inf — never add to INF</li><li>d[i][j] = d[i][k] + d[k][j] — the route through k is cheaper</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Bellman–Ford has finished V − 1 rounds, and one more pass still lowers some dist[v]. What does that prove?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The edges were relaxed in a bad order</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>v cannot be reached from the source</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>A negative cycle is reachable from the source</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A few more rounds will make it converge</span>
+      </label>
+      <p class="answer-note" hidden>Without a negative cycle every shortest path fits in V − 1 edges, so V − 1 rounds finish the job. A further improvement means some walk keeps getting cheaper, which only a negative cycle allows.</p></fieldset><fieldset><legend>Why must k be the outermost loop of Floyd–Warshall?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>With k inside, the triple loop slows to O(V⁴)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Round k needs cells final for middlemen 0…k−1</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>With k inside, the loops read past the matrix</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It keeps d symmetric, as undirected graphs need</span>
+      </label>
+      <p class="answer-note" hidden>Round k combines d[i][k] and d[k][j]; those are final for middlemen 0…k−1 only after the previous round finished every pair. With k innermost, a cell is closed before the cells it needs exist.</p></fieldset><fieldset><legend>One source, V = 2,000 nodes, E = 5,000 edges, and some weights are negative. Which algorithm fits?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Dijkstra with a min-heap</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>BFS, counting edges</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Floyd–Warshall, then read one row</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Bellman–Ford over the edge list</span>
+      </label>
+      <p class="answer-note" hidden>Dijkstra’s settle-once proof fails with negative edges. Bellman–Ford costs about V · E = 10^7 steps, while Floyd–Warshall spends V³ = 8 · 10^9 to fill rows you never read.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/dijkstra">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="imp-4-floyd-city-of-blinding-lights.html">Floyd: City of Blinding Lights</a></li></ul></section><div class="item-study-controls" data-item-controls="graphs-bellman-ford-floyd-warshall" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="graphs-bellman-ford-floyd-warshall">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="graphs-bellman-ford-floyd-warshall">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="graphs-bellman-ford-floyd-warshall">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="graphs-bellman-ford-floyd-warshall" hidden>
+      <label for="note-graphs-bellman-ford-floyd-warshall">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-graphs-bellman-ford-floyd-warshall" rows="4" data-note-input="graphs-bellman-ford-floyd-warshall" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="graphs-weighted-paths-and-trees.html">← Weighted graphs: paths, trees, and the right greedy move</a>
+      <a data-next-item href="is-bipartite.html">Is Graph Bipartite? →</a>
+    </nav>
+  </div></main>
+</html>

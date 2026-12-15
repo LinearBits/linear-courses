@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O(1) insert, delete, and getRandom</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-array-index-map">Open in Learn</a></nav><h1>O(1) insert, delete, and getRandom</h1><p>Keep values dense in an array, map each value to its slot, and delete by moving the last value into the hole.</p></header><aside><strong>Do first</strong><ul><li><a href="design-running-counters.html">Answer queries from running counters</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Pair a dense array with a value-to-slot map to support O(1) insert, remove, and getRandom.</li><li>Delete from the middle by moving the last value into the hole and updating its slot.</li><li>Choose uniformly among matches with reservoir sampling when no index can be stored.</li></ul></section><p>A hash set inserts and deletes in O(1) on average but cannot return a uniformly random member without walking its buckets. An array returns a random slot in O(1) but deletes from the middle in O(n). Pair them: the array stores the values with no holes, and a map records each value&#39;s slot so a delete can find the hole and fill it from the end.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>The array holds each live value exactly once with no holes, and the map agrees with it: <code>pos[vals[i]]</code> is <code>i</code> for every slot. Because there are no holes, a uniformly random index is a uniformly random member.</p></aside><ol><li><strong>Insert</strong> If the map already has the value, return false; otherwise record its slot as the current length and append it.</li><li><strong>Remove</strong> Find the hole with the map, move the last value into it, record that value&#39;s new slot, then pop the tail and delete the removed key.</li><li><strong>getRandom</strong> Return the value at a uniformly random index in [0, length).</li></ol><figure><figcaption>Record the moved value&#39;s slot before deleting the removed key, so removing the last value is a harmless self-copy.</figcaption>
+        <pre><code>remove(v):
+  if v not in pos: return false
+  i = pos[v]
+  last = vals[len(vals) - 1]
+  vals[i] = last
+  pos[last] = i
+  vals.pop()
+  delete pos[v]
+  return true</code></pre>
+        
+        </figure><h2>When you cannot keep an index</h2><p>Random Pick Index asks for a uniformly random position among the indices that hold a target, with duplicates allowed and no budget for a value-to-positions map. Reservoir sampling scans once: on the k-th match, replace the held index with probability 1/k. The k-th match is chosen with probability 1/k and survives each later match j with probability (j - 1)/j, so after m matches every one of them is held with probability exactly 1/m.</p><figure><figcaption>One pass and O(1) extra space; nothing is stored between picks.</figcaption>
+        <pre><code>pick(target):
+  count = 0
+  answer = -1
+  for i in 0 .. len(nums) - 1:
+    if nums[i] != target: continue
+    count += 1
+    if randomInt(0, count - 1) == 0:   // probability 1/count
+      answer = i
+  return answer</code></pre>
+        
+        </figure><aside><strong>Watch out</strong><p>Moving the last value into the hole without updating its map entry leaves <code>pos[last]</code> pointing past the end of the shrunken array. The next remove of that value reads or writes out of bounds.</p></aside><section><h2>Key points</h2><ul><li>A dense array gives O(1) uniform random access; a value-to-slot map gives O(1) lookup.</li><li>Delete by moving the last value into the hole and popping the tail, never by shifting.</li><li>Update the moved value&#39;s slot before deleting the removed key.</li><li>Without an index, reservoir sampling picks uniformly in one pass and O(1) space.</li></ul></section><aside><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a><p>Exercise duplicate inserts, absent removes, and removing the value in the last slot.</p></aside><aside><a href="prep-design-random-pick-index.html">Random Pick Index</a><p>Replace the held index with probability 1/count on each match.</p></aside><section><h2>SWAP WITH LAST</h2><ul><li>i := pos[v]</li><li>vals[i] = last; pos[last] = i</li><li>vals = vals[:len(vals)-1]</li></ul></section><details><summary>Anatomy of an O(1) remove</summary><div><table><tbody><tr><td>i, ok := pos[v]</td><td>find the hole in O(1)</td></tr><tr><td>if !ok { return false }</td><td>absent: nothing changes</td></tr><tr><td>last := vals[len(vals)-1]</td><td>the value that fills the hole</td></tr><tr><td>vals[i] = last</td><td>one write, no shifting</td></tr><tr><td>pos[last] = i</td><td>record the moved slot</td></tr><tr><td>vals = vals[:len(vals)-1]</td><td>shrink from the end</td></tr><tr><td>delete(pos, v); return true</td><td>last value: a safe self-copy</td></tr></tbody></table><p>The array never has holes, so rand.Intn(len(vals)) picks every member fairly.</p></div></details><details><summary>The stale slot</summary><div><div class="cards"><article><p>The value moved and the array is dense. The map will catch up on its own!</p><pre><code>vals[i] = last // pos[last] can wait</code></pre><pre><code>vals=[1 3] pos[3]=2</code></pre></article><article><p>pos[3] pointed past the end, so remove(3) would panic. Record the moved slot first!</p><pre><code>vals[i] = last; pos[last] = i</code></pre><pre><code>remove(3): vals=[1] pos=map[1:0]</code></pre></article></div></div></details><section><h2>Animation</h2><p>To keep <code>getRandom()</code> fair in <code>O(1)</code>, <strong>vals</strong> stays packed without holes while <strong>pos</strong> maps each active value to its index. Deleting <code>20</code> at <code>i = 1</code> never shifts elements left.</p><p>Instead, copy <code>last = 40</code> from index <code>3</code> into <code>vals[1]</code>, <mark>update pos</mark> <code>pos[40] = 1</code>, shrink <code>vals</code> from the end, and delete <code>pos[20]</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Packed slice [10, 20, 30, 40]: rand.Intn(4) picks each item with 1/4 chance"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RandomizedSet: vals[] + pos{10,20,30,40}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;pos&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Packed slice [10, 20, 30, 40]: rand.Intn(4) picks each item with 1/4 chance&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;links&quot;:[{&quot;from&quot;:[1,1],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;pink&quot;,&quot;label&quot;:&quot;20-&gt;1&quot;},{&quot;from&quot;:[1,3],&quot;to&quot;:[0,3],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;40-&gt;3&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;4 dense&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;rand&quot;,&quot;value&quot;:&quot;0..3 fair&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Zero holes -&gt; uniform O(1) random index&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Packed slice [10, 20, 30, 40]: rand.Intn(4) picks each item with 1/4 chance</figcaption>
+      <ul><li>len: 4 dense</li><li>rand: 0..3 fair</li><li>Zero holes -&gt; uniform O(1) random index</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="remove(20): pos[20] locates hole i = 1; read last = vals[3] = 40"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RandomizedSet: vals[] + pos{10,20,30,40}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;pos&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;remove(20): pos[20] locates hole i = 1; read last = vals[3] = 40&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;hole&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;last&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;hops&quot;:[{&quot;row&quot;:0,&quot;from&quot;:3,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;copy 40&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;remove(20)&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;i&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;last&quot;,&quot;value&quot;:&quot;40&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Move the tail element into the hole instead of shifting&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>remove(20): pos[20] locates hole i = 1; read last = vals[3] = 40</figcaption>
+      <ul><li>call: remove(20)</li><li>i: 1</li><li>last: 40</li><li>Move the tail element into the hole instead of shifting</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Write vals[1] = 40 and update pos[40] = 1 BEFORE deleting pos[20]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RandomizedSet: vals[] + pos{10,20,30,40}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;pos&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Write vals[1] = 40 and update pos[40] = 1 BEFORE deleting pos[20]&quot;,&quot;values&quot;:[[10,40,30,40],[0,1,2,1]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[1,3],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;40-&gt;1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;vals[1]&quot;,&quot;value&quot;:&quot;40&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;pos[40]&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Updating pos[last] first handles i == len-1 safely too&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Write vals[1] = 40 and update pos[40] = 1 BEFORE deleting pos[20]</figcaption>
+      <ul><li>vals[1]: 40</li><li>pos[40]: 1</li><li>Updating pos[last] first handles i == len-1 safely too</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop tail slot 3 and delete pos[20]: [10, 40, 30] stays dense in 0..2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RandomizedSet: vals[] + pos{10,20,30,40}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,20,30,40]},{&quot;label&quot;:&quot;pos&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop tail slot 3 and delete pos[20]: [10, 40, 30] stays dense in 0..2&quot;,&quot;values&quot;:[[10,40,30,&quot;.&quot;],[0,&quot;-&quot;,2,1]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;3 dense&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;pos[20]&quot;,&quot;value&quot;:&quot;deleted&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;rand.Intn(3) now picks 10, 40, or 30 uniformly&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pop tail slot 3 and delete pos[20]: [10, 40, 30] stays dense in 0..2</figcaption>
+      <ul><li>len: 3 dense</li><li>pos[20]: deleted</li><li>gives: true</li><li>rand.Intn(3) now picks 10, 40, or 30 uniformly</li></ul>
+    </figure></div><p>Invariant: vals[0..n-1] has zero holes, and pos[v] <mark> i whenever vals[i] </mark> v.</p></section><section><h2>O(1) Insert, Delete &amp; getRandom</h2><p>The array never has holes, so rand.Intn(len(vals)) picks every member fairly.</p><details><summary>Dense array + value-to-index map</summary><div><p>Maps cannot pick a uniform random key in <code>O(1)</code>, and deleting from the middle of a slice shifts <code>O(n)</code> items. <strong>SWAP WITH LAST</strong> combines both strengths.</p><div class="cards"><article><strong>Dense vals[]</strong><ul><li>Packed 0..len-1</li><li>No empty holes</li><li>O(1) fair getRandom</li></ul></article><article><strong>Slot map pos{}</strong><ul><li>i := pos[v]</li><li>vals[i] = last</li><li>pos[last] = i</li></ul></article></div><p>A hole filled by the tail element costs 1 array write and 1 map update.</p></div></details><details><summary>Anatomy of an O(1) remove</summary><div><p>Always assign <code>pos[last] = i</code> <strong>before</strong> <code>delete(pos, v)</code>. When <code>v</code> happens to be the last element itself (<code>last == v</code>), the delete cleanly wins.</p><div class="cards"><article><strong>Plug the hole</strong><ul><li>i, ok := pos[v]</li><li>last := vals[n-1]</li><li>vals[i] = last</li></ul></article><article><strong>Sync &amp; shrink</strong><ul><li>pos[last] = i</li><li>vals = vals[:n-1]</li><li>delete(pos, v)</li></ul></article></div></div></details><details><summary>Removing the last element itself</summary><div><p>Trace <code>remove(30)</code> on <code>[10, 40, 30]</code>: <code>i = 2</code> and <code>last = 30</code> are the <strong>same slot</strong>. Writing <code>pos[30] = 2</code> first and deleting <code>pos[30]</code> second leaves <code>pos</code> clean.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="remove(30): hole i = 2 is already the last slot (last = 30)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edge case: remove(30) at tail index 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,40,30]},{&quot;label&quot;:&quot;pos map&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;remove(30): hole i = 2 is already the last slot (last = 30)&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i=last&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;remove(30)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;i == n-1&quot;,&quot;value&quot;:&quot;2 == 2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>remove(30): hole i = 2 is already the last slot (last = 30)</figcaption>
+      <ul><li>call: remove(30)</li><li>i <mark> n-1: 2 </mark> 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="vals[2] = 30 and pos[30] = 2 perform a harmless self-copy"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edge case: remove(30) at tail index 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,40,30]},{&quot;label&quot;:&quot;pos map&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;vals[2] = 30 and pos[30] = 2 perform a harmless self-copy&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;step 1&quot;,&quot;value&quot;:&quot;pos[30] = 2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;next&quot;,&quot;value&quot;:&quot;pop &amp; delete&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>vals[2] = 30 and pos[30] = 2 perform a harmless self-copy</figcaption>
+      <ul><li>step 1: pos[30] = 2</li><li>next: pop &amp; delete</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="vals.pop() and delete(pos, 30) remove 30 from both structures"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edge case: remove(30) at tail index 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[10,40,30]},{&quot;label&quot;:&quot;pos map&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;vals.pop() and delete(pos, 30) remove 30 from both structures&quot;,&quot;values&quot;:[[10,40,&quot;.&quot;],[0,1,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;vals&quot;,&quot;value&quot;:&quot;[10, 40]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;pos[30]&quot;,&quot;value&quot;:&quot;gone&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>vals.pop() and delete(pos, 30) remove 30 from both structures</figcaption>
+      <ul><li>vals: [10, 40]</li><li>pos[30]: gone</li></ul>
+    </figure></div></div></details><details><summary>Skipping pos[last] leaves a stale index</summary><div><p>Moving <code>3</code> into slot <code>1</code> without updating <code>pos[3]</code> leaves <code>pos[3] = 2</code> pointing <mark>past the end</mark> of <code>[1, 3]</code>, crashing the next <code>remove(3)</code>.</p><div class="cards"><article><strong>Skip pos[last]</strong><ul><li>vals[i] = last only</li><li>pos[3] stays 2!</li><li>Out-of-range panic</li></ul></article><article><strong>Record new slot</strong><ul><li>vals[i] = last</li><li>pos[last] = i</li><li>Every index valid</li></ul></article></div></div></details><details><summary>Swap-with-last remove in O(1)</summary><div><p>Five constant-time lines keep <code>vals</code> dense and <code>pos</code> exact across every removal, including the last element.</p><pre><code>remove(v):
+  if v not in pos: return false
+  i = pos[v]
+  last = vals[len(vals) - 1]
+  vals[i] = last
+  pos[last] = i
+  vals.pop()
+  delete pos[v]
+  return true</code></pre><ul><li>last = vals[len(vals) - 1] — grab tail element to plug the hole</li><li>pos[last] = i — update moved index before deleting v</li><li>delete pos[v] — safe even when last == v</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>vals = [5, 8, 2] and you remove 5. What is vals afterwards?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>[2, 8]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[8, 2, 5]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[8, 2]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[5, 8]</span>
+      </label>
+      <p class="answer-note" hidden>The last value 2 moves into slot 0 and the tail is popped, leaving [2, 8] with pos[2] = 0.</p></fieldset><fieldset><legend>Why can&#39;t a plain hash set return a uniform random member in O(1)?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Its hash function is too slow to call on every draw</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It keeps members sorted, so random reads favor small values</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A set rejects duplicates, so members cannot be weighted equally</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>Its slots are sparse and unevenly filled, so a random slot is not a random member</span>
+      </label>
+      <p class="answer-note" hidden>Uniform sampling needs a dense range of positions; the array provides it, the map only lookup.</p></fieldset><fieldset><legend>Reservoir sampling meets the 3rd match. With what probability does it take that index?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>1, always</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>1/3</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>1/2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>2/3</span>
+      </label>
+      <p class="answer-note" hidden>The k-th match is taken with probability 1/k, which leaves each of the k matches held with probability 1/k.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/hash-map">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-random-pick-index.html">Random Pick Index</a></li></ul></section><div class="item-study-controls" data-item-controls="design-array-index-map" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-array-index-map">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-array-index-map">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-array-index-map">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-array-index-map" hidden>
+      <label for="note-design-array-index-map">Saved locally in this browser for Design</label>
+      <textarea id="note-design-array-index-map" rows="4" data-note-input="design-array-index-map" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-running-counters.html">← Answer queries from running counters</a>
+      <a data-next-item href="design-rate-limiters.html">Rate limiting with per-key timestamps →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GCD, primes, and modular arithmetic</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/math.html">Math</a><a href="../topics/math/math--math-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=math-number-theory-modular">Open in Learn</a></nav><h1>GCD, primes, and modular arithmetic</h1><p>Use Euclid’s remainder step for GCD and LCM, sieve primes in bulk, and keep huge counts exact by reducing modulo m after every operation.</p></header><aside><strong>Do first</strong><ul><li><a href="math-binary-exponentiation.html">Binary exponentiation by squaring</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Compute gcd and lcm with Euclid’s remainder step and explain its logarithmic bound.</li><li>Choose trial division or a sieve and justify starting the sieve at i · i.</li><li>Keep modular sums, products, powers, inverses and nCr exact inside int64.</li></ul></section><p>Most interview number theory uses three tools. Euclid’s algorithm finds a greatest common divisor with remainders, a sieve marks every prime up to <code>n</code> at once, and modular arithmetic keeps huge counts exact by working with remainders, as long as every intermediate value fits in the integer type.</p><h2>Euclid’s GCD</h2><aside><strong>Keep this true</strong><p>gcd(a, b) = gcd(b, a mod b). Any d that divides a and b also divides a mod b = a − q·b, and any d that divides b and a mod b also divides a = q·b + a mod b, so both pairs share exactly the same divisors. When b reaches 0, gcd(a, 0) = a.</p></aside><p>The loop runs O(log min(a, b)) times. For 0 &lt; b ≤ a, a mod b &lt; a/2: if b ≤ a/2 the remainder is below b, otherwise it equals a − b. So the larger number of the pair at least halves every two steps. For the least common multiple, compute <code>a / gcd(a, b) * b</code>: dividing first keeps every intermediate value no larger than the answer, while <code>a * b</code> can overflow even when the LCM fits.</p><h2>Primes: one test or all at once</h2><p>To test one n, try divisors d = 2, 3, ... while d·d ≤ n. If n = d·e with d ≤ e, then d·d ≤ n, so every composite has a divisor in that range: O(√n) per query. To find every prime up to n, use the sieve of Eratosthenes: for each i not yet crossed out, cross out i·i, i·i + i, ... up to n. A smaller multiple k·i with k &lt; i has a prime factor below i and was crossed earlier. The total work is O(n log log n) time with O(n) memory.</p><table><tbody><tr><th>Task</th><th>Method</th><th>Cost</th></tr><tr><td>Is one n prime?</td><td>trial division while d·d ≤ n</td><td>O(√n)</td></tr><tr><td>Every prime up to n</td><td>sieve, crossing from i·i</td><td>O(n log log n) time, O(n) memory</td></tr><tr><td>Many queries with values up to n</td><td>sieve once, then look up</td><td>O(n log log n) once, O(1) per query</td></tr></tbody></table><h2>Modular arithmetic inside int64</h2><ul><li>Sums and products survive reduction: (a + b) mod m = ((a mod m) + (b mod m)) mod m, and the same holds for − and ×. Reduce after every + and ×, not once at the end.</li><li>Keep products inside int64. If 0 ≤ a, b &lt; 2^31, then a·b &lt; 2^62, below the int64 maximum 2^63 − 1. The usual modulus 1<em>000</em>000_007 is below 2^30, so the product of two reduced values is below 2^60.</li><li>Go’s % keeps the sign of the dividend: -7 % 3 is -1. Normalise with ((a % m) + m) % m before using a remainder as an index or comparing it, and after every subtraction.</li><li>Division does not survive reduction: (a / b) mod m is not (a mod m) / (b mod m) in general. Multiply by a modular inverse of b instead.</li><li>Order does not survive either: a reduced value says nothing about which true value is larger, so take a max or min before reducing.</li></ul><h2>Powers, inverses, and nCr mod p</h2><p>Binary exponentiation from the previous lesson needs only a reduction after each multiply to compute base^e mod m in O(log e) multiplications. If p is prime and a is not a multiple of p, Fermat’s little theorem says a^(p−1) ≡ 1 (mod p), so a^(p−2) is the inverse of a: a · a^(p−2) ≡ 1. Dividing by a modulo a prime becomes multiplying by <code>modPow(a, p-2, p)</code>.</p><p>C(n, r) = n! / (r!·(n − r)!). For a prime p &gt; n, build fact[i] = i! mod p, take one inverse invFact[n] = fact[n]^(p−2), and walk down with invFact[i − 1] = invFact[i] · i. Each query is then fact[n] · invFact[r] · invFact[n − r] mod p in O(1). For small n, or a modulus that is not prime, Pascal’s rule C(n, r) = C(n − 1, r − 1) + C(n − 1, r) needs only additions and builds one row at a time in O(n·r).</p><figure><figcaption>Each helper reduces right after it multiplies, so no intermediate value leaves int64.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+const p = 1_000_000_007
+
+func gcd(a, b int64) int64 {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
+}
+
+func lcm(a, b int64) int64 {
+	return a / gcd(a, b) * b
+}
+
+func sieve(n int) []int {
+	composite := make([]bool, n+1)
+	primes := []int{}
+	for i := 2; i &lt;= n; i++ {
+		if composite[i] {
+			continue
+		}
+		primes = append(primes, i)
+		for j := i * i; j &lt;= n; j += i {
+			composite[j] = true
+		}
+	}
+	return primes
+}
+
+func norm(a, m int64) int64 {
+	return (a%m + m) % m
+}
+
+func modPow(base, exp, m int64) int64 {
+	base = norm(base, m)
+	result := int64(1)
+	for exp &gt; 0 {
+		if exp&amp;1 == 1 {
+			result = result * base % m
+		}
+		base = base * base % m
+		exp &gt;&gt;= 1
+	}
+	return result
+}
+
+func inverse(a int64) int64 {
+	return modPow(a, p-2, p)
+}
+
+func nCr(n, r int) int64 {
+	if r &lt; 0 || r &gt; n {
+		return 0
+	}
+	fact := make([]int64, n+1)
+	fact[0] = 1
+	for i := 1; i &lt;= n; i++ {
+		fact[i] = fact[i-1] * int64(i) % p
+	}
+	invFact := make([]int64, n+1)
+	invFact[n] = inverse(fact[n])
+	for i := n; i &gt; 0; i-- {
+		invFact[i-1] = invFact[i] * int64(i) % p
+	}
+	return fact[n] * invFact[r] % p * invFact[n-r] % p
+}
+
+func pascal(n, r int) int64 {
+	row := make([]int64, r+1)
+	row[0] = 1
+	for i := 1; i &lt;= n; i++ {
+		for j := r; j &gt; 0; j-- {
+			row[j] = (row[j] + row[j-1]) % p
+		}
+	}
+	return row[r]
+}
+
+func main() {
+	fmt.Printf(&quot;gcd(84, 36) = %d, lcm(84, 36) = %d\n&quot;, gcd(84, 36), lcm(84, 36))
+	fmt.Println(&quot;primes up to 50:&quot;, sieve(50))
+	x := int64(-7)
+	fmt.Printf(&quot;-7 %% 3 = %d, normalised = %d\n&quot;, x%3, norm(x, 3))
+	fmt.Printf(&quot;2^100 mod p = %d\n&quot;, modPow(2, 100, p))
+	inv := inverse(3)
+	fmt.Printf(&quot;inverse of 3 = %d, 3 * inverse mod p = %d\n&quot;, inv, 3*inv%p)
+	fmt.Printf(&quot;C(10, 3) mod p = %d, Pascal = %d\n&quot;, nCr(10, 3), pascal(10, 3))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>gcd(84, 36) = 12, lcm(84, 36) = 252
+primes up to 50: [2 3 5 7 11 13 17 19 23 29 31 37 41 43 47]
+-7 % 3 = -1, normalised = 2
+2^100 mod p = 976371285
+inverse of 3 = 333333336, 3 * inverse mod p = 1
+C(10, 3) mod p = 120, Pascal = 120
+</code></pre></div>
+  </div></div></details>
+        <p>Make the sieve start crossing at <code>j := 2 * i</code>, predict whether the printed primes change, then re-run.</p></figure><aside><strong>Interview edge</strong><p>When a problem says &quot;return the answer modulo 10^9 + 7&quot;, reduce inside the loop: by the end, the exact count has already overflowed. Fermat’s inverse needs a prime modulus and a value that is not a multiple of it; 10^9 + 7 and 998244353 are both prime.</p></aside><aside><strong>Complexity</strong><p>gcd is O(log min(a, b)); trial division is O(√n) per query; the sieve is O(n log log n) time and O(n) memory; modPow is O(log e); the factorial tables take O(n) plus one O(log p) inverse, then O(1) per nCr query.</p></aside><aside><strong>Watch out</strong><p>Reduce before you multiply: <code>a * b % m</code> on values that were never reduced can overflow int64, and Go wraps around without an error. A negative remainder is the other silent bug: <code>(a - b) % m</code> can be negative, so add <code>m</code> before the final <code>% m</code>.</p></aside><section><h2>Key points</h2><ul><li>gcd(a, b) = gcd(b, a mod b) keeps the same common divisors and finishes in O(log min(a, b)) steps; lcm = a / gcd · b.</li><li>Trial division stops once d·d &gt; n; the sieve crosses from i·i and lists every prime up to n in O(n log log n).</li><li>Reduce after every + and ×; factors below 2^31 keep each product below 2^62, inside int64.</li><li>Go’s % keeps the dividend’s sign, so normalise with ((a % m) + m) % m.</li><li>Modulo a prime p, divide by multiplying with a^(p−2); nCr mod p is fact[n] · invFact[r] · invFact[n − r].</li></ul></section><aside><a href="prep-math-prime-number.html">Prime Number</a><p>Return false below 2 and stop once d·d &gt; n: 49 is caught at d = 7, and 29 needs divisors only up to 5.</p></aside><aside><a href="imp-84-student-attendance-record-ii.html">Student Attendance Record II</a><p>Stretch: a Hard DP whose count is returned modulo 10^9 + 7. Reduce after every addition of states so no state overflows.</p></aside><section><h2>REDUCE AFTER EVERY STEP</h2><ul><li>a, b = b, a%b</li><li>for j := i * i; j &lt;= n; j += i</li><li>result = result * base % m</li></ul></section><details><summary>Anatomy of modular power</summary><div><table><tbody><tr><td>base = (base%m + m) % m</td><td>normalise: Go’s % keeps the sign</td></tr><tr><td>result := int64(1)</td><td>both stay in [0, m)</td></tr><tr><td>for exp &gt; 0 {</td><td>one pass per exponent bit</td></tr><tr><td>  if exp&amp;1 == 1 { result = result * base % m }</td><td>product &lt; m² ≤ 2^62 when m ≤ 2^31</td></tr><tr><td>  base = base * base % m</td><td>reduce right after the multiply</td></tr><tr><td>  exp &gt;&gt;= 1</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Every product multiplies two values below m and is reduced at once, so nothing exceeds m², which fits in int64 when m ≤ 2^31.</p></div></details><details><summary>The sign of the remainder</summary><div><div class="cards"><article><p>A remainder mod 3 is always 0, 1 or 2, so x % 3 is safe as an index.</p><pre><code>x := int64(-7)
+fmt.Println(x % 3)</code></pre><pre><code>-1</code></pre></article><article><p>Go’s % keeps the dividend’s sign. Add m and reduce again to land in [0, m).</p><pre><code>x := int64(-7)
+fmt.Println((x%3 + 3) % 3)</code></pre><pre><code>2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Lay out <code>1..30</code> in rows of 6. Each prime <code>i</code> crosses its multiples starting at <code>i·i</code>, because smaller multiples were already crossed by a smaller prime.</p><p>With rows of 6, multiples of 2 and 3 fill whole columns, so every prime above 3 sits in the <code>6k + 1</code> or <code>6k + 5</code> column.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="1 is not prime. 2 is: cross 4, 6, 8, ..., 30, starting at 2·2 = 4."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Sieve of Eratosthenes on 1..30&quot;,&quot;rowLabels&quot;:[&quot;0&quot;,&quot;6&quot;,&quot;12&quot;,&quot;18&quot;,&quot;24&quot;],&quot;colLabels&quot;:[&quot;+1&quot;,&quot;+2&quot;,&quot;+3&quot;,&quot;+4&quot;,&quot;+5&quot;,&quot;+6&quot;],&quot;cells&quot;:[[1,2,3,4,5,6],[7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21,22,23,24],[25,26,27,28,29,30]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;1 is not prime. 2 is: cross 4, 6, 8, ..., 30, starting at 2·2 = 4.&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:5,&quot;r2&quot;:4,&quot;c2&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;r2&quot;:4,&quot;c2&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;prime&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;crossed&quot;,&quot;value&quot;:&quot;14 evens&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>1 is not prime. 2 is: cross 4, 6, 8, ..., 30, starting at 2·2 = 4.</figcaption>
+      <ul><li>prime: 2</li><li>crossed: 14 evens</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="3 is prime: cross from 9 in steps of 3; only 9, 15, 21 and 27 are new."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Sieve of Eratosthenes on 1..30&quot;,&quot;rowLabels&quot;:[&quot;0&quot;,&quot;6&quot;,&quot;12&quot;,&quot;18&quot;,&quot;24&quot;],&quot;colLabels&quot;:[&quot;+1&quot;,&quot;+2&quot;,&quot;+3&quot;,&quot;+4&quot;,&quot;+5&quot;,&quot;+6&quot;],&quot;cells&quot;:[[1,2,3,4,5,6],[7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21,22,23,24],[25,26,27,28,29,30]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;3 is prime: cross from 9 in steps of 3; only 9, 15, 21 and 27 are new.&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:5,&quot;r2&quot;:4,&quot;c2&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;r2&quot;:4,&quot;c2&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:2,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;prime&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;new&quot;,&quot;value&quot;:&quot;9 15 21 27&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>3 is prime: cross from 9 in steps of 3; only 9, 15, 21 and 27 are new.</figcaption>
+      <ul><li>prime: 3</li><li>new: 9 15 21 27</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="4 is crossed, so skip it. 5 is prime: start at 25; 10, 15, 20 are done."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Sieve of Eratosthenes on 1..30&quot;,&quot;rowLabels&quot;:[&quot;0&quot;,&quot;6&quot;,&quot;12&quot;,&quot;18&quot;,&quot;24&quot;],&quot;colLabels&quot;:[&quot;+1&quot;,&quot;+2&quot;,&quot;+3&quot;,&quot;+4&quot;,&quot;+5&quot;,&quot;+6&quot;],&quot;cells&quot;:[[1,2,3,4,5,6],[7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21,22,23,24],[25,26,27,28,29,30]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;4 is crossed, so skip it. 5 is prime: start at 25; 10, 15, 20 are done.&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:5,&quot;r2&quot;:4,&quot;c2&quot;:5,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;r2&quot;:4,&quot;c2&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:2,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:4,&quot;c&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;prime&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;new&quot;,&quot;value&quot;:&quot;25&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>4 is crossed, so skip it. 5 is prime: start at 25; 10, 15, 20 are done.</figcaption>
+      <ul><li>prime: 5</li><li>new: 25</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="6·6 = 36 &gt; 30, so no later pass crosses anything. Every survivor is prime."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Sieve of Eratosthenes on 1..30&quot;,&quot;rowLabels&quot;:[&quot;0&quot;,&quot;6&quot;,&quot;12&quot;,&quot;18&quot;,&quot;24&quot;],&quot;colLabels&quot;:[&quot;+1&quot;,&quot;+2&quot;,&quot;+3&quot;,&quot;+4&quot;,&quot;+5&quot;,&quot;+6&quot;],&quot;cells&quot;:[[1,2,3,4,5,6],[7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21,22,23,24],[25,26,27,28,29,30]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;6·6 = 36 &gt; 30, so no later pass crosses anything. Every survivor is prime.&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:5,&quot;r2&quot;:4,&quot;c2&quot;:5,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;r2&quot;:4,&quot;c2&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:2,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:4,&quot;c&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:0,&quot;r2&quot;:3,&quot;c2&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:4,&quot;r2&quot;:4,&quot;c2&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;primes&quot;,&quot;value&quot;:&quot;10 up to 30&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;cost&quot;,&quot;value&quot;:&quot;O(n log log n)&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;2 3 5 7 11 13 17 19 23 29&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>6·6 = 36 &gt; 30, so no later pass crosses anything. Every survivor is prime.</figcaption>
+      <ul><li>primes: 10 up to 30</li><li>cost: O(n log log n)</li><li>2 3 5 7 11 13 17 19 23 29</li></ul>
+    </figure></div><p>Crossing stops mattering once i·i &gt; n: here 6·6 = 36 &gt; 30, so the pass for 5 is the last that crosses anything.</p></section><section><h2>GCD, primes, and modular arithmetic</h2><p>Shrink with remainders, sieve in bulk, and reduce after every operation</p><details><summary>Remainders keep numbers small</summary><div><p><code>gcd(a, b) = gcd(b, a mod b)</code> shrinks the pair in <code>O(log min(a, b))</code> steps.</p><p>Reduce after every <code>+</code> and <code>*</code>: factors below <code>2^31</code> keep each product below <code>2^62</code>, inside int64.</p><div class="cards"><article><strong>Euclid</strong><ul><li>a, b = b, a%b</li><li>until b == 0</li><li>lcm = a / g * b</li></ul></article><article><strong>Modular</strong><ul><li>x = x * y % m</li><li>(x%m + m) % m</li><li>inverse: a^(p-2)</li></ul></article></div></div></details><details><summary>Test up to √n, sieve from i·i</summary><div><p>One query: try divisors while <code>d*d &lt;= n</code>, <code>O(√n)</code>. Every prime up to <code>n</code>: cross the multiples of each prime from <code>i*i</code>, <code>O(n log log n)</code> in total.</p><div class="cards"><article><strong>Trial division</strong><ul><li>for d*d &lt;= n</li><li>n%d == 0: composite</li><li>O(√n) per query</li></ul></article><article><strong>Sieve</strong><ul><li>for j := i*i; j &lt;= n</li><li>  composite[j] = true</li><li>O(n log log n) total</li></ul></article></div></div></details><details><summary>gcd(84, 36) in two remainder steps</summary><div><p><code>84 mod 36 = 12</code>, then <code>36 mod 12 = 0</code>, so <code>gcd = 12</code> and <code>lcm = 84 / 12 * 36 = 252</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start at (84, 36): 84 = 2·36 + 12, so the next pair is (36, 12)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;gcd(84, 36): (a, b) -&gt; (b, a mod b)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[84,36,12]},{&quot;label&quot;:&quot;b&quot;,&quot;values&quot;:[36,12,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start at (84, 36): 84 = 2·36 + 12, so the next pair is (36, 12).&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;step 1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;84 mod 36&quot;,&quot;value&quot;:&quot;12&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Start at (84, 36): 84 = 2·36 + 12, so the next pair is (36, 12).</figcaption>
+      <ul><li>84 mod 36: 12</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="(36, 12): 36 = 3·12 + 0, so the next pair is (12, 0)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;gcd(84, 36): (a, b) -&gt; (b, a mod b)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[84,36,12]},{&quot;label&quot;:&quot;b&quot;,&quot;values&quot;:[36,12,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;(36, 12): 36 = 3·12 + 0, so the next pair is (12, 0).&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;step 2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;36 mod 12&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>(36, 12): 36 = 3·12 + 0, so the next pair is (12, 0).</figcaption>
+      <ul><li>36 mod 12: 0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="b = 0, so gcd = 12. Then lcm = 84 / 12 * 36 = 252, dividing first."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;gcd(84, 36): (a, b) -&gt; (b, a mod b)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[84,36,12]},{&quot;label&quot;:&quot;b&quot;,&quot;values&quot;:[36,12,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;b = 0, so gcd = 12. Then lcm = 84 / 12 * 36 = 252, dividing first.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;gcd&quot;,&quot;value&quot;:&quot;12&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lcm&quot;,&quot;value&quot;:&quot;252&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>b = 0, so gcd = 12. Then lcm = 84 / 12 * 36 = 252, dividing first.</figcaption>
+      <ul><li>gcd: 12</li><li>lcm: 252</li></ul>
+    </figure></div></div></details><details><summary>Reduce at the end vs every step</summary><div><p><code>25!</code> is about <code>1.55·10^25</code>, far past int64, so multiplying first and reducing at the end gives <code>332217180</code>. Reducing after every multiply gives the true <code>25! mod p = 440732388</code>.</p><div class="cards"><article><strong>Reduce at the end</strong><ul><li>f *= v</li><li>25! wraps past 2^63</li><li>then % p: garbage</li></ul><p>332217180</p></article><article><strong>Reduce every step</strong><ul><li>f = f * v % p</li><li>each factor &lt; p</li><li>exact 25! mod p</li></ul><p>440732388</p></article></div></div></details><details><summary>Modular power and nCr mod p in Go</summary><div><p><code>fact[n] * invFact[r] % p * invFact[n-r] % p</code> reduces after each multiply, so no product leaves int64.</p><pre><code>func modPow(base, exp, m int64) int64 {
+	base = norm(base, m)
+	result := int64(1)
+	for exp &gt; 0 {
+		if exp&amp;1 == 1 {
+			result = result * base % m
+		}
+		base = base * base % m
+		exp &gt;&gt;= 1
+	}
+	return result
+}
+
+func inverse(a int64) int64 {
+	return modPow(a, p-2, p)
+}
+
+func nCr(n, r int) int64 {
+	if r &lt; 0 || r &gt; n {
+		return 0
+	}
+	fact := make([]int64, n+1)
+	fact[0] = 1
+	for i := 1; i &lt;= n; i++ {
+		fact[i] = fact[i-1] * int64(i) % p
+	}
+	invFact := make([]int64, n+1)
+	invFact[n] = inverse(fact[n])
+	for i := n; i &gt; 0; i-- {
+		invFact[i-1] = invFact[i] * int64(i) % p
+	}
+	return fact[n] * invFact[r] % p * invFact[n-r] % p
+}</code></pre><ul><li>result = result * base % m — reduce right after each multiply</li><li>return modPow(a, p-2, p) — Fermat inverse: p must be prime</li><li>invFact[i-1] = invFact[i] * int64(i) % p — one power, then walk down</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why can Euclid’s algorithm replace the pair (a, b) with (b, a mod b)?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Each step subtracts one from the larger number</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>a mod b is the largest divisor that a and b share</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The remainder is always a prime factor of a</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Both pairs have exactly the same common divisors</span>
+      </label>
+      <p class="answer-note" hidden>a mod b = a − q·b, so a divisor of a and b divides a mod b, and a divisor of b and a mod b divides a. The common divisors, and so the greatest one, never change.</p></fieldset><fieldset><legend>With m = 1<em>000</em>000_007, which product is guaranteed to fit in int64?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>(a % m) * (b % m), for any int64 a and b</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>20! * 20!, computed without any reduction</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>a * b * c % m, for a, b, c already in [0, m)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>a * b % m, for any int64 a and b below 2^40</span>
+      </label>
+      <p class="answer-note" hidden>Each reduced factor is below m &lt; 2^30 in absolute value, so the product is below 2^60. The others reach about 2^80, 2^90 and 5.9·10^36, far past the int64 maximum of about 9.22·10^18.</p></fieldset><fieldset><legend>In the sieve of Eratosthenes, why does the pass for prime i start crossing at i * i?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Starting at 2 * i would make the whole sieve O(n²)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Starting at 2 * i would cross out i itself and lose a prime</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Each k·i with k &lt; i was already crossed by a smaller prime</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Numbers below i * i are already known to be prime</span>
+      </label>
+      <p class="answer-note" hidden>If k &lt; i, then k has a prime factor q &lt; i, and the pass for q already crossed k·i. Starting at 2·i would still be correct, only slower by a constant.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bitwise">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-math-prime-number.html">Prime Number</a></li><li><a href="imp-84-student-attendance-record-ii.html">Student Attendance Record II</a></li></ul></section><div class="item-study-controls" data-item-controls="math-number-theory-modular" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="math-number-theory-modular">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="math-number-theory-modular">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="math-number-theory-modular">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="math-number-theory-modular" hidden>
+      <label for="note-math-number-theory-modular">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-math-number-theory-modular" rows="4" data-note-input="math-number-theory-modular" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="math-binary-exponentiation.html">← Binary exponentiation by squaring</a>
+      <a data-next-item href="powx-n-core.html">Pow(x, n) →</a>
+    </nav>
+  </div></main>
+</html>

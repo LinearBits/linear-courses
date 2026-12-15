@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direct scans with two pointers and windows</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-control-flow.html">Control Flow</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-two-pointers-window">Open in Learn</a></nav><h1>Direct scans with two pointers and windows</h1>
+          <p>Converge two sorted endpoints and maintain a shrinking contiguous window.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-for-range-forms.html">One for keyword covers every loop</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Direct scans with two pointers and windows”.</li><li>Apply this Go rule: Two pointers are correct only when ordering tells which endpoint can move.</li><li>Apply this Go rule: A sliding window grows once and shrinks only as needed, so each boundary advances at most n times.</li></ul></section><p>Many linear scans move two endpoints toward each other or grow a right edge while shrinking the left edge to restore an invariant. The loop condition should state exactly when useful work remains.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>for left &lt; right { ... }</code></td><td>Converge two endpoints while an ordered invariant holds.</td></tr><tr><td><code>left++</code></td><td>Discard the current left candidate.</td></tr><tr><td><code>right--</code></td><td>Discard the current right candidate.</td></tr><tr><td><code>for total &gt; limit { left++ }</code></td><td>Shrink a window until it becomes valid again.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Direct scans with two pointers and windows · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func pairSum(sorted []int, target int) (int, int, bool) {
+	left, right := 0, len(sorted)-1
+	for left &lt; right {
+		sum := sorted[left] + sorted[right]
+		switch {
+		case sum &lt; target:
+			left++
+		case sum &gt; target:
+			right--
+		default:
+			return left, right, true
+		}
+	}
+	return -1, -1, false
+}
+
+func longestAtMost(values []int, limit int) int {
+	if limit &lt; 0 {
+		return 0
+	}
+	left, total, best := 0, 0, 0
+	for right, value := range values {
+		total += value
+		for total &gt; limit {
+			total -= values[left]
+			left++
+		}
+		if width := right - left + 1; width &gt; best {
+			best = width
+		}
+	}
+	return best
+}
+
+func main() {
+	left, right, found := pairSum([]int{1, 2, 4, 7, 11}, 9)
+	fmt.Println(left, right, found)
+	fmt.Println(longestAtMost([]int{2, 1, 3, 2, 1}, 6))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>1 3 true
+3
+</code></pre></div>
+  </div></div></details>
+        <p>Change the window helper to return both the best length and its starting index.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in sorted pair problems, palindrome scans, deduplication, and contiguous subarray constraints.</p></aside><h2>Variations in the solution bank</h2><ul><li>Move both pointers after a match when collecting unique pairs from a sorted slice.</li><li>Track counts in a map when window validity depends on distinct values rather than a numeric sum.</li><li>Keep a best range as two indexes when the answer needs the window itself rather than only its length.</li></ul><aside><strong>Semantic trap</strong><p>The pair scan requires sorted input, and this sum-based shrinking rule requires nonnegative values. A negative limit has no valid nonempty window, so return zero before shrinking. Different invariants need different pointer movement.</p></aside><section><h2>Key points</h2><ul><li>Two pointers are correct only when ordering tells which endpoint can move.</li><li>A sliding window grows once and shrinks only as needed, so each boundary advances at most n times.</li><li>State the validity invariant before choosing which boundary changes.</li></ul></section><section><h2>TWO POINTERS</h2><ul><li>for left &lt; right { ... }</li><li>left++</li><li>for total &gt; limit { left++ }</li></ul></section><details><summary>Anatomy of a two-pointer scan</summary><div><table><tbody><tr><td>left, right := 0, len(sorted)-1</td><td>start at both ends</td></tr><tr><td>for left &lt; right {</td><td>work remains between them</td></tr><tr><td>  sum := sorted[left] + sorted[right]</td><td>probe the endpoint pair</td></tr><tr><td>  case sum &lt; target: left++</td><td>too small — advance left</td></tr><tr><td>  case sum &gt; target: right--</td><td>too big — retreat right</td></tr><tr><td>  default: return left, right, true</td><td>found it!</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Sorted order is what tells you which endpoint is safe to discard.</p></div></details><details><summary>Unsorted betrayal</summary><div><div class="cards"><article><p>Two pointers found 2+7 in a single pass!</p><pre><code>pairSum([]int{1, 2, 4, 7, 11}, 9)</code></pre><pre><code>1 3 true</code></pre></article><article><p>2+7 is right there… unsorted input sent my pointers the wrong way!</p><pre><code>pairSum([]int{4, 11, 2, 1, 7}, 9)</code></pre><pre><code>-1 -1 false</code></pre></article></div></div></details><section><h2>Animation</h2><p>The <mark>right</mark> edge adds one value per step. When the window sum breaks the rule (<strong>sum ≤ 6</strong>), the <mark>left</mark> edge drops values until it holds again.</p><p>Each value enters once and leaves at most once, so the scan stays linear. The same grow-then-shrink loop works for &quot;no repeated letter&quot; windows.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Both edges start at 0 with an empty window: sum 0, best 0."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Both edges start at 0 with an empty window: sum 0, best 0.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Both edges start at 0 with an empty window: sum 0, best 0.</figcaption>
+      <ul><li>sum: 0</li><li>best: 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="R = 0 takes in 2. Sum 2 ≤ 6, width 1, best 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;R = 0 takes in 2. Sum 2 ≤ 6, width 1, best 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:0,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;width&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>R = 0 takes in 2. Sum 2 ≤ 6, width 1, best 1.</figcaption>
+      <ul><li>sum: 2</li><li>width: 1</li><li>best: 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="R = 1 adds 1: sum 3, width 2, best 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;R = 1 adds 1: sum 3, width 2, best 2.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;+1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;width&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>R = 1 adds 1: sum 3, width 2, best 2.</figcaption>
+      <ul><li>sum: 3</li><li>width: 2</li><li>best: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="R = 2 adds 3: sum 6, still allowed. Width 3, best 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;R = 2 adds 3: sum 6, still allowed. Width 3, best 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;hops&quot;:[{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;+3&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;6&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;width&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>R = 2 adds 3: sum 6, still allowed. Width 3, best 3.</figcaption>
+      <ul><li>sum: 6</li><li>width: 3</li><li>best: 3</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="R = 3 adds 2: sum 8 breaks the rule. The window is invalid until L moves."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;R = 3 adds 2: sum 8 breaks the rule. The window is invalid until L moves.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;hops&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;+2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;8 &gt; 6&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Too big: shrink from the left.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>R = 3 adds 2: sum 8 breaks the rule. The window is invalid until L moves.</figcaption>
+      <ul><li>sum: 8 &gt; 6</li><li>best: 3</li><li>Too big: shrink from the left.</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Drop values[0] = 2: sum 6, L = 1. Valid again, width 3, best stays 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Drop values[0] = 2: sum 6, L = 1. Valid again, width 3, best stays 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;−2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;8 − 2 = 6&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;width&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Drop values[0] = 2: sum 6, L = 1. Valid again, width 3, best stays 3.</figcaption>
+      <ul><li>sum: 8 − 2 = 6</li><li>width: 3</li><li>best: 3</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="R = 4 adds 1: sum 7, so drop values[1] = 1. Sum 6, L = 2, width 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;R = 4 adds 1: sum 7, so drop values[1] = 1. Sum 6, L = 2, width 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;hops&quot;:[{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;−1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;7 − 1 = 6&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;width&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>R = 4 adds 1: sum 7, so drop values[1] = 1. Sum 6, L = 2, width 3.</figcaption>
+      <ul><li>sum: 7 − 1 = 6</li><li>width: 3</li><li>best: 3</li></ul>
+    </figure><figure class="scene" data-frame="7">
+      <canvas width="660" height="320" role="img" aria-label="R has passed the end. The longest window with sum ≤ 6 holds 3 values."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;longest window with sum ≤ 6&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[2,1,3,2,1],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;R has passed the end. The longest window with sum ≤ 6 holds 3 values.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;L&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:5,&quot;label&quot;:&quot;R&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;L moves&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;R moves&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each value entered once and left at most once.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>R has passed the end. The longest window with sum ≤ 6 holds 3 values.</figcaption>
+      <ul><li>answer: 3</li><li>L moves: 2</li><li>R moves: 5</li><li>Each value entered once and left at most once.</li></ul>
+    </figure></div><p>Remove the outgoing value from the window state before moving left, or the state stops matching the bounds.</p></section><section><h2>Direct scans with two pointers and…</h2><p>Sorted order is what tells you which endpoint is safe to discard.</p><details><summary>Recognize the pattern</summary><div><p>Converge two sorted endpoints and maintain a shrinking contiguous window.</p><div class="cards"><article><strong>Concept</strong><ul><li>TWO POINTERS</li></ul></article><article><strong>Examples</strong><ul><li>for left &lt; right {…</li><li>left++</li><li>for total &gt; limit {…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>start at both ends</p><p>work remains between them</p><div class="cards"><article><strong>Line 1</strong><ul><li>left, right := 0, l…</li><li>start at both ends</li></ul></article><article><strong>Line 2</strong><ul><li>for left &lt; right {</li><li>work remains…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Two pointers found 2+7 in a single pass!</p><p>2+7 is right there… unsorted input sent my pointers the wrong way!</p><div class="cards"><article><strong>First example</strong><ul><li>pairSum([]int{1, 2,…</li><li>1 3 true</li></ul></article><article><strong>Second example</strong><ul><li>pairSum([]int{4, 11…</li><li>-1 -1 false</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Change the window helper to return both the best length and its starting index.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>1 3 true</li><li>3</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func pairSum(sorted []int, target int) (int, int, bool) {
+	left, right := 0, len(sorted)-1
+	for left &lt; right {
+		sum := sorted[left] + sorted[right]
+		switch {
+		case sum &lt; target:
+			left++
+		case sum &gt; target:
+			right--
+		default:
+			return left, right, true
+		}
+	}
+	return -1, -1, false
+}
+
+func longestAtMost(values []int, limit int) int {
+	if limit &lt; 0 {
+		return 0
+	}
+	left, total, best := 0, 0, 0
+	for right, value := range values {
+		total += value
+		for total &gt; limit {
+			total -= values[left]
+			left++
+		}
+		if width := right - left + 1; width &gt; best {
+			best = width
+		}
+	}
+	return best
+}
+
+func main() {
+	left, right, found := pairSum([]int{1, 2, 4, 7, 11}, 9)
+	fmt.Println(left, right, found)
+	fmt.Println(longestAtMost([]int{2, 1, 3, 2, 1}, 6))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When is the converging pair scan actually valid?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Only on even-length slices</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>On any slice of ints</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only when all values are unique</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Only on sorted input</span>
+      </label>
+      <p class="answer-note" hidden>Ordering is what proves which endpoint can safely move.</p></fieldset><fieldset><legend>Why does the sliding window run in O(n)?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The input is sorted first</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The window never exceeds two elements</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Each boundary advances at most n times</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A map makes every lookup constant</span>
+      </label>
+      <p class="answer-note" hidden>left and right only move forward, so total moves stay bounded by 2n.</p></fieldset><fieldset><legend>The shrink-while-total-exceeds-limit rule assumes values are…</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Sorted</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Unique</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Nonnegative</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Smaller than the limit</span>
+      </label>
+      <p class="answer-note" hidden>A negative value could make a wider window valid again, breaking the shrink rule.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-battery-ledger.html">Battery Ledger</a></li><li><a href="../items/ext-go-gift-card-pair.html">Gift Card Pair</a></li><li><a href="../items/ext-go-quiet-hours.html">Quiet Hours</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/sliding-window">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-two-pointers-window" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-two-pointers-window">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-two-pointers-window">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-two-pointers-window">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-two-pointers-window" hidden>
+      <label for="note-go-tiny-two-pointers-window">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-two-pointers-window" rows="4" data-note-input="go-tiny-two-pointers-window" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-for-range-forms.html">← One for keyword covers every loop</a>
+      <a data-next-item href="ext-go-battery-ledger.html">Battery Ledger →</a>
+    </nav>
+  </div></main>
+</html>

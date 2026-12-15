@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filter rows with WHERE, groups with HAVING</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/database.html">Database</a><a href="../topics/database/database--database-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=database-where-vs-having">Open in Learn</a></nav><h1>Filter rows with WHERE, groups with HAVING</h1><p>Remove ineligible rows before grouping, then keep or drop whole groups by their aggregates.</p></header><aside><strong>Do first</strong><ul><li><a href="database-joins-and-anti-joins.html">Inner joins, left joins, and anti-joins</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Place single-row conditions in WHERE and aggregate conditions in HAVING.</li><li>Explain the logical order of WHERE, GROUP BY, HAVING, and SELECT.</li><li>Use conditional aggregation to filter inside one aggregate.</li></ul></section><p><code>GROUP BY</code> collapses the rows that share a key into one result row per group, and aggregates such as <code>COUNT</code> and <code>SUM</code> summarize each group. Two filters sit on either side of that step. <code>WHERE</code> decides which individual rows enter the groups; <code>HAVING</code> decides which finished groups reach the result. Putting a condition on the wrong side changes the answer, not just the speed.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Logical order is <code>FROM</code> and joins, then <code>WHERE</code> on single rows, then <code>GROUP BY</code>, then <code>HAVING</code> on groups, then <code>SELECT</code>. An aggregate cannot appear in <code>WHERE</code>, because no group exists yet when <code>WHERE</code> runs.</p></aside><ol><li><strong>Filter rows</strong> Use <code>WHERE</code> for single-row conditions such as an active flag or a missing email.</li><li><strong>Group</strong> Group by the key that defines one answer row.</li><li><strong>Filter groups</strong> Use <code>HAVING</code> for aggregate conditions such as <code>COUNT(*) &gt; 1</code>.</li></ol><figure><figcaption>Inactive rows and blank emails never enter a group, so they cannot create a false duplicate.</figcaption>
+        <pre><code>SELECT email, COUNT(*) AS user_count
+FROM users
+WHERE is_active
+  AND email IS NOT NULL
+  AND email &lt;&gt; &#39;&#39;
+GROUP BY email
+HAVING COUNT(*) &gt; 1;</code></pre>
+        
+        </figure><aside><strong>Interview edge</strong><p>Leaving out the <code>WHERE</code> clause is a correctness bug, not a style choice: inactive rows are then inside each count, so an email with one active and one inactive row looks duplicated. When one aggregate must ignore rows that another aggregate in the same group still needs, use conditional aggregation, such as <code>SUM(CASE WHEN status = &#39;paid&#39; THEN amount ELSE 0 END)</code>.</p></aside><aside><strong>Watch out</strong><p>WHERE filters rows before grouping, so it cannot use aggregates. Group first, then keep groups with HAVING COUNT(*) &gt; 1.</p></aside><section><h2>Key points</h2><ul><li><code>WHERE</code> filters rows before grouping; <code>HAVING</code> filters groups after aggregation.</li><li>An aggregate condition belongs in <code>HAVING</code>; a single-row condition belongs in <code>WHERE</code>.</li><li>Conditional aggregation filters inside one aggregate without removing the row from the group.</li></ul></section><aside><a href="prep-database-duplicate-active-emails.html">Duplicate Active Emails</a><p>Filter to active rows with a real email, then keep the email groups with more than one row.</p></aside><section><h2>ROWS, THEN GROUPS</h2><ul><li>WHERE is_active</li><li>GROUP BY email</li><li>HAVING COUNT(*) &gt; 1</li></ul></section><details><summary>Anatomy of a grouped filter</summary><div><table><tbody><tr><td>SELECT email, COUNT(*) AS user_count</td><td>reports what survived</td></tr><tr><td>FROM users</td><td>every row starts here</td></tr><tr><td>WHERE is_active</td><td>row filters run first</td></tr><tr><td>  AND email &lt;&gt; &#39;&#39;</td><td>blank emails never form a group</td></tr><tr><td>GROUP BY email</td><td>one group per email</td></tr><tr><td>HAVING COUNT(*) &gt; 1;</td><td>group filter, after counting</td></tr></tbody></table><p>WHERE shapes the groups, HAVING judges them, and SELECT reports what is left.</p></div></details><details><summary>The aggregate in WHERE</summary><div><div class="cards"><article><p>Filter for duplicates right in WHERE — one clause, done!</p><pre><code>SELECT email FROM users WHERE COUNT(*) &gt; 1</code></pre><pre><code>ERROR: aggregate functions are not allowed in WHERE</code></pre></article><article><p>No group exists while WHERE runs. Group first, then let HAVING keep the groups that pass.</p><pre><code>GROUP BY email HAVING COUNT(*) &gt; 1</code></pre><pre><code>a@example.com | 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>To find duplicate <strong>active</strong> non-blank emails, <code>WHERE is_active AND email IS NOT NULL AND email &lt;&gt; &#39;&#39;</code> runs <strong>before</strong> grouping — dropping inactive <code>(4, b@x, no)</code> and blank <code>(5, &#39;&#39;, yes)</code> right away.</p><p><code>GROUP BY email</code> then forms <code>a@x</code> (<code>[[green|cnt = 2]]</code>) and <code>b@x</code> (<code>cnt = 1</code>), and <code>HAVING COUNT(*) &gt; 1</code> drops <code>b@x</code> so inactive row 4 never causes a false duplicate!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Step 1 (WHERE): drop inactive row 4 (b@x, no) and blank email row 5 (&#39;&#39;)"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Active dupes: WHERE -&gt; GROUP BY -&gt; HAVING&quot;,&quot;colLabels&quot;:[&quot;id&quot;,&quot;mail&quot;,&quot;act&quot;,&quot;cnt&quot;],&quot;cells&quot;:[[1,&quot;a@x&quot;,&quot;yes&quot;,&quot;-&quot;],[2,&quot;a@x&quot;,&quot;yes&quot;,&quot;-&quot;],[3,&quot;b@x&quot;,&quot;yes&quot;,&quot;-&quot;],[4,&quot;b@x&quot;,&quot;no&quot;,&quot;-&quot;],[5,&quot;&#39;&#39;&quot;,&quot;yes&quot;,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 1 (WHERE): drop inactive row 4 (b@x, no) and blank email row 5 (&#39;&#39;)&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:2,&quot;c2&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:3,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;WHERE kept&quot;,&quot;value&quot;:&quot;rows 1, 2, 3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;dropped&quot;,&quot;value&quot;:&quot;inactive &amp; blank&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Ineligible rows never enter any GROUP BY bucket&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Step 1 (WHERE): drop inactive row 4 (b@x, no) and blank email row 5 (&#39;&#39;)</figcaption>
+      <ul><li>WHERE kept: rows 1, 2, 3</li><li>dropped: inactive &amp; blank</li><li>Ineligible rows never enter any GROUP BY bucket</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Step 2 (GROUP BY email): surviving rows tally a@x -&gt; 2 and b@x -&gt; 1"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Active dupes: WHERE -&gt; GROUP BY -&gt; HAVING&quot;,&quot;colLabels&quot;:[&quot;id&quot;,&quot;mail&quot;,&quot;act&quot;,&quot;cnt&quot;],&quot;cells&quot;:[[1,&quot;a@x&quot;,&quot;yes&quot;,&quot;-&quot;],[2,&quot;a@x&quot;,&quot;yes&quot;,&quot;-&quot;],[3,&quot;b@x&quot;,&quot;yes&quot;,&quot;-&quot;],[4,&quot;b@x&quot;,&quot;no&quot;,&quot;-&quot;],[5,&quot;&#39;&#39;&quot;,&quot;yes&quot;,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 2 (GROUP BY email): surviving rows tally a@x -&gt; 2 and b@x -&gt; 1&quot;,&quot;values&quot;:[[1,&quot;a@x&quot;,&quot;yes&quot;,2],[2,&quot;a@x&quot;,&quot;yes&quot;,2],[3,&quot;b@x&quot;,&quot;yes&quot;,1],[4,&quot;b@x&quot;,&quot;no&quot;,&quot;-&quot;],[5,&quot;&#39;&#39;&quot;,&quot;yes&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:1,&quot;c2&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:3,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;group a@x&quot;,&quot;value&quot;:&quot;count = 2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;group b@x&quot;,&quot;value&quot;:&quot;count = 1&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Because row 4 left in WHERE, b@x has count 1 (not 2!)&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Step 2 (GROUP BY email): surviving rows tally a@x -&gt; 2 and b@x -&gt; 1</figcaption>
+      <ul><li>group a@x: count = 2</li><li>group b@x: count = 1</li><li>Because row 4 left in WHERE, b@x has count 1 (not 2!)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Step 3 (HAVING COUNT(*) &gt; 1): drops b@x (1) and emits a@x | 2!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Active dupes: WHERE -&gt; GROUP BY -&gt; HAVING&quot;,&quot;colLabels&quot;:[&quot;id&quot;,&quot;mail&quot;,&quot;act&quot;,&quot;cnt&quot;],&quot;cells&quot;:[[1,&quot;a@x&quot;,&quot;yes&quot;,&quot;-&quot;],[2,&quot;a@x&quot;,&quot;yes&quot;,&quot;-&quot;],[3,&quot;b@x&quot;,&quot;yes&quot;,&quot;-&quot;],[4,&quot;b@x&quot;,&quot;no&quot;,&quot;-&quot;],[5,&quot;&#39;&#39;&quot;,&quot;yes&quot;,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 3 (HAVING COUNT(*) &gt; 1): drops b@x (1) and emits a@x | 2!&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;HAVING &gt; 1&quot;,&quot;value&quot;:&quot;a@x | 2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;WHERE shapes groups; HAVING judges their aggregates&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Step 3 (HAVING COUNT(*) &gt; 1): drops b@x (1) and emits a@x | 2!</figcaption>
+      <ul><li>HAVING &gt; 1: a@x | 2</li><li>WHERE shapes groups; HAVING judges their aggregates</li></ul>
+    </figure></div><p>Invariant: WHERE filters individual input rows; HAVING filters aggregated groups.</p></section><section><h2>WHERE Rows vs HAVING Groups</h2><p>WHERE shapes the groups, HAVING judges them, and SELECT reports what is left.</p><details><summary>Two filter stages: rows, then groups</summary><div><p><strong>ROWS, THEN GROUPS</strong> mirrors SQL’s pipeline: row predicates (<code>is_active</code>, <code>email &lt;&gt; &#39;&#39;</code>) belong in <code>WHERE</code> <strong>before</strong> <code>GROUP BY</code>, while group aggregates (<code>COUNT(*) &gt; 1</code>) belong in <code>HAVING</code> <strong>after</strong> <code>GROUP BY</code>.</p><div class="cards"><article><strong>WHERE (rows)</strong><ul><li>Runs before GROUP BY</li><li>is_active, NOT NULL</li><li>Shapes who enters</li></ul></article><article><strong>HAVING (groups)</strong><ul><li>Runs after GROUP BY</li><li>HAVING COUNT(*) &gt; 1</li><li>Keeps whole groups</li></ul></article></div><p>Filtering rows in WHERE also shrinks the data that GROUP BY has to hash!</p></div></details><details><summary>Anatomy of a grouped filter</summary><div><p>Read a grouped SQL query in execution order (<code>FROM -&gt; WHERE -&gt; GROUP BY -&gt; HAVING -&gt; SELECT</code>), not top-to-bottom lexical order!</p><div class="cards"><article><strong>1-2. Scrub rows</strong><ul><li>FROM users</li><li>WHERE is_active</li><li>  AND email &lt;&gt; &#39;&#39;</li></ul></article><article><strong>3-5. Group/ask</strong><ul><li>GROUP BY email</li><li>HAVING COUNT(*) &gt; 1</li><li>SELECT email, COUNT</li></ul></article></div></div></details><details><summary>Skipping WHERE creates false duplicates</summary><div><p>If you omit <code>WHERE is_active</code>, active <code>(3, b@x, yes)</code> and deactivated <code>(4, b@x, no)</code> land in the <strong>same</strong> <code>b@x</code> bucket (<code>COUNT(*) = 2</code>) and pass <code>HAVING COUNT(*) &gt; 1</code> falsely!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Without WHERE is_active: active and inactive b@x merge into count = 2!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Without WHERE is_active: b@x counts 2!&quot;,&quot;colLabels&quot;:[&quot;mail&quot;,&quot;act&quot;,&quot;noW&quot;,&quot;okW&quot;],&quot;cells&quot;:[[&quot;a@x&quot;,&quot;yes&quot;,2,2],[&quot;b@x&quot;,&quot;yes&quot;,2,1],[&quot;b@x&quot;,&quot;no&quot;,2,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Without WHERE is_active: active and inactive b@x merge into count = 2!&quot;,&quot;marks&quot;:[{&quot;r&quot;:1,&quot;c&quot;:2,&quot;r2&quot;:2,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;no WHERE&quot;,&quot;value&quot;:&quot;b@x = 2 (false!)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Without WHERE is_active: active and inactive b@x merge into count = 2!</figcaption>
+      <ul><li>no WHERE: b@x = 2 (false!)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="With WHERE is_active: inactive row drops BEFORE grouping -&gt; b@x = 1"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Without WHERE is_active: b@x counts 2!&quot;,&quot;colLabels&quot;:[&quot;mail&quot;,&quot;act&quot;,&quot;noW&quot;,&quot;okW&quot;],&quot;cells&quot;:[[&quot;a@x&quot;,&quot;yes&quot;,2,2],[&quot;b@x&quot;,&quot;yes&quot;,2,1],[&quot;b@x&quot;,&quot;no&quot;,2,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;With WHERE is_active: inactive row drops BEFORE grouping -&gt; b@x = 1&quot;,&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:1,&quot;c&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;with WHERE&quot;,&quot;value&quot;:&quot;b@x = 1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>With WHERE is_active: inactive row drops BEFORE grouping -&gt; b@x = 1</figcaption>
+      <ul><li>with WHERE: b@x = 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="HAVING COUNT(*) &gt; 1 now keeps only true active duplicate a@x!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Without WHERE is_active: b@x counts 2!&quot;,&quot;colLabels&quot;:[&quot;mail&quot;,&quot;act&quot;,&quot;noW&quot;,&quot;okW&quot;],&quot;cells&quot;:[[&quot;a@x&quot;,&quot;yes&quot;,2,2],[&quot;b@x&quot;,&quot;yes&quot;,2,1],[&quot;b@x&quot;,&quot;no&quot;,2,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;HAVING COUNT(*) &gt; 1 now keeps only true active duplicate a@x!&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;a@x | 2 only&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>HAVING COUNT(*) &gt; 1 now keeps only true active duplicate a@x!</figcaption>
+      <ul><li>gives: a@x | 2 only</li></ul>
+    </figure></div></div></details><details><summary>Aggregates do not exist inside WHERE</summary><div><p><code>WHERE COUNT(*) &gt; 1</code> is a SQL error because <code>WHERE</code> inspects one ungrouped row at a time — no group or <code>COUNT(*)</code> exists until <code>GROUP BY</code> finishes!</p><div class="cards"><article><strong>WHERE COUNT(*)</strong><ul><li>No groups exist yet</li><li>SQL rejects query!</li><li>ERROR in WHERE</li></ul></article><article><strong>HAVING COUNT(*)</strong><ul><li>GROUP BY email</li><li>HAVING COUNT(*) &gt; 1</li><li>Returns a@x | 2</li></ul></article></div></div></details><details><summary>Duplicate active non-empty emails in SQL</summary><div><p><code>WHERE</code> removes inactive and blank rows first, <code>GROUP BY</code> buckets by <code>email</code>, and <code>HAVING</code> keeps duplicates.</p><pre><code>SELECT email, COUNT(*) AS user_count
+FROM users
+WHERE is_active
+  AND email IS NOT NULL
+  AND email &lt;&gt; &#39;&#39;
+GROUP BY email
+HAVING COUNT(*) &gt; 1;</code></pre><ul><li>WHERE is_active — row filter drops inactive users pre-group</li><li>GROUP BY email — one bucket per distinct surviving email</li><li>HAVING COUNT(*) &gt; 1; — group filter keeps only duplicate buckets</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Where does a condition on one row’s column, such as is_active, belong?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>HAVING</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>WHERE</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>ORDER BY</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>GROUP BY</span>
+      </label>
+      <p class="answer-note" hidden>Single-row conditions should remove rows before they are grouped and counted.</p></fieldset><fieldset><legend>Without the WHERE clause, an email with one active and one inactive row is…</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Rejected with an error</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Reported as a duplicate</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Excluded correctly</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Counted once</span>
+      </label>
+      <p class="answer-note" hidden>The inactive row joins the group and raises its count to 2.</p></fieldset><fieldset><legend>How do you total only paid amounts per month while still counting every payment?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Group by status instead of by month</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Filter with HAVING status = &#39;paid&#39; after grouping</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Filter with WHERE status = &#39;paid&#39; before grouping</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>SUM(CASE WHEN status = &#39;paid&#39; THEN amount ELSE 0 END)</span>
+      </label>
+      <p class="answer-note" hidden>Conditional aggregation filters inside one aggregate without removing rows from the group.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/frequency-count">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-database-duplicate-active-emails.html">Duplicate Active Emails</a></li><li><a href="prep-database-managers-with-two-reports.html">Managers With Two Reports</a></li><li><a href="prep-database-monthly-payment-totals.html">Monthly Payment Totals</a></li><li><a href="prep-database-customers-above-average-spend.html">Customers Above Average Spend</a></li></ul></section><div class="item-study-controls" data-item-controls="database-where-vs-having" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="database-where-vs-having">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="database-where-vs-having">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="database-where-vs-having">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="database-where-vs-having" hidden>
+      <label for="note-database-where-vs-having">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-database-where-vs-having" rows="4" data-note-input="database-where-vs-having" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="database-joins-and-anti-joins.html">← Inner joins, left joins, and anti-joins</a>
+      <a data-next-item href="department-salaries-core.html">Department Top Three Salaries →</a>
+    </nav>
+  </div></main>
+</html>

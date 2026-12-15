@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I/O, deferred cleanup, errors, and tiny tests</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-bits-math-strings.html">Bits, Math &amp; Strings</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-io-errors-tests">Open in Learn</a></nav><h1>I/O, deferred cleanup, errors, and tiny tests</h1>
+          <p>Recognize scanner and reader setup, schedule cleanup with defer, return explicit errors, and write <code>testing.T</code> assertions.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-strings-builder.html">Assemble output in one pass with strings.Builder</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “I/O, deferred cleanup, errors, and tiny tests”.</li><li>Apply this Go rule: Go reports recoverable failures as ordinary error values.</li><li>Apply this Go rule: defer schedules cleanup reliably across return paths and runs stacked calls last-in-first-out.</li></ul></section><p>Most interview functions receive arguments directly, but the corpus also includes complete I/O and test tabs. Open resources are commonly followed immediately by a deferred close, recoverable failures return explicit errors, and <code>_test.go</code> keeps assertions separate from the executable harness.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>bufio.NewReader(reader)</code></td><td>Buffer token or line input.</td></tr><tr><td><code>fmt.Fscan(in, &amp;a, &amp;b)</code></td><td>Scan whitespace-delimited values.</td></tr><tr><td><code>defer resource.Close()</code></td><td>Schedule cleanup when the surrounding function returns.</td></tr><tr><td><code>return 0, errors.New(...)</code></td><td>Return a value and an explicit error.</td></tr><tr><td><code>func TestName(t *testing.T)</code></td><td>Declare a Go test.</td></tr><tr><td><code>t.Errorf(...)</code></td><td>Report an assertion failure.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>I/O, deferred cleanup, errors, and tiny tests · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;bufio&quot;
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;strings&quot;
+)
+
+func divide(a, b int) (int, error) {
+	if b == 0 {
+		return 0, errors.New(&quot;division by zero&quot;)
+	}
+	return a / b, nil
+}
+
+func showDeferredCleanup() {
+	defer fmt.Println(&quot;cleanup&quot;)
+	fmt.Println(&quot;work&quot;)
+}
+
+func main() {
+	in := bufio.NewReader(strings.NewReader(&quot;3 4\n&quot;))
+	var left, right int
+	count, scanErr := fmt.Fscan(in, &amp;left, &amp;right)
+	fmt.Println(left+right, count, scanErr == nil)
+
+	quotient, divideErr := divide(8, 2)
+	fmt.Println(quotient, divideErr)
+	showDeferredCleanup()
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>7 2 true
+4 &lt;nil&gt;
+work
+cleanup
+</code></pre></div>
+  </div></div></details>
+        <p>Schedule two deferred prints, predict their last-in-first-out order, then call divide with zero and print whether an error was returned.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in contest-style programs, count-words-in-file cleanup, filesystem or stream exercises, explicit failure paths, and solution test variants.</p></aside><h2>Variations in the solution bank</h2><ul><li><code>bufio.Scanner</code> is convenient for lines or custom token splits; raise its buffer for very long tokens.</li><li>After a Scanner loop, check <code>scanner.Err()</code> so input failures do not masquerade as normal completion.</li><li>Place <code>defer file.Close()</code> immediately after a successful open so every later return path performs cleanup.</li><li>A lesson runner needs <code>package main</code> and <code>func main</code>; algorithm solution tabs often provide only a callable function.</li></ul><figure><figcaption>The <code>_test.go</code> shape used by solution test tabs</figcaption>
+        <pre><code>package tiny
+
+import &quot;testing&quot;
+
+func TestDivide(t *testing.T) {
+	got, err := divide(8, 2)
+	if err != nil || got != 4 {
+		t.Errorf(&quot;divide(8, 2) = %d, %v; want 4, nil&quot;, got, err)
+	}
+	if _, err := divide(8, 0); err == nil {
+		t.Error(&quot;divide(8, 0) returned nil error&quot;)
+	}
+}
+</code></pre>
+        
+        </figure><aside><strong>Semantic trap</strong><p>A deferred call runs when its surrounding function returns, not at the end of a loop iteration. Do not ignore I/O, close, or conversion errors when they can affect correctness.</p></aside><section><h2>Key points</h2><ul><li>Go reports recoverable failures as ordinary error values.</li><li>defer schedules cleanup reliably across return paths and runs stacked calls last-in-first-out.</li><li>Fscan writes through pointers and returns both a count and an error.</li><li>Test files compile separately and use testing.T rather than func main.</li></ul></section><section><h2>ERRORS &amp; DEFER</h2><ul><li>defer resource.Close()</li><li>return 0, errors.New(...)</li><li>fmt.Fscan(in, &amp;a, &amp;b)</li></ul></section><details><summary>Anatomy of I/O, errors, and cleanup</summary><div><table><tbody><tr><td>func divide(a, b int) (int, error) {</td><td>value AND error out</td></tr><tr><td>  return 0, errors.New(&quot;division by zero&quot;)</td><td>recoverable, not a panic</td></tr><tr><td>defer fmt.Println(&quot;cleanup&quot;)</td><td>runs at return — LIFO!</td></tr><tr><td>fmt.Fscan(in, &amp;left, &amp;right)</td><td>fills via pointers</td></tr><tr><td>quotient, divideErr := divide(8, 2)</td><td>check the error!</td></tr><tr><td>  …</td><td></td></tr><tr><td>showDeferredCleanup()</td><td>prints work, then cleanup</td></tr></tbody></table><p>Failures come back as error values, and defer guarantees cleanup on every return path.</p></div></details><details><summary>The loop that never closed</summary><div><div class="cards"><article><p>defer waited for the function to end — cleanup on autopilot!</p><pre><code>defer fmt.Println(&quot;bye&quot;)</code></pre><pre><code>work⏎bye</code></pre></article><article><p>Deferred calls wait for the FUNCTION to return — my loop closed nothing!</p><pre><code>for _, f := range files { defer f.Close() }</code></pre><pre><code>too many open files</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each run opens an input, reads two numbers, and divides. <strong>8 2</strong> takes the <mark>ok</mark> exit with 4; <strong>1 0</strong> hits a zero divisor and takes the <mark>error</mark> exit with “division by zero”.</p><p>Cleanup is registered right after opening, so <strong>both</strong> exits pass through <mark>free</mark>, where the input is closed.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Open the input and register cleanup at once, before any work can fail."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Open the input and register cleanup at once, before any work can fail.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;current&quot;,&quot;free&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;free&quot;:&quot;purple&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;input&quot;,&quot;items&quot;:[&quot;8 2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;cleanup&quot;,&quot;value&quot;:&quot;registered&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Open the input and register cleanup at once, before any work can fail.</figcaption>
+      <ul><li>cleanup: registered</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Read the line &quot;8 2&quot; and parse two numbers: 8 and 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read the line \&quot;8 2\&quot; and parse two numbers: 8 and 2.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;current&quot;,&quot;free&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;free&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;right&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Read the line &quot;8 2&quot; and parse two numbers: 8 and 2.</figcaption>
+      <ul><li>left: 8</li><li>right: 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="The divisor is not 0, so 8 / 2 = 4 leaves through the ok exit."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The divisor is not 0, so 8 / 2 = 4 leaves through the ok exit.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;current&quot;,&quot;free&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;free&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;ok&quot;:&quot;4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;test&quot;,&quot;value&quot;:&quot;expect 4, got 4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>The divisor is not 0, so 8 / 2 = 4 leaves through the ok exit.</figcaption>
+      <ul><li>result: 4</li><li>test: expect 4, got 4</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Leaving the ok exit still runs cleanup: the input is closed."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Leaving the ok exit still runs cleanup: the input is closed.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;done&quot;,&quot;free&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;free&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;closed&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Leaving the ok exit still runs cleanup: the input is closed.</figcaption>
+      <ul><li>closed: true</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Second run, input &quot;1 0&quot;: the divisor is 0, so divide reports an error."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Second run, input \&quot;1 0\&quot;: the divisor is 0, so divide reports an error.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;err&quot;:&quot;current&quot;,&quot;free&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;err&quot;:&quot;red&quot;,&quot;free&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;err&quot;:&quot;÷0&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;input&quot;,&quot;items&quot;:[&quot;1 0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;error&quot;,&quot;value&quot;:&quot;division by zero&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Second run, input &quot;1 0&quot;: the divisor is 0, so divide reports an error.</figcaption>
+      <ul><li>error: division by zero</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="The error skips the normal result, yet cleanup runs on the way out."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The error skips the normal result, yet cleanup runs on the way out.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;err&quot;:&quot;done&quot;,&quot;free&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;err&quot;:&quot;red&quot;,&quot;free&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;closed&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;caller&quot;,&quot;value&quot;:&quot;handles the error&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>The error skips the normal result, yet cleanup runs on the way out.</figcaption>
+      <ul><li>closed: true</li><li>caller: handles the error</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Both exits meet at cleanup. Success returns 4; failure carries its message out."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;free&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Both exits meet at cleanup. Success returns 4; failure carries its message out.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;done&quot;,&quot;err&quot;:&quot;done&quot;,&quot;free&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;err&quot;:&quot;red&quot;,&quot;free&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;free&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;free&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;8 2&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;1 0&quot;,&quot;value&quot;:&quot;division by zero&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;cleanup&quot;,&quot;value&quot;:&quot;2 of 2 runs&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cleanup does not care how you leave.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Both exits meet at cleanup. Success returns 4; failure carries its message out.</figcaption>
+      <ul><li>8 2: 4</li><li>1 0: division by zero</li><li>cleanup: 2 of 2 runs</li><li>Cleanup does not care how you leave.</li></ul>
+    </figure></div><p>A tiny test checks the success value: expected 4, actual 4.</p></section><section><h2>I/O, deferred cleanup, errors, and…</h2><p>Failures come back as error values, and defer guarantees cleanup on every…</p><details><summary>Recognize the pattern</summary><div><p>Recognize scanner and reader setup, schedule cleanup with defer, return explicit errors, and write <code>testing.T</code> assertions.</p><div class="cards"><article><strong>Concept</strong><ul><li>ERRORS &amp; DEFER</li></ul></article><article><strong>Examples</strong><ul><li>defer resource.Clos…</li><li>return 0, errors.Ne…</li><li>fmt.Fscan(in, &amp;a, &amp;…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>value AND error out</p><p>recoverable, not a panic</p><div class="cards"><article><strong>Line 1</strong><ul><li>func divide(a, b in…</li><li>value AND error out</li></ul></article><article><strong>Line 2</strong><ul><li>return 0, errors.Ne…</li><li>recoverable, not a…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>defer waited for the function to end — cleanup on autopilot!</p><p>Deferred calls wait for the FUNCTION to return — my loop closed nothing!</p><div class="cards"><article><strong>First example</strong><ul><li>defer fmt.Println(&quot;…</li><li>work⏎bye</li></ul></article><article><strong>Second example</strong><ul><li>for _, f := range f…</li><li>too many open files</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Schedule two deferred prints, predict their last-in-first-out order, then call divide with zero and print whether an error was returned.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>7 2 true</li><li>4 &lt;nil&gt;</li><li>work</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;bufio&quot;
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;strings&quot;
+)
+
+func divide(a, b int) (int, error) {
+	if b == 0 {
+		return 0, errors.New(&quot;division by zero&quot;)
+	}
+	return a / b, nil
+}
+
+func showDeferredCleanup() {
+	defer fmt.Println(&quot;cleanup&quot;)
+	fmt.Println(&quot;work&quot;)
+}
+
+func main() {
+	in := bufio.NewReader(strings.NewReader(&quot;3 4\n&quot;))
+	var left, right int
+	count, scanErr := fmt.Fscan(in, &amp;left, &amp;right)
+	fmt.Println(left+right, count, scanErr == nil)
+
+	quotient, divideErr := divide(8, 2)
+	fmt.Println(quotient, divideErr)
+	showDeferredCleanup()
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When do stacked defer calls actually run?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>When the surrounding function returns, last-in-first-out</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>When the garbage collector fires</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>At the end of each loop iteration</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Immediately, in declaration order</span>
+      </label>
+      <p class="answer-note" hidden>defer fires at function return and unwinds its stack LIFO.</p></fieldset><fieldset><legend>How does Go report a recoverable failure like dividing by zero here?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>By returning an ordinary error value</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>By returning -1 from the function</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>By printing to stderr automatically</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>By panicking and unwinding the stack</span>
+      </label>
+      <p class="answer-note" hidden>Recoverable failures are plain error values the caller must check.</p></fieldset><fieldset><legend>What does fmt.Fscan need in order to fill left and right?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>A struct with exported fields</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The values passed by copy</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>A format string with %d verbs</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Pointers to the variables, like &amp;left</span>
+      </label>
+      <p class="answer-note" hidden>Fscan writes through pointers and returns a count plus an error.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-feature-flags.html">Feature Flag Mask</a></li><li><a href="../items/ext-go-unicode-stamps.html">Distinct Unicode Stamps</a></li><li><a href="../items/ext-go-sensor-log.html">Sensor Log Parser</a></li><li><a href="../items/ext-go-run-length-banner.html">Run-Length Banner</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-io-errors-tests" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-io-errors-tests">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-io-errors-tests">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-io-errors-tests">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-io-errors-tests" hidden>
+      <label for="note-go-tiny-io-errors-tests">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-io-errors-tests" rows="4" data-note-input="go-tiny-io-errors-tests" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-strings-builder.html">← Assemble output in one pass with strings.Builder</a>
+      <a data-next-item href="ext-go-feature-flags.html">Feature Flag Mask →</a>
+    </nav>
+  </div></main>
+</html>

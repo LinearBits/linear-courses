@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longest increasing subsequence</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/dynamic-programming.html">Dynamic Programming</a><a href="../topics/dynamic-programming/dynamic-programming--one-dimensional.html">1-D tables</a><a href="https://linearbits.com/learn/studio?item=dp-longest-increasing-subsequence">Open in Learn</a></nav><h1>Longest increasing subsequence</h1><p>End each state at i, rebuild with parents, then binary-search the smallest tails.</p></header><aside><strong>Do first</strong><ul><li><a href="dp-1d-tables.html">Filling a 1-D table</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Define dp[i] as the longest increasing subsequence ending at i and rebuild one answer with parent pointers.</li><li>Compute the LIS length in O(n log n) with a tails array and a half-open lower-bound search.</li><li>Choose lower bound for strictly increasing and upper bound for non-decreasing subsequences.</li></ul></section><p>A subsequence keeps elements in their original order but may skip any of them. In <code>[5, 2, 4, 3, 3, 7, 8, 1]</code> the longest strictly increasing one has length 4, for example <code>2 4 7 8</code>. The 1-D state that makes this local is <strong>ending at i</strong>: <code>dp[i]</code> is the length of the longest increasing subsequence whose last element is <code>nums[i]</code>.</p><p>Ending at i is what makes the transition cheap to state: to append <code>nums[i]</code> to a subsequence you only need its last value to be smaller. So <code>dp[i] = 1 + max(dp[j])</code> over <code>j &lt; i</code> with <code>nums[j] &lt; nums[i]</code>, or 1 when no such j exists, and <code>parent[i]</code> records which j won.</p><figure><figcaption>O(n²): every earlier, smaller element is a candidate predecessor</figcaption>
+        <pre><code>for i := range nums {
+	dp[i], parent[i] = 1, -1 // nums[i] on its own
+	for j := 0; j &lt; i; j++ {
+		if nums[j] &lt; nums[i] &amp;&amp; dp[j]+1 &gt; dp[i] {
+			dp[i], parent[i] = dp[j]+1, j // extend the best run ending at j
+		}
+	}
+}</code></pre>
+        
+        </figure><p>The answer is the <strong>largest</strong> <code>dp[i]</code>, not <code>dp[n-1]</code>: the best subsequence can end anywhere, and here <code>dp[7] = 1</code> because it ends at the final 1. Start at the best index, follow <code>parent</code> until -1, and reverse to get one LIS. Several can exist; <code>2 3 7 8</code> is another one here.</p><h2>O(n log n): keep the smallest tail of each length</h2><p>Let <code>tails[k]</code> be the <strong>smallest</strong> value that ends any increasing subsequence of length k+1 seen so far. A smaller tail is never worse: anything that extends a larger tail also extends it. Each new x can only lower a tail or add one past the end, so <code>tails</code> stays strictly increasing and one binary search places x.</p><ul><li>Search the half-open range <code>[0, len(tails))</code> for the first k with <code>tails[k] &gt;= x</code> (lower bound).</li><li>If <code>k == len(tails)</code>, x is larger than every tail: append it, and the LIS grows by one.</li><li>Otherwise set <code>tails[k] = x</code>: x is a smaller tail for length k+1.</li><li><code>len(tails)</code> is the LIS length; n searches cost O(n log n).</li></ul><table><tbody><tr><th>Subsequence</th><th>Search for x</th><th>An x equal to a tail</th></tr><tr><td>Strictly increasing</td><td>Lower bound: first <code>tails[k] &gt;= x</code></td><td>Replaces its equal, so the length cannot grow</td></tr><tr><td>Non-decreasing</td><td>Upper bound: first <code>tails[k] &gt; x</code></td><td>Lands after its equals and can extend them</td></tr></tbody></table><aside><strong>tails is not a subsequence</strong><p><code>tails</code> holds the right <strong>length</strong>, not a valid answer. Each slot is overwritten by whichever value is smallest, so the slots come from different candidate runs. In the lab <code>tails</code> ends as <code>[1 3 7 8]</code>, but the 1 is the last element of the input and cannot come before the 3. To rebuild a real LIS in O(n log n), also store the index of each tail and, for every element, the index of the tail it extended.</p></aside><h2>Run it</h2><figure><figcaption>Both methods on one input: dp, both lengths, one rebuilt LIS, the final tails, and the non-decreasing length</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// quadratic: dp[i] = length of the longest increasing subsequence ending at i.
+func quadratic(nums []int) ([]int, []int) {
+	dp := make([]int, len(nums))
+	parent := make([]int, len(nums))
+	for i := range nums {
+		dp[i], parent[i] = 1, -1 // nums[i] on its own
+		for j := 0; j &lt; i; j++ {
+			if nums[j] &lt; nums[i] &amp;&amp; dp[j]+1 &gt; dp[i] {
+				dp[i], parent[i] = dp[j]+1, j // extend the best run ending at j
+			}
+		}
+	}
+	return dp, parent
+}
+
+// rebuild starts at the largest dp[i] and follows parent pointers back.
+func rebuild(nums, dp, parent []int) []int {
+	end := 0
+	for i := range dp {
+		if dp[i] &gt; dp[end] {
+			end = i
+		}
+	}
+	seq := make([]int, dp[end])
+	for k, i := len(seq)-1, end; i &gt;= 0; k, i = k-1, parent[i] {
+		seq[k] = nums[i]
+	}
+	return seq
+}
+
+// tailsOf keeps tails[k] = smallest tail of an increasing run of length k+1.
+func tailsOf(nums []int, strict bool) []int {
+	var tails []int
+	for _, x := range nums {
+		lo, hi := 0, len(tails) // search [lo, hi)
+		for lo &lt; hi {
+			mid := lo + (hi-lo)/2
+			if tails[mid] &lt; x || (!strict &amp;&amp; tails[mid] == x) {
+				lo = mid + 1 // x can follow tails[mid], so its slot is further right
+			} else {
+				hi = mid
+			}
+		}
+		if lo == len(tails) {
+			tails = append(tails, x) // x extends the longest run
+		} else {
+			tails[lo] = x // x is a smaller tail for length lo+1
+		}
+	}
+	return tails
+}
+
+func main() {
+	nums := []int{5, 2, 4, 3, 3, 7, 8, 1}
+
+	dp, parent := quadratic(nums)
+	fmt.Println(&quot;dp:&quot;, dp)
+	lis := rebuild(nums, dp, parent)
+	fmt.Println(&quot;O(n^2) length:&quot;, len(lis))
+	fmt.Println(&quot;one LIS:&quot;, lis)
+
+	tails := tailsOf(nums, true)
+	fmt.Println(&quot;O(n log n) length:&quot;, len(tails))
+	fmt.Println(&quot;tails:&quot;, tails)
+	fmt.Println(&quot;non-decreasing length:&quot;, len(tailsOf(nums, false)))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>dp: [1 1 2 2 2 3 4 1]
+O(n^2) length: 4
+one LIS: [2 4 7 8]
+O(n log n) length: 4
+tails: [1 3 7 8]
+non-decreasing length: 5
+</code></pre></div>
+  </div></div></details>
+        <p>Append 9 to <code>nums</code> and predict both lengths and the tails array before re-running: does the stale 1 in slot 0 stop 9 from extending the run?</p></figure><aside><strong>Complexity</strong><p>The ending-at-i table checks every pair j &lt; i: O(n²) time and O(n) space, and parent pointers rebuild one LIS in O(n) more. The tails method does n binary searches over at most n slots: O(n log n) time and O(n) space.</p></aside><section><h2>Key points</h2><ul><li><code>dp[i]</code> = longest increasing subsequence ending at i; the answer is the largest <code>dp[i]</code>, not <code>dp[n-1]</code>.</li><li>Parent pointers record the winning j; follow them from the best end and reverse.</li><li><code>tails[k]</code> = smallest tail of any increasing run of length k+1, and it stays sorted.</li><li>Strictly increasing uses lower bound (<code>tails[k] &gt;= x</code>); non-decreasing uses upper bound (<code>tails[k] &gt; x</code>).</li><li><code>len(tails)</code> is the length, but <code>tails</code> itself is not a subsequence.</li></ul></section><aside><a href="imp-66-longest-increasing-subsequence.html">Longest Increasing Subsequence</a><p>Write the O(n²) table first, then replace its inner loop with a lower-bound search over tails.</p></aside><section><h2>ENDS AT I</h2><ul><li>dp[i] = 1 + max(dp[j])</li><li>nums[j] &lt; nums[i], j &lt; i</li><li>tails[k] = smallest end</li></ul></section><details><summary>Anatomy of the tails method</summary><div><table><tbody><tr><td>tails := []int{}</td><td>tails[k]: smallest end, length k+1</td></tr><tr><td>for _, x := range nums {</td><td></td></tr><tr><td>  k := lowerBound(tails, x)</td><td>first k with tails[k] &gt;= x</td></tr><tr><td>  if k == len(tails) {</td><td></td></tr><tr><td>    tails = append(tails, x)</td><td>x beats every tail: grow</td></tr><tr><td>  } else { tails[k] = x }</td><td>a smaller tail, same length</td></tr><tr><td>}</td><td></td></tr><tr><td>return len(tails)</td><td>the length, not the subsequence</td></tr></tbody></table><p>tails stays sorted, so each element costs one O(log n) search; its final contents mix different runs and are not an answer.</p></div></details><details><summary>The tails shortcut</summary><div><div class="cards"><article><p>Length 4, and there is the subsequence itself. Two answers, one array!</p><pre><code>fmt.Println(tails)</code></pre><pre><code>[1 3 7 8]</code></pre></article><article><p>That 1 is the last element of nums, so it cannot start the run. Trust the length; follow parents for the elements.</p><pre><code>fmt.Println(rebuild(nums, dp, parent))</code></pre><pre><code>[2 4 7 8]</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>tails[k]</code> holds the smallest value that ends an increasing run of length <code>k+1</code>. Each x takes the first slot with <code>tails[k] &gt;= x</code>: past the end it <strong>appends</strong>, otherwise it <strong>replaces</strong> a bigger tail.</p><p>The final length 4 is the LIS length, but the final contents <code>[1 3 7 8]</code> are not a subsequence: the 1 is the last element of the input.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="x = 5: tails is empty, so 5 starts a run of length 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 5: tails is empty, so 5 starts a run of length 1.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;append&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>x = 5: tails is empty, so 5 starts a run of length 1.</figcaption>
+      <ul><li>length: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="x = 2: the first tail &gt;= 2 is 5, so a run of length 1 can now end at 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 2: the first tail &gt;= 2 is 5, so a run of length 1 can now end at 2.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[2,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;replace&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>x = 2: the first tail &gt;= 2 is 5, so a run of length 1 can now end at 2.</figcaption>
+      <ul><li>length: 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="x = 4: no tail is &gt;= 4, so it appends. Length 2: [2 4]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 4: no tail is &gt;= 4, so it appends. Length 2: [2 4].&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[2,4,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,2],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;append&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>x = 4: no tail is &gt;= 4, so it appends. Length 2: [2 4].</figcaption>
+      <ul><li>length: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="x = 3: lower bound finds 4. Ending a length-2 run at 3 beats ending it at 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 3: lower bound finds 4. Ending a length-2 run at 3 beats ending it at 4.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[2,3,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,3],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;replace&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>x = 3: lower bound finds 4. Ending a length-2 run at 3 beats ending it at 4.</figcaption>
+      <ul><li>length: 2</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="x = 3 again: lower bound finds the equal 3. Strictly increasing, so no growth."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 3 again: lower bound finds the equal 3. Strictly increasing, so no growth.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[2,3,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:4,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,4],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;replace&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;strict&quot;,&quot;value&quot;:&quot;3 cannot follow 3&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>x = 3 again: lower bound finds the equal 3. Strictly increasing, so no growth.</figcaption>
+      <ul><li>length: 2</li><li>strict: 3 cannot follow 3</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="x = 7, then x = 8: each is above every tail and appends. Length 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 7, then x = 8: each is above every tail and appends. Length 4.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[2,3,7,8]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:6,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,5],&quot;to&quot;:[1,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;append&quot;},{&quot;from&quot;:[0,6],&quot;to&quot;:[1,3],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;append&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>x = 7, then x = 8: each is above every tail and appends. Length 4.</figcaption>
+      <ul><li>length: 4</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="x = 1: lower bound is slot 0, so 1 replaces 2. tails = [1 3 7 8], still length 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;x = 1: lower bound is slot 0, so 1 replaces 2. tails = [1 3 7 8], still length 4.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[1,3,7,8]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:7,&quot;label&quot;:&quot;x&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,7],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;replace&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>x = 1: lower bound is slot 0, so 1 replaces 2. tails = [1 3 7 8], still length 4.</figcaption>
+      <ul><li>length: 4</li></ul>
+    </figure><figure class="scene" data-frame="7">
+      <canvas width="660" height="320" role="img" aria-label="1 comes last in nums, so [1 3 7 8] is no subsequence. A real LIS: 2 4 7 8."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lower bound into tails, one x at a time&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;tails&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;1 comes last in nums, so [1 3 7 8] is no subsequence. A real LIS: 2 4 7 8.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[1,3,7,8]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;LIS length&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;one LIS&quot;,&quot;value&quot;:&quot;2 4 7 8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Length from tails; the elements from parent pointers.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>1 comes last in nums, so [1 3 7 8] is no subsequence. A real LIS: 2 4 7 8.</figcaption>
+      <ul><li>LIS length: 4</li><li>one LIS: 2 4 7 8</li><li>Length from tails; the elements from parent pointers.</li></ul>
+    </figure></div><p>Trust len(tails); rebuild the subsequence itself from parent pointers.</p></section><section><h2>Longest increasing subsequence</h2><p>End each state at i for an O(n²) table you can rebuild, then keep only the smallest tails for O(n log n)</p><details><summary>Why the state ends at index i</summary><div><p>To append <code>nums[i]</code> to a subsequence you only need its <strong>last</strong> value to be smaller. So the state remembers where it ends: <code>dp[i]</code> is the longest increasing subsequence ending exactly at <code>i</code>.</p><p>The answer is the largest <code>dp[i]</code>, wherever it ends, not <code>dp[n-1]</code>.</p><div class="cards"><article><strong>Transition</strong><ul><li>dp[i] = 1 + max dp[j]</li><li>j &lt; i and nums[j] &lt; nums[i]</li><li>or 1 if no such j</li></ul></article><article><strong>Rebuild</strong><ul><li>parent[i] = winning j</li><li>start at the max dp[i]</li><li>follow parents, reverse</li></ul></article></div></div></details><details><summary>dp and parents for [5 2 4 3 3 7 8 1]</summary><div><p>Each <code>dp[i]</code> scans every earlier, smaller element and keeps the longest run it can extend; <code>parent[i]</code> remembers which one won (the first, on ties).</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="5 and 2 have nothing smaller before them: each is a run of length 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;dp[i] = longest run ending at i&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;5 and 2 have nothing smaller before them: each is a run of length 1.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[1,1,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>5 and 2 have nothing smaller before them: each is a run of length 1.</figcaption>
+      
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="4 and both 3s can follow 2, so each gets dp = 2 with parent index 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;dp[i] = longest run ending at i&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;4 and both 3s can follow 2, so each gets dp = 2 with parent index 1.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[1,1,2,2,2,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;+1&quot;},{&quot;from&quot;:[0,1],&quot;to&quot;:[1,3],&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:[0,1],&quot;to&quot;:[1,4],&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>4 and both 3s can follow 2, so each gets dp = 2 with parent index 1.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="7 extends 4 (first j with dp 2): dp = 3. 8 extends 7: dp = 4. 1 starts over: 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;dp[i] = longest run ending at i&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;7 extends 4 (first j with dp 2): dp = 3. 8 extends 7: dp = 4. 1 starts over: 1.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[1,1,2,2,2,3,4,1]],&quot;hops&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;+1&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;+1&quot;}]}]}"></canvas>
+      <figcaption>7 extends 4 (first j with dp 2): dp = 3. 8 extends 7: dp = 4. 1 starts over: 1.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Best end is index 6 (dp 4). Parents 6, 5, 2, 1 give 8 7 4 2; reversed: 2 4 7 8."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;dp[i] = longest run ending at i&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[5,2,4,3,3,7,8,1]},{&quot;label&quot;:&quot;dp&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Best end is index 6 (dp 4). Parents 6, 5, 2, 1 give 8 7 4 2; reversed: 2 4 7 8.&quot;,&quot;values&quot;:[[5,2,4,3,3,7,8,1],[1,1,2,2,2,3,4,1]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:6,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;one LIS&quot;,&quot;value&quot;:&quot;2 4 7 8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Answer = max dp[i], not dp[n-1] (here dp[7] = 1).&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Best end is index 6 (dp 4). Parents 6, 5, 2, 1 give 8 7 4 2; reversed: 2 4 7 8.</figcaption>
+      <ul><li>one LIS: 2 4 7 8</li><li>Answer = max dp[i], not dp[n-1] (here dp[7] = 1).</li></ul>
+    </figure></div></div></details><details><summary>Strict or non-decreasing: pick the bound</summary><div><p>Both versions search <code>tails</code> over the half-open range <code>[0, len(tails))</code>. Only the comparison changes, and it decides what an <strong>equal</strong> value does.</p><div class="cards"><article><strong>Strict: lower</strong><ul><li>first tails[k] &gt;= x</li><li>equal x replaces itself</li><li>lab input: length 4</li></ul></article><article><strong>Non-decr: upper</strong><ul><li>first tails[k] &gt; x</li><li>equal x lands after it</li><li>lab input: length 5</li></ul></article></div></div></details><details><summary>The tails shortcut</summary><div><p><code>tails</code> is rewritten slot by slot by whichever value is smallest, so its slots come from different runs. Read only its length.</p><div class="cards"><article><strong>Print tails</strong><ul><li>tails = [1 3 7 8]</li><li>1 is the last element</li><li>not a subsequence</li></ul><p>invalid</p></article><article><strong>Follow parents</strong><ul><li>end at the max dp[i]</li><li>walk 6 -&gt; 5 -&gt; 2 -&gt; 1</li><li>[2 4 7 8], valid</li></ul><p>length 4</p></article></div></div></details><details><summary>The O(n²) transition</summary><div><p>The tails method swaps the inner <code>j</code> loop for one lower-bound search; to rebuild from it you must also store tail indices and parents.</p><pre><code>for i := range nums {
+	dp[i], parent[i] = 1, -1 // nums[i] on its own
+	for j := 0; j &lt; i; j++ {
+		if nums[j] &lt; nums[i] &amp;&amp; dp[j]+1 &gt; dp[i] {
+			dp[i], parent[i] = dp[j]+1, j // extend the best run ending at j
+		}
+	}
+}</code></pre><ul><li>dp[i], parent[i] = 1, -1 — alone: length 1, no parent</li><li>for j := 0; j &lt; i; j++ { — every earlier element</li><li>if nums[j] &lt; nums[i] &amp;&amp; dp[j]+1 &gt; dp[i] { — smaller, and a longer run</li><li>dp[i], parent[i] = dp[j]+1, j — extend it and remember j</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>With dp[i] = longest increasing subsequence ending at i, where is the LIS length?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>dp[n-1], the last cell of the table</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The number of distinct values in dp</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>dp[0], since every run starts at index 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The largest dp[i] over every index i</span>
+      </label>
+      <p class="answer-note" hidden>The best subsequence can end at any index; in [5, 2, 4, 3, 3, 7, 8, 1] dp[7] = 1 while the maximum, dp[6] = 4, is the answer.</p></fieldset><fieldset><legend>For a strictly increasing LIS, which search places x in tails?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>First k with tails[k] == x, else append</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Last k with tails[k] &lt;= x (binary search)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>First k with tails[k] &gt;= x (lower bound)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>First k with tails[k] &gt; x (upper bound)</span>
+      </label>
+      <p class="answer-note" hidden>An equal x must replace its equal rather than extend it, so strict LIS needs the first tail &gt;= x. The upper bound (first &gt; x) computes the non-decreasing version.</p></fieldset><fieldset><legend>After the tails pass on [5, 2, 4, 3, 3, 7, 8, 1], tails = [1 3 7 8]. What can you trust?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Its contents: 1 3 7 8 is one valid LIS</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Only its length: the LIS has 4 elements</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Nothing: the replacements corrupt the length</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Its first value: every LIS here starts at 1</span>
+      </label>
+      <p class="answer-note" hidden>Slots are overwritten independently, so tails mixes runs: the 1 is the last element. Its length still equals the LIS length; rebuild the elements from parent pointers.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/boundary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="imp-66-longest-increasing-subsequence.html">Longest Increasing Subsequence</a></li></ul></section><div class="item-study-controls" data-item-controls="dp-longest-increasing-subsequence" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="dp-longest-increasing-subsequence">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="dp-longest-increasing-subsequence">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="dp-longest-increasing-subsequence">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="dp-longest-increasing-subsequence" hidden>
+      <label for="note-dp-longest-increasing-subsequence">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-dp-longest-increasing-subsequence" rows="4" data-note-input="dp-longest-increasing-subsequence" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="dp-1d-tables.html">← Filling a 1-D table</a>
+      <a data-next-item href="dp-2d-reconstruction.html">Reconstructing the answer from a 2-D table →</a>
+    </nav>
+  </div></main>
+</html>

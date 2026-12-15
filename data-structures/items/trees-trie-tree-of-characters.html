@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A trie is a tree of characters</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/trees.html">Trees</a><a href="../topics/trees/trees--prefix-trees.html">Prefix trees</a><a href="https://linearbits.com/learn/studio?item=trees-trie-tree-of-characters">Open in Learn</a></nav><h1>A trie is a tree of characters</h1><p>Store words by their letters along the path, and prefix search becomes a walk.</p></header><section><h2>Learning objectives</h2><ul><li>Represent shared string prefixes as paths through character nodes.</li></ul></section><p>A <strong>trie</strong> (prefix tree) is not a new data structure so much as a tree with a clever labeling: each edge is a character, and the path from the root down to a node <em>spells a prefix</em>. Words that share a prefix share a path. That single idea is what makes a trie fast at questions like &quot;do any stored words start with <code>app</code>?&quot;</p><h2>The node is itself a tree</h2><figure><figcaption>One child slot per lowercase letter, plus an end-of-word flag</figcaption>
+        <pre><code>type Trie struct {
+	children [26]*Trie // children[&#39;a&#39;-&#39;a&#39;] ... children[&#39;z&#39;-&#39;a&#39;]
+	isWord   bool      // true if a word ends exactly here
+}
+
+func Constructor() Trie {
+	return Trie{}
+}</code></pre>
+        
+        </figure><p>Look at the type: every entry in <code>children</code> is another <code>*Trie</code>. So a child is a smaller trie — the same <em>a subtree is a smaller tree</em> idea from recursion, now with 26 possible children instead of 2. To descend one character is to move from a tree to one of its subtrees.</p><aside><strong>Alphabet contract</strong><p>This fixed-array version accepts lowercase ASCII <code>a</code>–<code>z</code> only. Other characters need validation or a different child lookup, such as a map keyed by runes.</p></aside><h2>One walk: insert, search, and prefix</h2><figure><figcaption>Insert creates missing nodes; walk just follows them</figcaption>
+        <pre><code>func (t *Trie) Insert(word string) {
+	node := t
+	for i := 0; i &lt; len(word); i++ {
+		c := word[i] - &#39;a&#39;
+		if node.children[c] == nil {
+			node.children[c] = &amp;Trie{}
+		}
+		node = node.children[c]
+	}
+	node.isWord = true
+}
+
+// walk follows s and returns the node it lands on, or nil if the path breaks.
+func (t *Trie) walk(s string) *Trie {
+	node := t
+	for i := 0; i &lt; len(s); i++ {
+		c := s[i] - &#39;a&#39;
+		if node.children[c] == nil {
+			return nil
+		}
+		node = node.children[c]
+	}
+	return node
+}
+
+func (t *Trie) Search(word string) bool {
+	node := t.walk(word)
+	return node != nil &amp;&amp; node.isWord
+}
+
+func (t *Trie) StartsWith(prefix string) bool {
+	return t.walk(prefix) != nil
+}</code></pre>
+        
+        </figure><ul><li><strong>Search</strong> and <strong>StartsWith</strong> run the <em>identical</em> walk down the tree.</li><li>The only difference: search also checks <code>isWord</code> — did a word end exactly here, or did we just pass through?</li><li>Insert is the same walk, except it creates a child whenever the path is missing.</li></ul><aside><strong>Why bother versus a hash set</strong><p>A hash set answers &quot;is this exact word stored?&quot; in O(len). A trie answers that <em>and</em> &quot;does any word start with this prefix?&quot; in O(len) — independent of how many words you stored. Prefix queries are the whole reason a trie exists.</p></aside><aside><strong>Watch out</strong><p>Surviving the walk proves only that the prefix exists. Search must also check the isWord flag on the last node; startsWith is the method that stops at the walk.</p></aside><section><h2>Key points</h2><ul><li>A trie is a tree whose edges are characters; a root-to-node path spells a prefix.</li><li>Each child is itself a smaller trie — the recursion mindset transfers directly.</li><li>Insert, search, and prefix-check are the same downward walk.</li><li><code>isWord</code> is what separates a real word from a prefix passed through en route.</li></ul></section><aside><a href="trie.html">Implement Trie (Prefix Tree)</a><p>Build insert / search / startsWith here — they are three views of one walk.</p></aside><section><h2>PATH SPELLS PREFIX</h2><ul><li>children [26]*Trie</li><li>node = node.children[c]</li><li>node.isWord = true</li></ul></section><details><summary>Anatomy of a trie walk</summary><div><table><tbody><tr><td>node := t</td><td>start at the root</td></tr><tr><td>for i := 0; i &lt; len(s); i++ {</td><td>one level per letter</td></tr><tr><td>  c := s[i] - &#39;a&#39;</td><td>letter → child slot</td></tr><tr><td>  if node.children[c] == nil {</td><td>does the path break here?</td></tr><tr><td>    return nil</td><td>no word has this prefix</td></tr><tr><td>  }</td><td></td></tr><tr><td>  node = node.children[c]</td><td>descend into the subtrie</td></tr></tbody></table><p>Search and StartsWith share this walk; only Search also checks isWord on the last node.</p></div></details><details><summary>The prefix that was not a word</summary><div><div class="cards"><article><p>If the walk survives, the word is in there. Done!</p><pre><code>return t.walk(word) != nil // Search</code></pre><pre><code>Search(&quot;app&quot;) = true  // only &quot;apple&quot; stored</code></pre></article><article><p>Surviving the walk proves a prefix. Only isWord proves that a whole word ended right here.</p><pre><code>n := t.walk(word); return n != nil &amp;&amp; n.isWord</code></pre><pre><code>Search(&quot;app&quot;) = false</code></pre></article></div></div></details><section><h2>Animation</h2><p>Storing <code>&quot;ape&quot;</code>, <code>&quot;apt&quot;</code>, and <code>&quot;at&quot;</code> builds a character tree from <code>root</code>. Both <code>&quot;ape&quot;</code> and <code>&quot;apt&quot;</code> share <code>[[blue|root -&gt; a -&gt; p]]</code>, and only complete word endings (<code>e</code>, <code>t</code>, and <code>at</code>) carry <code>[[green|isWord = true]]</code>.</p><p>Walking <code>&quot;ap&quot;</code> reaches node <code>p</code>: <code>StartsWith(&quot;ap&quot;)</code> sees <code>p != nil</code> and returns <code>true</code>, whereas <code>Search(&quot;ap&quot;)</code> checks <code>p.isWord == false</code> and returns <code>false</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Insert(&quot;ape&quot;): creates a -&gt; p -&gt; e and marks only e with isWord = true"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie storing \&quot;ape\&quot;, \&quot;apt\&quot;, \&quot;at\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:38},{&quot;id&quot;:&quot;at&quot;,&quot;x&quot;:82,&quot;y&quot;:56},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:64},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;at&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert(\&quot;ape\&quot;): creates a -&gt; p -&gt; e and marks only e with isWord = true&quot;,&quot;hide&quot;:[&quot;at&quot;,&quot;t&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;p&quot;:&quot;visited&quot;,&quot;e&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;blue&quot;,&quot;p&quot;:&quot;blue&quot;,&quot;e&quot;:&quot;green&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;e&quot;:&quot;e*&quot;},&quot;tags&quot;:{&quot;e&quot;:&quot;word&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;Insert(\&quot;ape\&quot;)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;isWord&quot;,&quot;value&quot;:&quot;e only&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;a and p are prefixes en route, not words yet&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Insert(&quot;ape&quot;): creates a -&gt; p -&gt; e and marks only e with isWord = true</figcaption>
+      <ul><li>op: Insert(&quot;ape&quot;)</li><li>isWord: e only</li><li>a and p are prefixes en route, not words yet</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Insert(&quot;apt&quot;) and Insert(&quot;at&quot;): reuse a -&gt; p and mark both endings"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie storing \&quot;ape\&quot;, \&quot;apt\&quot;, \&quot;at\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:38},{&quot;id&quot;:&quot;at&quot;,&quot;x&quot;:82,&quot;y&quot;:56},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:64},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;at&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert(\&quot;apt\&quot;) and Insert(\&quot;at\&quot;): reuse a -&gt; p and mark both endings&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;p&quot;:&quot;visited&quot;,&quot;e&quot;:&quot;done&quot;,&quot;t&quot;:&quot;done&quot;,&quot;at&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;blue&quot;,&quot;p&quot;:&quot;blue&quot;,&quot;e&quot;:&quot;green&quot;,&quot;t&quot;:&quot;green&quot;,&quot;at&quot;:&quot;green&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;at&quot;:&quot;t*&quot;,&quot;e&quot;:&quot;e*&quot;,&quot;t&quot;:&quot;t*&quot;},&quot;tags&quot;:{&quot;at&quot;:&quot;word&quot;,&quot;e&quot;:&quot;word&quot;,&quot;t&quot;:&quot;word&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;at&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;stored&quot;,&quot;value&quot;:&quot;ape, apt, at&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;shared&quot;,&quot;value&quot;:&quot;root-&gt;a-&gt;p&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Three words share root -&gt; a&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Insert(&quot;apt&quot;) and Insert(&quot;at&quot;): reuse a -&gt; p and mark both endings</figcaption>
+      <ul><li>stored: ape, apt, at</li><li>shared: root-&gt;a-&gt;p</li><li>Three words share root -&gt; a</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="StartsWith(&quot;ap&quot;): walk(&quot;ap&quot;) lands on non-nil node p -&gt; returns true!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie storing \&quot;ape\&quot;, \&quot;apt\&quot;, \&quot;at\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:38},{&quot;id&quot;:&quot;at&quot;,&quot;x&quot;:82,&quot;y&quot;:56},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:64},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;at&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;StartsWith(\&quot;ap\&quot;): walk(\&quot;ap\&quot;) lands on non-nil node p -&gt; returns true!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;p&quot;:&quot;current&quot;,&quot;e&quot;:&quot;dim&quot;,&quot;t&quot;:&quot;dim&quot;,&quot;at&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;teal&quot;,&quot;p&quot;:&quot;teal&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;at&quot;:&quot;t*&quot;,&quot;e&quot;:&quot;e*&quot;,&quot;t&quot;:&quot;t*&quot;},&quot;tags&quot;:{&quot;p&quot;:&quot;!=nil&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;StartsWith(ap)&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Non-nil landing node proves at least one word starts with \&quot;ap\&quot;&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>StartsWith(&quot;ap&quot;): walk(&quot;ap&quot;) lands on non-nil node p -&gt; returns true!</figcaption>
+      <ul><li>call: StartsWith(ap)</li><li>gives: true</li><li>Non-nil landing node proves at least one word starts with &quot;ap&quot;</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Search(&quot;ap&quot;): walk(&quot;ap&quot;) lands on p, but p.isWord is false -&gt; returns false!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie storing \&quot;ape\&quot;, \&quot;apt\&quot;, \&quot;at\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:38},{&quot;id&quot;:&quot;at&quot;,&quot;x&quot;:82,&quot;y&quot;:56},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:64},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;at&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Search(\&quot;ap\&quot;): walk(\&quot;ap\&quot;) lands on p, but p.isWord is false -&gt; returns false!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;p&quot;:&quot;current&quot;,&quot;e&quot;:&quot;done&quot;,&quot;t&quot;:&quot;done&quot;,&quot;at&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;p&quot;:&quot;orange&quot;,&quot;e&quot;:&quot;green&quot;,&quot;t&quot;:&quot;green&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;at&quot;:&quot;t*&quot;,&quot;e&quot;:&quot;e*&quot;,&quot;t&quot;:&quot;t*&quot;},&quot;tags&quot;:{&quot;p&quot;:&quot;no *&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;Search(\&quot;ap\&quot;)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;p.isWord&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;isWord separates prefixes from inserted words&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Search(&quot;ap&quot;): walk(&quot;ap&quot;) lands on p, but p.isWord is false -&gt; returns false!</figcaption>
+      <ul><li>call: Search(&quot;ap&quot;)</li><li>p.isWord: false</li><li>gives: false</li><li>isWord separates prefixes from inserted words</li></ul>
+    </figure></div><p>Invariant: root-to-node path spells a prefix; node.isWord == true iff that prefix was inserted.</p></section><section><h2>A Trie Is a Tree of Characters</h2><p>Search and StartsWith share walk(); only Search requires isWord at the end.</p><details><summary>Letters sit on edges, words end on flags</summary><div><p>In a trie, <strong>PATH SPELLS PREFIX</strong>: slot <code>c := s[i] - &#39;a&#39;</code> selects one of 26 child pointers per character, so lookup time depends only on word length <code>L</code>, not dictionary size!</p><div class="cards"><article><strong>26 child slots</strong><ul><li>children [26]*Trie</li><li>c := s[i] - &#39;a&#39;</li><li>O(1) step per char</li></ul></article><article><strong>End-of-word bit</strong><ul><li>node.isWord = true</li><li>Prefix: n != nil</li><li>Word: n!=nil &amp;&amp; flag</li></ul></article></div><p>Every child pointer roots the subtrie of completions for that prefix.</p></div></details><details><summary>Anatomy of a trie walk</summary><div><p>Start at <code>node := t</code>. For each byte, compute <code>c := s[i] - &#39;a&#39;</code>; if <code>node.children[c] == nil</code>, stop early with <code>nil</code> — otherwise descend.</p><div class="cards"><article><strong>walk(s) helper</strong><ul><li>c := s[i] - &#39;a&#39;</li><li>nil child -&gt; nil</li><li>node = children[c]</li></ul></article><article><strong>Word vs Prefix</strong><ul><li>StartsWith: n != nil</li><li>Search: n != nil &amp;&amp;</li><li>        n.isWord</li></ul></article></div></div></details><details><summary>Pruning early on a missing letter edge</summary><div><p>Query <code>StartsWith(&quot;ax&quot;)</code> on <code>{&quot;ape&quot;, &quot;apt&quot;}</code>: step 1 finds <code>a</code>, step 2 sees <code>a.children[&#39;x&#39;-&#39;a&#39;] == nil</code> and returns <code>false</code> immediately.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 0 (&#39;a&#39;): root.children[0] exists -&gt; step down to node a"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;StartsWith(\&quot;ax\&quot;) on {\&quot;ape\&quot;, \&quot;apt\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:14},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:42},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:68},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:32,&quot;y&quot;:92},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:68,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 0 (&#39;a&#39;): root.children[0] exists -&gt; step down to node a&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;blue&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;char&quot;,&quot;value&quot;:&quot;&#39;a&#39; -&gt; ok&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>i = 0 (&#39;a&#39;): root.children[0] exists -&gt; step down to node a</figcaption>
+      <ul><li>char: &#39;a&#39; -&gt; ok</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i = 1 (&#39;x&#39;): a.children[23] is nil -&gt; path breaks right here!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;StartsWith(\&quot;ax\&quot;) on {\&quot;ape\&quot;, \&quot;apt\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:14},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:42},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:68},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:32,&quot;y&quot;:92},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:68,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 1 (&#39;x&#39;): a.children[23] is nil -&gt; path breaks right here!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;current&quot;,&quot;p&quot;:&quot;dim&quot;,&quot;e&quot;:&quot;dim&quot;,&quot;t&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;x=nil&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;char&quot;,&quot;value&quot;:&quot;&#39;x&#39; -&gt; nil&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;walk&quot;,&quot;value&quot;:&quot;returns nil&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>i = 1 (&#39;x&#39;): a.children[23] is nil -&gt; path breaks right here!</figcaption>
+      <ul><li>char: &#39;x&#39; -&gt; nil</li><li>walk: returns nil</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="walk(&quot;ax&quot;) == nil -&gt; both StartsWith(&quot;ax&quot;) and Search(&quot;ax&quot;) return false"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;StartsWith(\&quot;ax\&quot;) on {\&quot;ape\&quot;, \&quot;apt\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:14},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:42},{&quot;id&quot;:&quot;p&quot;,&quot;x&quot;:50,&quot;y&quot;:68},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:32,&quot;y&quot;:92},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:68,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;p&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;e&quot;},{&quot;from&quot;:&quot;p&quot;,&quot;to&quot;:&quot;t&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;walk(\&quot;ax\&quot;) == nil -&gt; both StartsWith(\&quot;ax\&quot;) and Search(\&quot;ax\&quot;) return false&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;dim&quot;,&quot;a&quot;:&quot;done&quot;,&quot;p&quot;:&quot;dim&quot;,&quot;e&quot;:&quot;dim&quot;,&quot;t&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;orange&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;steps&quot;,&quot;value&quot;:&quot;2 (O(|s|))&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>walk(&quot;ax&quot;) == nil -&gt; both StartsWith(&quot;ax&quot;) and Search(&quot;ax&quot;) return false</figcaption>
+      <ul><li>gives: false</li><li>steps: 2 (O(|s|))</li></ul>
+    </figure></div></div></details><details><summary>Surviving walk() proves only a prefix</summary><div><p>After <code>Insert(&quot;apple&quot;)</code>, <code>walk(&quot;app&quot;)</code> returns a non-nil node. Returning <code>walk(word) != nil</code> in <code>Search</code> falsely claims <code>&quot;app&quot;</code> was inserted!</p><div class="cards"><article><strong>walk != nil bug</strong><ul><li>Only &quot;apple&quot; stored</li><li>walk(&quot;app&quot;) != nil</li><li>Search(&quot;app&quot;)=true!</li></ul></article><article><strong>Check n.isWord</strong><ul><li>n := t.walk(&quot;app&quot;)</li><li>n.isWord is false</li><li>Search(&quot;app&quot;)=false</li></ul></article></div></div></details><details><summary>Trie node layout in Go</summary><div><p>A fixed <code>[26]*Trie</code> array gives <code>O(1)</code> child indexing for lowercase ASCII letters, paired with <code>isWord</code> for exact matches.</p><pre><code>type Trie struct {
+	children [26]*Trie // children[&#39;a&#39;-&#39;a&#39;] ... children[&#39;z&#39;-&#39;a&#39;]
+	isWord   bool      // true if a word ends exactly here
+}
+
+func Constructor() Trie {
+	return Trie{}
+}</code></pre><ul><li>children [26]*Trie — 26 direct child slots for a..z</li><li>isWord   bool — marks complete words vs prefixes</li><li>return Trie{} — zero-valued root starts empty</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>The trie stores only &quot;apple&quot;. What does StartsWith(&quot;app&quot;) return, and why?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>false, because &quot;app&quot; was never inserted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>true, because the walk for &quot;app&quot; reaches a node</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It panics on the missing word</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>true, because isWord is set on that p node</span>
+      </label>
+      <p class="answer-note" hidden>StartsWith needs only the path, and inserting apple created it.</p></fieldset><fieldset><legend>What does each slot of children [26]*Trie hold?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A count of the words below</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>A pointer back to the parent</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The subtrie for the next letter, itself a trie</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>A complete stored word</span>
+      </label>
+      <p class="answer-note" hidden>Descending one letter moves from a trie to one of its subtries.</p></fieldset><fieldset><legend>How does lookup time depend on the number of stored words?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It grows linearly with the word count</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>It does not: an L-letter lookup is O(L)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It is O(1) whatever the query length</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It grows logarithmically with the word count</span>
+      </label>
+      <p class="answer-note" hidden>Each letter is one array index, so a lookup never touches unrelated words.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/trie">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="trie.html">Implement Trie (Prefix Tree)</a></li></ul></section><div class="item-study-controls" data-item-controls="trees-trie-tree-of-characters" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="trees-trie-tree-of-characters">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="trees-trie-tree-of-characters">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="trees-trie-tree-of-characters">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="trees-trie-tree-of-characters" hidden>
+      <label for="note-trees-trie-tree-of-characters">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-trees-trie-tree-of-characters" rows="4" data-note-input="trees-trie-tree-of-characters" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="trees-bst-operations.html">← Binary search trees: search, insert, delete, validate</a>
+      <a data-next-item href="tree-traversals.html">Tree Traversals →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose, explore, undo—and clone results</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-dp-backtracking.html">DP &amp; Backtracking</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-backtracking-undo">Open in Learn</a></nav><h1>Choose, explore, undo—and clone results</h1>
+          <p>Mutate one path during search, undo the choice, and copy snapshots into the answer.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-grid-dp-memo.html">2-D tabulation and memoized recursion</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Choose, explore, undo—and clone results”.</li><li>Apply this Go rule: One mutable path avoids allocating at every recursive edge.</li><li>Apply this Go rule: Every mutation before recursion needs a matching undo after recursion.</li></ul></section><p>Backtracking reuses one slice as the current path. Appending that slice directly to results aliases its backing array, so each accepted answer needs an explicit clone.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>path = append(path, choice)</code></td><td>Choose.</td></tr><tr><td><code>dfs(next)</code></td><td>Explore.</td></tr><tr><td><code>path = path[:len(path)-1]</code></td><td>Undo.</td></tr><tr><td><code>append([]int(nil), path...)</code></td><td>Clone the current snapshot.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Choose, explore, undo—and clone results · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func subsets(nums []int) [][]int {
+	answer := make([][]int, 0)
+	path := make([]int, 0, len(nums))
+
+	var dfs func(int)
+	dfs = func(index int) {
+		if index == len(nums) {
+			answer = append(answer, append([]int(nil), path...))
+			return
+		}
+
+		dfs(index + 1)
+		path = append(path, nums[index])
+		dfs(index + 1)
+		path = path[:len(path)-1]
+	}
+
+	dfs(0)
+	return answer
+}
+
+func main() {
+	fmt.Println(subsets([]int{1, 2}))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[[] [2] [1] [1 2]]
+</code></pre></div>
+  </div></div></details>
+        <p>Swap the include and exclude branches and predict the output order.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in subsets, permutations, combination sum, N-Queens, word search, and partitioning.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a <code>used []bool</code> slice when choices can come from any unused index.</li><li>Sort candidates first so duplicate branches can be skipped deterministically.</li><li>Return early when a constraint proves the current branch cannot succeed.</li></ul><aside><strong>Semantic trap</strong><p>Appending <code>path</code> itself stores only a slice header. Clone it or later mutations will corrupt previously recorded answers.</p></aside><section><h2>Key points</h2><ul><li>One mutable path avoids allocating at every recursive edge.</li><li>Every mutation before recursion needs a matching undo after recursion.</li><li>Result snapshots must own their backing arrays.</li></ul></section><section><h2>CHOOSE-EXPLORE-UNDO</h2><ul><li>path = append(path, choice)</li><li>path = path[:len(path)-1]</li><li>append([]int(nil), path...)</li></ul></section><details><summary>Anatomy of a backtracking search</summary><div><table><tbody><tr><td>path := make([]int, 0, len(nums))</td><td>one reusable path</td></tr><tr><td>if index == len(nums) {</td><td>leaf: record an answer</td></tr><tr><td>  … append([]int(nil), path...)</td><td>clone, never alias!</td></tr><tr><td>dfs(index + 1)</td><td>explore without it</td></tr><tr><td>path = append(path, nums[index])</td><td>choose</td></tr><tr><td>dfs(index + 1)</td><td>explore with it</td></tr><tr><td>path = path[:len(path)-1]</td><td>undo the choice!</td></tr></tbody></table><p>Every choice made before recursion is undone after it — and each answer owns its array.</p></div></details><details><summary>The aliased snapshot</summary><div><div class="cards"><article><p>Recorded! Why clone when append is right there?</p><pre><code>answer = append(answer, path)</code></pre><pre><code>[[1 2]]</code></pre></article><article><p>My recorded [1 2] just became [3 2] — I stored a header, not a copy!</p><pre><code>path[0] = 3</code></pre><pre><code>[[3 2]]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Subsets of <strong>[1, 2]</strong>: at each index, first <mark>skip</mark> the value, then <mark>choose</mark> it, explore, and <mark>undo</mark> it. One shared path grows and shrinks.</p><p>When the index reaches the end, save a <strong>copy</strong> of the path. The answer order is <strong>[], [2], [1], [1, 2]</strong>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Skip 1, skip 2: the index reaches the end with an empty path. Save a copy of []."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Skip 1, skip 2: the index reaches the end with an empty path. Save a copy of [].&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Skip 1, skip 2: the index reaches the end with an empty path. Save a copy of [].</figcaption>
+      <ul><li>answer: [[]]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Back at index 1: choose 2, path [2], explore to the end, save a copy of [2]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Back at index 1: choose 2, path [2], explore to the end, save a copy of [2].&quot;,&quot;values&quot;:[[1,2],[2,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;choose&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Back at index 1: choose 2, path [2], explore to the end, save a copy of [2].</figcaption>
+      <ul><li>answer: [[],[2]]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Undo: pop 2, the path is empty again, and we return to index 0."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Undo: pop 2, the path is empty again, and we return to index 0.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every choose has exactly one undo.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Undo: pop 2, the path is empty again, and we return to index 0.</figcaption>
+      <ul><li>answer: [[],[2]]</li><li>Every choose has exactly one undo.</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Choose 1: path [1]. Skip 2, reach the end, save a copy of [1]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Choose 1: path [1]. Skip 2, reach the end, save a copy of [1].&quot;,&quot;values&quot;:[[1,2],[1,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;choose&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2],[1]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Choose 1: path [1]. Skip 2, reach the end, save a copy of [1].</figcaption>
+      <ul><li>answer: [[],[2],[1]]</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Choose 2 as well: path [1, 2]. At the end, save a copy of [1, 2]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Choose 2 as well: path [1, 2]. At the end, save a copy of [1, 2].&quot;,&quot;values&quot;:[[1,2],[1,2]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;choose&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[&quot;s(0)&quot;,&quot;s(1)&quot;,&quot;s(2)&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Choose 2 as well: path [1, 2]. At the end, save a copy of [1, 2].</figcaption>
+      <ul><li>answer: [[],[2],[1],[1,2]]</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Unwind: pop 2, then pop 1. The shared path is empty, exactly as it started."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Unwind: pop 2, then pop 1. The shared path is empty, exactly as it started.&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;calls&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;[[],[2],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Unwind: pop 2, then pop 1. The shared path is empty, exactly as it started.</figcaption>
+      <ul><li>answer: [[],[2],[1],[1,2]]</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Without copies, every save shares the path&#39;s array, so choosing 1 overwrites the saved 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;subsets of [1, 2]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Without copies, every save shares the path&#39;s array, so choosing 1 overwrites the saved 2.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;with copies&quot;,&quot;value&quot;:&quot;[[],[2],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;no copies&quot;,&quot;value&quot;:&quot;[[],[1],[1],[1,2]]&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Snapshot the path; never store the live one.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Without copies, every save shares the path&#39;s array, so choosing 1 overwrites the saved 2.</figcaption>
+      <ul><li>with copies: [[],[2],[1],[1,2]]</li><li>no copies: [[],[1],[1],[1,2]]</li><li>Snapshot the path; never store the live one.</li></ul>
+    </figure></div><p>Saving path itself stores headers into one shared array, so later choices overwrite earlier answers: the saved [2] ends up reading [1].</p></section><section><h2>Choose, explore, undo—and clone results</h2><p>Every choice made before recursion is undone after it — and each answer owns…</p><details><summary>Recognize the pattern</summary><div><p>Mutate one path during search, undo the choice, and copy snapshots into the answer.</p><div class="cards"><article><strong>Concept</strong><ul><li>CHOOSE-EXPLORE-UNDO</li></ul></article><article><strong>Examples</strong><ul><li>path = append(path,…</li><li>path = path[:len(pa…</li><li>append([]int(nil),…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>one reusable path</p><p>leaf: record an answer</p><div class="cards"><article><strong>Line 1</strong><ul><li>path := make([]int,…</li><li>one reusable path</li></ul></article><article><strong>Line 2</strong><ul><li>if index == len(num…</li><li>leaf: record an…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Recorded! Why clone when append is right there?</p><p>My recorded [1 2] just became [3 2] — I stored a header, not a copy!</p><div class="cards"><article><strong>First example</strong><ul><li>answer = append(ans…</li><li>[[1 2]]</li></ul></article><article><strong>Second example</strong><ul><li>path[0] = 3</li><li>[[3 2]]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Swap the include and exclude branches and predict the output order.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[[] [2] [1] [1 2]]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func subsets(nums []int) [][]int {
+	answer := make([][]int, 0)
+	path := make([]int, 0, len(nums))
+
+	var dfs func(int)
+	dfs = func(index int) {
+		if index == len(nums) {
+			answer = append(answer, append([]int(nil), path...))
+			return
+		}
+
+		dfs(index + 1)
+		path = append(path, nums[index])
+		dfs(index + 1)
+		path = path[:len(path)-1]
+	}
+
+	dfs(0)
+	return answer
+}
+
+func main() {
+	fmt.Println(subsets([]int{1, 2}))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why reuse one mutable path slice during the whole search?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>It keeps the answers sorted automatically</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>It avoids allocating a new slice at every recursive edge</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Slices cannot be created inside recursive functions</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Go garbage collection forbids per-call slices</span>
+      </label>
+      <p class="answer-note" hidden>One shared path means no allocation per branch of the recursion tree.</p></fieldset><fieldset><legend>What must follow every mutation made before a recursive call?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>A matching undo after the call returns</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A fresh copy of nums</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A defer that clears the whole path</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>A break statement</span>
+      </label>
+      <p class="answer-note" hidden>Choose before recursion, undo after — the path must return to its old state.</p></fieldset><fieldset><legend>What does appending path itself (no clone) actually store?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>A slice header aliasing the shared backing array</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Nothing — Go rejects it at compile time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>A deep copy of the elements</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>A compressed diff of the path</span>
+      </label>
+      <p class="answer-note" hidden>Only the header is copied, so later mutations corrupt recorded answers.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-toll-stairs.html">Toll Stairs</a></li><li><a href="../items/ext-go-orchard-path.html">Orchard Harvest Path</a></li><li><a href="../items/ext-go-lock-combos.html">Combination Lock Sums</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/backtrack">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-backtracking-undo" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-backtracking-undo">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-backtracking-undo">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-backtracking-undo">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-backtracking-undo" hidden>
+      <label for="note-go-tiny-backtracking-undo">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-backtracking-undo" rows="4" data-note-input="go-tiny-backtracking-undo" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-grid-dp-memo.html">← 2-D tabulation and memoized recursion</a>
+      <a data-next-item href="ext-go-toll-stairs.html">Toll Stairs →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort map keys and index with struct keys</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-maps-sets.html">Maps &amp; Sets</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-deterministic-map-keys">Open in Learn</a></nav><h1>Sort map keys and index with struct keys</h1>
+          <p>Extract and sort keys for reproducible map traversal, and hash composite coordinates directly with comparable struct keys.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-map-crud-comma-ok.html">Map CRUD and the comma-ok lookup</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Sort map keys and index with struct keys”.</li><li>Apply this Go rule: Never assert on or print direct map range order; sort an extracted key slice first.</li><li>Apply this Go rule: Comparable structs and fixed arrays hash by value without delimiter-collision bugs.</li></ul></section><p>Go randomizes map iteration order so callers never accidentally rely on hash bucket layout. When output or folds must be deterministic, collect keys into a pre-sized slice and sort them first. And when a lookup depends on two or three fields, define a small comparable value struct as the map key instead of concatenating strings.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>keys := make([]string, 0, len(m))</code></td><td>Preallocate exact space for every map key.</td></tr><tr><td><code>sort.Strings(keys)</code></td><td>Put extracted string keys into deterministic lexicographical order.</td></tr><tr><td><code>type RouteKey struct { Zone string; Priority int }</code></td><td>Define a comparable composite key.</td></tr><tr><td><code>hits[RouteKey{Zone: &quot;east&quot;, Priority: 1}]++</code></td><td>Hash multi-field keys with zero string allocations.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Sort map keys and index with struct keys · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+type RouteKey struct {
+	Zone     string
+	Priority int
+}
+
+func main() {
+	quotas := map[string]int{&quot;west&quot;: 4, &quot;east&quot;: 9, &quot;north&quot;: 6}
+	keys := make([]string, 0, len(quotas))
+	for zone := range quotas {
+		keys = append(keys, zone)
+	}
+	sort.Strings(keys)
+	for _, zone := range keys {
+		fmt.Printf(&quot;%s=%d\n&quot;, zone, quotas[zone])
+	}
+
+	hits := map[RouteKey]int{
+		{Zone: &quot;east&quot;, Priority: 1}: 3,
+		{Zone: &quot;west&quot;, Priority: 2}: 5,
+	}
+	hits[RouteKey{Zone: &quot;east&quot;, Priority: 1}]++
+	fmt.Println(hits[RouteKey{Zone: &quot;east&quot;, Priority: 1}], hits[RouteKey{Zone: &quot;east&quot;, Priority: 2}])
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>east=9
+north=6
+west=4
+4 0
+</code></pre></div>
+  </div></div></details>
+        <p>Sort <code>keys</code> by descending quota (breaking ties alphabetically with <code>sort.Slice</code>) and predict the new three-line order.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in reproducible reports, canonical serialization, DP memoization over <code>(index, state)</code> pairs, sparse grid tables, and grouped ledgers.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>[2]int{row, col}</code> when a composite key holds two integers of the same type.</li><li>Use <code>sort.Ints(keys)</code> or <code>sort.Slice</code> when extracted keys are integers or custom structs.</li><li>Avoid <code>fmt.Sprintf(&quot;%s:%d&quot;, a, b)</code> keys in hot loops: struct keys avoid heap formatting and delimiter collisions.</li></ul><aside><strong>Semantic trap</strong><p>A struct is comparable — and valid as a map key — only when every field is comparable. Adding a slice, map, or function field makes the struct invalid as a map key at compile time.</p></aside><section><h2>Key points</h2><ul><li>Never assert on or print direct map range order; sort an extracted key slice first.</li><li>Comparable structs and fixed arrays hash by value without delimiter-collision bugs.</li><li>Pre-sizing <code>make([]K, 0, len(m))</code> extracts keys in a single allocation.</li></ul></section><section><h2>SORTED &amp; STRUCT KEYS</h2><ul><li>keys := make([]string, 0, len(m))</li><li>sort.Strings(keys)</li><li>map[RouteKey]int{}</li></ul></section><details><summary>Anatomy of deterministic &amp; composite maps</summary><div><table><tbody><tr><td>keys := make([]string, 0, len(quotas))</td><td>one exact allocation</td></tr><tr><td>for zone := range quotas { keys = append(keys, zone) }</td><td>harvest unordered keys</td></tr><tr><td>sort.Strings(keys)</td><td>lock in canonical order!</td></tr><tr><td>type RouteKey struct { Zone string; Priority int }</td><td>comparable value key</td></tr><tr><td>hits[RouteKey{Zone: &quot;east&quot;, Priority: 1}]++</td><td>hashes fields directly</td></tr></tbody></table><p>Sort keys when emitting map entries; group multi-field keys in a comparable struct.</p></div></details><details><summary>The flaky snapshot test</summary><div><div class="cards"><article><p>Passed locally on the first try — ship it!</p><pre><code>for k, v := range quotas { fmt.Println(k, v) }</code></pre><pre><code>east 9⏎north 6⏎west 4</code></pre></article><article><p>Go randomizes map range every run! Sort the keys before printing.</p><pre><code>for k, v := range quotas { fmt.Println(k, v) }</code></pre><pre><code>west 4⏎east 9⏎north 6</code></pre></article></div></div></details><section><h2>Animation</h2><p>Map iteration starts at a random bucket offset on purpose, so raw <code>range</code> order changes across runs.</p><p>Collect keys into <code>make([]string, 0, len(m))</code>, run <mark>sort.Strings(keys)</mark>, and look up each value in <mark>canonical order</mark>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Harvest keys from the map into a pre-sized slice in arbitrary bucket order."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Extract keys, sort once, then read values&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;west&quot;,&quot;east&quot;,&quot;nrth&quot;]},{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Harvest keys from the map into a pre-sized slice in arbitrary bucket order.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;map len&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;randomized&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Never trust raw map range order.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Harvest keys from the map into a pre-sized slice in arbitrary bucket order.</figcaption>
+      <ul><li>map len: 3</li><li>order: randomized</li><li>Never trust raw map range order.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="sort.Strings(keys) orders the extracted key slice lexicographically."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Extract keys, sort once, then read values&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;west&quot;,&quot;east&quot;,&quot;nrth&quot;]},{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;sort.Strings(keys) orders the extracted key slice lexicographically.&quot;,&quot;values&quot;:[[&quot;east&quot;,&quot;nrth&quot;,&quot;west&quot;],[0,0,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;keys[0]&quot;,&quot;value&quot;:&quot;east&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;keys[2]&quot;,&quot;value&quot;:&quot;west&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Keys are now locked in A-Z order.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>sort.Strings(keys) orders the extracted key slice lexicographically.</figcaption>
+      <ul><li>keys[0]: east</li><li>keys[2]: west</li><li>Keys are now locked in A-Z order.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Walk the sorted keys slice and index quotas[zone] for each entry."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Extract keys, sort once, then read values&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;west&quot;,&quot;east&quot;,&quot;nrth&quot;]},{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Walk the sorted keys slice and index quotas[zone] for each entry.&quot;,&quot;values&quot;:[[&quot;east&quot;,&quot;nrth&quot;,&quot;west&quot;],[9,6,4]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;zone&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;9, 6, 4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Walk the sorted keys slice and index quotas[zone] for each entry.</figcaption>
+      <ul><li>emitted: 9, 6, 4</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="A comparable RouteKey{Zone, Priority} struct indexes composite hits in O(1)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Extract keys, sort once, then read values&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;values&quot;:[&quot;west&quot;,&quot;east&quot;,&quot;nrth&quot;]},{&quot;label&quot;:&quot;vals&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A comparable RouteKey{Zone, Priority} struct indexes composite hits in O(1).&quot;,&quot;values&quot;:[[&quot;east&quot;,&quot;nrth&quot;,&quot;west&quot;],[9,6,4]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;east:p1&quot;,&quot;value&quot;:&quot;4 hits&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;east:p2&quot;,&quot;value&quot;:&quot;0 hits&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Sorted keys for output, struct keys for lookup.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>A comparable RouteKey{Zone, Priority} struct indexes composite hits in O(1).</figcaption>
+      <ul><li>east:p1: 4 hits</li><li>east:p2: 0 hits</li><li>Sorted keys for output, struct keys for lookup.</li></ul>
+    </figure></div><p>Comparable value structs also hash directly without string concatenation.</p></section><section><h2>Sort map keys and index with struct keys</h2><p>Sort keys when emitting map entries; group multi-field keys in a comparable…</p><details><summary>Recognize the pattern</summary><div><p>Extract and sort keys for reproducible map traversal, and hash composite coordinates directly with comparable struct keys.</p><div class="cards"><article><strong>Concept</strong><ul><li>SORTED &amp; STRUCT KEYS</li></ul></article><article><strong>Examples</strong><ul><li>keys := make([]stri…</li><li>sort.Strings(keys)</li><li>map[RouteKey]int{}</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>one exact allocation</p><p>harvest unordered keys</p><div class="cards"><article><strong>Line 1</strong><ul><li>keys := make([]stri…</li><li>one exact allocation</li></ul></article><article><strong>Line 2</strong><ul><li>for zone := range q…</li><li>harvest unordered…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Passed locally on the first try — ship it!</p><p>Go randomizes map range every run! Sort the keys before printing.</p><div class="cards"><article><strong>First example</strong><ul><li>for k, v := range q…</li><li>east 9⏎north 6⏎west…</li></ul></article><article><strong>Second example</strong><ul><li>for k, v := range q…</li><li>west 4⏎east 9⏎north…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Sort <code>keys</code> by descending quota (breaking ties alphabetically with <code>sort.Slice</code>) and predict the new three-line order.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>east=9</li><li>north=6</li><li>west=4</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+type RouteKey struct {
+	Zone     string
+	Priority int
+}
+
+func main() {
+	quotas := map[string]int{&quot;west&quot;: 4, &quot;east&quot;: 9, &quot;north&quot;: 6}
+	keys := make([]string, 0, len(quotas))
+	for zone := range quotas {
+		keys = append(keys, zone)
+	}
+	sort.Strings(keys)
+	for _, zone := range keys {
+		fmt.Printf(&quot;%s=%d\n&quot;, zone, quotas[zone])
+	}
+
+	hits := map[RouteKey]int{
+		{Zone: &quot;east&quot;, Priority: 1}: 3,
+		{Zone: &quot;west&quot;, Priority: 2}: 5,
+	}
+	hits[RouteKey{Zone: &quot;east&quot;, Priority: 1}]++
+	fmt.Println(hits[RouteKey{Zone: &quot;east&quot;, Priority: 1}], hits[RouteKey{Zone: &quot;east&quot;, Priority: 2}])
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does Go randomize for k, v := range m iteration order?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>To prevent programs from depending on accidental bucket order</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Because garbage collection moves map keys every millisecond</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only string keys are randomized; int keys stay sorted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>To make hash lookups faster on multi-core CPUs</span>
+      </label>
+      <p class="answer-note" hidden>Randomized start offsets ensure code explicitly sorts keys whenever order matters.</p></fieldset><fieldset><legend>Which struct definition is INVALID as a Go map key?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>struct { Tags []string; ID int }</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>struct { Row, Col int }</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>struct { Coords [2]int }</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>struct { Name string; Active bool }</span>
+      </label>
+      <p class="answer-note" hidden>Slices are not comparable, so any struct containing a slice cannot be a map key.</p></fieldset><fieldset><legend>Why prefer map[RouteKey]int over map[string]int with fmt.Sprintf(&quot;%s:%d&quot;, z, p)?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Struct keys keep the map sorted automatically</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Struct keys avoid string formatting allocations and delimiter collisions</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>fmt.Sprintf cannot format integers in Go</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>String keys are capped at 8 bytes in maps</span>
+      </label>
+      <p class="answer-note" hidden>Value structs hash directly in memory and never confuse (&quot;a:1&quot;, 2) with (&quot;a&quot;, 12).</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-duplicate-parcel.html">Duplicate Parcel Scan</a></li><li><a href="../items/ext-go-top-request.html">Most Requested Song</a></li><li><a href="../items/ext-go-sorted-ledger.html">Sorted Category Ledger</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/hash-map">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-deterministic-map-keys" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-deterministic-map-keys">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-deterministic-map-keys">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-deterministic-map-keys">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-deterministic-map-keys" hidden>
+      <label for="note-go-tiny-deterministic-map-keys">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-deterministic-map-keys" rows="4" data-note-input="go-tiny-deterministic-map-keys" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-map-crud-comma-ok.html">← Map CRUD and the comma-ok lookup</a>
+      <a data-next-item href="go-tiny-sets-frequency-nested-maps.html">Sets, frequencies, and nested maps →</a>
+    </nav>
+  </div></main>
+</html>

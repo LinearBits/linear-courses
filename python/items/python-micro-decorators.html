@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decorators wrap a function and return its replacement</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-iterators-resources.html">Iterators, Context Managers &amp; Decorators</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-decorators">Open in Learn</a></nav><h1>Decorators wrap a function and return its replacement</h1>
+          <p>Write wrappers with *args, keep metadata with wraps, pass decorator arguments, and stack them.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-context-managers.html">Context managers pair setup with guaranteed cleanup</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Decorators wrap a function and return its replacement”.</li><li>@decorator rebinds the name to whatever the decorator returns.</li><li>A wrapper forwards *args and **kwargs and returns the wrapped result.</li></ul></section><p>A decorator is a function that takes a function and returns another one. <code>@counted</code> above <code>def add</code> is shorthand for <code>add = counted(add)</code>, so every later call goes through the wrapper. The wrapper is a closure: it remembers the original function and can run code before and after it. A decorator that takes arguments is a factory that returns the real decorator.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>@decorator</code> above <code>def f</code></td><td>Same as <code>f = decorator(f)</code> after the definition.</td></tr><tr><td><code>def wrapper(*args, **kwargs):</code></td><td>Accept any call and forward it unchanged.</td></tr><tr><td><code>@wraps(func)</code></td><td>Copy <code>__name__</code>, <code>__doc__</code> and more onto the wrapper.</td></tr><tr><td><code>@retry(times=3)</code></td><td>Call the factory first; its result decorates the function.</td></tr><tr><td>Two stacked decorators</td><td>The one nearest <code>def</code> wraps first and ends up innermost.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Decorators wrap a function and return its replacement · runnable Python</figcaption>
+        <pre><code>from functools import wraps
+
+
+def counted(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        wrapper.calls += 1
+        return func(*args, **kwargs)
+
+    wrapper.calls = 0
+    return wrapper
+
+
+def retry(times: int):
+    def decorate(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for attempt in range(1, times + 1):
+                try:
+                    return func(*args, **kwargs)
+                except ValueError as error:
+                    print(f&quot;attempt {attempt} failed: {error}&quot;)
+            return None
+
+        return wrapper
+
+    return decorate
+
+
+def tag(label: str):
+    def decorate(func):
+        @wraps(func)
+        def wrapper():
+            return f&quot;&lt;{label}&gt;{func()}&lt;/{label}&gt;&quot;
+
+        return wrapper
+
+    return decorate
+
+
+@counted
+def add(left: int, right: int) -&gt; int:
+    &quot;&quot;&quot;Return the sum.&quot;&quot;&quot;
+    return left + right
+
+
+replies = [&quot;busy&quot;, &quot;busy&quot;, &quot;ok&quot;]
+
+
+@retry(times=3)
+def fetch() -&gt; str:
+    reply = replies.pop(0)
+    if reply != &quot;ok&quot;:
+        raise ValueError(reply)
+    return reply
+
+
+@tag(&quot;b&quot;)
+@tag(&quot;i&quot;)
+def hello() -&gt; str:
+    return &quot;hi&quot;
+
+
+print(add(2, 3), add(4, 5), add.calls)
+print(add.__name__, add.__doc__)
+print(fetch())
+print(hello())
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>5 9 2
+add Return the sum.
+attempt 1 failed: busy
+attempt 2 failed: busy
+ok
+&lt;b&gt;&lt;i&gt;hi&lt;/i&gt;&lt;/b&gt;
+</code></pre></div>
+  </div></div></details>
+        <p>Remove <code>@wraps(func)</code> from <code>counted</code> and predict what <code>print(add.__name__, add.__doc__)</code> writes.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in memoization with functools.cache, retries, logging and tracing, timing, access checks, and route registration in web frameworks.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>functools.cache</code> or <code>functools.lru_cache</code> instead of writing a memoizing decorator by hand.</li><li>Store per-function state on the wrapper, as <code>calls</code> does, or in a variable captured by the closure.</li><li>Use <code>@staticmethod</code>, <code>@classmethod</code> and <code>@property</code>: they are decorators from the standard library too.</li><li>Keep decorators thin: when a wrapper needs many options, a plain helper function is often clearer.</li></ul><aside><strong>Semantic trap</strong><p>Without <code>@wraps(func)</code>, the decorated function reports the wrapper&#39;s name and loses its docstring, which confuses tracebacks, logs and tools that look functions up by name.</p></aside><section><h2>Key points</h2><ul><li>@decorator rebinds the name to whatever the decorator returns.</li><li>A wrapper forwards *args and **kwargs and returns the wrapped result.</li><li>The decorator nearest the def is applied first and runs innermost.</li></ul></section><section><h2>DECORATOR</h2><ul><li>@counted</li><li>@wraps(func)</li><li>@retry(times=3)</li><li>add = counted(add)</li></ul></section><details><summary>Anatomy of a decorator</summary><div><table><tbody><tr><td>def counted(func):</td><td>takes a function</td></tr><tr><td>    @wraps(func)</td><td>keep name and docstring</td></tr><tr><td>    def wrapper(*args, **kwargs):</td><td>accepts any call</td></tr><tr><td>        wrapper.calls += 1</td><td>extra work first</td></tr><tr><td>        return func(*args, **kwargs)</td><td>then the original</td></tr><tr><td>    return wrapper</td><td>the replacement</td></tr></tbody></table><p>@counted above def add means add = counted(add): every call now goes through wrapper.</p></div></details><details><summary>Stacked decorators apply bottom-up</summary><div><pre><code>hello → @tag(&quot;i&quot;) → @tag(&quot;b&quot;)</code></pre><table><tbody><tr><td>define</td><td>hello()</td><td>hi</td></tr><tr><td>wrap</td><td>@tag(&quot;i&quot;)</td><td>&lt;i&gt;hi&lt;/i&gt;</td></tr><tr><td>wrap</td><td>@tag(&quot;b&quot;)</td><td>&lt;b&gt;&lt;i&gt;hi&lt;/i&gt;&lt;/b&gt;</td></tr></tbody></table><pre><code>&lt;b&gt;&lt;i&gt;hi&lt;/i&gt;&lt;/b&gt;</code></pre><p>The decorator nearest def wraps first, so its tag ends up innermost.</p></div></details><details><summary>The nameless wrapper</summary><div><div class="cards"><article><p>My decorator works and the answers are right. Ship it!</p><pre><code>def logged(func):
+    def wrapper(*args):
+        return func(*args)
+    return wrapper</code></pre><pre><code>add(2, 3) == 5</code></pre></article><article><p>Every decorated function is now called wrapper with no docs. Add @wraps(func)!</p><pre><code>print(add.__name__, add.__doc__)</code></pre><pre><code>wrapper None</code></pre></article></div></div></details><section><h2>Animation</h2><p><strong>@retry(times=3)</strong> replaces fetch with a wrapper. Every call now enters the <mark>wrapper&#39;s loop</mark> before the original function runs.</p><p>Each ValueError is caught and reported, and the loop tries again. The first <mark>successful return</mark> leaves the loop with the result.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="fetch = retry(times=3)(fetch): the name now points at the wrapper."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;fetch() through @retry(times=3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;attempt&quot;,&quot;values&quot;:[1,2,3]},{&quot;label&quot;:&quot;reply&quot;,&quot;values&quot;:[&quot;busy&quot;,&quot;busy&quot;,&quot;ok&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;fetch = retry(times=3)(fetch): the name now points at the wrapper.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;fetch is&quot;,&quot;value&quot;:&quot;wrapper&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>fetch = retry(times=3)(fetch): the name now points at the wrapper.</figcaption>
+      <ul><li>fetch is: wrapper</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Attempt 1 calls the original, which raises ValueError(busy); the wrapper prints it."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;fetch() through @retry(times=3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;attempt&quot;,&quot;values&quot;:[1,2,3]},{&quot;label&quot;:&quot;reply&quot;,&quot;values&quot;:[&quot;busy&quot;,&quot;busy&quot;,&quot;ok&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Attempt 1 calls the original, which raises ValueError(busy); the wrapper prints it.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;try&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}]}]}"></canvas>
+      <figcaption>Attempt 1 calls the original, which raises ValueError(busy); the wrapper prints it.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Attempt 2 fails the same way, so the loop goes round once more."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;fetch() through @retry(times=3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;attempt&quot;,&quot;values&quot;:[1,2,3]},{&quot;label&quot;:&quot;reply&quot;,&quot;values&quot;:[&quot;busy&quot;,&quot;busy&quot;,&quot;ok&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Attempt 2 fails the same way, so the loop goes round once more.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;try&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}]}]}"></canvas>
+      <figcaption>Attempt 2 fails the same way, so the loop goes round once more.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Attempt 3 returns ok, and the wrapper returns it straight to the caller."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;fetch() through @retry(times=3)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;attempt&quot;,&quot;values&quot;:[1,2,3]},{&quot;label&quot;:&quot;reply&quot;,&quot;values&quot;:[&quot;busy&quot;,&quot;busy&quot;,&quot;ok&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Attempt 3 returns ok, and the wrapper returns it straight to the caller.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;try&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;fetch()&quot;,&quot;value&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The caller never sees the two failures.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Attempt 3 returns ok, and the wrapper returns it straight to the caller.</figcaption>
+      <ul><li>fetch(): ok</li><li>The caller never sees the two failures.</li></ul>
+    </figure></div><p>@wraps(func) keeps the name fetch and its docstring on the wrapper.</p></section><section><h2>Decorators wrap a function and return…</h2><p>@counted above def add means add = counted(add): every call now goes through…</p><details><summary>Recognize the pattern</summary><div><p>Write wrappers with *args, keep metadata with wraps, pass decorator arguments, and stack them.</p><div class="cards"><article><strong>Concept</strong><ul><li>DECORATOR</li></ul></article><article><strong>Examples</strong><ul><li>@counted</li><li>@wraps(func)</li><li>@retry(times=3)</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>takes a function</p><p>keep name and docstring</p><div class="cards"><article><strong>Line 1</strong><ul><li>def counted(func):</li><li>takes a function</li></ul></article><article><strong>Line 2</strong><ul><li>@wraps(func)</li><li>keep name and…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>My decorator works and the answers are right. Ship it!</p><p>Every decorated function is now called wrapper with no docs. Add @wraps(func)!</p><div class="cards"><article><strong>First example</strong><ul><li>def logged(func): d…</li><li>add(2, 3) == 5</li></ul></article><article><strong>Second example</strong><ul><li>print(add._<em>name</em>_,…</li><li>wrapper None</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Remove <code>@wraps(func)</code> from <code>counted</code> and predict what <code>print(add.__name__, add.__doc__)</code> writes.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>5 9 2</li><li>add Return the sum.</li><li>attempt 1 failed: b…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from functools import wraps
+
+
+def counted(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        wrapper.calls += 1
+        return func(*args, **kwargs)
+
+    wrapper.calls = 0
+    return wrapper
+
+
+def retry(times: int):
+    def decorate(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for attempt in range(1, times + 1):
+                try:
+                    return func(*args, **kwargs)
+                except ValueError as error:
+                    print(f&quot;attempt {attempt} failed: {error}&quot;)
+            return None
+
+        return wrapper
+
+    return decorate
+
+
+def tag(label: str):
+    def decorate(func):
+        @wraps(func)
+        def wrapper():
+            return f&quot;&lt;{label}&gt;{func()}&lt;/{label}&gt;&quot;
+
+        return wrapper
+
+    return decorate
+
+
+@counted
+def add(left: int, right: int) -&gt; int:
+    &quot;&quot;&quot;Return the sum.&quot;&quot;&quot;
+    return left + right
+
+
+replies = [&quot;busy&quot;, &quot;busy&quot;, &quot;ok&quot;]
+
+
+@retry(times=3)
+def fetch() -&gt; str:
+    reply = replies.pop(0)
+    if reply != &quot;ok&quot;:
+        raise ValueError(reply)
+    return reply
+
+
+@tag(&quot;b&quot;)
+@tag(&quot;i&quot;)
+def hello() -&gt; str:
+    return &quot;hi&quot;
+
+
+print(add(2, 3), add(4, 5), add.calls)
+print(add.__name__, add.__doc__)
+print(fetch())
+print(hello())
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Which line does @counted above def add stand for?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>counted = add(counted)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>add.counted = True</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>counted(add)()</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>add = counted(add)</span>
+      </label>
+      <p class="answer-note" hidden>The decorator receives the function and its return value is bound to the same name.</p></fieldset><fieldset><legend>@retry(times=3) decorates fetch. What is retry(times=3)?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>A decorator returned by a factory</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The final wrapper</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>A syntax error</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A call to fetch</span>
+      </label>
+      <p class="answer-note" hidden>Decorator arguments mean a factory call first; it returns the decorator that wraps fetch.</p></fieldset><fieldset><legend>@tag(&quot;b&quot;) sits above @tag(&quot;i&quot;) on hello. What does hello() return?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>&lt;b&gt;&lt;i&gt;hi&lt;/i&gt;&lt;/b&gt;</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>&lt;i&gt;&lt;b&gt;hi&lt;/b&gt;&lt;/i&gt;</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>&lt;i&gt;hi&lt;/i&gt;</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>&lt;b&gt;hi&lt;/b&gt;</span>
+      </label>
+      <p class="answer-note" hidden>tag(&quot;i&quot;) wraps hello first; tag(&quot;b&quot;) then wraps that result, so b is outermost.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-sensor-batches.html">Batch the Sensor Stream</a></li><li><a href="../items/ext-python-nested-rollback.html">Roll Back Nested Transactions</a></li><li><a href="../items/ext-python-traced-power.html">Trace the Fast Power Calls</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-decorators" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-decorators">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-decorators">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-decorators">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-decorators" hidden>
+      <label for="note-python-micro-decorators">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-decorators" rows="4" data-note-input="python-micro-decorators" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-context-managers.html">← Context managers pair setup with guaranteed cleanup</a>
+      <a data-next-item href="ext-python-sensor-batches.html">Batch the Sensor Stream →</a>
+    </nav>
+  </div></main>
+</html>

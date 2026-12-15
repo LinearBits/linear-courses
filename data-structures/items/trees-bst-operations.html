@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary search trees: search, insert, delete, validate</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/trees.html">Trees</a><a href="../topics/trees/trees--traversal.html">Traversal</a><a href="https://linearbits.com/learn/studio?item=trees-bst-operations">Open in Learn</a></nav><h1>Binary search trees: search, insert, delete, validate</h1><p>One ordering rule over whole subtrees turns every operation into a single root-to-leaf walk, and decides how a tree must be validated.</p></header><aside><strong>Do first</strong><ul><li><a href="trees-four-traversals.html">The four traversals and when to use each</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Search, insert, and delete in a binary search tree in O(h) time.</li><li>Delete a node with two children by copying in its in-order successor.</li><li>Validate a BST with inherited (low, high) bounds instead of parent-child comparisons.</li><li>Explain why height ranges from log n to n and how balanced trees keep it O(log n).</li></ul></section><p>A <strong>binary search tree</strong> (BST) is a binary tree with one ordering rule: every key in a node’s left subtree is smaller than the node’s key, and every key in its right subtree is larger. The rule is about <em>whole subtrees</em>, not just the two children. Because of it, one comparison rules out an entire subtree, which is binary search on a linked structure.</p><h2>The invariant covers whole subtrees</h2><aside><strong>Keep this true</strong><p>For every node x, all keys in x.Left are less than x.Val and all keys in x.Right are greater. The trees in this lesson hold distinct keys, so inserting a key that is already present changes nothing.</p></aside><h2>Search and insert walk one path</h2><p>To search, compare the key with the current node: equal means found, smaller means go left, larger means go right, and reaching <code>nil</code> means the key is absent. Insert runs the same walk and hangs a new leaf at the <code>nil</code> where the search failed, so no existing node moves. Each step goes one level down, so both cost O(h) for tree height h.</p><h2>Delete has three cases</h2><ol><li><strong>Leaf</strong>: return <code>nil</code> to the parent, and the node is gone.</li><li><strong>One child</strong>: return that child so it takes the node’s place. Its whole subtree already sat on the correct side of every ancestor.</li><li><strong>Two children</strong>: copy in the <strong>in-order successor</strong>, the smallest key in the right subtree (step right once, then left until <code>Left</code> is <code>nil</code>), then delete the successor from the right subtree. The successor has no left child, so that second delete is case 1 or 2.</li></ol><figure><figcaption>Insert, search, delete a two-child node, and compare heights for two insertion orders</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type TreeNode struct {
+	Val   int
+	Left  *TreeNode
+	Right *TreeNode
+}
+
+func insert(root *TreeNode, key int) *TreeNode {
+	if root == nil {
+		return &amp;TreeNode{Val: key}
+	}
+	if key &lt; root.Val {
+		root.Left = insert(root.Left, key)
+	} else if key &gt; root.Val {
+		root.Right = insert(root.Right, key)
+	}
+	return root // an equal key is already stored
+}
+
+func search(root *TreeNode, key int) bool {
+	for root != nil &amp;&amp; root.Val != key {
+		if key &lt; root.Val {
+			root = root.Left
+		} else {
+			root = root.Right
+		}
+	}
+	return root != nil
+}
+
+func remove(root *TreeNode, key int) *TreeNode {
+	if root == nil {
+		return nil
+	}
+	if key &lt; root.Val {
+		root.Left = remove(root.Left, key)
+		return root
+	}
+	if key &gt; root.Val {
+		root.Right = remove(root.Right, key)
+		return root
+	}
+	if root.Left == nil { // leaf, or right child only
+		return root.Right
+	}
+	if root.Right == nil { // left child only
+		return root.Left
+	}
+	succ := root.Right // two children: smallest key on the right
+	for succ.Left != nil {
+		succ = succ.Left
+	}
+	root.Val = succ.Val
+	root.Right = remove(root.Right, succ.Val)
+	return root
+}
+
+func inorder(root *TreeNode, out *[]int) {
+	if root == nil {
+		return
+	}
+	inorder(root.Left, out)
+	*out = append(*out, root.Val)
+	inorder(root.Right, out)
+}
+
+func height(root *TreeNode) int {
+	if root == nil {
+		return 0
+	}
+	l, r := height(root.Left), height(root.Right)
+	if l &gt; r {
+		return l + 1
+	}
+	return r + 1
+}
+
+func build(keys []int) *TreeNode {
+	var root *TreeNode
+	for _, k := range keys {
+		root = insert(root, k)
+	}
+	return root
+}
+
+func main() {
+	root := build([]int{50, 30, 70, 20, 40, 60, 80, 65})
+	var keys []int
+	inorder(root, &amp;keys)
+	fmt.Println(&quot;inorder:&quot;, keys)
+	fmt.Println(&quot;search 65:&quot;, search(root, 65), &quot;search 55:&quot;, search(root, 55))
+
+	root = remove(root, 50) // two children: successor 60 moves up
+	keys = nil
+	inorder(root, &amp;keys)
+	fmt.Println(&quot;delete 50:&quot;, keys, &quot;root&quot;, root.Val)
+
+	sorted := build([]int{1, 2, 3, 4, 5, 6, 7})
+	mixed := build([]int{4, 2, 6, 1, 3, 5, 7})
+	fmt.Println(&quot;height sorted:&quot;, height(sorted), &quot;mixed:&quot;, height(mixed))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>inorder: [20 30 40 50 60 65 70 80]
+search 65: true search 55: false
+delete 50: [20 30 40 60 65 70 80] root 60
+height sorted: 7 mixed: 3</code></pre></div>
+  </div></div></details>
+        <p>Delete 30 instead of 50 and predict the new inorder line and the root before re-running.</p></figure><aside><strong>Why the successor fits</strong><p>The successor is the smallest key larger than the deleted one: larger than everything in the left subtree and smaller than every other key in the right subtree. An in-order walk of a BST visits keys in ascending order, which is why the lab’s first line is sorted although the keys were inserted as 50, 30, 70, 20, 40, 60, 80, 65.</p></aside><h2>Validate with bounds, not with children</h2><p>Checking <code>Left.Val &lt; Val &lt; Right.Val</code> at every node is not enough. In the tree 5 → left 3 → right 6, each parent-child pair passes: 3 &lt; 5, and 6 &gt; 3. But 6 sits in the <strong>left subtree of 5</strong>, so the rule requires 6 &lt; 5, which fails. A search for 6 would turn right at 5 and never find it.</p><p>The fix is to pass down the open window <code>(low, high)</code> that the ancestors allow. Going left from a node sets <code>high</code> to that node’s key; going right sets <code>low</code> to it. A node is valid only if <code>low &lt; Val &lt; high</code>, and the root starts with both bounds open. An equivalent test: the in-order sequence must be strictly increasing.</p><figure><figcaption>The child-only check accepts 5 → 3 → 6; the bounds check rejects it</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type TreeNode struct {
+	Val   int
+	Left  *TreeNode
+	Right *TreeNode
+}
+
+// childOnly compares each node with its own children. It is not enough.
+func childOnly(root *TreeNode) bool {
+	if root == nil {
+		return true
+	}
+	if root.Left != nil &amp;&amp; root.Left.Val &gt;= root.Val {
+		return false
+	}
+	if root.Right != nil &amp;&amp; root.Right.Val &lt;= root.Val {
+		return false
+	}
+	return childOnly(root.Left) &amp;&amp; childOnly(root.Right)
+}
+
+// inBounds requires low.Val &lt; root.Val &lt; high.Val; a nil bound is open.
+func inBounds(root, low, high *TreeNode) bool {
+	if root == nil {
+		return true
+	}
+	if low != nil &amp;&amp; root.Val &lt;= low.Val {
+		return false
+	}
+	if high != nil &amp;&amp; root.Val &gt;= high.Val {
+		return false
+	}
+	return inBounds(root.Left, low, root) &amp;&amp; inBounds(root.Right, root, high)
+}
+
+func main() {
+	// 6 sits in the left subtree of 5, yet 6 &gt; 5.
+	bad := &amp;TreeNode{Val: 5, Left: &amp;TreeNode{Val: 3, Right: &amp;TreeNode{Val: 6}}}
+	good := &amp;TreeNode{Val: 5, Left: &amp;TreeNode{Val: 3, Right: &amp;TreeNode{Val: 4}}}
+	fmt.Println(&quot;childOnly(bad):&quot;, childOnly(bad))
+	fmt.Println(&quot;inBounds(bad): &quot;, inBounds(bad, nil, nil))
+	fmt.Println(&quot;inBounds(good):&quot;, inBounds(good, nil, nil))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>childOnly(bad): true
+inBounds(bad):  false
+inBounds(good): true</code></pre></div>
+  </div></div></details>
+        <p>Change the 4 in good to 5 and predict all three lines; an equal key breaks the strict bound.</p></figure><aside><strong>Watch out</strong><p>Comparing each node only with its own children misses a node that breaks a deeper ancestor’s bound. Pass the (low, high) window down the recursion, or check that the in-order sequence is strictly increasing.</p></aside><h2>Height decides the cost</h2><p>Every operation above costs O(h). A tree of n nodes has height at least log2(n + 1), rounded up, which it reaches when every level but the last is full, and at most n, when it is a single chain. Sorted inserts build the chain: each new key is the largest so far and becomes the right child of the previous one. In the lab, keys 1 to 7 in increasing order give height 7, and the order 4, 2, 6, 1, 3, 5, 7 gives height 3.</p><p><strong>Balanced BSTs</strong> keep h = O(log n) for any insertion order. An <strong>AVL tree</strong> keeps the heights of every node’s two subtrees within 1 of each other; a <strong>red-black tree</strong> colours nodes so that no root-to-leaf path is more than twice as long as another. After an insert or delete, both restore their rule with <strong>rotations</strong>: constant-time re-links that move one node up and another down without changing the in-order sequence.</p><figure><figcaption>A right rotation: x moves up, y moves down, and the sorted order is unchanged</figcaption>
+        <pre><code>// rotateRight lifts x = y.Left above y. In-order stays: x.Left, x, x.Right, y, y.Right.
+func rotateRight(y *TreeNode) *TreeNode {
+	x := y.Left
+	y.Left = x.Right
+	x.Right = y
+	return x
+}</code></pre>
+        
+        </figure><aside><strong>In Go</strong><p>Go’s standard library has no balanced search tree or sorted map. For a set that does not change, sort a slice and search it with <code>sort.Search</code>; for an ordered set that changes, use a third-party B-tree or balanced-tree package, or write one. Java’s <code>TreeMap</code> and C++’s <code>std::map</code> are typically red-black trees.</p></aside><aside><strong>Complexity</strong><p>Search, insert, and delete take O(h) time: O(log n) on a balanced tree and O(n) on a chain. The recursive insert and delete also use O(h) stack space; the iterative search uses O(1). Validation and in-order traversal visit every node: O(n) time and O(h) space.</p></aside><section><h2>Key points</h2><ul><li>The BST rule bounds every key in a subtree, not just the two children.</li><li>Search, insert, and delete each walk one root-to-leaf path: O(h).</li><li>Delete a two-child node by copying in its in-order successor, then deleting the successor.</li><li>Validate with (low, high) bounds passed down, or a strictly increasing in-order sequence.</li><li>Height ranges from about log2 n to n; AVL and red-black trees rotate to keep it O(log n).</li></ul></section><aside><a href="prep-trees-is-bst.html">Validate Binary Search Tree</a><p>Pass an open (low, high) window down the recursion; a child-only check accepts trees this problem rejects.</p></aside><aside><a href="prep-trees-inorder-successor-in-bst.html">Inorder Successor in BST</a><p>Find the next larger key in one O(h) walk from the root, remembering the last node where you turned left.</p></aside><section><h2>BST PROPERTY</h2><ul><li>all left keys &lt; node &lt; all right</li><li>search, insert, delete: O(h)</li><li>inorder walk = sorted keys</li></ul></section><details><summary>Anatomy of a two-child delete</summary><div><table><tbody><tr><td>succ := root.Right</td><td>step right once</td></tr><tr><td>for succ.Left != nil {</td><td>then left to the minimum</td></tr><tr><td>  succ = succ.Left</td><td></td></tr><tr><td>}</td><td></td></tr><tr><td>root.Val = succ.Val</td><td>copy the successor up</td></tr><tr><td>root.Right = remove(root.Right, succ.Val)</td><td>now a case 1 or 2 delete</td></tr></tbody></table><p>The successor is the smallest key above the deleted one, so copying it up keeps both sides in order.</p></div></details><details><summary>Checked only the children</summary><div><div class="cards"><article><p>Every parent beats its left child and loses to its right one. Valid BST!</p><pre><code>childOnly(bad) // 5 -&gt; left 3 -&gt; right 6</code></pre><pre><code>true</code></pre></article><article><p>6 lives in 5’s left subtree, so it must be below 5. Pass the (low, high) window down.</p><pre><code>inBounds(bad, nil, nil)</code></pre><pre><code>false</code></pre></article></div></div></details><section><h2>Animation</h2><p>Deleting <code>50</code> from the lab’s tree hits case 3: it has two children, so neither can simply move up. One step right to <code>70</code>, then left until <code>Left</code> is <code>nil</code>, finds the successor <code>[[blue|60]]</code>.</p><p>Copy <code>60</code> into the root, then delete the old <code>60</code> from the right subtree. It has one child, so <code>[[green|65]]</code> takes its place and the inorder walk stays <code>20 30 40 60 65 70 80</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="delete(50): the root has two children, so neither child can take its place"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;delete(50) on a BST with two children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;50&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;30&quot;,&quot;x&quot;:26,&quot;y&quot;:37},{&quot;id&quot;:&quot;70&quot;,&quot;x&quot;:74,&quot;y&quot;:37},{&quot;id&quot;:&quot;20&quot;,&quot;x&quot;:12,&quot;y&quot;:64},{&quot;id&quot;:&quot;40&quot;,&quot;x&quot;:40,&quot;y&quot;:64},{&quot;id&quot;:&quot;60&quot;,&quot;x&quot;:62,&quot;y&quot;:64},{&quot;id&quot;:&quot;80&quot;,&quot;x&quot;:88,&quot;y&quot;:64},{&quot;id&quot;:&quot;65&quot;,&quot;x&quot;:74,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;30&quot;},{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;70&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;20&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;40&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;60&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;80&quot;},{&quot;from&quot;:&quot;60&quot;,&quot;to&quot;:&quot;65&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;65&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;delete(50): the root has two children, so neither child can take its place&quot;,&quot;nodes&quot;:{&quot;50&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;50&quot;:&quot;orange&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;case&quot;,&quot;value&quot;:&quot;two children&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;needs&quot;,&quot;value&quot;:&quot;left &lt; key &lt; right&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Which key fits between both subtrees?&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>delete(50): the root has two children, so neither child can take its place</figcaption>
+      <ul><li>case: two children</li><li>needs: left &lt; key &lt; right</li><li>Which key fits between both subtrees?</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Successor: step right to 70, then left while possible; 60 has no left child"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;delete(50) on a BST with two children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;50&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;30&quot;,&quot;x&quot;:26,&quot;y&quot;:37},{&quot;id&quot;:&quot;70&quot;,&quot;x&quot;:74,&quot;y&quot;:37},{&quot;id&quot;:&quot;20&quot;,&quot;x&quot;:12,&quot;y&quot;:64},{&quot;id&quot;:&quot;40&quot;,&quot;x&quot;:40,&quot;y&quot;:64},{&quot;id&quot;:&quot;60&quot;,&quot;x&quot;:62,&quot;y&quot;:64},{&quot;id&quot;:&quot;80&quot;,&quot;x&quot;:88,&quot;y&quot;:64},{&quot;id&quot;:&quot;65&quot;,&quot;x&quot;:74,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;30&quot;},{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;70&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;20&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;40&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;60&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;80&quot;},{&quot;from&quot;:&quot;60&quot;,&quot;to&quot;:&quot;65&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;65&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Successor: step right to 70, then left while possible; 60 has no left child&quot;,&quot;nodes&quot;:{&quot;50&quot;:&quot;visited&quot;,&quot;60&quot;:&quot;current&quot;,&quot;70&quot;:&quot;visited&quot;},&quot;tones&quot;:{&quot;60&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;60&quot;:&quot;succ&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;70&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;60&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;50&quot;,&quot;70&quot;,&quot;60&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;successor&quot;,&quot;value&quot;:&quot;60&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;60 is the smallest key above 50&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Successor: step right to 70, then left while possible; 60 has no left child</figcaption>
+      <ul><li>successor: 60</li><li>60 is the smallest key above 50</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Copy 60 into the root: left keys stay below 60, right keys stay above it"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;delete(50) on a BST with two children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;50&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;30&quot;,&quot;x&quot;:26,&quot;y&quot;:37},{&quot;id&quot;:&quot;70&quot;,&quot;x&quot;:74,&quot;y&quot;:37},{&quot;id&quot;:&quot;20&quot;,&quot;x&quot;:12,&quot;y&quot;:64},{&quot;id&quot;:&quot;40&quot;,&quot;x&quot;:40,&quot;y&quot;:64},{&quot;id&quot;:&quot;60&quot;,&quot;x&quot;:62,&quot;y&quot;:64},{&quot;id&quot;:&quot;80&quot;,&quot;x&quot;:88,&quot;y&quot;:64},{&quot;id&quot;:&quot;65&quot;,&quot;x&quot;:74,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;30&quot;},{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;70&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;20&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;40&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;60&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;80&quot;},{&quot;from&quot;:&quot;60&quot;,&quot;to&quot;:&quot;65&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;65&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Copy 60 into the root: left keys stay below 60, right keys stay above it&quot;,&quot;labels&quot;:{&quot;50&quot;:&quot;60&quot;},&quot;nodes&quot;:{&quot;50&quot;:&quot;done&quot;,&quot;60&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;50&quot;:&quot;green&quot;,&quot;60&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;60&quot;:&quot;old&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;root&quot;,&quot;value&quot;:&quot;60&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next&quot;,&quot;value&quot;:&quot;remove old 60&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Now remove the old 60 from the right subtree&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Copy 60 into the root: left keys stay below 60, right keys stay above it</figcaption>
+      <ul><li>root: 60</li><li>next: remove old 60</li><li>Now remove the old 60 from the right subtree</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="The old 60 has one child, so 65 moves up under 70"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;delete(50) on a BST with two children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;50&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;30&quot;,&quot;x&quot;:26,&quot;y&quot;:37},{&quot;id&quot;:&quot;70&quot;,&quot;x&quot;:74,&quot;y&quot;:37},{&quot;id&quot;:&quot;20&quot;,&quot;x&quot;:12,&quot;y&quot;:64},{&quot;id&quot;:&quot;40&quot;,&quot;x&quot;:40,&quot;y&quot;:64},{&quot;id&quot;:&quot;60&quot;,&quot;x&quot;:62,&quot;y&quot;:64},{&quot;id&quot;:&quot;80&quot;,&quot;x&quot;:88,&quot;y&quot;:64},{&quot;id&quot;:&quot;65&quot;,&quot;x&quot;:74,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;30&quot;},{&quot;from&quot;:&quot;50&quot;,&quot;to&quot;:&quot;70&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;20&quot;},{&quot;from&quot;:&quot;30&quot;,&quot;to&quot;:&quot;40&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;60&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;80&quot;},{&quot;from&quot;:&quot;60&quot;,&quot;to&quot;:&quot;65&quot;},{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;65&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The old 60 has one child, so 65 moves up under 70&quot;,&quot;labels&quot;:{&quot;50&quot;:&quot;60&quot;},&quot;hide&quot;:[&quot;60&quot;],&quot;nodes&quot;:{&quot;50&quot;:&quot;done&quot;,&quot;65&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;50&quot;:&quot;green&quot;,&quot;65&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;70&quot;,&quot;to&quot;:&quot;65&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;inorder&quot;,&quot;items&quot;:[&quot;20&quot;,&quot;30&quot;,&quot;40&quot;,&quot;60&quot;,&quot;65&quot;,&quot;70&quot;,&quot;80&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;height&quot;,&quot;value&quot;:&quot;4 -&gt; 3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Inorder is still sorted&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>The old 60 has one child, so 65 moves up under 70</figcaption>
+      <ul><li>height: 4 -&gt; 3</li><li>Inorder is still sorted</li></ul>
+    </figure></div><p>Invariant: the successor is above every left key and below every other right key, so the BST rule survives the copy.</p></section><section><h2>Binary Search Tree Operations</h2><p>One ordering rule over whole subtrees makes every operation one O(h) walk.</p><details><summary>The rule covers entire subtrees</summary><div><p><strong>BST PROPERTY</strong>: every key in a node’s left subtree is smaller and every key in its right subtree is larger. One comparison rules out a whole subtree, so search, insert, and delete each walk a single root-to-leaf path.</p><div class="cards"><article><strong>Search / insert</strong><ul><li>key &lt; node: go left</li><li>key &gt; node: go right</li><li>nil: absent / new leaf</li></ul></article><article><strong>Delete</strong><ul><li>leaf: drop it</li><li>one child: lift it</li><li>two: copy successor</li></ul></article></div><p>The cost is O(h): height, not node count, is what each operation pays.</p></div></details><details><summary>Delete has three cases</summary><div><p>A leaf disappears and a one-child node is replaced by its child. A two-child node copies in its <strong>in-order successor</strong>, the leftmost node of its right subtree, then deletes that successor, which never has a left child.</p><div class="cards"><article><strong>0 or 1 child</strong><ul><li>Left nil: return Right</li><li>Right nil: return Left</li><li>a leaf returns nil</li></ul></article><article><strong>Two children</strong><ul><li>succ := root.Right</li><li>go left to the minimum</li><li>copy, then remove succ</li></ul></article></div></div></details><details><summary>The window narrows on the way down</summary><div><p>On <code>5 → left 3 → right 6</code>, the root gets an open window. Going left caps <code>high</code> at 5; going right from 3 raises <code>low</code> to 3. Node 6 must fit <code>(3, 5)</code>, and it does not, although <code>6 &gt; 3</code> looks fine locally.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Root 5 gets the open window (-inf, +inf) and fits it"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;inBounds(5 -&gt; left 3 -&gt; right 6)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:60,&quot;y&quot;:15},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:35,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:55,&quot;y&quot;:85}],&quot;edges&quot;:[{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Root 5 gets the open window (-inf, +inf) and fits it&quot;,&quot;nodes&quot;:{&quot;5&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;5&quot;:&quot;green&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;window of 5&quot;,&quot;value&quot;:&quot;(-inf, +inf)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Root 5 gets the open window (-inf, +inf) and fits it</figcaption>
+      <ul><li>window of 5: (-inf, +inf)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Going left from 5 sets high = 5; node 3 must lie in (-inf, 5), and it does"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;inBounds(5 -&gt; left 3 -&gt; right 6)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:60,&quot;y&quot;:15},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:35,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:55,&quot;y&quot;:85}],&quot;edges&quot;:[{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Going left from 5 sets high = 5; node 3 must lie in (-inf, 5), and it does&quot;,&quot;nodes&quot;:{&quot;3&quot;:&quot;done&quot;,&quot;5&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;green&quot;,&quot;5&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;window of 3&quot;,&quot;value&quot;:&quot;(-inf, 5)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Going left from 5 sets high = 5; node 3 must lie in (-inf, 5), and it does</figcaption>
+      <ul><li>window of 3: (-inf, 5)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Going right from 3 sets low = 3; node 6 must lie in (3, 5), but 6 &gt;= 5"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;inBounds(5 -&gt; left 3 -&gt; right 6)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:60,&quot;y&quot;:15},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:35,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:55,&quot;y&quot;:85}],&quot;edges&quot;:[{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Going right from 3 sets low = 3; node 6 must lie in (3, 5), but 6 &gt;= 5&quot;,&quot;nodes&quot;:{&quot;3&quot;:&quot;done&quot;,&quot;5&quot;:&quot;done&quot;,&quot;6&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;green&quot;,&quot;5&quot;:&quot;green&quot;,&quot;6&quot;:&quot;red&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;6&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;window of 6&quot;,&quot;value&quot;:&quot;(3, 5)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;child-only&quot;,&quot;value&quot;:&quot;6 &gt; 3 looks fine&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The ceiling 5 came from the grandparent&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Going right from 3 sets low = 3; node 6 must lie in (3, 5), but 6 &gt;= 5</figcaption>
+      <ul><li>window of 6: (3, 5)</li><li>child-only: 6 &gt; 3 looks fine</li><li>The ceiling 5 came from the grandparent</li></ul>
+    </figure></div></div></details><details><summary>Insertion order sets the height</summary><div><p>Inserting <code>1</code> to <code>7</code> in increasing order makes every key a right child: a chain of height 7 where search is O(n). Inserting <code>4, 2, 6, 1, 3, 5, 7</code> gives height 3. AVL and red-black trees use <strong>rotations</strong> to keep h = O(log n) for any order.</p><div class="cards"><article><strong>Sorted inserts</strong><ul><li>1, 2, 3, 4, 5, 6, 7</li><li>a right-leaning chain</li><li>height 7: O(n)</li></ul></article><article><strong>Middle first</strong><ul><li>4, 2, 6, 1, 3, 5, 7</li><li>three full levels</li><li>height 3: O(log n)</li></ul></article></div></div></details><details><summary>Child-only check vs bounds check</summary><div><p><code>childOnly</code> compares each node with its own children and accepts the bad tree; <code>inBounds</code> carries the <code>(low, high)</code> window from every ancestor and rejects it.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type TreeNode struct {
+	Val   int
+	Left  *TreeNode
+	Right *TreeNode
+}
+
+// childOnly compares each node with its own children. It is not enough.
+func childOnly(root *TreeNode) bool {
+	if root == nil {
+		return true
+	}
+	if root.Left != nil &amp;&amp; root.Left.Val &gt;= root.Val {
+		return false
+	}
+	if root.Right != nil &amp;&amp; root.Right.Val &lt;= root.Val {
+		return false
+	}
+	return childOnly(root.Left) &amp;&amp; childOnly(root.Right)
+}
+
+// inBounds requires low.Val &lt; root.Val &lt; high.Val; a nil bound is open.
+func inBounds(root, low, high *TreeNode) bool {
+	if root == nil {
+		return true
+	}
+	if low != nil &amp;&amp; root.Val &lt;= low.Val {
+		return false
+	}
+	if high != nil &amp;&amp; root.Val &gt;= high.Val {
+		return false
+	}
+	return inBounds(root.Left, low, root) &amp;&amp; inBounds(root.Right, root, high)
+}
+
+func main() {
+	// 6 sits in the left subtree of 5, yet 6 &gt; 5.
+	bad := &amp;TreeNode{Val: 5, Left: &amp;TreeNode{Val: 3, Right: &amp;TreeNode{Val: 6}}}
+	good := &amp;TreeNode{Val: 5, Left: &amp;TreeNode{Val: 3, Right: &amp;TreeNode{Val: 4}}}
+	fmt.Println(&quot;childOnly(bad):&quot;, childOnly(bad))
+	fmt.Println(&quot;inBounds(bad): &quot;, inBounds(bad, nil, nil))
+	fmt.Println(&quot;inBounds(good):&quot;, inBounds(good, nil, nil))
+}</code></pre><ul><li>func childOnly(root *TreeNode) bool { — sees one parent-child pair at a time</li><li>if low != nil &amp;&amp; root.Val &lt;= low.Val { — floor set by a right turn</li><li>if high != nil &amp;&amp; root.Val &gt;= high.Val { — ceiling set by a left turn</li><li>return inBounds(root.Left, low, root) &amp;&amp; inBounds(root.Right, root, high) — left lowers high; right raises low</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Deleting a two-child node copies in its in-order successor. Where is that key?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>The smallest key in its right subtree</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Its parent’s key</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The largest key in its right subtree</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The largest key in its left subtree</span>
+      </label>
+      <p class="answer-note" hidden>The in-order successor is larger than every left key and smaller than every other right key, so the rule still holds.</p></fieldset><fieldset><legend>Keys 1 to n are inserted in increasing order into an empty plain BST. What does a later search cost in the worst case?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>O(log n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>O(n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>O(n log n)</span>
+      </label>
+      <p class="answer-note" hidden>Each key becomes the right child of the previous one, so the tree is a chain of height n.</p></fieldset><fieldset><legend>Which test correctly decides whether a binary tree is a BST?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>A preorder walk visits the keys in increasing order</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Every node is above its left child and below its right child</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The height is at most log2 n</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Every node fits the (low, high) window its ancestors set</span>
+      </label>
+      <p class="answer-note" hidden>Only the inherited bounds catch a key that breaks a grandparent’s rule, such as 6 under 5 → 3.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/tree-walk">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-trees-is-bst.html">Validate Binary Search Tree</a></li><li><a href="prep-trees-inorder-successor-in-bst.html">Inorder Successor in BST</a></li></ul></section><div class="item-study-controls" data-item-controls="trees-bst-operations" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="trees-bst-operations">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="trees-bst-operations">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="trees-bst-operations">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="trees-bst-operations" hidden>
+      <label for="note-trees-bst-operations">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-trees-bst-operations" rows="4" data-note-input="trees-bst-operations" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="trees-four-traversals.html">← The four traversals and when to use each</a>
+      <a data-next-item href="trees-trie-tree-of-characters.html">A trie is a tree of characters →</a>
+    </nav>
+  </div></main>
+</html>

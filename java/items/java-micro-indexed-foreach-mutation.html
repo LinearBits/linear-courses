@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose indexed loops when elements must change</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-arrays-lists.html">Arrays &amp; Lists</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-indexed-foreach-mutation">Open in Learn</a></nav><h1>Choose indexed loops when elements must change</h1>
+          <p>Contrast enhanced-for value reads with indexed mutation and iterator-safe structural removal.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-arraylist-operations.html">ArrayList grows, inserts, removes, and copies</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Choose indexed loops when elements must change”.</li><li>Assigning to an enhanced-for primitive variable does not mutate the array.</li><li>An indexed loop exposes the exact storage position being changed.</li></ul></section><p>Enhanced-for is ideal for reading each value, but its loop variable is only a local copy for primitive elements. Use an index to replace array or list positions, and use an iterator when removing elements during traversal.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>for (int value : values)</code></td><td>Read each primitive value.</td></tr><tr><td><code>for (int i = 0; i &lt; values.length; i++)</code></td><td>Expose the index for mutation.</td></tr><tr><td><code>values[i] *= 2;</code></td><td>Replace the underlying array element.</td></tr><tr><td><code>iterator.remove()</code></td><td>Remove the current collection element safely.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Choose indexed loops when elements must change · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] values = {1, 2, 3};
+        int before = 0;
+        for (int value : values) {
+            before += value;
+            value *= 10;
+        }
+
+        for (int index = 0; index &lt; values.length; index++) {
+            values[index] *= 2;
+        }
+
+        List&lt;Integer&gt; odds = new ArrayList&lt;&gt;(Arrays.asList(1, 2, 3, 4));
+        Iterator&lt;Integer&gt; iterator = odds.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next() % 2 == 0) iterator.remove();
+        }
+
+        System.out.println(before);
+        System.out.println(Arrays.toString(values));
+        System.out.println(odds);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>6
+[2, 4, 6]
+[1, 3]
+</code></pre></div>
+  </div></div></details>
+        <p>Rewrite the indexed doubling loop with <code>Arrays.setAll</code> and compare which version exposes the index most clearly.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in in-place array transforms, matrix updates, compaction passes, filtering, and value-only scans.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use enhanced-for when only values are needed.</li><li>Use <code>ListIterator</code> when replacing or inserting around the current list position.</li><li>Collect removals separately when traversal order or ownership makes iterator mutation awkward.</li></ul><aside><strong>Semantic trap</strong><p>Structurally modifying an ArrayList inside enhanced-for usually throws <code>ConcurrentModificationException</code>.</p></aside><section><h2>Key points</h2><ul><li>Assigning to an enhanced-for primitive variable does not mutate the array.</li><li>An indexed loop exposes the exact storage position being changed.</li><li>Iterator removal preserves the collection traversal contract.</li></ul></section><section><h2>LOOP CHOICE</h2><ul><li>for (int value : values)</li><li>for (int i = 0; i &lt; values.length; i++)</li><li>values[i] *= 2</li><li>iterator.remove()</li></ul></section><details><summary>Anatomy of three traversals</summary><div><table><tbody><tr><td>for (int value : values) {</td><td>value is only a copy</td></tr><tr><td>  value *= 10;</td><td>the array never notices!</td></tr><tr><td>for (int i = 0; i &lt; values.length; i++) {</td><td>index = real position</td></tr><tr><td>  values[i] *= 2;</td><td>writes the actual slot</td></tr><tr><td>Iterator&lt;Integer&gt; it = odds.iterator();</td><td>the licensed remover</td></tr><tr><td>if (it.next() % 2 == 0) it.remove();</td><td>safe structural change</td></tr></tbody></table><p>Read with for-each, write with an index, remove with an iterator.</p></div></details><details><summary>What hides inside a for-each</summary><div><ol><li>for (Integer n : list)</li><li>hidden list.iterator()</li><li>your loop body</li><li>modCount watchdog inside</li></ol><p>A collection for-each secretly drives an iterator — modify the list behind it and it throws.</p></div></details><details><summary>One array, three jobs</summary><div><pre><code>read → write → remove</code></pre><table><tbody><tr><td>for-each</td><td>before += value</td><td>before = 6</td></tr><tr><td>indexed for</td><td>values[i] *= 2</td><td>[2, 4, 6]</td></tr><tr><td>iterator</td><td>drop the evens</td><td>[1, 3]</td></tr></tbody></table><pre><code>6 · [2, 4, 6] · [1, 3]</code></pre><p>Three traversals, each holding exactly the power the job needs.</p></div></details><details><summary>The hidden iterator</summary><div><div class="cards"><article><p>Enhanced-for and I are best friends — it handles everything!</p><pre><code>for (int n : nums) sum += n;</code></pre><pre><code>sum = 6</code></pre></article><article><p>One remove and my best friend called the exception police?!</p><pre><code>for (Integer n : list) list.remove(n);</code></pre><pre><code>ConcurrentModificationException</code></pre></article></div></div></details><section><h2>Animation</h2><p>A value loop hands you a <strong>copy</strong> of each element. Reading it is fine: the sum of 1, 2, 3 is 6. Changing it changes only the copy.</p><p>To change the list, loop over <mark>indexes</mark> and write to values[i]. Doubling each element turns 1, 2, 3 into 2, 4, 6.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="The value loop copies values[0] into the loop variable: 1. sum = 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The list on top, the loop variable below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;loop var&quot;,&quot;values&quot;:[&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The value loop copies values[0] into the loop variable: 1. sum = 1.&quot;,&quot;values&quot;:[[1,2,3],[1]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;read&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;copy&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>The value loop copies values[0] into the loop variable: 1. sum = 1.</figcaption>
+      <ul><li>sum: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Multiplying the loop variable by 10 changes the copy. values[0] is still 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The list on top, the loop variable below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;loop var&quot;,&quot;values&quot;:[&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Multiplying the loop variable by 10 changes the copy. values[0] is still 1.&quot;,&quot;values&quot;:[[1,2,3],[10]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;read&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;loop var&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;values[0]&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The write landed in the copy, not the list.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Multiplying the loop variable by 10 changes the copy. values[0] is still 1.</figcaption>
+      <ul><li>loop var: 10</li><li>values[0]: 1</li><li>The write landed in the copy, not the list.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="After all three copies the list is untouched and sum = 6."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The list on top, the loop variable below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;loop var&quot;,&quot;values&quot;:[&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After all three copies the list is untouched and sum = 6.&quot;,&quot;values&quot;:[[1,2,3],[30]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;read&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;1 + 2 + 3 = 6&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;values&quot;,&quot;value&quot;:&quot;1, 2, 3&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>After all three copies the list is untouched and sum = 6.</figcaption>
+      <ul><li>sum: 1 + 2 + 3 = 6</li><li>values: 1, 2, 3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="An index loop writes back: values[0] = 1 × 2 = 2, inside the list itself."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The list on top, the loop variable below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;loop var&quot;,&quot;values&quot;:[&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;An index loop writes back: values[0] = 1 × 2 = 2, inside the list itself.&quot;,&quot;values&quot;:[[2,2,3],[&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;values[0]&quot;,&quot;value&quot;:&quot;1 → 2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>An index loop writes back: values[0] = 1 × 2 = 2, inside the list itself.</figcaption>
+      <ul><li>values[0]: 1 → 2</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="i = 1: values[1] = 2 × 2 = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The list on top, the loop variable below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;loop var&quot;,&quot;values&quot;:[&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 1: values[1] = 2 × 2 = 4.&quot;,&quot;values&quot;:[[2,4,3],[&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;values[1]&quot;,&quot;value&quot;:&quot;2 → 4&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>i = 1: values[1] = 2 × 2 = 4.</figcaption>
+      <ul><li>values[1]: 2 → 4</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="i = 2: values[2] = 3 × 2 = 6. Every index write reached the list."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The list on top, the loop variable below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,2,3],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;loop var&quot;,&quot;values&quot;:[&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 2: values[2] = 3 × 2 = 6. Every index write reached the list.&quot;,&quot;values&quot;:[[2,4,6],[&quot;&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;value&quot;:&quot;2, 4, 6&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;sum before&quot;,&quot;value&quot;:&quot;6&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Read with values, write with indexes.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>i = 2: values[2] = 3 × 2 = 6. Every index write reached the list.</figcaption>
+      <ul><li>values: 2, 4, 6</li><li>sum before: 6</li><li>Read with values, write with indexes.</li></ul>
+    </figure></div><p>If a loop gives you both index and value, read from value but write through the index.</p></section><section><h2>Choose indexed loops when elements…</h2><p>Read with for-each, write with an index, remove with an iterator.</p><details><summary>Recognize the pattern</summary><div><p>Contrast enhanced-for value reads with indexed mutation and iterator-safe structural removal.</p><div class="cards"><article><strong>Concept</strong><ul><li>LOOP CHOICE</li></ul></article><article><strong>Examples</strong><ul><li>for (int value : va…</li><li>for (int i = 0; i &lt;…</li><li>values[i] *= 2</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>value is only a copy</p><p>the array never notices!</p><div class="cards"><article><strong>Line 1</strong><ul><li>for (int value : va…</li><li>value is only a copy</li></ul></article><article><strong>Line 2</strong><ul><li>value *= 10;</li><li>the array never…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Enhanced-for and I are best friends — it handles everything!</p><p>One remove and my best friend called the exception police?!</p><div class="cards"><article><strong>First example</strong><ul><li>for (int n : nums)…</li><li>sum = 6</li></ul></article><article><strong>Second example</strong><ul><li>for (Integer n : li…</li><li>ConcurrentModificat…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Rewrite the indexed doubling loop with <code>Arrays.setAll</code> and compare which version exposes the index most clearly.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>6</li><li>[2, 4, 6]</li><li>[1, 3]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] values = {1, 2, 3};
+        int before = 0;
+        for (int value : values) {
+            before += value;
+            value *= 10;
+        }
+
+        for (int index = 0; index &lt; values.length; index++) {
+            values[index] *= 2;
+        }
+
+        List&lt;Integer&gt; odds = new ArrayList&lt;&gt;(Arrays.asList(1, 2, 3, 4));
+        Iterator&lt;Integer&gt; iterator = odds.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next() % 2 == 0) iterator.remove();
+        }
+
+        System.out.println(before);
+        System.out.println(Arrays.toString(values));
+        System.out.println(odds);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>int[] a = {1, 2, 3}; for (int v : a) v *= 10; — what is a afterwards?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>[1, 2, 3]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[0, 0, 0]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It does not compile</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[10, 20, 30]</span>
+      </label>
+      <p class="answer-note" hidden>The loop variable is a copy of each element; assigning to it never touches the array.</p></fieldset><fieldset><legend>You must double every element of an int[] in place. Which loop does the job?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Any loop — arrays update through their loop variable</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>for (int i = 0; i &lt; values.length; i++) values[i] *= 2;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>for (int v : values) v *= 2;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>for (int v : values.clone()) v *= 2;</span>
+      </label>
+      <p class="answer-note" hidden>Only an indexed loop names the storage slot values[i] that must change.</p></fieldset><fieldset><legend>While walking an ArrayList you must drop some elements. What keeps traversal legal?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>list.remove(value) inside enhanced-for</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Setting unwanted slots to null during the loop</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Catching ConcurrentModificationException and continuing</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>An explicit Iterator plus iterator.remove()</span>
+      </label>
+      <p class="answer-note" hidden>iterator.remove() updates the iterator&#39;s own bookkeeping, so the traversal contract survives.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-active-tickets.html">Active Ticket List</a></li><li><a href="../items/ext-java-trail-elevation.html">Trail Elevation Change</a></li><li><a href="../items/ext-java-frost-spread.html">Frost Spread</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/reversal">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-indexed-foreach-mutation" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-indexed-foreach-mutation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-indexed-foreach-mutation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-indexed-foreach-mutation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-indexed-foreach-mutation" hidden>
+      <label for="note-java-micro-indexed-foreach-mutation">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-indexed-foreach-mutation" rows="4" data-note-input="java-micro-indexed-foreach-mutation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-arraylist-operations.html">← ArrayList grows, inserts, removes, and copies</a>
+      <a data-next-item href="java-micro-prefix-accumulation.html">Prefix arrays turn ranges into subtraction →</a>
+    </nav>
+  </div></main>
+</html>

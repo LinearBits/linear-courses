@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boundaries without off-by-one</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/binary-search.html">Binary Search</a><a href="../topics/binary-search/binary-search--fundamentals.html">Fundamentals</a><a href="https://linearbits.com/learn/studio?item=binary-search-boundaries-without-off-by-one">Open in Learn</a></nav><h1>Boundaries without off-by-one</h1><p>Keep the first qualifying index or end sentinel inside [lo, hi].</p></header><aside><strong>Do first</strong><ul><li><a href="binary-search-monotonic-predicate.html">Binary search is a predicate, not an array</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Maintain search bounds without skipping or repeating candidates.</li></ul></section><p>Binary search is four lines that everyone gets wrong. Infinite loops, missed elements, index-out-of-range — all of them come from guessing at <code>+1</code>s instead of committing to an <strong>invariant</strong> and letting it dictate every line.</p><h2>Pick a half-open interval and hold it</h2><p>Use <code>[lo, hi)</code> for the unresolved array indices, starting with <code>lo, hi := 0, len(a)</code>. The boundary — the first qualifying index, or <code>len(a)</code> when none qualifies — stays in the closed range <code>[lo, hi]</code>. The upper endpoint can be the answer even though it is excluded from the unresolved indices. When <code>lo == hi</code>, that boundary is the answer.</p><ul><li><strong><code>mid := lo + (hi-lo)/2</code></strong> — biased low, so <code>lo &lt;= mid &lt; hi</code>; with valid slice indices it avoids overflowing <code>lo + hi</code>.</li><li><strong>Answer can&#39;t be <code>mid</code>?</strong> move <code>lo = mid + 1</code> (skip <code>mid</code>, it&#39;s now excluded).</li><li><strong>Answer could be <code>mid</code>?</strong> move <code>hi = mid</code> (<code>mid</code> remains a possible boundary).</li></ul><figure><figcaption>Lower bound: first index with a[i] &gt;= target</figcaption>
+        <pre><code>func lowerBound(a []int, target int) int {
+	lo, hi := 0, len(a) // boundary, including len(a), stays in [lo, hi]
+	for lo &lt; hi {
+		mid := lo + (hi-lo)/2 // lo &lt;= mid &lt; hi for slice indices
+		if a[mid] &lt; target {
+			lo = mid + 1 // a[mid] can&#39;t be it — drop it
+		} else {
+			hi = mid // a[mid] might be it — keep it
+		}
+	}
+	return lo // first index with a[i] &gt;= target, or len(a)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;a&quot;:[1,3,5,7],&quot;target&quot;:5}</code></pre></div>
+    <div><h3>Output</h3><pre><code>2</code></pre></div>
+  </div></div></details>
+        <p>Ask for a <code>target</code> the array does not contain, such as 4, and predict the returned index.</p></figure><aside><strong>The two bugs this prevents</strong><p>Writing <code>hi = mid - 1</code> in the keep branch can discard the answer. Writing <code>lo = mid</code> in the discard branch loops forever when <code>hi - lo == 1</code>. The asymmetry <code>mid + 1</code> vs <code>mid</code> is forced by the half-open interval — it is not a choice.</p></aside><h2>Why it always terminates</h2><p>Each iteration strictly shrinks <code>hi - lo</code>: the <code>lo = mid + 1</code> branch raises <code>lo</code> past <code>mid</code>, and the <code>hi = mid</code> branch lowers <code>hi</code> to <code>mid &lt; hi</code>. A strictly decreasing non-negative integer must reach zero, so the loop cannot spin. Convince yourself once with the <code>hi - lo == 1</code> case, where <code>mid == lo</code>, and you will never write the infinite-loop variant again.</p><aside><strong>Complexity</strong><p>Each iteration halves the remaining search interval, so a search over n positions takes O(log n) time. The iterative loop stores only <code>lo</code>, <code>hi</code>, and <code>mid</code>, so it uses O(1) auxiliary space.</p></aside><section><h2>Key points</h2><ul><li>Unresolved indices occupy <code>[lo, hi)</code>; the boundary, including <code>len(a)</code> as the end sentinel, stays in <code>[lo, hi]</code>.</li><li>For slice indices, <code>mid = lo + (hi-lo)/2</code> is biased low and avoids <code>lo + hi</code> overflow; pair it with <code>lo = mid+1</code> / <code>hi = mid</code>.</li><li>Termination is guaranteed because <code>hi - lo</code> strictly decreases every pass.</li><li>When the loop exits, <code>lo == hi</code> and <code>lo</code> is the boundary — no post-loop fixups.</li></ul></section><aside><a href="binary-search.html">Binary Search</a><p>Implement it with the half-open interval and check the empty and single-element cases.</p></aside><section><h2>HALF-OPEN INTERVAL</h2><ul><li>lo, hi := 0, len(a)</li><li>lo = mid + 1 // drop mid</li><li>hi = mid // keep mid</li></ul></section><details><summary>Anatomy of lowerBound</summary><div><table><tbody><tr><td>lo, hi := 0, len(a)</td><td>the answer stays in [lo, hi]</td></tr><tr><td>for lo &lt; hi {</td><td>stop when lo == hi</td></tr><tr><td>  mid := lo + (hi-lo)/2</td><td>biased low: lo &lt;= mid &lt; hi</td></tr><tr><td>  if a[mid] &lt; target {</td><td></td></tr><tr><td>    lo = mid + 1</td><td>too small: drop mid</td></tr><tr><td>  } else { hi = mid }</td><td>may be it: keep mid</td></tr><tr><td>}</td><td></td></tr><tr><td>return lo</td><td>first a[i] &gt;= target, or len(a)</td></tr></tbody></table><p>Every pass strictly shrinks hi - lo and neither branch discards the boundary, so lo == hi is the answer.</p></div></details><details><summary>The skipped answer</summary><div><div class="cards"><article><p>a[mid] was already checked, so hi = mid - 1 skips it. A faster lowerBound on [1 3 5 7]!</p><pre><code>} else { hi = mid - 1 }</code></pre><pre><code>lowerBound(a, 5) = 1</code></pre></article><article><p>a[mid] was the 5 itself! hi = mid keeps a possible answer in range: index 2.</p><pre><code>} else { hi = mid }</code></pre><pre><code>lowerBound(a, 5) = 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Start <code>lo, hi := 0, len(a)</code> (<code>[0, 4)</code>): unresolved indices sit in <code>[lo, hi)</code>, while the answer boundary — <strong>including sentinel <code>len(a) = 4</code></strong> — stays inside <code>[lo, hi]</code>.</p><p>At <code>mid = 2</code>, <code>a[2] = 5 &gt;= 5</code>: setting <mark>hi = mid</mark> (not <code>mid - 1</code>!) preserves index <code>2</code> until <code>lo</code> catches up at <code>lo == hi == 2</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="lo=0, hi=4 (ghost slot past end); mid = 0 + (4-0)/2 = 2 -&gt; a[2]=5 &gt;= 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;lowerBound([1, 3, 5, 7], target = 5)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;lo=0, hi=4 (ghost slot past end); mid = 0 + (4-0)/2 = 2 -&gt; a[2]=5 &gt;= 5.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;lo&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;[lo, hi]&quot;,&quot;value&quot;:&quot;[0, 4]&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;a[2] &lt; 5?&quot;,&quot;value&quot;:&quot;false (keep 2)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>lo=0, hi=4 (ghost slot past end); mid = 0 + (4-0)/2 = 2 -&gt; a[2]=5 &gt;= 5.</figcaption>
+      <ul><li>[lo, hi]: [0, 4]</li><li>a[2] &lt; 5?: false (keep 2)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Keep mid via hi = 2; next mid = 0 + (2-0)/2 = 1 -&gt; a[1] = 3 &lt; 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;lowerBound([1, 3, 5, 7], target = 5)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Keep mid via hi = 2; next mid = 0 + (2-0)/2 = 1 -&gt; a[1] = 3 &lt; 5.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;lo&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;[lo, hi]&quot;,&quot;value&quot;:&quot;[0, 2]&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;a[1] &lt; 5?&quot;,&quot;value&quot;:&quot;true (drop 0..1)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Keep mid via hi = 2; next mid = 0 + (2-0)/2 = 1 -&gt; a[1] = 3 &lt; 5.</figcaption>
+      <ul><li>[lo, hi]: [0, 2]</li><li>a[1] &lt; 5?: true (drop 0..1)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Drop mid via lo = 1 + 1 = 2; range shrinks from width 2 to width 0!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;lowerBound([1, 3, 5, 7], target = 5)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Drop mid via lo = 1 + 1 = 2; range shrinks from width 2 to width 0!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;lo=hi&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lo == hi&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;a[2]&quot;,&quot;value&quot;:&quot;5 (exact hit)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;hi = mid saved index 2 from being skipped!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Drop mid via lo = 1 + 1 = 2; range shrinks from width 2 to width 0!</figcaption>
+      <ul><li>lo == hi: 2</li><li>a[2]: 5 (exact hit)</li><li>hi = mid saved index 2 from being skipped!</li></ul>
+    </figure></div><p>Because lo &lt;= mid &lt; hi when lo &lt; hi, both lo = mid+1 and hi = mid strictly shrink hi - lo.</p></section><section><h2>Boundaries without off-by-one</h2><p>Pair low-biased mid with lo = mid+1 and hi = mid so hi - lo shrinks cleanly</p><details><summary>Include len(a) as end sentinel</summary><div><p>What if every element in <code>a</code> is smaller than <code>target</code>? The insertion slot is <code>len(a)</code>, so <code>hi</code> <strong>must</strong> start at <code>len(a)</code>, not <code>len(a)-1</code>.</p><p>Meanwhile <code>lo &lt; hi</code> ensures <code>mid &lt; len(a)</code>, so <code>a[mid]</code> never panics out of bounds.</p><div class="cards"><article><strong>Bounds [0..n]</strong><ul><li>lo, hi := 0, len(a)</li><li>len(a) = &quot;past end&quot;</li><li>mid &lt; hi &lt;= len(a)</li></ul></article><article><strong>Guaranteed stop</strong><ul><li>mid biased toward lo</li><li>lo=mid+1 grows lo</li><li>hi=mid shrinks hi</li></ul></article></div></div></details><details><summary>Why hi - lo strictly drops</summary><div><p>Integer division rounds toward zero, so for <code>lo &lt; hi</code>, <code>lo &lt;= mid &lt; hi</code>.</p><p>Therefore <code>mid + 1 &gt; lo</code> (raises <code>lo</code>) and <code>mid &lt; hi</code> (lowers <code>hi</code>) — infinite loops are <strong>impossible</strong>.</p><div class="cards"><article><strong>a[mid] &lt; tgt</strong><ul><li>lo = mid + 1</li><li>since mid &gt;= lo,</li><li>new lo &gt;= old lo + 1</li></ul></article><article><strong>a[mid] &gt;= tgt</strong><ul><li>hi = mid</li><li>since mid &lt; hi,</li><li>new hi &lt;= old hi - 1</li></ul></article></div></div></details><details><summary>Target 9 smoothly reaches len(a) = 4</summary><div><p>Watch <code>lowerBound([1, 3, 5, 7], 9)</code>: every <code>a[mid] &lt; 9</code> advances <code>lo = mid + 1</code> until <code>lo == hi == 4</code> without ever reading <code>a[4]</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="lo=0, hi=4 -&gt; mid=2 (a[2]=5 &lt; 9): drop 0..2 via lo = 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;lowerBound([1, 3, 5, 7], target = 9) -&gt; 4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;lo=0, hi=4 -&gt; mid=2 (a[2]=5 &lt; 9): drop 0..2 via lo = 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;next [lo,hi]&quot;,&quot;value&quot;:&quot;[3, 4]&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>lo=0, hi=4 -&gt; mid=2 (a[2]=5 &lt; 9): drop 0..2 via lo = 3.</figcaption>
+      <ul><li>next [lo,hi]: [3, 4]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="lo=3, hi=4 -&gt; mid=3 (a[3]=7 &lt; 9): drop 3 via lo = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;lowerBound([1, 3, 5, 7], target = 9) -&gt; 4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;lo=3, hi=4 -&gt; mid=3 (a[3]=7 &lt; 9): drop 3 via lo = 4.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;next [lo,hi]&quot;,&quot;value&quot;:&quot;[4, 4]&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>lo=3, hi=4 -&gt; mid=3 (a[3]=7 &lt; 9): drop 3 via lo = 4.</figcaption>
+      <ul><li>next [lo,hi]: [4, 4]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="lo == hi == 4 (ghost slot len(a)): returns insertion index 4 safely!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;lowerBound([1, 3, 5, 7], target = 9) -&gt; 4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;lo == hi == 4 (ghost slot len(a)): returns insertion index 4 safely!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;lo=hi&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;returned&quot;,&quot;value&quot;:&quot;4 == len(a)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;a[4] read?&quot;,&quot;value&quot;:&quot;never!&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>lo <mark> hi </mark> 4 (ghost slot len(a)): returns insertion index 4 safely!</figcaption>
+      <ul><li>returned: 4 == len(a)</li><li>a[4] read?: never!</li></ul>
+    </figure></div></div></details><details><summary>The skipped answer</summary><div><p>Writing <code>hi = mid - 1</code> works in exact-match loops that return <code>mid</code> early, <strong>not</strong> in boundary searches that keep going!</p><div class="cards"><article><strong>hi = mid - 1</strong><ul><li>mid=2 sees a[2]=5</li><li>sets hi = 1, losing 5!</li><li>returns index 1 (3)</li></ul><p>idx = 1</p></article><article><strong>hi = mid</strong><ul><li>mid=2 sees a[2]=5</li><li>keeps 2 inside [0,2]</li><li>returns index 2 (5)</li></ul><p>idx = 2</p></article></div></div></details><details><summary>Rock-solid Go lowerBound</summary><div><p>Try <code>target = 4</code> in the runner: <code>lowerBound</code> returns <code>2</code> (where <code>5</code> sits), the exact sorted insertion point.</p><pre><code>func lowerBound(a []int, target int) int {
+	lo, hi := 0, len(a) // boundary, including len(a), stays in [lo, hi]
+	for lo &lt; hi {
+		mid := lo + (hi-lo)/2 // lo &lt;= mid &lt; hi for slice indices
+		if a[mid] &lt; target {
+			lo = mid + 1 // a[mid] can&#39;t be it — drop it
+		} else {
+			hi = mid // a[mid] might be it — keep it
+		}
+	}
+	return lo // first index with a[i] &gt;= target, or len(a)
+}</code></pre><ul><li>lo, hi := 0, len(a) — keep len(a) sentinel in range</li><li>lo = mid + 1 — too small: drop mid</li><li>hi = mid — qualifies: keep mid</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>In lowerBound, why is hi = mid correct when a[mid] &gt;= target?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>a[mid] must be removed from the range</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It makes the loop run one extra time</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>mid may itself be the first qualifying index</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>mid is always larger than the answer</span>
+      </label>
+      <p class="answer-note" hidden>The answer is kept in [lo, hi], and mid may be that answer; hi = mid keeps it while shrinking the range.</p></fieldset><fieldset><legend>What goes wrong with lo = mid when hi - lo == 1?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>mid equals lo, so nothing changes and the loop never ends</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>lo jumps past the answer</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>mid overflows</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The array must be sorted again</span>
+      </label>
+      <p class="answer-note" hidden>With a low-biased mid, mid == lo when one index remains; lo = mid makes no progress, so the loop spins forever.</p></fieldset><fieldset><legend>What does lowerBound([1,3,5,7], 8) return?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>7</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>-1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>3</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>4</span>
+      </label>
+      <p class="answer-note" hidden>No element is &gt;= 8, so the boundary is the end sentinel len(a) = 4: an insertion point, not an error code.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/binary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="binary-search.html">Binary Search</a></li></ul></section><div class="item-study-controls" data-item-controls="binary-search-boundaries-without-off-by-one" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="binary-search-boundaries-without-off-by-one">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="binary-search-boundaries-without-off-by-one">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="binary-search-boundaries-without-off-by-one">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="binary-search-boundaries-without-off-by-one" hidden>
+      <label for="note-binary-search-boundaries-without-off-by-one">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-binary-search-boundaries-without-off-by-one" rows="4" data-note-input="binary-search-boundaries-without-off-by-one" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="binary-search-monotonic-predicate.html">← Binary search is a predicate, not an array</a>
+      <a data-next-item href="binary-search-on-the-answer.html">Binary search on the answer →</a>
+    </nav>
+  </div></main>
+</html>

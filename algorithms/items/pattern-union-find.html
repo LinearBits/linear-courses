@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Union-find</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-graph-connectivity.html">Connectivity &amp; shortest paths</a><a href="../topics/patterns-graph-connectivity/algorithm-patterns--patterns-graph-connectivity.html">Connectivity &amp; shortest paths</a><a href="https://linearbits.com/learn/studio?item=pattern-union-find">Open in Learn</a></nav><h1>Union-find</h1><p>Track merging groups with parent pointers — near-constant connectivity queries.</p></header><section><h2>Learning objectives</h2><ul><li>Recognize when Union-find applies and run its canonical Go version.</li><li>Apply this pattern rule: A set is named by its root; find(x) walks parent pointers up to that root.</li><li>Apply this pattern rule: union welds two roots — returning false is a free cycle detector.</li></ul></section><p>The problem keeps asking <strong>are these two in the same group?</strong> while groups keep merging — friend circles, network cables, pixels in a blob. Union-find (disjoint set union) answers in effectively constant time: every element points up toward a parent, each set is named by its root, and <code>union</code> welds two roots into one.</p><aside><strong>The invariant</strong><p>Every parent chain ends at exactly one root, and two elements are in the same set <strong>iff</strong> <code>find</code> returns the same root for both.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>parent[i] = i</code></td><td>every element starts as its own one-node set</td></tr><tr><td><code>find(x)</code></td><td>follow parent pointers to the root that names the set</td></tr><tr><td><code>parent[x] = parent[parent[x]]</code></td><td>path compression: each hop skips a generation</td></tr><tr><td><code>union(a, b)</code></td><td>weld the two roots; <code>false</code> means already connected</td></tr><tr><td><code>size[ra] &lt; size[rb]</code></td><td>union by size: the smaller tree hangs off the bigger root</td></tr><tr><td><code>components--</code></td><td>each successful union removes exactly one component</td></tr><tr><td><code>O(α(n))</code></td><td>inverse Ackermann — effectively constant per op with both optimizations</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Union-find · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+var parent, size []int
+
+func find(x int) int {
+  for parent[x] != x {
+    parent[x] = parent[parent[x]]
+    x = parent[x]
+  }
+  return x
+}
+
+func union(a, b int) bool {
+  ra, rb := find(a), find(b)
+  if ra == rb {
+    return false
+  }
+  if size[ra] &lt; size[rb] {
+    ra, rb = rb, ra
+  }
+  parent[rb] = ra
+  size[ra] += size[rb]
+  return true
+}
+
+func main() {
+  n := 6
+  parent, size = make([]int, n), make([]int, n)
+  for i := range parent {
+    parent[i], size[i] = i, 1
+  }
+  components := n
+  for _, e := range [][2]int{{0, 1}, {1, 2}, {3, 4}, {0, 2}} {
+    if union(e[0], e[1]) {
+      components--
+      fmt.Printf(&quot;union(%d,%d) merged -&gt; %d components\n&quot;, e[0], e[1], components)
+    } else {
+      fmt.Printf(&quot;union(%d,%d) skipped: same root %d\n&quot;, e[0], e[1], find(e[0]))
+    }
+  }
+  fmt.Println(&quot;connected(2,4):&quot;, find(2) == find(4))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>union(0,1) merged -&gt; 5 components
+union(1,2) merged -&gt; 4 components
+union(3,4) merged -&gt; 3 components
+union(0,2) skipped: same root 0
+connected(2,4): false
+</code></pre></div>
+  </div></div></details>
+        <p>Print the size of the component containing node 2 after each successful union.</p></figure><aside><strong>Where this appears</strong><p>Network connectivity checks, image segmentation (merging pixel blobs), &quot;are these two accounts the same person&quot; record merges, and the cycle check inside Kruskal&#39;s MST.</p></aside><h2>Variations you will meet</h2><ul><li>Union by rank — balance on tree height instead of size; same amortized bound.</li><li>Full path compression — a recursive <code>find</code> points every visited node straight at the root.</li><li>Weighted DSU — store an offset to the root to answer relative queries (parity, accounting).</li><li>DSU on a grid — flatten <code>(row, col)</code> to <code>row*cols+col</code> for island-merging problems.</li><li>DSU with rollback — skip compression and keep a history stack for offline or undo queries.</li></ul><aside><strong>Watch out</strong><p>Without path compression or union by size, an adversarial union order can build a chain — a <code>find</code> may then take O(n) instead of amortized O(α(n)).</p></aside><aside><strong>Say it in the interview</strong><p>Name both optimizations in one breath: path compression flattens chains while union by size keeps trees shallow, so every operation is amortized O(α(n)) — effectively constant.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: <strong>Weighted graphs: paths, trees, and the right greedy move</strong>.</p></aside><section><h2>Key points</h2><ul><li>A set is named by its root; find(x) walks parent pointers up to that root.</li><li>union welds two roots — returning false is a free cycle detector.</li><li>Path compression plus union by size makes every op effectively O(1).</li><li>Count components by starting at n and decrementing per successful union.</li></ul></section><aside><a href="imp-14-the-earliest-moment-when-everyone-become-friends.html">The Earliest Moment When Everyone Become Friends</a><p>Union the logs in time order; the answer is the timestamp at which the component count reaches one.</p></aside><section><h2>ROOT WELDING</h2><ul><li>parent[rb] = ra</li><li>find(x) == find(y)</li><li>size[ra] += size[rb]</li></ul></section><details><summary>Anatomy of a union-find merge</summary><div><table><tbody><tr><td>for parent[x] != x {</td><td>find: climb to the root</td></tr><tr><td>  parent[x] = parent[parent[x]]; x = parent[x]</td><td>compress: skip a generation</td></tr><tr><td>ra, rb := find(a), find(b)</td><td>the names of both sets</td></tr><tr><td>if ra == rb { return false }</td><td>same set — edge is a cycle!</td></tr><tr><td>if size[ra] &lt; size[rb] { ra, rb = rb, ra }</td><td></td></tr><tr><td>parent[rb] = ra</td><td>one pointer welds two sets</td></tr><tr><td>size[ra] += size[rb]</td><td></td></tr></tbody></table><p>Find names the set, union welds the roots, compression keeps every chain short.</p></div></details><details><summary>Where an element lives</summary><div><ol><li>parent[] forest</li><li>component tree</li><li>element x</li><li>size[] per root</li></ol><p>Every element sits in a tree inside the forest — the root is the name of the set.</p></div></details><details><summary>The tall-tree trap</summary><div><div class="cards"><article><p>Skipped the size check — union still merges fine without it!</p><pre><code>parent[find(b)] = find(a)</code></pre><pre><code>merged!</code></pre></article><article><p>Without balancing, each union hung the old tree under a new root. Compression only helps after this first long walk!</p><pre><code>find(1)</code></pre><pre><code>999999 parent hops on the first find…</code></pre></article></div></div></details><section><h2>Animation</h2><p>Start with <code>6</code> singleton sets (<code>0..5</code>). <code>union(0, 1)</code> and <code>union(1, 2)</code> weld <code>{0, 1, 2}</code> under root <code>0</code> (<code>sz:3</code>), and <code>union(3, 4)</code> welds <code>{3, 4}</code> under root <code>3</code> (<code>sz:2</code>), dropping <code>components</code> from <code>6</code> to <code>3</code>.</p><p>When <code>union(0, 2)</code> arrives, <code>find(0) == 0</code> and <code>find(2) == 0</code> share the <strong>same root</strong> — redundant cycle skipped! And <code>find(2) == find(4)</code> (<code>0 == 3</code>) answers <code>false</code> in near <code>O(1)</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="union(0, 1) welds {0, 1} under root 0 (sz:2) -&gt; 5 components left."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unions {0,1}, {1,2}, {3,4}, {0,2} on n = 6&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:20,&quot;y&quot;:20},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:10,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:34,&quot;y&quot;:76},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:20},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:76},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:48}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(0, 1) welds {0, 1} under root 0 (sz:2) -&gt; 5 components left.&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;sz:2&quot;,&quot;1&quot;:&quot;p:0&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;union(0, 1) = T&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>union(0, 1) welds {0, 1} under root 0 (sz:2) -&gt; 5 components left.</figcaption>
+      <ul><li>op: union(0, 1) = T</li><li>components: 5</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="union(1, 2) finds root 0 (sz:2 &gt; 1) and attaches 2 -&gt; {0, 1, 2}, 4 components."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unions {0,1}, {1,2}, {3,4}, {0,2} on n = 6&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:20,&quot;y&quot;:20},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:10,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:34,&quot;y&quot;:76},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:20},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:76},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:48}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(1, 2) finds root 0 (sz:2 &gt; 1) and attaches 2 -&gt; {0, 1, 2}, 4 components.&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;sz:3&quot;,&quot;1&quot;:&quot;p:0&quot;,&quot;2&quot;:&quot;p:0&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;union(1, 2) = T&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>union(1, 2) finds root 0 (sz:2 &gt; 1) and attaches 2 -&gt; {0, 1, 2}, 4 components.</figcaption>
+      <ul><li>op: union(1, 2) = T</li><li>components: 4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="union(3, 4) welds {3, 4} under root 3 (sz:2) -&gt; 3 components ({0,1,2}, {3,4}, {5})."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unions {0,1}, {1,2}, {3,4}, {0,2} on n = 6&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:20,&quot;y&quot;:20},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:10,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:34,&quot;y&quot;:76},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:20},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:76},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:48}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(3, 4) welds {3, 4} under root 3 (sz:2) -&gt; 3 components ({0,1,2}, {3,4}, {5}).&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;orange&quot;,&quot;4&quot;:&quot;orange&quot;,&quot;5&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;sz:3&quot;,&quot;3&quot;:&quot;sz:2&quot;,&quot;5&quot;:&quot;sz:1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;union(3, 4) = T&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>union(3, 4) welds {3, 4} under root 3 (sz:2) -&gt; 3 components ({0,1,2}, {3,4}, {5}).</figcaption>
+      <ul><li>op: union(3, 4) = T</li><li>components: 3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="union(0, 2) sees find(0)==find(2)==0 -&gt; cycle skipped! connected(2, 4) is false."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unions {0,1}, {1,2}, {3,4}, {0,2} on n = 6&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:20,&quot;y&quot;:20},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:10,&quot;y&quot;:76},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:34,&quot;y&quot;:76},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:64,&quot;y&quot;:20},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:76},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:48}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(0, 2) sees find(0)==find(2)==0 -&gt; cycle skipped! connected(2, 4) is false.&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;orange&quot;,&quot;4&quot;:&quot;orange&quot;,&quot;5&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;r:0&quot;,&quot;2&quot;:&quot;r:0&quot;,&quot;4&quot;:&quot;r:3&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;union(0,2)&quot;,&quot;value&quot;:&quot;false (cycle)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;conn(2,4)&quot;,&quot;value&quot;:&quot;0 == 3 -&gt; false&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Same root = already connected; different roots = weld!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>union(0, 2) sees find(0)<mark>find(2)</mark>0 -&gt; cycle skipped! connected(2, 4) is false.</figcaption>
+      <ul><li>union(0,2): false (cycle)</li><li>conn(2,4): 0 == 3 -&gt; false</li><li>Same root = already connected; different roots = weld!</li></ul>
+    </figure></div><p>Cue: dynamic connectivity, merging groups, undirected cycle check. Invariant: two nodes share a group iff find(a) == find(b).</p></section><section><h2>How union-find stays near O(1)</h2><p>Union by size keeps trees shallow; path compression flattens walks</p><details><summary>Name sets by their root pointer</summary><div><p><strong>ROOT WELDING</strong> stores a forest in two flat slices (<code>parent</code>, <code>size</code>): <code>find</code> climbs to the representative root, and <code>union</code> links two roots with a single assignment.</p><div class="cards"><article><strong>find(x)</strong><ul><li>for parent[x] != x</li><li>p[x] = p[p[x]]</li><li>returns set root</li></ul></article><article><strong>union(a, b)</strong><ul><li>ra, rb := find(a,b)</li><li>if ra == rb: false</li><li>parent[small] = big</li></ul></article></div></div></details><details><summary>Two optimizations make O(alpha(n))</summary><div><p><strong>Union by size</strong> (<code>size[ra] &lt; size[rb]</code>) caps height at <code>log2 n</code>, while <strong>path halving</strong> (<code>parent[x]</code> jumping to its grandparent) flattens chains as you climb.</p><div class="cards"><article><strong>Path halving</strong><ul><li>parent[x] =</li><li>  parent[parent[x]]</li><li>skips grandparent</li></ul></article><article><strong>Union by size</strong><ul><li>if size[ra]&lt;size[rb]</li><li>  ra, rb = rb, ra</li><li>parent[rb] = ra</li></ul></article></div></div></details><details><summary>Path halving rewiring 3 -&gt; 2 -&gt; 1 -&gt; 0</summary><div><p>Watch <code>find(3)</code> on chain <code>3 -&gt; 2 -&gt; 1 -&gt; 0</code>: <code>parent[3] = parent[2]</code> rewires <code>3</code> directly to <code>1</code>, cutting future lookups in half!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Before find(3): 3 sits 3 hops below root 0 along 3 -&gt; 2 -&gt; 1 -&gt; 0."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Path halving during find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:64,&quot;y&quot;:72},{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:90,&quot;y&quot;:28}],&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Before find(3): 3 sits 3 hops below root 0 along 3 -&gt; 2 -&gt; 1 -&gt; 0.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;3&quot;:&quot;current&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;depth(3)&quot;,&quot;value&quot;:&quot;3 hops&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Before find(3): 3 sits 3 hops below root 0 along 3 -&gt; 2 -&gt; 1 -&gt; 0.</figcaption>
+      <ul><li>depth(3): 3 hops</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Step 1: parent[3] = parent[2] = 1 rewires 3 -&gt; 1, bypassing node 2!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Path halving during find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:64,&quot;y&quot;:72},{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:90,&quot;y&quot;:28}],&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 1: parent[3] = parent[2] = 1 rewires 3 -&gt; 1, bypassing node 2!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;current&quot;,&quot;3&quot;:&quot;visited&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;rewired&quot;,&quot;value&quot;:&quot;parent[3] = 1&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Step 1: parent[3] = parent[2] = 1 rewires 3 -&gt; 1, bypassing node 2!</figcaption>
+      <ul><li>rewired: parent[3] = 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Step 2: x = 1 sees parent[1] = 0 (root) and returns 0 — chain is now 2 hops!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Path halving during find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:12,&quot;y&quot;:72},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:28},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:64,&quot;y&quot;:72},{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:90,&quot;y&quot;:28}],&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Step 2: x = 1 sees parent[1] = 0 (root) and returns 0 — chain is now 2 hops!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;new depth&quot;,&quot;value&quot;:&quot;2 hops&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Step 2: x = 1 sees parent[1] = 0 (root) and returns 0 — chain is now 2 hops!</figcaption>
+      <ul><li>new depth: 2 hops</li></ul>
+    </figure></div></div></details><details><summary>Skipping size balance builds O(n) chains</summary><div><p>Hanging an <code>O(n)</code> tree under a fresh singleton over and over builds a degenerate linked list — making the first <code>find</code> walk all <code>n</code> hops!</p><div class="cards"><article><strong>Blind parent=</strong><ul><li>hangs big under 1-node</li><li>builds n-deep chain</li><li>O(n) worst-case walk</li></ul></article><article><strong>Size-balanced</strong><ul><li>small joins big root</li><li>depth &lt;= log2(n)</li><li>O(alpha(n)) amortized</li></ul></article></div></div></details><details><summary>Runnable union-find + component counter</summary><div><p>Decrementing <code>components--</code> whenever <code>union</code> returns <code>true</code> tracks live group count in <code>O(1)</code>.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+var parent, size []int
+
+func find(x int) int {
+  for parent[x] != x {
+    parent[x] = parent[parent[x]]
+    x = parent[x]
+  }
+  return x
+}
+
+func union(a, b int) bool {
+  ra, rb := find(a), find(b)
+  if ra == rb {
+    return false
+  }
+  if size[ra] &lt; size[rb] {
+    ra, rb = rb, ra
+  }
+  parent[rb] = ra
+  size[ra] += size[rb]
+  return true
+}
+
+func main() {
+  n := 6
+  parent, size = make([]int, n), make([]int, n)
+  for i := range parent {
+    parent[i], size[i] = i, 1
+  }
+  components := n
+  for _, e := range [][2]int{{0, 1}, {1, 2}, {3, 4}, {0, 2}} {
+    if union(e[0], e[1]) {
+      components--
+      fmt.Printf(&quot;union(%d,%d) merged -&gt; %d components\n&quot;, e[0], e[1], components)
+    } else {
+      fmt.Printf(&quot;union(%d,%d) skipped: same root %d\n&quot;, e[0], e[1], find(e[0]))
+    }
+  }
+  fmt.Println(&quot;connected(2,4):&quot;, find(2) == find(4))
+}
+</code></pre><ul><li>parent[x] = parent[parent[x]] — path halving flattens parent chain on find</li><li>if ra == rb { — same root means edge closes a cycle</li><li>if size[ra] &lt; size[rb] { — weld smaller tree under larger root</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does union(a, b) returning false tell you?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The DSU is out of capacity</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The two sets were merged successfully</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>a and b already share a root — this edge would close a cycle</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>find(a) hit an infinite loop</span>
+      </label>
+      <p class="answer-note" hidden>Same root means same set — in Kruskal that false is the cycle detector.</p></fieldset><fieldset><legend>With union by size, which root becomes the new parent?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Always the root of b</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The root that was found first</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The root of the larger set — the small tree hangs under it</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The root with the smaller index</span>
+      </label>
+      <p class="answer-note" hidden>Attaching small under large keeps tree depth logarithmic before compression.</p></fieldset><fieldset><legend>Without compression or balancing, what is worst-case find?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(α(n)) — the bound always holds</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>O(log n) — trees stay balanced by luck</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>O(n) — chained unions build a linked list</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>O(1) — parent lookup is an array read</span>
+      </label>
+      <p class="answer-note" hidden>With parent[find(b)] = find(a), union(2,1), union(3,2)… builds a chain from 1 to the latest root.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/union-find">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="union-find.html">Union-Find and Kruskal&#39;s MST</a></li><li><a href="imp-8-merging-communities.html">Merging Communities</a></li><li><a href="imp-14-the-earliest-moment-when-everyone-become-friends.html">The Earliest Moment When Everyone Become Friends</a></li><li><a href="imp-9-similar-string-groups.html">Similar String Groups</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-union-find" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-union-find">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-union-find">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-union-find">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-union-find" hidden>
+      <label for="note-pattern-union-find">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-union-find" rows="4" data-note-input="pattern-union-find" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-topological-sort.html">← Topological sort</a>
+      <a data-next-item href="pattern-mst.html">Minimum spanning tree →</a>
+    </nav>
+  </div></main>
+</html>

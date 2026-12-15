@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type hints and TypeVar generics describe reusable contracts</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-async-typing-packaging.html">Async, Typing &amp; Packaging</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-typing-generics">Open in Learn</a></nav><h1>Type hints and TypeVar generics describe reusable contracts</h1>
+          <p>Annotate containers and optional values, then write one generic function and class with TypeVar.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-async-await.html">async and await switch tasks at every await</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Type hints and TypeVar generics describe reusable contracts”.</li><li>Python records annotations but does not enforce them at run time.</li><li>A TypeVar links argument and result types across one call.</li></ul></section><p>Type hints document what a function accepts and returns, and checkers such as mypy or pyright verify them before the program runs. Python itself stores hints in <code>__annotations__</code> but never enforces them. A <code>TypeVar</code> is a placeholder type: <code>first_or(items: list[T], default: T) -&gt; T</code> promises that the result has the same type as the items, whatever that type is, and <code>Generic[T]</code> makes a class such as <code>Stack[str]</code> reusable for any element type.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>list[int]</code>, <code>dict[str, list[int]]</code></td><td>Built-in collections take element types directly (3.9+).</td></tr><tr><td><code>int | None</code></td><td>A value that may be missing (3.10+).</td></tr><tr><td><code>T = TypeVar(&quot;T&quot;)</code></td><td>Declare a type placeholder once per module.</td></tr><tr><td><code>def first_or(items: list[T], default: T) -&gt; T</code></td><td>Tie the result type to the argument types.</td></tr><tr><td><code>class Stack(Generic[T]):</code></td><td>A container whose element type is chosen per use, as in <code>Stack[str]</code>.</td></tr><tr><td><code>def first_or[T](items: list[T], default: T) -&gt; T</code></td><td>The same function in Python 3.12 syntax, with no TypeVar line.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Type hints and TypeVar generics describe reusable contracts · runnable Python</figcaption>
+        <pre><code>from typing import Generic, TypeVar
+
+T = TypeVar(&quot;T&quot;)
+
+
+def first_or(items: list[T], default: T) -&gt; T:
+    return items[0] if items else default
+
+
+class Stack(Generic[T]):
+    def __init__(self) -&gt; None:
+        self._items: list[T] = []
+
+    def push(self, item: T) -&gt; None:
+        self._items.append(item)
+
+    def pop(self) -&gt; T | None:
+        return self._items.pop() if self._items else None
+
+
+def group_by_length(words: list[str]) -&gt; dict[int, list[str]]:
+    groups: dict[int, list[str]] = {}
+    for word in words:
+        groups.setdefault(len(word), []).append(word)
+    return groups
+
+
+print(first_or([3, 1], 0), first_or([], &quot;none&quot;))
+
+names: Stack[str] = Stack()
+names.push(&quot;ada&quot;)
+names.push(&quot;bob&quot;)
+print(names.pop(), names.pop(), names.pop())
+
+print(group_by_length([&quot;hi&quot;, &quot;go&quot;, &quot;sun&quot;]))
+print(first_or.__annotations__[&quot;return&quot;], first_or.__annotations__[&quot;items&quot;])
+
+names.push(42)  # a type checker rejects this line; Python runs it
+print(names.pop() + 1)
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>3 none
+bob ada None
+{2: [&#39;hi&#39;, &#39;go&#39;], 3: [&#39;sun&#39;]}
+~T list[~T]
+43
+</code></pre></div>
+  </div></div></details>
+        <p>Add <code>def last_or(items: list[T], default: T) -&gt; T</code> and print <code>last_or([], 0)</code> and <code>last_or([&quot;x&quot;, &quot;y&quot;], &quot;&quot;)</code>.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in library APIs, data-class records, generic containers and caches, and code that mypy or pyright checks in CI.</p></aside><h2>Variations in the solution bank</h2><ul><li>Bound a TypeVar, as in <code>H = TypeVar(&quot;H&quot;, bound=Hashable)</code>, when the code relies on behaviour every argument must have.</li><li>Use <code>Sequence[T]</code> or <code>Iterable[T]</code> from <code>collections.abc</code> for parameters that only read, so tuples and generators are accepted too.</li><li>Python 3.12 writes <code>class Stack[T]:</code> and <code>def first_or[T](...)</code> without a separate TypeVar; both spellings run in Linear Pad.</li><li>Use <code>typing.Protocol</code> when any object with the right methods should be accepted, without inheritance.</li></ul><aside><strong>Semantic trap</strong><p>Hints are not checks. <code>names.push(42)</code> on a <code>Stack[str]</code> runs without complaint and the bug surfaces later; only a type checker, or an explicit isinstance test, catches it.</p></aside><section><h2>Key points</h2><ul><li>Python records annotations but does not enforce them at run time.</li><li>A TypeVar links argument and result types across one call.</li><li>Generic[T] lets one class serve Stack[int], Stack[str] and more.</li></ul></section><section><h2>TYPE VARIABLE</h2><ul><li>T = TypeVar(&quot;T&quot;)</li><li>def first_or(items: list[T], default: T) -&gt; T</li><li>class Stack(Generic[T]):</li><li>names: Stack[str] = Stack()</li></ul></section><details><summary>Anatomy of a generic function and class</summary><div><table><tbody><tr><td>T = TypeVar(&quot;T&quot;)</td><td>one placeholder type</td></tr><tr><td>def first_or(items: list[T], default: T) -&gt; T:</td><td>same T in and out</td></tr><tr><td>class Stack(Generic[T]):</td><td>T chosen per use</td></tr><tr><td>    def pop(self) -&gt; T | None:</td><td>may be missing</td></tr><tr><td>names: Stack[str] = Stack()</td><td>T is str here</td></tr><tr><td>names.push(42)</td><td>checker error, runtime ok!</td></tr></tbody></table><p>Hints describe the contract for checkers; Python stores them but never enforces them.</p></div></details><details><summary>The unchecked hint</summary><div><div class="cards"><article><p>Type hints! Now Python rejects anything that is not an int.</p><pre><code>def double(n: int) -&gt; int:
+    return n * 2</code></pre><pre><code>double(4) == 8</code></pre></article><article><p>Python ran it anyway. Only mypy or pyright reads the hint before the program runs!</p><pre><code>print(double(&quot;ab&quot;))</code></pre><pre><code>abab</code></pre></article></div></div></details><section><h2>Animation</h2><p><strong>Stack(Generic[T])</strong> is written once. The annotation <code>names: Stack[str]</code> tells a type checker that <mark>T is str</mark> for this stack, so push takes a str and pop returns str | None.</p><p>Python itself keeps the hints but checks nothing: <mark>push(42)</mark> runs fine, and only mypy or pyright reports it.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="names: Stack[str] fixes T = str for this stack, which starts empty."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;names: Stack[str]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]},{&quot;label&quot;:&quot;popped&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;names: Stack[str] fixes T = str for this stack, which starts empty.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;T&quot;,&quot;value&quot;:&quot;str&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>names: Stack[str] fixes T = str for this stack, which starts empty.</figcaption>
+      <ul><li>T: str</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="push(&quot;ada&quot;) and push(&quot;bob&quot;) pass str values, so a checker accepts both."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;names: Stack[str]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]},{&quot;label&quot;:&quot;popped&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;push(\&quot;ada\&quot;) and push(\&quot;bob\&quot;) pass str values, so a checker accepts both.&quot;,&quot;values&quot;:[[&quot;ada&quot;,&quot;bob&quot;,&quot;-&quot;],[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>push(&quot;ada&quot;) and push(&quot;bob&quot;) pass str values, so a checker accepts both.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="pop() returns T | None: bob, then ada, then None from the empty stack."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;names: Stack[str]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]},{&quot;label&quot;:&quot;popped&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;pop() returns T | None: bob, then ada, then None from the empty stack.&quot;,&quot;values&quot;:[[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;bob&quot;,&quot;ada&quot;,&quot;None&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}]}]}"></canvas>
+      <figcaption>pop() returns T | None: bob, then ada, then None from the empty stack.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="push(42) breaks the Stack[str] contract. A checker flags it; Python runs it."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;names: Stack[str]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;stack&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]},{&quot;label&quot;:&quot;popped&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;push(42) breaks the Stack[str] contract. A checker flags it; Python runs it.&quot;,&quot;values&quot;:[[42,&quot;-&quot;,&quot;-&quot;],[&quot;bob&quot;,&quot;ada&quot;,&quot;None&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;runtime&quot;,&quot;value&quot;:&quot;no error&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Hints are read by tools, not enforced by Python.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>push(42) breaks the Stack[str] contract. A checker flags it; Python runs it.</figcaption>
+      <ul><li>runtime: no error</li><li>Hints are read by tools, not enforced by Python.</li></ul>
+    </figure></div><p>Python 3.12 also accepts class Stack[T]: with no TypeVar line.</p></section><section><h2>Type hints and TypeVar generics…</h2><p>Hints describe the contract for checkers; Python stores them but never…</p><details><summary>Recognize the pattern</summary><div><p>Annotate containers and optional values, then write one generic function and class with TypeVar.</p><div class="cards"><article><strong>Concept</strong><ul><li>TYPE VARIABLE</li></ul></article><article><strong>Examples</strong><ul><li>T = TypeVar(&quot;T&quot;)</li><li>def first_or(items:…</li><li>class Stack(Generic…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>one placeholder type</p><p>same T in and out</p><div class="cards"><article><strong>Line 1</strong><ul><li>T = TypeVar(&quot;T&quot;)</li><li>one placeholder type</li></ul></article><article><strong>Line 2</strong><ul><li>def first_or(items:…</li><li>same T in and out</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Type hints! Now Python rejects anything that is not an int.</p><p>Python ran it anyway. Only mypy or pyright reads the hint before the program runs!</p><div class="cards"><article><strong>First example</strong><ul><li>def double(n: int)…</li><li>double(4) == 8</li></ul></article><article><strong>Second example</strong><ul><li>print(double(&quot;ab&quot;))</li><li>abab</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Add <code>def last_or(items: list[T], default: T) -&gt; T</code> and print <code>last_or([], 0)</code> and <code>last_or([&quot;x&quot;, &quot;y&quot;], &quot;&quot;)</code>.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>3 none</li><li>bob ada None</li><li>{2: [&#39;hi&#39;, &#39;go&#39;], 3…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from typing import Generic, TypeVar
+
+T = TypeVar(&quot;T&quot;)
+
+
+def first_or(items: list[T], default: T) -&gt; T:
+    return items[0] if items else default
+
+
+class Stack(Generic[T]):
+    def __init__(self) -&gt; None:
+        self._items: list[T] = []
+
+    def push(self, item: T) -&gt; None:
+        self._items.append(item)
+
+    def pop(self) -&gt; T | None:
+        return self._items.pop() if self._items else None
+
+
+def group_by_length(words: list[str]) -&gt; dict[int, list[str]]:
+    groups: dict[int, list[str]] = {}
+    for word in words:
+        groups.setdefault(len(word), []).append(word)
+    return groups
+
+
+print(first_or([3, 1], 0), first_or([], &quot;none&quot;))
+
+names: Stack[str] = Stack()
+names.push(&quot;ada&quot;)
+names.push(&quot;bob&quot;)
+print(names.pop(), names.pop(), names.pop())
+
+print(group_by_length([&quot;hi&quot;, &quot;go&quot;, &quot;sun&quot;]))
+print(first_or.__annotations__[&quot;return&quot;], first_or.__annotations__[&quot;items&quot;])
+
+names.push(42)  # a type checker rejects this line; Python runs it
+print(names.pop() + 1)
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does first_or([], &quot;none&quot;) return?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>None</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>&quot;none&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>An empty list</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It raises IndexError</span>
+      </label>
+      <p class="answer-note" hidden>The list is empty, so the default comes back; T is str for this call.</p></fieldset><fieldset><legend>What happens at run time after names.push(42) on a Stack[str]?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The program will not start</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The 42 is converted to &quot;42&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>The push succeeds; hints are not enforced</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>TypeError at the push</span>
+      </label>
+      <p class="answer-note" hidden>Python stores annotations but never checks them; a static checker would flag the line.</p></fieldset><fieldset><legend>Which Python 3.12 line declares the same generic function without a TypeVar?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>def first_or&lt;T&gt;(items: list[T], default: T) -&gt; T:</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>def first_or(items: list[T], default: T) -&gt; T: T</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>def first_or[T](items: list[T], default: T) -&gt; T:</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>def first_or(items: list, default) -&gt; any:</span>
+      </label>
+      <p class="answer-note" hidden>PEP 695 (Python 3.12) declares type parameters in square brackets after the name.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-cooperative-downloads.html">Interleave the Downloads</a></li><li><a href="../items/ext-python-typed-min-stacks.html">Two Typed Min-Stacks</a></li><li><a href="../items/ext-python-install-order.html">Order the Package Installs</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/hash-map">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-typing-generics" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-typing-generics">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-typing-generics">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-typing-generics">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-typing-generics" hidden>
+      <label for="note-python-micro-typing-generics">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-typing-generics" rows="4" data-note-input="python-micro-typing-generics" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-async-await.html">← async and await switch tasks at every await</a>
+      <a data-next-item href="python-micro-packaging-venv.html">Virtual environments and pyproject.toml package a project →</a>
+    </nav>
+  </div></main>
+</html>

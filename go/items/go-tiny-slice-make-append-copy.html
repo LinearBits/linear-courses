@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and copy slices deliberately</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-arrays-slices.html">Arrays &amp; Slices</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-slice-make-append-copy">Open in Learn</a></nav><h1>Build and copy slices deliberately</h1>
+          <p>Control slice length and capacity with make, grow with append, and copy into independent storage.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-arrays-grids.html">Arrays and two-dimensional grids</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Build and copy slices deliberately”.</li><li>Apply this Go rule: Length controls valid indexes; capacity controls how far append can grow before allocation.</li><li>Apply this Go rule: append can reuse or replace backing storage and therefore returns a new slice header.</li></ul></section><p>A slice is a small view over an array. <code>make</code> chooses its visible length and optional capacity, <code>append</code> returns the possibly updated view, and <code>copy</code> moves elements between existing slices.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>make([]int, 2, 4)</code></td><td>Create length 2 with room for four elements.</td></tr><tr><td><code>values = append(values, 30)</code></td><td>Grow the slice and keep the returned header.</td></tr><tr><td><code>len(values)</code></td><td>Count visible elements.</td></tr><tr><td><code>cap(values)</code></td><td>Count elements available before reallocation is required.</td></tr><tr><td><code>copy(destination, source)</code></td><td>Copy up to the shorter slice length.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Build and copy slices deliberately · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	values := make([]int, 2, 4)
+	values[0], values[1] = 10, 20
+	values = append(values, 30, 40)
+
+	clone := make([]int, len(values))
+	copied := copy(clone, values)
+	clone[0] = 99
+
+	fmt.Printf(&quot;len=%d cap=%d copied=%d\n&quot;, len(values), cap(values), copied)
+	fmt.Println(values)
+	fmt.Println(clone)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>len=4 cap=4 copied=4
+[10 20 30 40]
+[99 20 30 40]
+</code></pre></div>
+  </div></div></details>
+        <p>Append a fifth value and print only the new length; do not assume an exact new capacity.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in dynamic result lists, reusable buffers, defensive copies, stack storage, and preallocated algorithm output.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>append([]int(nil), values...)</code> as a compact independent copy.</li><li>Preallocate <code>make([]T, 0, expected)</code> when elements will be appended rather than assigned by index.</li><li>Go 1.21+ adds <code>slices.Clone</code>, which is not runnable in Linear Pad (Go 1.16 runner); <code>append([]int(nil), values...)</code> or <code>make</code> plus <code>copy</code> does the same job on Go 1.16.</li></ul><aside><strong>Semantic trap</strong><p>Appending may allocate a new backing array. Always use the slice returned by append, and never depend on an unspecified capacity-growth factor.</p></aside><section><h2>Key points</h2><ul><li>Length controls valid indexes; capacity controls how far append can grow before allocation.</li><li>append can reuse or replace backing storage and therefore returns a new slice header.</li><li>copy writes into existing destination length and is useful for independent snapshots.</li></ul></section><section><h2>SLICE GROWTH</h2><ul><li>make([]int, 2, 4)</li><li>values = append(values, 30)</li><li>copy(destination, source)</li></ul></section><details><summary>Anatomy of a growing slice</summary><div><table><tbody><tr><td>values := make([]int, 2, 4)</td><td>length 2, room for 4</td></tr><tr><td>values[0], values[1] = 10, 20</td><td></td></tr><tr><td>values = append(values, 30, 40)</td><td>keep the returned slice!</td></tr><tr><td>clone := make([]int, len(values))</td><td>destination needs real length</td></tr><tr><td>copied := copy(clone, values)</td><td>copies the shorter length</td></tr><tr><td>clone[0] = 99</td><td>clone is independent!</td></tr></tbody></table><p>make sets the shape, append grows the view, copy makes a snapshot you can safely scribble on.</p></div></details><details><summary>The unassigned append</summary><div><div class="cards"><article><p>Appended! So values must have 30 now too.</p><pre><code>grown := append(values, 30)</code></pre><pre><code>grown: [10 20 30]</code></pre></article><article><p>Still two! append returned the longer header to grown, not to values.</p><pre><code>fmt.Println(values)</code></pre><pre><code>[10 20]</code></pre></article></div></div></details><section><h2>Animation</h2><p><strong>alias := base</strong> copies only the slice header, so both names view the <mark>same backing array</mark>: a write through either index shows up in both.</p><p>A <mark>copy</mark> made with make and copy owns a new array. append is the twist: it lengthens only the header it returns, so base keeps its length even when alias appends into spare capacity.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="base holds 1, 2 with room for 4. alias := base copies the header, not the array."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Shared array on top, copy below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base/alias&quot;,&quot;values&quot;:[1,2,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;copy&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;base holds 1, 2 with room for 4. alias := base copies the header, not the array.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;both&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;names&quot;,&quot;value&quot;:&quot;base, alias&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;arrays&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>base holds 1, 2 with room for 4. alias := base copies the header, not the array.</figcaption>
+      <ul><li>names: base, alias</li><li>arrays: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="The copy gets its own array: make it, then copy each value into its own boxes."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Shared array on top, copy below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base/alias&quot;,&quot;values&quot;:[1,2,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;copy&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The copy gets its own array: make it, then copy each value into its own boxes.&quot;,&quot;values&quot;:[[1,2,&quot;&quot;,&quot;&quot;],[1,2,&quot;&quot;,&quot;&quot;]],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;copy&quot;},{&quot;from&quot;:[0,1],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;arrays&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>The copy gets its own array: make it, then copy each value into its own boxes.</figcaption>
+      <ul><li>arrays: 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Write 7 through alias[0]. Both headers view one array, so base[0] reads 7 too."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Shared array on top, copy below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base/alias&quot;,&quot;values&quot;:[1,2,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;copy&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Write 7 through alias[0]. Both headers view one array, so base[0] reads 7 too.&quot;,&quot;values&quot;:[[7,2,&quot;&quot;,&quot;&quot;],[1,2,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;alias&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;value&quot;:&quot;7, 2&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;alias&quot;,&quot;value&quot;:&quot;7, 2&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;copy&quot;,&quot;value&quot;:&quot;1, 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Write 7 through alias[0]. Both headers view one array, so base[0] reads 7 too.</figcaption>
+      <ul><li>base: 7, 2</li><li>alias: 7, 2</li><li>copy: 1, 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="alias = append(alias, 3) fills a spare box, but only alias grows. base keeps length 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Shared array on top, copy below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base/alias&quot;,&quot;values&quot;:[1,2,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;copy&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;alias = append(alias, 3) fills a spare box, but only alias grows. base keeps length 2.&quot;,&quot;values&quot;:[[7,2,3,&quot;&quot;],[1,2,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;alias&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;value&quot;:&quot;7, 2&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;alias&quot;,&quot;value&quot;:&quot;7, 2, 3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;copy&quot;,&quot;value&quot;:&quot;1, 2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One array, two lengths: keep append&#39;s result.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>alias = append(alias, 3) fills a spare box, but only alias grows. base keeps length 2.</figcaption>
+      <ul><li>base: 7, 2</li><li>alias: 7, 2, 3</li><li>copy: 1, 2</li><li>One array, two lengths: keep append&#39;s result.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Write 9 into the copy&#39;s first box. The shared array keeps its 7."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Shared array on top, copy below&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;base/alias&quot;,&quot;values&quot;:[1,2,&quot;&quot;,&quot;&quot;]},{&quot;label&quot;:&quot;copy&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Write 9 into the copy&#39;s first box. The shared array keeps its 7.&quot;,&quot;values&quot;:[[7,2,3,&quot;&quot;],[9,2,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;copy&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;base&quot;,&quot;value&quot;:&quot;7, 2&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;copy&quot;,&quot;value&quot;:&quot;9, 2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Separate storage: changes stay on their side.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Write 9 into the copy&#39;s first box. The shared array keeps its 7.</figcaption>
+      <ul><li>base: 7, 2</li><li>copy: 9, 2</li><li>Separate storage: changes stay on their side.</li></ul>
+    </figure></div><p>A copy is shallow: if an element is itself a slice, both copies still share that inner array.</p></section><section><h2>Build and copy slices deliberately</h2><p>make sets the shape, append grows the view, copy makes a snapshot you can…</p><details><summary>Recognize the pattern</summary><div><p>Control slice length and capacity with make, grow with append, and copy into independent storage.</p><div class="cards"><article><strong>Concept</strong><ul><li>SLICE GROWTH</li></ul></article><article><strong>Examples</strong><ul><li>make([]int, 2, 4)</li><li>values = append(val…</li><li>copy(destination, s…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>length 2, room for 4</p><p>keep the returned slice!</p><div class="cards"><article><strong>Line 1</strong><ul><li>values := make([]in…</li><li>length 2, room for 4</li></ul></article><article><strong>Line 2</strong><ul><li>values = append(val…</li><li>keep the returned…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Appended! So values must have 30 now too.</p><p>Still two! append returned the longer header to grown, not to values.</p><div class="cards"><article><strong>First example</strong><ul><li>grown := append(val…</li><li>grown: [10 20 30]</li></ul></article><article><strong>Second example</strong><ul><li>fmt.Println(values)</li><li>[10 20]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Append a fifth value and print only the new length; do not assume an exact new capacity.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>len=4 cap=4 copied=4</li><li>[10 20 30 40]</li><li>[99 20 30 40]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	values := make([]int, 2, 4)
+	values[0], values[1] = 10, 20
+	values = append(values, 30, 40)
+
+	clone := make([]int, len(values))
+	copied := copy(clone, values)
+	clone[0] = 99
+
+	fmt.Printf(&quot;len=%d cap=%d copied=%d\n&quot;, len(values), cap(values), copied)
+	fmt.Println(values)
+	fmt.Println(clone)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does a slice&#39;s capacity control?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>How far append can grow before reallocating</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The element type</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The number of valid indexes</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>How many times copy may run</span>
+      </label>
+      <p class="answer-note" hidden>Length bounds valid indexes; capacity bounds growth before a new backing array is needed.</p></fieldset><fieldset><legend>Why must you keep the slice returned by append?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>append sorts the elements first</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The compiler requires it only for strings</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>append may point at a brand-new backing array</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>append always frees the old slice</span>
+      </label>
+      <p class="answer-note" hidden>When capacity runs out, append allocates fresh storage and hands back a new header.</p></fieldset><fieldset><legend>How many elements does copy(dst, src) transfer?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Exactly one per call</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Up to cap(dst)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Always len(src)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Up to the shorter of the two lengths</span>
+      </label>
+      <p class="answer-note" hidden>copy stops at the shorter slice length and returns that count.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-temperature-window.html">Temperature Window</a></li><li><a href="../items/ext-go-playlist-rotation.html">Rotate the Playlist</a></li><li><a href="../items/ext-go-forked-timeline.html">Forked Timeline</a></li><li><a href="../items/ext-go-studio-peak-hours.html">Studio Peak Hours</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/read-write">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-slice-make-append-copy" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-slice-make-append-copy">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-slice-make-append-copy">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-slice-make-append-copy">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-slice-make-append-copy" hidden>
+      <label for="note-go-tiny-slice-make-append-copy">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-slice-make-append-copy" rows="4" data-note-input="go-tiny-slice-make-append-copy" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-arrays-grids.html">← Arrays and two-dimensional grids</a>
+      <a data-next-item href="go-tiny-full-slice-capacity.html">Isolate slice capacity with s[:n:n] →</a>
+    </nav>
+  </div></main>
+</html>

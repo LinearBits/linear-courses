@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assemble output in one pass with strings.Builder</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-bits-math-strings.html">Bits, Math &amp; Strings</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-strings-builder">Open in Learn</a></nav><h1>Assemble output in one pass with strings.Builder</h1>
+          <p>Pre-size a strings.Builder and append bytes, runes, and substrings in linear time without quadratic string copies.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-bytes-runes-parsing.html">Bytes, runes, builders, and parsing</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Assemble output in one pass with strings.Builder”.</li><li>Apply this Go rule: Repeated <code>+=</code> on strings costs O(n²) copied bytes; <code>strings.Builder</code> keeps total work O(n).</li><li>Apply this Go rule: Zero-value <code>var b strings.Builder</code> needs no constructor, and <code>b.Grow(n)</code> trims reallocations.</li></ul></section><p>Go strings are immutable, so <code>out += piece</code> inside a loop allocates a fresh string and re-copies every earlier byte on each iteration. <code>strings.Builder</code> accumulates into one mutable byte buffer and materializes the finished <code>string</code> once at the end.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>var builder strings.Builder</code></td><td>Start a zero-value builder ready for immediate writes.</td></tr><tr><td><code>builder.Grow(capacity)</code></td><td>Reserve byte capacity up front to avoid buffer reallocations.</td></tr><tr><td><code>builder.WriteString(part)</code></td><td>Append an entire string slice without intermediate copies.</td></tr><tr><td><code>builder.WriteByte(&#39;:&#39;)</code></td><td>Append one ASCII delimiter byte cheaply.</td></tr><tr><td><code>builder.String()</code></td><td>Return the accumulated text in O(1) without copying the buffer.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Assemble output in one pass with strings.Builder · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;strconv&quot;
+	&quot;strings&quot;
+)
+
+func formatPairs(names []string, counts []int) string {
+	var builder strings.Builder
+	builder.Grow(len(names) * 8)
+	for i, name := range names {
+		if i &gt; 0 {
+			builder.WriteString(&quot;, &quot;)
+		}
+		builder.WriteString(name)
+		builder.WriteByte(&#39;:&#39;)
+		builder.WriteString(strconv.Itoa(counts[i]))
+	}
+	return builder.String()
+}
+
+func main() {
+	summary := formatPairs([]string{&quot;cpu&quot;, &quot;mem&quot;, &quot;net&quot;}, []int{4, 16, 2})
+	fmt.Println(summary, len(summary))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>cpu:4, mem:16, net:2 20
+</code></pre></div>
+  </div></div></details>
+        <p>Wrap the output in square brackets using <code>WriteByte</code> and skip entries whose count is zero, then predict the string and byte length.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in run-length encoding, tree and graph serializers, SQL/query builders, CSV/log formatters, and large contest answers.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>strings.Join(parts, sep)</code> when all string slices already exist and no per-item formatting is needed.</li><li>Use <code>builder.WriteRune(r)</code> when assembling decoded Unicode code points rather than single ASCII bytes.</li><li>Call <code>builder.Reset()</code> only when starting a completely new string; <code>String()</code> shares the internal slice.</li></ul><aside><strong>Semantic trap</strong><p>Never copy a non-zero <code>strings.Builder</code> by value (pass <code>*strings.Builder</code> if a helper writes into it); copying after a write triggers a runtime panic to protect string immutability.</p></aside><section><h2>Key points</h2><ul><li>Repeated <code>+=</code> on strings costs O(n²) copied bytes; <code>strings.Builder</code> keeps total work O(n).</li><li>Zero-value <code>var b strings.Builder</code> needs no constructor, and <code>b.Grow(n)</code> trims reallocations.</li><li>Keep a <code>strings.Builder</code> local or pass it by pointer — never copy it by value once written.</li></ul></section><section><h2>STRINGS.BUILDER</h2><ul><li>var b strings.Builder</li><li>b.Grow(64)</li><li>b.WriteString(s)</li></ul></section><details><summary>Anatomy of single-pass string assembly</summary><div><table><tbody><tr><td>var builder strings.Builder</td><td>zero value works immediately</td></tr><tr><td>builder.Grow(len(names) * 8)</td><td>pre-size byte capacity once</td></tr><tr><td>if i &gt; 0 { builder.WriteString(&quot;, &quot;) }</td><td>fencepost delimiter</td></tr><tr><td>builder.WriteByte(&#39;:&#39;)</td><td>single ASCII byte, zero alloc</td></tr><tr><td>return builder.String()</td><td>materializes string in O(1)!</td></tr></tbody></table><p>Append bytes and substrings into one buffer, then convert to an immutable string once.</p></div></details><details><summary>The quadratic += snowball</summary><div><div class="cards"><article><p>100,000 words took ages — every += copied the entire prefix again!</p><pre><code>out := &quot;&quot;; for _, w := range words { out += w }</code></pre><pre><code>O(n²) bytes copied!</code></pre></article><article><p>One growable byte buffer, zero wasted prefix copies!</p><pre><code>var b strings.Builder; for _, w := range words { b.WriteString(w) }</code></pre><pre><code>O(n) single pass!</code></pre></article></div></div></details><section><h2>Animation</h2><p>Concatenating with <code>+=</code> allocates and re-copies every previous byte on each loop step.</p><p><code>strings.Builder</code> appends into <mark>one pre-sized byte slice</mark> and materializes the final string <mark>once at the end</mark>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="builder.Grow(24) reserves byte capacity once before the loop starts."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One growable byte buffer, zero prefix re-copies&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;pairs&quot;,&quot;values&quot;:[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;]},{&quot;label&quot;:&quot;buf&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;builder.Grow(24) reserves byte capacity once before the loop starts.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;24 bytes&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Reserve space up front with Grow.&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>builder.Grow(24) reserves byte capacity once before the loop starts.</figcaption>
+      <ul><li>len: 0</li><li>cap: 24 bytes</li><li>Reserve space up front with Grow.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Index 0 writes cpu:4 directly into the buffer with no leading comma."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One growable byte buffer, zero prefix re-copies&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;pairs&quot;,&quot;values&quot;:[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;]},{&quot;label&quot;:&quot;buf&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Index 0 writes cpu:4 directly into the buffer with no leading comma.&quot;,&quot;values&quot;:[[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;],[&quot;cpu:&quot;,&quot;4&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;written&quot;,&quot;value&quot;:&quot;5 bytes&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Index 0 writes cpu:4 directly into the buffer with no leading comma.</figcaption>
+      <ul><li>written: 5 bytes</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Index 1 prepends &#39;, &#39; and writes mem:16 into the same backing slice."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One growable byte buffer, zero prefix re-copies&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;pairs&quot;,&quot;values&quot;:[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;]},{&quot;label&quot;:&quot;buf&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Index 1 prepends &#39;, &#39; and writes mem:16 into the same backing slice.&quot;,&quot;values&quot;:[[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;],[&quot;cpu:&quot;,&quot;mem:&quot;,&quot;16&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;written&quot;,&quot;value&quot;:&quot;13 bytes&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Index 1 prepends &#39;, &#39; and writes mem:16 into the same backing slice.</figcaption>
+      <ul><li>written: 13 bytes</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Index 2 appends &#39;, net:2&#39; and builder.String() returns all 20 bytes in O(1)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One growable byte buffer, zero prefix re-copies&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;pairs&quot;,&quot;values&quot;:[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;]},{&quot;label&quot;:&quot;buf&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Index 2 appends &#39;, net:2&#39; and builder.String() returns all 20 bytes in O(1).&quot;,&quot;values&quot;:[[&quot;cpu&quot;,&quot;mem&quot;,&quot;net&quot;],[&quot;cpu4&quot;,&quot;mem&quot;,&quot;net2&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;final len&quot;,&quot;value&quot;:&quot;20 bytes&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;allocs&quot;,&quot;value&quot;:&quot;1 buffer&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Linear time from start to String().&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Index 2 appends &#39;, net:2&#39; and builder.String() returns all 20 bytes in O(1).</figcaption>
+      <ul><li>final len: 20 bytes</li><li>allocs: 1 buffer</li><li>Linear time from start to String().</li></ul>
+    </figure></div><p>Never copy a strings.Builder by value after writing to it.</p></section><section><h2>Assemble output in one pass with…</h2><p>Append bytes and substrings into one buffer, then convert to an immutable…</p><details><summary>Recognize the pattern</summary><div><p>Pre-size a strings.Builder and append bytes, runes, and substrings in linear time without quadratic string copies.</p><div class="cards"><article><strong>Concept</strong><ul><li>STRINGS.BUILDER</li></ul></article><article><strong>Examples</strong><ul><li>var b strings.Build…</li><li>b.Grow(64)</li><li>b.WriteString(s)</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>zero value works immediately</p><p>pre-size byte capacity once</p><div class="cards"><article><strong>Line 1</strong><ul><li>var builder strings…</li><li>zero value works…</li></ul></article><article><strong>Line 2</strong><ul><li>builder.Grow(len(na…</li><li>pre-size byte…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>100,000 words took ages — every += copied the entire prefix again!</p><p>One growable byte buffer, zero wasted prefix copies!</p><div class="cards"><article><strong>First example</strong><ul><li>out := &quot;&quot;; for _, w…</li><li>O(n²) bytes copied!</li></ul></article><article><strong>Second example</strong><ul><li>var b strings.Build…</li><li>O(n) single pass!</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Wrap the output in square brackets using <code>WriteByte</code> and skip entries whose count is zero, then predict the string and byte length.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>cpu:4, mem:16, net:…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;strconv&quot;
+	&quot;strings&quot;
+)
+
+func formatPairs(names []string, counts []int) string {
+	var builder strings.Builder
+	builder.Grow(len(names) * 8)
+	for i, name := range names {
+		if i &gt; 0 {
+			builder.WriteString(&quot;, &quot;)
+		}
+		builder.WriteString(name)
+		builder.WriteByte(&#39;:&#39;)
+		builder.WriteString(strconv.Itoa(counts[i]))
+	}
+	return builder.String()
+}
+
+func main() {
+	summary := formatPairs([]string{&quot;cpu&quot;, &quot;mem&quot;, &quot;net&quot;}, []int{4, 16, 2})
+	fmt.Println(summary, len(summary))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why is out += piece inside a long loop O(n²) in Go?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Strings are immutable, so each += allocates and copies all previous bytes</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>String length is recomputed by scanning for a null byte</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The garbage collector pauses after every 10 strings</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Go re-parses UTF-8 runes on every + operator</span>
+      </label>
+      <p class="answer-note" hidden>Immutable strings force a full prefix copy on each concatenation step.</p></fieldset><fieldset><legend>How do you initialize a strings.Builder before calling WriteString?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>b := &amp;strings.Builder{Buf: []byte{}}</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>b := make(strings.Builder, 16)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>b := strings.NewBuilder(0)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>var b strings.Builder — its zero value is ready to use</span>
+      </label>
+      <p class="answer-note" hidden>strings.Builder is designed for zero-value usability; Grow(n) is an optional hint.</p></fieldset><fieldset><legend>What happens if you copy a non-empty strings.Builder by value and write to the copy?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The compiler converts it into a pointer automatically</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>It panics at runtime to protect string immutability</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Both builders silently share and corrupt the finished string</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The copy starts empty</span>
+      </label>
+      <p class="answer-note" hidden>strings.Builder detects illegal value copies after first write and panics.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-feature-flags.html">Feature Flag Mask</a></li><li><a href="../items/ext-go-unicode-stamps.html">Distinct Unicode Stamps</a></li><li><a href="../items/ext-go-sensor-log.html">Sensor Log Parser</a></li><li><a href="../items/ext-go-run-length-banner.html">Run-Length Banner</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/string-scan">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-strings-builder" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-strings-builder">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-strings-builder">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-strings-builder">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-strings-builder" hidden>
+      <label for="note-go-tiny-strings-builder">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-strings-builder" rows="4" data-note-input="go-tiny-strings-builder" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-bytes-runes-parsing.html">← Bytes, runes, builders, and parsing</a>
+      <a data-next-item href="go-tiny-io-errors-tests.html">I/O, deferred cleanup, errors, and tiny tests →</a>
+    </nav>
+  </div></main>
+</html>

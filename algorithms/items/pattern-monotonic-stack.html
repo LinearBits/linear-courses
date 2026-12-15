@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monotonic stack</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-search-order.html">Search &amp; ordering</a><a href="../topics/patterns-search-order/algorithm-patterns--patterns-search-order.html">Search &amp; ordering</a><a href="https://linearbits.com/learn/studio?item=pattern-monotonic-stack">Open in Learn</a></nav><h1>Monotonic stack</h1><p>Keep the stack sorted by popping everyone the newcomer beats — next-greater answers in one pass.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-binary-search.html">Binary search</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Monotonic stack applies and run its canonical Go version.</li><li>Apply this pattern rule: Pop while the newcomer beats the top; the pop is where the popped index gets its answer.</li><li>Apply this pattern rule: The stack stays sorted (decreasing for next-greater) without ever sorting anything.</li></ul></section><p>The smell: every element wants its <strong>nearest bigger (or smaller) neighbor</strong> — next warmer day, next greater element, the walls around a histogram bar. Brute force rescans rightward from every index; a monotonic stack instead keeps the <mark>still-waiting indices in sorted order</mark> so each newcomer answers everyone it beats, in one pass.</p><aside><strong>The invariant</strong><p>Values on the stack never increase from bottom to top (non-increasing: equal values can sit side by side) — before a newcomer is pushed, every strictly smaller top is popped, and the pop is the exact moment that index meets its next greater element.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>st := []int{}</code></td><td>stores <strong>indices</strong> (not values) still waiting for their answer</td></tr><tr><td><code>for i, v := range nums</code></td><td>one left-to-right pass; each index enters the stack once</td></tr><tr><td><code>len(st) &gt; 0 &amp;&amp; nums[top] &lt; v</code></td><td>the newcomer beats the top — its wait is over</td></tr><tr><td><code>ans[top] = v</code>, then pop</td><td>record the answer at the moment of the pop</td></tr><tr><td><code>st = append(st, i)</code></td><td>the newcomer joins the waiters, preserving the non-increasing order</td></tr><tr><td><code>O(n)</code> without tracing</td><td>each index is pushed and popped at most once; printing full stacks can add O(n²)</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Monotonic stack · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{2, 1, 4, 3, 6}
+  ans := make([]int, len(nums))
+  for i := range ans {
+    ans[i] = -1
+  }
+  st := []int{}
+  for i, v := range nums {
+    for len(st) &gt; 0 &amp;&amp; nums[st[len(st)-1]] &lt; v {
+      top := st[len(st)-1]
+      st = st[:len(st)-1]
+      ans[top] = v
+      fmt.Printf(&quot;%d arrives: pop %d, its next greater is %d\n&quot;, v, nums[top], v)
+    }
+    st = append(st, i)
+    fmt.Printf(&quot;push %d, stack holds %v\n&quot;, v, values(nums, st))
+  }
+  fmt.Println(&quot;answers:&quot;, ans)
+}
+
+func values(nums, idx []int) []int {
+  out := make([]int, len(idx))
+  for i, j := range idx {
+    out[i] = nums[j]
+  }
+  return out
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>push 2, stack holds [2]
+push 1, stack holds [2 1]
+4 arrives: pop 1, its next greater is 4
+4 arrives: pop 2, its next greater is 4
+push 4, stack holds [4]
+push 3, stack holds [4 3]
+6 arrives: pop 3, its next greater is 6
+6 arrives: pop 4, its next greater is 6
+push 6, stack holds [6]
+answers: [4 4 6 6 -1]
+</code></pre></div>
+  </div></div></details>
+        <p>Flip the comparison to <code>nums[st[len(st)-1]] &gt; v</code> so the program computes each element&#39;s next smaller element instead.</p></figure><aside><strong>Where this appears</strong><p>Stock span indicators, &quot;days until a warmer day&quot; weather features, and the largest-rectangle-in-histogram step inside maximal-rectangle image scans.</p></aside><h2>Variations you will meet</h2><ul><li><strong>Next smaller element</strong> — flip the comparison: an increasing stack pops when the newcomer is smaller.</li><li><strong>Previous greater</strong> — after the pops, whatever remains on top is the nearest value to the left that is at least as big; pop with <code>&lt;=</code> instead when it must be strictly bigger.</li><li><strong>Daily temperatures</strong> — store the distance <code>i - top</code> instead of the value to answer &quot;how many days until warmer&quot;.</li><li><strong>Largest rectangle in histogram</strong> — each pop fixes a bar&#39;s height; the width between its stack neighbors at pop time gives its best rectangle.</li><li><strong>Monotonic deque</strong> — pop from both ends to keep a sliding window&#39;s max available in O(1) per step.</li></ul><aside><strong>Watch out</strong><p>With duplicates, <code>&lt;</code> finds the next strictly greater value; <code>&lt;=</code> finds the next greater-or-equal value. Choose the comparison the problem asks for. Push indices, not values: most variants need the position or distance at pop time.</p></aside><aside><strong>Say it in the interview</strong><p>Preempt the &quot;nested loop = O(n²)&quot; objection: say &quot;each index is pushed once and popped at most once, so the whole pass is amortized O(n)&quot; — then state whether your pop comparison is strict.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Stacks &amp; queues topic: <strong>Monotonic stacks for next-greater questions</strong>.</p></aside><section><h2>Key points</h2><ul><li>Pop while the newcomer beats the top; the pop is where the popped index gets its answer.</li><li>The stack stays sorted (decreasing for next-greater) without ever sorting anything.</li><li>One push and at most one pop per index makes the doubly-nested loop amortized O(n).</li><li>Store indices, and decide strict vs non-strict comparison before duplicates arrive.</li></ul></section><aside><a href="imp-70-maximal-rectangle.html">Maximal Rectangle</a><p>Treat each row as histogram heights and run the increasing-stack largest-rectangle pass on it.</p></aside><section><h2>DECREASING STACK</h2><ul><li>nums[st[len(st)-1]] &lt; v</li><li>ans[top] = v</li><li>st = append(st, i)</li></ul></section><details><summary>Anatomy of a next-greater pass</summary><div><table><tbody><tr><td>st := []int{}</td><td>indices awaiting an answer</td></tr><tr><td>for i, v := range nums {</td><td>one pass, left to right</td></tr><tr><td>  for len(st) &gt; 0 &amp;&amp; nums[top()] &lt; v {</td><td>newcomer beats the top?</td></tr><tr><td>    ans[pop()] = v</td><td>the pop IS the answer</td></tr><tr><td>  }</td><td></td></tr><tr><td>  st = append(st, i)</td><td>newcomer waits its turn</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Each index is pushed once and popped at most once, so the pass is O(n).</p></div></details><details><summary>The equal-pop trap</summary><div><div class="cards"><article><p>Equal counts as greater — one fewer comparison to think about!</p><pre><code>for nums[top()] &lt;= v { pop() }</code></pre><pre><code>3 arrives: pop 3, answer=3</code></pre></article><article><p>A 3 is not greater than a 3 — my next warmer day is the same temperature!</p><pre><code>fmt.Println(ans)</code></pre><pre><code>answers: [3 4 -1]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Scanning <code>[2, 1, 4, 3, 6]</code>, indices wait on <code>st</code> in <strong>decreasing value order</strong>. <code>2</code> and <code>1</code> push (<code>[2, 1]</code>), then newcomer <code>4</code> beats <code>1</code> and <code>2</code>, popping both to stamp <code>ans[1] = 4</code> and <code>ans[0] = 4</code>!</p><p><code>3</code> waits behind <code>4</code> (<code>[4, 3]</code>), then <code>6</code> pops both <code>3</code> and <code>4</code> (<code>ans[3] = 6, ans[2] = 6</code>). <code>6</code> never meets a bigger number, keeping its <code>-1</code> default.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Push 2 then 1: 1 &lt; 2 preserves decreasing order; both wait in the stack."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next greater element on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Push 2 then 1: 1 &lt; 2 preserves decreasing order; both wait in the stack.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;2&quot;,&quot;1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;waiting&quot;,&quot;value&quot;:&quot;idx 0, idx 1&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Push 2 then 1: 1 &lt; 2 preserves decreasing order; both wait in the stack.</figcaption>
+      <ul><li>waiting: idx 0, idx 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i=2 (4) beats 1 and 2: pop both, write ans[1]=4 and ans[0]=4, then push 4!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next greater element on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=2 (4) beats 1 and 2: pop both, write ans[1]=4 and ans[0]=4, then push 4!&quot;,&quot;values&quot;:[[2,1,4,3,6],[4,4,-1,-1,-1]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;v=4&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;1, 2 -&gt; ans 4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The pop moment IS when each index gets its answer!&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>i=2 (4) beats 1 and 2: pop both, write ans[1]=4 and ans[0]=4, then push 4!</figcaption>
+      <ul><li>popped: 1, 2 -&gt; ans 4</li><li>The pop moment IS when each index gets its answer!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i=3 (3): 3 &lt; top 4, so no pop; push 3 on top of 4 to wait."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next greater element on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=3 (3): 3 &lt; top 4, so no pop; push 3 on top of 4 to wait.&quot;,&quot;values&quot;:[[2,1,4,3,6],[4,4,-1,-1,-1]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;v=3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;4&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;waiting&quot;,&quot;value&quot;:&quot;4, 3 decreasing&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>i=3 (3): 3 &lt; top 4, so no pop; push 3 on top of 4 to wait.</figcaption>
+      <ul><li>waiting: 4, 3 decreasing</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="i=4 (6) pops 3 and 4 (ans[3]=6, ans[2]=6); 6 stays on stack with ans[4] = -1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next greater element on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=4 (6) pops 3 and 4 (ans[3]=6, ans[2]=6); 6 stays on stack with ans[4] = -1.&quot;,&quot;values&quot;:[[2,1,4,3,6],[4,4,6,6,-1]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;v=6&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;6&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ans&quot;,&quot;value&quot;:&quot;[4 4 6 6 -1]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i=4 (6) pops 3 and 4 (ans[3]=6, ans[2]=6); 6 stays on stack with ans[4] = -1.</figcaption>
+      <ul><li>ans: [4 4 6 6 -1]</li></ul>
+    </figure></div><p>Cue: next greater/smaller element, daily temperatures, histogram spans. Invariant: values at stack indices stay non-increasing after every push.</p></section><section><h2>How a monotonic stack runs in O(n)</h2><p>Hold unresolved indices in sorted order and resolve them on pop</p><details><summary>Resolve waiting items in one sweep</summary><div><p><strong>DECREASING STACK</strong> parks indices whose next-greater element has not arrived yet; the first bigger newcomer pops every smaller value it resolves.</p><div class="cards"><article><strong>Store indices</strong><ul><li>st holds index i</li><li>ans prefilled to -1</li><li>decreasing nums[st]</li></ul></article><article><strong>Pop = answer</strong><ul><li>for nums[top] &lt; v</li><li>ans[pop()] = v</li><li>1 push, &lt;=1 pop/item</li></ul></article></div></div></details><details><summary>Why nested loops still cost O(n)</summary><div><p>Don’t let the <code>for</code> inside <code>for</code> fool you: each index <code>0..n-1</code> is appended <strong>once</strong> and popped <strong>at most once</strong>, capping total inner iterations at <code>n</code>.</p><div class="cards"><article><strong>Inner pop loop</strong><ul><li>nums[st[last]] &lt; v</li><li>pops resolved top</li><li>&lt;= n pops in total</li></ul></article><article><strong>Outer push</strong><ul><li>st = append(st, i)</li><li>exactly n pushes</li><li>leftovers keep -1</li></ul></article></div></div></details><details><summary>Challenge trace: flip &gt; for next smaller</summary><div><p>Flip <code>&lt;</code> to <code>&gt;</code> (<code>nums[top] &gt; v</code>): the stack now stays <strong>increasing</strong>, computing each element’s next smaller value <code>[1, -1, 3, -1, -1]</code> on <code>[2, 1, 4, 3, 6]</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Push 2, then 1 &lt; 2 pops 2 -&gt; ans[0] = 1, stack holds [1]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next smaller (nums[top] &gt; v) on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Push 2, then 1 &lt; 2 pops 2 -&gt; ans[0] = 1, stack holds [1].&quot;,&quot;values&quot;:[[2,1,4,3,6],[1,-1,-1,-1,-1]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;v=1&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;pop 2&quot;,&quot;value&quot;:&quot;ans[0] = 1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Push 2, then 1 &lt; 2 pops 2 -&gt; ans[0] = 1, stack holds [1].</figcaption>
+      <ul><li>pop 2: ans[0] = 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="4 pushes ([1, 4]), then 3 &lt; 4 pops 4 -&gt; ans[2] = 3, stack holds [1, 3]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next smaller (nums[top] &gt; v) on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;4 pushes ([1, 4]), then 3 &lt; 4 pops 4 -&gt; ans[2] = 3, stack holds [1, 3].&quot;,&quot;values&quot;:[[2,1,4,3,6],[1,-1,3,-1,-1]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;v=3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;pop 4&quot;,&quot;value&quot;:&quot;ans[2] = 3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>4 pushes ([1, 4]), then 3 &lt; 4 pops 4 -&gt; ans[2] = 3, stack holds [1, 3].</figcaption>
+      <ul><li>pop 4: ans[2] = 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="6 &gt; 3 pushes onto [1, 3, 6]; 1, 3, 6 never meet smaller -&gt; stay -1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Next smaller (nums[top] &gt; v) on [2, 1, 4, 3, 6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[2,1,4,3,6]},{&quot;label&quot;:&quot;ans&quot;,&quot;values&quot;:[-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;6 &gt; 3 pushes onto [1, 3, 6]; 1, 3, 6 never meet smaller -&gt; stay -1.&quot;,&quot;values&quot;:[[2,1,4,3,6],[1,-1,3,-1,-1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;3&quot;,&quot;6&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;next &lt;&quot;,&quot;value&quot;:&quot;[1 -1 3 -1 -1]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>6 &gt; 3 pushes onto [1, 3, 6]; 1, 3, 6 never meet smaller -&gt; stay -1.</figcaption>
+      <ul><li>next &lt;: [1 -1 3 -1 -1]</li></ul>
+    </figure></div></div></details><details><summary>Strict &lt; vs &lt;= decides duplicate ties</summary><div><p>Using <code>&lt;=</code> for &quot;strictly greater&quot; pops <code>3</code> when another <code>3</code> arrives, falsely claiming <code>3</code> is warmer than <code>3</code>! Use strict <code>&lt;</code> so equal ties wait together.</p><div class="cards"><article><strong>nums[top] &lt;= v</strong><ul><li>input [3, 3, 4]</li><li>2nd 3 pops 1st 3</li><li>claims ans[0] = 3!</li></ul></article><article><strong>nums[top] &lt; v</strong><ul><li>both 3s stay on st</li><li>4 pops both at once</li><li>ans = [4, 4, -1]</li></ul></article></div></div></details><details><summary>Runnable next-greater monotonic pass</summary><div><p>Storing indices (<code>st = append(st, i)</code>) gives access to both the position <code>ans[top]</code> and its value <code>nums[top]</code>.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{2, 1, 4, 3, 6}
+  ans := make([]int, len(nums))
+  for i := range ans {
+    ans[i] = -1
+  }
+  st := []int{}
+  for i, v := range nums {
+    for len(st) &gt; 0 &amp;&amp; nums[st[len(st)-1]] &lt; v {
+      top := st[len(st)-1]
+      st = st[:len(st)-1]
+      ans[top] = v
+      fmt.Printf(&quot;%d arrives: pop %d, its next greater is %d\n&quot;, v, nums[top], v)
+    }
+    st = append(st, i)
+    fmt.Printf(&quot;push %d, stack holds %v\n&quot;, v, values(nums, st))
+  }
+  fmt.Println(&quot;answers:&quot;, ans)
+}
+
+func values(nums, idx []int) []int {
+  out := make([]int, len(idx))
+  for i, j := range idx {
+    out[i] = nums[j]
+  }
+  return out
+}</code></pre><ul><li>ans[i] = -1 — default for elements that never get beaten</li><li>for len(st) &gt; 0 &amp;&amp; nums[st[len(st)-1]] &lt; v { — pop every waiting index strictly &lt; v</li><li>st = append(st, i) — push current index onto decreasing stack</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Next-greater on [2, 1, 4]: what happens the moment 4 arrives?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>4 waits — nothing pops</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>4 pops 1 and then 2, answering both</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>4 pops only 1; 2 keeps waiting</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The stack rejects 4 as too big</span>
+      </label>
+      <p class="answer-note" hidden>4 beats top 1, then beats the 2 beneath it — both record 4 as next greater.</p></fieldset><fieldset><legend>A loop inside a loop — why is the whole pass still O(n)?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It is not — the worst case really is O(n^2)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Each index is pushed once and popped at most once</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The inner loop runs at most twice per element</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Go amortizes slice operations automatically</span>
+      </label>
+      <p class="answer-note" hidden>Total pops over the whole run can never exceed total pushes, which is n.</p></fieldset><fieldset><legend>With duplicates like [3, 3, 4], what does popping on &lt;= change?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Nothing — equal values never meet on the stack</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It panics when equal neighbors collide</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Whether an equal value counts as the &quot;greater&quot; answer</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The pass degrades to O(n^2)</span>
+      </label>
+      <p class="answer-note" hidden>On &lt;= the second 3 would answer the first 3 — but equal is not greater here.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/mono-stack">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-sorting-max-chunks-to-make-sorted-ii.html">Max Chunks to Make Sorted II</a></li><li><a href="imp-70-maximal-rectangle.html">Maximal Rectangle</a></li><li><a href="prep-stacks-queues-find-max-in-sliding-window.html">Sliding Window Maximum</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-monotonic-stack" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-monotonic-stack">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-monotonic-stack">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-monotonic-stack">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-monotonic-stack" hidden>
+      <label for="note-pattern-monotonic-stack">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-monotonic-stack" rows="4" data-note-input="pattern-monotonic-stack" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-binary-search.html">← Binary search</a>
+      <a data-next-item href="pattern-intervals.html">Merge intervals →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BFS vs DFS: which to reach for</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/graphs.html">Graphs</a><a href="../topics/graphs/graphs--traversal-coloring.html">Traversal &amp; coloring</a><a href="https://linearbits.com/learn/studio?item=graphs-bfs-vs-dfs">Open in Learn</a></nav><h1>BFS vs DFS: which to reach for</h1><p>BFS finds unweighted distances; DFS exposes traversal structure.</p></header><aside><strong>Do first</strong><ul><li><a href="graphs-modeling.html">Modeling a problem as a graph</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Choose BFS or DFS from the traversal guarantee the problem requires.</li></ul></section><p>BFS and DFS explore the same graph but in a different order, and that order decides which problems they solve well.</p><h2>Breadth-first search</h2><p>BFS expands nodes in rings of increasing distance from the source using a <strong>queue</strong>. Because it reaches every node by the fewest edges first, it gives the <strong>shortest path in an unweighted graph</strong> for free.</p><figure><figcaption>BFS shortest distance</figcaption>
+        <pre><code>q := []int{src}
+dist := map[int]int{src: 0}
+for len(q) &gt; 0 {
+	u := q[0]
+	q = q[1:]
+	for _, v := range adj[u] {
+		if _, seen := dist[v]; !seen {
+			dist[v] = dist[u] + 1
+			q = append(q, v)
+		}
+	}
+}</code></pre>
+        
+        </figure><h2>Depth-first search</h2><p>DFS dives as deep as possible before backtracking, using recursion (an implicit <strong>stack</strong>). It naturally exposes structure: connected components, cycles, and topological order.</p><aside><strong>Rule of thumb</strong><p>Use BFS for fewest edges in an unweighted graph. Either traversal can test reachability and count components. For directed dependencies, DFS colors or Kahn’s in-degree queue detect cycles; DFS post-order or Kahn’s queue produce a topological order.</p></aside><aside><strong>Watch out</strong><p>BFS finds fewest-edge distances only when the frontier is a queue. Popping from the end turns it into a stack, and the first distance recorded for a node is no longer the shortest.</p></aside><h2>Run both on one graph</h2><figure><figcaption>BFS fixes dist[4] = 2 ring by ring; DFS first reaches 4 three edges deep.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// Edges 0-&gt;1, 0-&gt;2, 1-&gt;4, 2-&gt;3, 3-&gt;4; node 0 lists 2 first.
+	adj := map[int][]int{0: {2, 1}, 1: {4}, 2: {3}, 3: {4}}
+	src := 0
+
+	// BFS: a FIFO queue expands rings of increasing distance.
+	q := []int{src}
+	dist := map[int]int{src: 0}
+	rings := [][]int{}
+	for len(q) &gt; 0 {
+		u := q[0]
+		q = q[1:]
+		if dist[u] == len(rings) {
+			rings = append(rings, nil)
+		}
+		rings[dist[u]] = append(rings[dist[u]], u)
+		for _, v := range adj[u] {
+			if _, seen := dist[v]; !seen {
+				dist[v] = dist[u] + 1
+				q = append(q, v)
+			}
+		}
+	}
+	for d, ring := range rings {
+		fmt.Printf(&quot;BFS ring %d: %v\n&quot;, d, ring)
+	}
+
+	// DFS: recursion follows one path as deep as it goes before backtracking.
+	depth := map[int]int{}
+	var dfs func(u, d int)
+	dfs = func(u, d int) {
+		depth[u] = d
+		fmt.Printf(&quot;DFS visits %d at depth %d\n&quot;, u, d)
+		for _, v := range adj[u] {
+			if _, seen := depth[v]; !seen {
+				dfs(v, d+1)
+			}
+		}
+	}
+	dfs(src, 0)
+
+	fmt.Printf(&quot;node 4: BFS dist %d, DFS depth %d\n&quot;, dist[4], depth[4])
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>BFS ring 0: [0]
+BFS ring 1: [2 1]
+BFS ring 2: [3 4]
+DFS visits 0 at depth 0
+DFS visits 2 at depth 1
+DFS visits 3 at depth 2
+DFS visits 4 at depth 3
+DFS visits 1 at depth 1
+node 4: BFS dist 2, DFS depth 3
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>adj[0]</code> to <code>{1, 2}</code> and predict the depth at which DFS first reaches 4 before re-running.</p></figure><section><h2>Key points</h2><ul><li>BFS = queue = shortest path in an unweighted graph.</li><li>DFS = stack/recursion; color states expose directed cycles and post-order gives a dependency order.</li><li>Both are O(V+E); the choice is about what the traversal order reveals.</li></ul></section><aside><a href="is-bipartite.html">Is Graph Bipartite?</a><p>Use BFS or DFS to color each connected component and reject any edge whose endpoints share a color.</p></aside><section><h2>QUEUE VS STACK</h2><ul><li>q := []int{src}</li><li>u := q[0]; q = q[1:]</li><li>dist[v] = dist[u] + 1</li></ul></section><details><summary>Anatomy of a BFS distance map</summary><div><table><tbody><tr><td>q := []int{src}</td><td>seed the frontier</td></tr><tr><td>dist := map[int]int{src: 0}</td><td>dist doubles as visited</td></tr><tr><td>for len(q) &gt; 0 {</td><td></td></tr><tr><td>  u := q[0]; q = q[1:]</td><td>FIFO: nearest node first</td></tr><tr><td>  for _, v := range adj[u] {</td><td></td></tr><tr><td>    if _, ok := dist[v]; !ok {</td><td>first sighting = fewest edges</td></tr><tr><td>      dist[v] = dist[u] + 1</td><td>one ring farther out</td></tr><tr><td>      q = append(q, v)</td><td></td></tr></tbody></table><p>The queue releases nodes in distance order, so the first dist[v] BFS records is already the fewest edges.</p></div></details><details><summary>The stack swap</summary><div><div class="cards"><article><p>Edges 0→1→4 and 0→2→3→4. A stack is just a faster queue — pop from the end!</p><pre><code>u := q[len(q)-1]; q = q[:len(q)-1]
+fmt.Println(dist[4])</code></pre><pre><code>3</code></pre></article><article><p>Pop the front: FIFO finishes ring 1 before ring 2, so 4 is first seen through 1.</p><pre><code>u := q[0]; q = q[1:]
+fmt.Println(dist[4])</code></pre><pre><code>2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Compare two routes from <code>0</code> to <code>4</code>: shortcut <code>0 → 1 → 4</code> (<strong>2 edges</strong>) vs detour <code>0 → 2 → 3 → 4</code> (<strong>3 edges</strong>).</p><p>Because the <mark>FIFO queue</mark> finishes every distance-1 node before popping any distance-2 node, <code>1</code> reaches <code>4</code> first and locks in <strong>dist[4] = 2</strong>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed source 0 at dist 0; queue holds [0]."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;BFS expands concentric distance rings&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed source 0 at dist 0; queue holds [0].&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;dist[4]&quot;,&quot;value&quot;:&quot;unset&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>Seed source 0 at dist 0; queue holds [0].</figcaption>
+      <ul><li>ring: 0</li><li>dist[4]: unset</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop 0: discover ring-1 neighbors 1 and 2, both tagged d=1."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;BFS expands concentric distance rings&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 0: discover ring-1 neighbors 1 and 2, both tagged d=1.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;ring 1&quot;,&quot;value&quot;:&quot;{1, 2}&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop 0: discover ring-1 neighbors 1 and 2, both tagged d=1.</figcaption>
+      <ul><li>popped: 0</li><li>ring 1: {1, 2}</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="FIFO pops 1 from the front: 4 is sighted for the first time at dist[1]+1 = 2!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;BFS expands concentric distance rings&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;FIFO pops 1 from the front: 4 is sighted for the first time at dist[1]+1 = 2!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;4&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;4&quot;:&quot;d=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2&quot;,&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;popped&quot;,&quot;value&quot;:&quot;1 (front)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;dist[4]&quot;,&quot;value&quot;:&quot;2 (locked)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Ring 1 finishes before ring 2 starts!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>FIFO pops 1 from the front: 4 is sighted for the first time at dist[1]+1 = 2!</figcaption>
+      <ul><li>popped: 1 (front)</li><li>dist[4]: 2 (locked)</li><li>Ring 1 finishes before ring 2 starts!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Later 2-&gt;3-&gt;4 arrives with 3 edges, but 4 is already in dist — ignored!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;BFS expands concentric distance rings&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Later 2-&gt;3-&gt;4 arrives with 3 edges, but 4 is already in dist — ignored!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;d=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;shortest&quot;,&quot;value&quot;:&quot;0-&gt;1-&gt;4 (2)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;detour 3-&gt;4&quot;,&quot;value&quot;:&quot;skipped&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Later 2-&gt;3-&gt;4 arrives with 3 edges, but 4 is already in dist — ignored!</figcaption>
+      <ul><li>shortest: 0-&gt;1-&gt;4 (2)</li><li>detour 3-&gt;4: skipped</li></ul>
+    </figure></div><p>First sighting in BFS is guaranteed shortest because queue distances are non-decreasing.</p></section><section><h2>BFS vs DFS traversal order</h2><p>Both run in O(V+E), so pick the container whose order proves your invariant</p><details><summary>Container choice sets geometry</summary><div><p>A <strong>queue</strong> (<code>FIFO</code>) explores wave by wave for unweighted shortest paths; a <strong>stack</strong> (<code>LIFO</code> / recursion) plunges deep first.</p><p>Reach for <mark>BFS</mark> on minimum hops or levels, and <mark>DFS</mark> on cycle coloring, components, or post-order dependencies.</p><div class="cards"><article><strong>BFS (Queue)</strong><ul><li>u := q[0]; q = q[1:]</li><li>expands level rings</li><li>first hit = shortest</li></ul></article><article><strong>DFS (Stack)</strong><ul><li>plunge down one path</li><li>3-color cycle check</li><li>post-order structure</li></ul></article></div></div></details><details><summary>dist map doubles as visited set</summary><div><p>Seeding <code>dist := map[int]int{src: 0}</code> marks <code>src</code> visited at cost <code>0</code> before the loop starts.</p><p>Guarding with <code>if _, seen := dist[v]; !seen</code> ensures <mark>dist[v</mark>] is written <strong>once</strong>, on the earliest ring that reaches <code>v</code>.</p><div class="cards"><article><strong>FIFO pop</strong><ul><li>u := q[0]; q = q[1:]</li><li>queue stays sorted</li><li>by distance d, d+1</li></ul></article><article><strong>First-seen gate</strong><ul><li>_, seen := dist[v]</li><li>dist[v] = dist[u]+1</li><li>never overwritten</li></ul></article></div></div></details><details><summary>Popping the back ruins distances</summary><div><p>Watch what happens on the <strong>exact same graph</strong> if you pop from the end (<code>q[len(q)-1]</code>) like a stack.</p><p>Node <code>2</code> sits at the top, so the search dives <code>2 → 3 → 4</code> and stamps <code>dist[4] = 3</code> while <code>1</code> is still waiting!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Pop 0 and push 1, then 2; stack top is now 2 at the end of the slice."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;LIFO stack dives down the 3-edge detour first&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 0 and push 1, then 2; stack top is now 2 at the end of the slice.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;top&quot;,&quot;value&quot;:&quot;2 (LIFO)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;waiting&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Pop 0 and push 1, then 2; stack top is now 2 at the end of the slice.</figcaption>
+      <ul><li>top: 2 (LIFO)</li><li>waiting: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="LIFO pops 2 then 3, racing straight into 4 along the 3-edge detour!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;LIFO stack dives down the 3-edge detour first&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;LIFO pops 2 then 3, racing straight into 4 along the 3-edge detour!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;current&quot;,&quot;4&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;4&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;d=3!&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;stack&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;dist[4]&quot;,&quot;value&quot;:&quot;3 (wrong!)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;true min&quot;,&quot;value&quot;:&quot;2 via 1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>LIFO pops 2 then 3, racing straight into 4 along the 3-edge detour!</figcaption>
+      <ul><li>dist[4]: 3 (wrong!)</li><li>true min: 2 via 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="With a FIFO queue, 1 pops before 2’s child 3, sealing dist[4] = 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;LIFO stack dives down the 3-edge detour first&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:38,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:66,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:86,&quot;y&quot;:46}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;With a FIFO queue, 1 pops before 2’s child 3, sealing dist[4] = 2.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;visited&quot;,&quot;4&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;d=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;FIFO fix&quot;,&quot;value&quot;:&quot;q[0]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;dist[4]&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>With a FIFO queue, 1 pops before 2’s child 3, sealing dist[4] = 2.</figcaption>
+      <ul><li>FIFO fix: q[0]</li><li>dist[4]: 2</li></ul>
+    </figure></div></div></details><details><summary>The stack swap</summary><div><p>Swapping <code>q[0]</code> for <code>q[len(q)-1]</code> turns breadth-first waves into depth-first plunges.</p><p>First-seen is only shortest when nodes leave the frontier in <strong>FIFO</strong> order.</p><div class="cards"><article><strong>Pop back LIFO</strong><ul><li>u := q[len(q)-1]</li><li>dives 0-&gt;2-&gt;3-&gt;4</li><li>records dist[4] = 3</li></ul><p>dist = 3</p></article><article><strong>Pop front FIFO</strong><ul><li>u := q[0]; q = q[1:]</li><li>finishes ring 1 first</li><li>records dist[4] = 2</li></ul><p>dist = 2</p></article></div></div></details><details><summary>Canonical unweighted BFS</summary><div><p>Every unweighted shortest-path problem reduces to this twelve-line loop.</p><p>Notice <code>dist</code> handles both <strong>visited membership</strong> and <strong>hop count</strong> in one map.</p><pre><code>q := []int{src}
+dist := map[int]int{src: 0}
+for len(q) &gt; 0 {
+	u := q[0]
+	q = q[1:]
+	for _, v := range adj[u] {
+		if _, seen := dist[v]; !seen {
+			dist[v] = dist[u] + 1
+			q = append(q, v)
+		}
+	}
+}</code></pre><ul><li>dist := map[int]int{src: 0} — seed source distance 0</li><li>u := q[0] — FIFO: nearest ring first</li><li>dist[v] = dist[u] + 1 — first hit is shortest</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does BFS give shortest paths in an unweighted graph?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>It always visits the smallest node label first</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It revisits each node until its distance stops changing</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Nodes leave the queue by distance, so first sight is shortest</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Recursion explores the shortest branch first</span>
+      </label>
+      <p class="answer-note" hidden>The FIFO queue finishes every distance-d node before any distance-(d+1) node, so v’s first discovery uses the fewest edges.</p></fieldset><fieldset><legend>You must count connected components in an undirected graph. Which traversal works?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Only BFS, because it measures distance</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Either: start a fresh traversal from each unvisited node</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Neither; components need Dijkstra</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Only DFS, because it uses recursion</span>
+      </label>
+      <p class="answer-note" hidden>Reachability does not depend on visit order: each fresh start floods exactly one component, whichever traversal you use.</p></fieldset><fieldset><legend>In the BFS loop, why set dist[v] when v is enqueued, not when it is dequeued?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Because dist must be written in reverse order</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It makes the queue behave like a stack</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Dequeue time gives the wrong distance on a tree</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>So v is enqueued once, keeping BFS at O(V+E)</span>
+      </label>
+      <p class="answer-note" hidden>Marking on discovery stops other neighbors from enqueuing v again; its distance is already final when it is first seen.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/level-order">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="is-bipartite.html">Is Graph Bipartite?</a></li></ul></section><div class="item-study-controls" data-item-controls="graphs-bfs-vs-dfs" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="graphs-bfs-vs-dfs">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="graphs-bfs-vs-dfs">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="graphs-bfs-vs-dfs">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="graphs-bfs-vs-dfs" hidden>
+      <label for="note-graphs-bfs-vs-dfs">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-graphs-bfs-vs-dfs" rows="4" data-note-input="graphs-bfs-vs-dfs" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="graphs-representation.html">← Storing a graph: adjacency list, matrix, or edge list</a>
+      <a data-next-item href="graphs-cycles-topo.html">Cycle detection &amp; topological order →</a>
+    </nav>
+  </div></main>
+</html>

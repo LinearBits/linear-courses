@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic arrays and amortized append</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/arrays.html">Arrays</a><a href="../topics/arrays/arrays--searching.html">Searching</a><a href="https://linearbits.com/learn/studio?item=arrays-dynamic-arrays-amortized">Open in Learn</a></nav><h1>Dynamic arrays and amortized append</h1><p>A slice grows by copying into a bigger backing array; growing by a constant factor keeps n appends at O(n) total work.</p></header><section><h2>Learning objectives</h2><ul><li>Explain how a slice’s length, capacity and backing array decide whether append copies.</li><li>Use the aggregate argument to show that doubling makes n appends cost O(n) in total, while constant growth costs O(n²).</li><li>Spot slices that alias one backing array and break the sharing with a copy or a full slice expression.</li></ul></section><p>A fixed array has its length in its type: Go’s <code>[4]int</code> holds exactly four ints and can never grow. A <strong>dynamic array</strong> keeps the same contiguous layout but can grow by moving to a bigger block. A Go slice is that idea: a small header holding a pointer into a backing array, a length <code>len</code> (elements in use) and a capacity <code>cap</code> (slots from the slice’s start to the end of the backing array). Indexing is <em>O(1)</em> in both, because element <code>i</code> sits at a fixed offset from the start.</p><h2>len, cap and the backing array</h2><aside><strong>Keep this true</strong><p><code>0 &lt;= len(s) &lt;= cap(s)</code>. Elements <code>s[0:len(s)]</code> are live; the slots after them, up to <code>cap(s)</code>, are spare room in the same backing array. <code>append</code> writes into spare room while <code>len &lt; cap</code>; only when <code>len == cap</code> does it allocate a bigger array and copy every live element across.</p></aside><ol><li><strong>Check for room</strong> If <code>len &lt; cap</code>, the new element goes into the next spare slot in <em>O(1)</em>.</li><li><strong>Grow when full</strong> Otherwise allocate an array a constant factor larger and copy the <code>len</code> live elements: <em>O(len)</em>.</li><li><strong>Write and extend</strong> Store the element and add one to <code>len</code>. The old array can be garbage-collected once no slice refers to it.</li></ol><h2>Why doubling is amortized O(1)</h2><p>Count copies over the whole run instead of per append. Starting empty and doubling when full, the copies happen at sizes 1, 2, 4, …, 2^k with 2^k &lt; n, and 1 + 2 + 4 + … + 2^k = 2^(k+1) − 1 &lt; 2n. So n appends copy fewer than 2n elements in total: <em>O(1)</em> amortized per append, even though the one append that triggers a grow costs <em>O(n)</em>. Any constant factor above 1 keeps the total <em>O(n)</em>; a factor of 1.5 copies up to about 3n elements but leaves less unused room.</p><p>Growing by a constant amount c breaks this. A grow then happens every c appends and copies everything so far: c + 2c + 3c + … is about n²/(2c) copies, so n appends cost <em>O(n²)</em> and each append is <em>O(n)</em> amortized. A bigger constant only divides the quadratic by c.</p><figure><figcaption>The program simulates both policies and counts their copies. It never prints the Go runtime’s own capacities, whose growth rule differs between Go versions.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// appendCost simulates n appends to an empty dynamic array. Whenever the array
+// is full, grow picks the new capacity and every live element is copied over.
+func appendCost(n int, grow func(capacity int) int) (grows, copies int) {
+	length, capacity := 0, 0
+	for i := 0; i &lt; n; i++ {
+		if length == capacity {
+			capacity = grow(capacity)
+			copies += length // every live element moves to the new array
+			grows++
+		}
+		length++ // the write itself is O(1)
+	}
+	return grows, copies
+}
+
+func main() {
+	double := func(c int) int {
+		if c == 0 {
+			return 1
+		}
+		return 2 * c
+	}
+	plusFour := func(c int) int { return c + 4 }
+
+	fmt.Printf(&quot;%-7s %-6s  %5s  %8s  %8s\n&quot;, &quot;n&quot;, &quot;policy&quot;, &quot;grows&quot;, &quot;copies&quot;, &quot;copies/n&quot;)
+	for _, n := range []int{10, 100, 1000, 10000} {
+		g, c := appendCost(n, double)
+		fmt.Printf(&quot;%-7d double  %5d  %8d  %8.2f\n&quot;, n, g, c, float64(c)/float64(n))
+		g, c = appendCost(n, plusFour)
+		fmt.Printf(&quot;%-7d +4      %5d  %8d  %8.2f\n&quot;, n, g, c, float64(c)/float64(n))
+	}
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>n       policy  grows    copies  copies/n
+10      double      5        15      1.50
+10      +4          3        12      1.20
+100     double      8       127      1.27
+100     +4         25      1200     12.00
+1000    double     11      1023      1.02
+1000    +4        250    124500    124.50
+10000   double     15     16383      1.64
+10000   +4       2500  12495000   1249.50
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>plusFour</code> to grow by 1000 and predict whether n = 10000 still copies more than doubling before re-running.</p></figure><aside><strong>Interview edge</strong><p>Amortized is not average-case: the bound holds for every sequence of n appends, with no randomness involved. A single append can still take <em>O(n)</em>, which matters in latency-sensitive loops. When n is known, <code>make([]T, 0, n)</code> allocates once and the appends copy nothing.</p></aside><h2>The aliasing trap</h2><p>Slicing and <code>append</code> reuse the backing array whenever it has spare room. Two slices appended from the same base can then write the same slot, and each sees the other’s write. The sharing ends silently the moment an append has to reallocate, so whether two slices alias depends on capacity, not on anything visible in the code.</p><figure><figcaption><code>make</code> fixes every capacity here, so each line is deterministic. The full slice expression <code>base[:3:3]</code> caps capacity at the length, forcing the next append to copy.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	base := make([]int, 3, 4) // len 3, cap 4: one spare slot
+	copy(base, []int{1, 2, 3})
+
+	a := append(base, 10) // fits in the spare slot: no new array
+	b := append(base, 20) // same slot again: overwrites a[3]
+	fmt.Println(&quot;a:&quot;, a, &quot;b:&quot;, b)
+
+	c := append(a, 30) // a is full (len 4 == cap 4): append must move to a new array
+	c[0] = 99
+	fmt.Println(&quot;a:&quot;, a, &quot;c:&quot;, c)
+
+	safe := base[:3:3] // cap trimmed to len: the next append has to copy
+	d := append(safe, 40)
+	d[1] = 77
+	fmt.Println(&quot;base:&quot;, base, &quot;d:&quot;, d)
+
+	out := make([]int, 0, 5) // reserve room once: five appends, no regrowth
+	for i := 1; i &lt;= 5; i++ {
+		out = append(out, i*i)
+	}
+	fmt.Println(&quot;out:&quot;, out, &quot;len&quot;, len(out), &quot;cap&quot;, cap(out))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>a: [1 2 3 20] b: [1 2 3 20]
+a: [1 2 3 20] c: [99 2 3 20 30]
+base: [1 2 3] d: [1 77 3 40]
+out: [1 4 9 16 25] len 5 cap 5
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>make([]int, 3, 4)</code> to <code>make([]int, 3, 3)</code> and predict the first printed line before re-running.</p></figure><aside><strong>Watch out</strong><p>After <code>b := append(a, x)</code>, assume nothing about whether <code>a</code> and <code>b</code> share memory. When both must stay independent, copy into a new slice or append to <code>a[:len(a):len(a)]</code>, which has no spare room and so must allocate.</p></aside><section><h2>Key points</h2><ul><li>A slice is a pointer, a length and a capacity over a backing array; <code>append</code> reallocates only when <code>len == cap</code>.</li><li>Doubling copies fewer than 2n elements over n appends, so append is amortized <em>O(1)</em>; any constant factor above 1 keeps the total <em>O(n)</em>.</li><li>Growing by a constant amount copies about n²/(2c) elements: <em>O(n²)</em> in total.</li><li>Slices sharing a backing array see each other’s writes until one append reallocates; preallocate with <code>make([]T, 0, n)</code> and copy when independence matters.</li></ul></section><aside><a href="prep-arrays-merge-two-sorted-arrays.html">Merge Two Sorted Arrays</a><p>The first array already reserves room for the result: fill it from the back so no write lands on an unread value, with no append and no reallocation.</p></aside><section><h2>AMORTIZED APPEND</h2><ul><li>len(s) &lt;= cap(s)</li><li>if len == cap { cap *= 2 }</li><li>make([]int, 0, n)</li></ul></section><details><summary>Anatomy of one append</summary><div><table><tbody><tr><td>for i := 0; i &lt; n; i++ {</td><td>n appends in a row</td></tr><tr><td>  if length == capacity {</td><td>full: no spare slot</td></tr><tr><td>    capacity = grow(capacity)</td><td>double it, never add a constant</td></tr><tr><td>    copies += length</td><td>every live element moves</td></tr><tr><td>    grows++</td><td></td></tr><tr><td>  }</td><td></td></tr><tr><td>  length++</td><td>the O(1) write</td></tr></tbody></table><p>Copies happen only on a grow, and doubling makes grows exponentially rarer, so n appends copy fewer than 2n elements.</p></div></details><details><summary>The shared spare slot</summary><div><div class="cards"><article><p>Two appends, two new slices. They can’t possibly touch each other!</p><pre><code>a := append(base, 10); b := append(base, 20)</code></pre><pre><code>a = [1 2 3 20]</code></pre></article><article><p>base had one spare slot, so both appends wrote it. Capping it with base[:3:3] forces b onto its own array.</p><pre><code>b := append(base[:3:3], 20)</code></pre><pre><code>a = [1 2 3 10]  b = [1 2 3 20]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Appending <code>1..8</code> to an empty slice that doubles when full: grows happen at <code>len = 0, 1, 2, 4</code>, copying <code>0 + 1 + 2 + 4 = [[orange|7]]</code> elements. Every other append writes into spare room for free.</p><p>Eight appends, seven copies: fewer than <code>2n</code>. The lab shows the same pattern at <code>n = 10000</code>: <code>16383</code> copies for doubling against <code>12495000</code> for <code>+4</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="append 1: cap 0 is full, grow to cap 1 and copy 0 elements"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Eight appends into an empty doubling slice&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;backing&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append 1: cap 0 is full, grow to cap 1 and copy 0 elements&quot;,&quot;values&quot;:[[1,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;len=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;0 -&gt; 1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;copies&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The bracket is the capacity; filled boxes are len&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>append 1: cap 0 is full, grow to cap 1 and copy 0 elements</figcaption>
+      <ul><li>cap: 0 -&gt; 1</li><li>copies: 0</li><li>The bracket is the capacity; filled boxes are len</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="append 2: len 1 == cap 1, grow to cap 2 and copy 1 element"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Eight appends into an empty doubling slice&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;backing&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append 2: len 1 == cap 1, grow to cap 2 and copy 1 element&quot;,&quot;values&quot;:[[1,2,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;len=2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;1 -&gt; 2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;copies&quot;,&quot;value&quot;:&quot;0 + 1 = 1&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>append 2: len 1 == cap 1, grow to cap 2 and copy 1 element</figcaption>
+      <ul><li>cap: 1 -&gt; 2</li><li>copies: 0 + 1 = 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="append 3: len 2 == cap 2, grow to cap 4 and copy 2 elements"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Eight appends into an empty doubling slice&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;backing&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append 3: len 2 == cap 2, grow to cap 4 and copy 2 elements&quot;,&quot;values&quot;:[[1,2,3,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;len=3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;2 -&gt; 4&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;copies&quot;,&quot;value&quot;:&quot;1 + 2 = 3&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>append 3: len 2 == cap 2, grow to cap 4 and copy 2 elements</figcaption>
+      <ul><li>cap: 2 -&gt; 4</li><li>copies: 1 + 2 = 3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="append 4: one spare slot left, so the write is O(1) with no copy"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Eight appends into an empty doubling slice&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;backing&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append 4: one spare slot left, so the write is O(1) with no copy&quot;,&quot;values&quot;:[[1,2,3,4,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;len=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;copies&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Spare room means no copy at all&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>append 4: one spare slot left, so the write is O(1) with no copy</figcaption>
+      <ul><li>cap: 4</li><li>copies: 3</li><li>Spare room means no copy at all</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="append 5: len 4 == cap 4, grow to cap 8 and copy 4 elements"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Eight appends into an empty doubling slice&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;backing&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;append 5: len 4 == cap 4, grow to cap 8 and copy 4 elements&quot;,&quot;values&quot;:[[1,2,3,4,5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;len=5&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;4 -&gt; 8&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;copies&quot;,&quot;value&quot;:&quot;3 + 4 = 7&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>append 5: len 4 == cap 4, grow to cap 8 and copy 4 elements</figcaption>
+      <ul><li>cap: 4 -&gt; 8</li><li>copies: 3 + 4 = 7</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="appends 6, 7, 8 fill spare slots: 8 appends cost 7 copies, under 2n = 16"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Eight appends into an empty doubling slice&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;backing&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;appends 6, 7, 8 fill spare slots: 8 appends cost 7 copies, under 2n = 16&quot;,&quot;values&quot;:[[1,2,3,4,5,6,7,8]],&quot;pointers&quot;:[{&quot;at&quot;:7,&quot;label&quot;:&quot;len=8&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:7,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:5,&quot;to&quot;:7,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;grows&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;copies&quot;,&quot;value&quot;:&quot;7 &lt; 2n = 16&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each grow pays for the free appends that follow it&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>appends 6, 7, 8 fill spare slots: 8 appends cost 7 copies, under 2n = 16</figcaption>
+      <ul><li>grows: 4</li><li>copies: 7 &lt; 2n = 16</li><li>Each grow pays for the free appends that follow it</li></ul>
+    </figure></div><p>Invariant: len &lt;= cap, and append copies only when len == cap.</p></section><section><h2>Dynamic Arrays and Amortized Append</h2><p>Doubling makes grows rare enough that n appends copy fewer than 2n elements.</p><details><summary>A slice is a window on a backing array</summary><div><p>A fixed <code>[4]int</code> can never grow. A slice header holds a pointer, <code>len</code> and <code>cap</code>; <strong>append</strong> writes in place while <code>len &lt; cap</code> and moves to a bigger array only when the slice is full.</p><div class="cards"><article><strong>Fixed [4]int</strong><ul><li>Size is in the type</li><li>Cannot append</li><li>O(1) indexing</li></ul></article><article><strong>Slice []int</strong><ul><li>ptr, len, cap</li><li>append can grow it</li><li>O(1) indexing</li></ul></article></div><p>Both give O(1) indexing: element i sits at a fixed offset.</p></div></details><details><summary>Anatomy of one append</summary><div><p>When <code>len == cap</code>, append allocates a bigger array, copies the <code>len</code> live elements across, then writes. The copy is the only expensive step, so the <strong>growth rule</strong> decides the total cost.</p><div class="cards"><article><strong>Room left</strong><ul><li>len &lt; cap</li><li>write s[len]</li><li>O(1), no copy</li></ul></article><article><strong>Full</strong><ul><li>len == cap</li><li>allocate 2 * cap</li><li>copy len: O(len)</li></ul></article></div></div></details><details><summary>Two appends, one spare slot</summary><div><p><code>base := make([]int, 3, 4)</code> leaves one spare slot. <code>a := append(base, 10)</code> and <code>b := append(base, 20)</code> both fit in it, so they write the <strong>same</strong> element of one backing array.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="base has len 3 and cap 4: slot 3 is spare room"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One backing array, len 3, cap 4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;array&quot;,&quot;values&quot;:[1,2,3,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;base has len 3 and cap 4: slot 3 is spare room&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;cap&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>base has len 3 and cap 4: slot 3 is spare room</figcaption>
+      <ul><li>len: 3</li><li>cap: 4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="a := append(base, 10) fits, so it writes slot 3 in place"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One backing array, len 3, cap 4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;array&quot;,&quot;values&quot;:[1,2,3,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;a := append(base, 10) fits, so it writes slot 3 in place&quot;,&quot;values&quot;:[[1,2,3,10]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;a[3]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;value&quot;:&quot;[1 2 3 10]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>a := append(base, 10) fits, so it writes slot 3 in place</figcaption>
+      <ul><li>a: [1 2 3 10]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="b := append(base, 20) also fits and overwrites the same slot"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;One backing array, len 3, cap 4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;array&quot;,&quot;values&quot;:[1,2,3,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;b := append(base, 20) also fits and overwrites the same slot&quot;,&quot;values&quot;:[[1,2,3,20]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;b[3]&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;value&quot;:&quot;[1 2 3 20]&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;b&quot;,&quot;value&quot;:&quot;[1 2 3 20]&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;a changed without anyone writing to a&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>b := append(base, 20) also fits and overwrites the same slot</figcaption>
+      <ul><li>a: [1 2 3 20]</li><li>b: [1 2 3 20]</li><li>a changed without anyone writing to a</li></ul>
+    </figure></div><p>The aliasing lab prints a: [1 2 3 20] b: [1 2 3 20].</p></div></details><details><summary>Constant growth turns O(n) into O(n²)</summary><div><p>Growing by 4 copies everything every fourth append: <code>4 + 8 + 12 + …</code> is about <code>n²/8</code>. At <code>n = 10000</code> the lab counts <code>12495000</code> copies for <code>+4</code> against <code>16383</code> for doubling.</p><div class="cards"><article><strong>Grow by +4</strong><ul><li>2500 grows</li><li>12495000 copies</li><li>O(n²) in total</li></ul></article><article><strong>Double</strong><ul><li>15 grows</li><li>16383 copies</li><li>O(n) in total</li></ul></article></div></div></details><details><summary>Counting copies for two growth policies</summary><div><p><code>appendCost</code> replays n appends and adds <code>length</code> to <code>copies</code> on every grow, so the policy alone decides the total.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+// appendCost simulates n appends to an empty dynamic array. Whenever the array
+// is full, grow picks the new capacity and every live element is copied over.
+func appendCost(n int, grow func(capacity int) int) (grows, copies int) {
+	length, capacity := 0, 0
+	for i := 0; i &lt; n; i++ {
+		if length == capacity {
+			capacity = grow(capacity)
+			copies += length // every live element moves to the new array
+			grows++
+		}
+		length++ // the write itself is O(1)
+	}
+	return grows, copies
+}
+
+func main() {
+	double := func(c int) int {
+		if c == 0 {
+			return 1
+		}
+		return 2 * c
+	}
+	plusFour := func(c int) int { return c + 4 }
+
+	fmt.Printf(&quot;%-7s %-6s  %5s  %8s  %8s\n&quot;, &quot;n&quot;, &quot;policy&quot;, &quot;grows&quot;, &quot;copies&quot;, &quot;copies/n&quot;)
+	for _, n := range []int{10, 100, 1000, 10000} {
+		g, c := appendCost(n, double)
+		fmt.Printf(&quot;%-7d double  %5d  %8d  %8.2f\n&quot;, n, g, c, float64(c)/float64(n))
+		g, c = appendCost(n, plusFour)
+		fmt.Printf(&quot;%-7d +4      %5d  %8d  %8.2f\n&quot;, n, g, c, float64(c)/float64(n))
+	}
+}</code></pre><ul><li>if length == capacity { — full: the only time anything is copied</li><li>capacity = grow(capacity) — the policy picks the new capacity</li><li>copies += length — every live element moves</li><li>return 2 * c — doubling: amortized O(1) per append</li><li>plusFour := func(c int) int { return c + 4 } — +4: O(n²) copies in total</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>An empty dynamic array doubles its capacity whenever it is full. About how many element copies do n appends make in total?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Fewer than 2n</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Exactly n</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>About n log n</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>About n²/2</span>
+      </label>
+      <p class="answer-note" hidden>Copies happen at sizes 1, 2, 4, … below n, and that geometric series sums to less than 2n.</p></fieldset><fieldset><legend>A slice grows by 4 slots every time it is full. What do n appends cost in total?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>O(n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>O(n log n)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>O(1) per append</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>O(n²)</span>
+      </label>
+      <p class="answer-note" hidden>Every fourth append copies everything so far: 4 + 8 + 12 + … is about n²/8 copies.</p></fieldset><fieldset><legend>base := make([]int, 3, 4); a := append(base, 1); b := append(base, 2). What is a[3]?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It panics</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>2</span>
+      </label>
+      <p class="answer-note" hidden>Both appends fit in base’s single spare slot, so they write the same element; b’s write of 2 comes last.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/running-scan">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-arrays-merge-two-sorted-arrays.html">Merge Two Sorted Arrays</a></li></ul></section><div class="item-study-controls" data-item-controls="arrays-dynamic-arrays-amortized" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="arrays-dynamic-arrays-amortized">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="arrays-dynamic-arrays-amortized">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="arrays-dynamic-arrays-amortized">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="arrays-dynamic-arrays-amortized" hidden>
+      <label for="note-arrays-dynamic-arrays-amortized">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-arrays-dynamic-arrays-amortized" rows="4" data-note-input="arrays-dynamic-arrays-amortized" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <small></small>
+      <a data-next-item href="arrays-two-pointer-sorted.html">Two pointers on sorted data →</a>
+    </nav>
+  </div></main>
+</html>

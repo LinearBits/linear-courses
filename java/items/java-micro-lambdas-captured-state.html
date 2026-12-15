@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lambdas capture effectively-final names</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-methods-recursion.html">Methods &amp; Recursion</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-lambdas-captured-state">Open in Learn</a></nav><h1>Lambdas capture effectively-final names</h1>
+          <p>Pass behavior as a functional interface and understand how captured references can still expose mutation.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-method-signatures-returns.html">Method signatures make data boundaries explicit</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Lambdas capture effectively-final names”.</li><li>A lambda is an implementation of one functional-interface method.</li><li>A captured local can never be reassigned, before or after the lambda.</li></ul></section><p>A lambda implements one functional-interface method. Captured local names must be final or effectively final, although a captured mutable object can still change its contents.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>IntUnaryOperator scale = value -&gt; value * factor;</code></td><td>Create an int-to-int function.</td></tr><tr><td><code>operator.applyAsInt(value)</code></td><td>Invoke the functional-interface method.</td></tr><tr><td><code>final int factor = 3;</code></td><td>Expose a stable captured value.</td></tr><tr><td><code>int[] total = {0};</code></td><td>Capture a mutable holder reference.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Lambdas capture effectively-final names · runnable Java</figcaption>
+        <pre><code>import java.util.Arrays;
+import java.util.function.IntUnaryOperator;
+
+public class Main {
+    public static void main(String[] args) {
+        final int factor = 3;
+        int[] total = {0};
+        IntUnaryOperator scale = value -&gt; {
+            int result = value * factor;
+            total[0] += result;
+            return result;
+        };
+
+        int[] output = new int[3];
+        for (int index = 0; index &lt; output.length; index++) {
+            output[index] = scale.applyAsInt(index + 1);
+        }
+
+        System.out.println(Arrays.toString(output));
+        System.out.println(total[0]);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[3, 6, 9]
+18
+</code></pre></div>
+  </div></div></details>
+        <p>Replace the mutable total holder with an explicit loop accumulator outside the lambda.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in custom sorting, stream transforms, callbacks, memo helpers, and compact local behavior.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use method references when an existing method already matches the interface.</li><li>Define a small named helper when the lambda needs several branches.</li><li>Prefer primitive functional interfaces to avoid boxing in numeric hot paths.</li></ul><aside><strong>Semantic trap</strong><p>Mutating captured containers is legal but can hide state changes; keep ownership obvious.</p></aside><section><h2>Key points</h2><ul><li>A lambda is an implementation of one functional-interface method.</li><li>A captured local can never be reassigned, before or after the lambda.</li><li>Captured object contents can mutate even when the reference stays final.</li></ul></section><section><h2>LAMBDA CAPTURE</h2><ul><li>IntUnaryOperator scale = value -&gt; value * factor;</li><li>scale.applyAsInt(index + 1)</li><li>int[] total = {0};</li></ul></section><details><summary>Anatomy of a capturing lambda</summary><div><table><tbody><tr><td>final int factor = 3;</td><td>frozen by capture</td></tr><tr><td>int[] total = {0};</td><td>mutable box, fixed name</td></tr><tr><td>IntUnaryOperator scale = value -&gt; {</td><td>one method, implemented</td></tr><tr><td>  int result = value * factor;</td><td>reads the frozen 3</td></tr><tr><td>  total[0] += result;</td><td>contents still move!</td></tr><tr><td>  return result;</td><td></td></tr><tr><td>};</td><td></td></tr></tbody></table><p>The lambda freezes the names it captures — not the objects behind them.</p></div></details><details><summary>The scopes around a lambda</summary><div><ol><li>main() locals</li><li>lambda body</li><li>captured: factor, total</li><li>reassignment banned!</li></ol><p>Captured names point outward into the enclosing scope, frozen at capture time.</p></div></details><details><summary>Three calls, one quiet ledger</summary><div><pre><code>scale.applyAsInt(1 .. 3)</code></pre><table><tbody><tr><td>call(1)</td><td>1 * factor</td><td>3 — total 3</td></tr><tr><td>call(2)</td><td>2 * factor</td><td>6 — total 9</td></tr><tr><td>call(3)</td><td>3 * factor</td><td>9 — total 18</td></tr></tbody></table><pre><code>[3, 6, 9] … then 18</code></pre><p>factor never changes, while the captured array quietly keeps score.</p></div></details><details><summary>The sealed vault</summary><div><div class="cards"><article><p>See? Java BANS touching captured state. My vault is sealed!</p><pre><code>factor = 4;</code></pre><pre><code>error: cannot assign a value to final variable factor</code></pre></article><article><p>Reassigning the NAME is banned — editing the contents was legal all along?!</p><pre><code>total[0] += result;</code></pre><pre><code>total[0] → 18</code></pre></article></div></div></details><section><h2>Animation</h2><p><mark>make</mark> creates a one-slot holder <strong>int[] total = {10}</strong> and returns a lambda <mark>add</mark> that reads and updates total[0]. When make finishes, the array does not disappear: add still holds its reference.</p><p>Every call to add changes that same slot: +3 gives 13, then -2 gives 11. A second make call builds a separate array. Writing total += delta on a captured local int would not compile.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="make(10) runs and creates the holder total = {10} inside its own scope."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;make(10) runs and creates the holder total = {10} inside its own scope.&quot;,&quot;hide&quot;:[&quot;cl&quot;,&quot;fn&quot;,&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;current&quot;,&quot;tot&quot;:&quot;frontier&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;tot&quot;:&quot;10&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>make(10) runs and creates the holder total = {10} inside its own scope.</figcaption>
+      <ul><li>total: 10</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="make returns add, a lambda holding the array reference. make is done; the array lives on."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;make returns add, a lambda holding the array reference. make is done; the array lives on.&quot;,&quot;hide&quot;:[&quot;cl&quot;,&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;done&quot;,&quot;fn&quot;:&quot;current&quot;,&quot;tot&quot;:&quot;visited&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;10&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The call ended; the captured array did not.&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>make returns add, a lambda holding the array reference. make is done; the array lives on.</figcaption>
+      <ul><li>The call ended; the captured array did not.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="counter.applyAsInt(3): add bumps total[0] from 10 to 13 and returns 13."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;counter.applyAsInt(3): add bumps total[0] from 10 to 13 and returns 13.&quot;,&quot;hide&quot;:[&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;dim&quot;,&quot;cl&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;cl&quot;:&quot;+3&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;13&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;tones&quot;:{&quot;tot&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;10 + 3 = 13&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;13&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>counter.applyAsInt(3): add bumps total[0] from 10 to 13 and returns 13.</figcaption>
+      <ul><li>total: 10 + 3 = 13</li><li>returns: 13</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="counter.applyAsInt(-2): the same array slot, still reachable, drops from 13 to 11."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;counter.applyAsInt(-2): the same array slot, still reachable, drops from 13 to 11.&quot;,&quot;hide&quot;:[&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;dim&quot;,&quot;cl&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;cl&quot;:&quot;-2&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;11&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;tones&quot;:{&quot;tot&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;13 − 2 = 11&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;State survives between calls: 13, then 11.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>counter.applyAsInt(-2): the same array slot, still reachable, drops from 13 to 11.</figcaption>
+      <ul><li>total: 13 − 2 = 11</li><li>returns: 11</li><li>State survives between calls: 13, then 11.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A second make(0) builds a brand-new array. The two counters never share state."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A second make(0) builds a brand-new array. The two counters never share state.&quot;,&quot;hide&quot;:[&quot;cl&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;done&quot;,&quot;fn2&quot;:&quot;current&quot;,&quot;tot2&quot;:&quot;frontier&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;11&quot;,&quot;fn2&quot;:&quot;add&quot;,&quot;tot2&quot;:&quot;0&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;,&quot;fn2&quot;:&quot;ctr2&quot;,&quot;tot2&quot;:&quot;total&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;ctr total&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;ctr2 total&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One factory call, one private total.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>A second make(0) builds a brand-new array. The two counters never share state.</figcaption>
+      <ul><li>ctr total: 11</li><li>ctr2 total: 0</li><li>One factory call, one private total.</li></ul>
+    </figure></div><p>A Java lambda captures the value of an effectively final local. Here that value is the array reference, so only the array contents can change.</p></section><section><h2>Lambdas capture effectively-final names</h2><p>The lambda freezes the names it captures — not the objects behind them.</p><details><summary>Recognize the pattern</summary><div><p>Pass behavior as a functional interface and understand how captured references can still expose mutation.</p><div class="cards"><article><strong>Concept</strong><ul><li>LAMBDA CAPTURE</li></ul></article><article><strong>Examples</strong><ul><li>IntUnaryOperator sc…</li><li>scale.applyAsInt(in…</li><li>int[] total = {0};</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>frozen by capture</p><p>mutable box, fixed name</p><div class="cards"><article><strong>Line 1</strong><ul><li>final int factor =…</li><li>frozen by capture</li></ul></article><article><strong>Line 2</strong><ul><li>int[] total = {0};</li><li>mutable box, fixed…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>See? Java BANS touching captured state. My vault is sealed!</p><p>Reassigning the NAME is banned — editing the contents was legal all along?!</p><div class="cards"><article><strong>First example</strong><ul><li>factor = 4;</li><li>error: cannot assig…</li></ul></article><article><strong>Second example</strong><ul><li>total[0] += result;</li><li>total[0] → 18</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Replace the mutable total holder with an explicit loop accumulator outside the lambda.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[3, 6, 9]</li><li>18</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.Arrays;
+import java.util.function.IntUnaryOperator;
+
+public class Main {
+    public static void main(String[] args) {
+        final int factor = 3;
+        int[] total = {0};
+        IntUnaryOperator scale = value -&gt; {
+            int result = value * factor;
+            total[0] += result;
+            return result;
+        };
+
+        int[] output = new int[3];
+        for (int index = 0; index &lt; output.length; index++) {
+            output[index] = scale.applyAsInt(index + 1);
+        }
+
+        System.out.println(Arrays.toString(output));
+        System.out.println(total[0]);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does IntUnaryOperator scale = value -&gt; value * factor; create?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>An object implementing applyAsInt</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A new thread per call</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A named static method</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>A macro expanded at compile time</span>
+      </label>
+      <p class="answer-note" hidden>A lambda is a compact implementation of the single abstract method — here applyAsInt.</p></fieldset><fieldset><legend>A lambda does count++ on a captured local int. What happens?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It compiles but updates a copy</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It throws at runtime</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>It does not compile — count must be effectively final</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>It compiles and updates count</span>
+      </label>
+      <p class="answer-note" hidden>A local referenced from a lambda cannot be reassigned anywhere — capture needs a stable name.</p></fieldset><fieldset><legend>After the three applyAsInt calls, what does total[0] hold?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>3</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>9</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>18</span>
+      </label>
+      <p class="answer-note" hidden>Each call added its result (3 + 6 + 9); the array contents mutated behind the final name.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-mirror-serial.html">Mirror the Serial</a></li><li><a href="../items/ext-java-stepping-stones.html">Stepping Stones</a></li><li><a href="../items/ext-java-price-rule-chain.html">Price Rule Chain</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-lambdas-captured-state" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-lambdas-captured-state">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-lambdas-captured-state">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-lambdas-captured-state">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-lambdas-captured-state" hidden>
+      <label for="note-java-micro-lambdas-captured-state">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-lambdas-captured-state" rows="4" data-note-input="java-micro-lambdas-captured-state" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-method-signatures-returns.html">← Method signatures make data boundaries explicit</a>
+      <a data-next-item href="java-micro-recursion-memo-base-cases.html">Recursion needs a base case and reusable state →</a>
+    </nav>
+  </div></main>
+</html>

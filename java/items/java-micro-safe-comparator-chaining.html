@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integer.compare and thenComparingInt prevent comparator overflow</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-sorting-searching.html">Sorting &amp; Searching</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-safe-comparator-chaining">Open in Learn</a></nav><h1>Integer.compare and thenComparingInt prevent comparator overflow</h1>
+          <p>Sort intervals and multi-field records across signed 32-bit extremes without subtraction wraparound.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-binary-search-bounds.html">Binary search preserves a half-open answer range</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Integer.compare and thenComparingInt prevent comparator overflow”.</li><li>Integer.compare and Long.compare never overflow at MIN<em>VALUE or MAX</em>VALUE.</li><li>comparingInt and thenComparingInt avoid boxing primitives on every comparison.</li></ul></section><p>Writing <code>(a, b) -&gt; a - b</code> fails whenever signed extremes meet: <code>2_000_000_000 - (-2_000_000_000)</code> wraps negative and violates TimSort transitivity. <code>Integer.compare</code>, <code>Comparator.comparingInt</code>, and <code>thenComparingInt</code> compare primitives directly without boxing or arithmetic overflow.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>Integer.compare(left, right)</code></td><td>Compare two ints without subtraction overflow.</td></tr><tr><td><code>Comparator.comparingInt((int[] s) -&gt; s[0])</code></td><td>Extract a primitive int sort key.</td></tr><tr><td><code>.thenComparingInt(s -&gt; s[1])</code></td><td>Chain a primitive tie-breaker without boxing.</td></tr><tr><td><code>(l, r) -&gt; Integer.compare(r.weight, l.weight)</code></td><td>Reverse one numeric key safely.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Integer.compare and thenComparingInt prevent comparator overflow · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    static final class Job {
+        final String id;
+        final int deadline;
+        final int weight;
+
+        Job(String id, int deadline, int weight) {
+            this.id = id;
+            this.deadline = deadline;
+            this.weight = weight;
+        }
+    }
+
+    public static void main(String[] args) {
+        int[][] intervals = {
+            {2_000_000_000, 2_000_000_010},
+            {-2_000_000_000, -1_999_999_990},
+            {2_000_000_000, 2_000_000_005}
+        };
+        Arrays.sort(
+            intervals,
+            Comparator.comparingInt((int[] span) -&gt; span[0])
+                .thenComparingInt(span -&gt; span[1])
+        );
+
+        List&lt;Job&gt; jobs = new ArrayList&lt;&gt;(Arrays.asList(
+            new Job(&quot;b&quot;, 10, 5),
+            new Job(&quot;a&quot;, 10, 9),
+            new Job(&quot;c&quot;, 4, 2)
+        ));
+        jobs.sort(
+            Comparator.comparingInt((Job job) -&gt; job.deadline)
+                .thenComparing((left, right) -&gt; Integer.compare(right.weight, left.weight))
+                .thenComparing(job -&gt; job.id)
+        );
+
+        System.out.println(intervals[0][0] + &quot; &quot; + intervals[1][1]);
+        System.out.println(jobs.get(0).id + &quot; &quot; + jobs.get(1).id + &quot; &quot; + jobs.get(2).id);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>-2000000000 2000000005
+c a b
+</code></pre></div>
+  </div></div></details>
+        <p>Sort intervals by ascending end time first, then descending start time using <code>Integer.compare</code>.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in interval merging, sweep-line events, custom heap comparators, Kruskal edges, and ranked leaderboards.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>Long.compare(left, right)</code> for 64-bit timestamps or products.</li><li>Use <code>Double.compare(left, right)</code> so <code>-0.0</code> and <code>NaN</code> obey total ordering.</li><li>Supply an explicit parameter type on the first chained lambda so Java infers downstream stages.</li></ul><aside><strong>Semantic trap</strong><p>Never write <code>(a, b) -&gt; a - b</code> in comparators or PriorityQueues; signed wraparound corrupts order and can trigger <code>IllegalArgumentException: Comparison method violates its general contract!</code>.</p></aside><section><h2>Key points</h2><ul><li>Integer.compare and Long.compare never overflow at MIN<em>VALUE or MAX</em>VALUE.</li><li>comparingInt and thenComparingInt avoid boxing primitives on every comparison.</li><li>Reverse a single numeric field by swapping arguments in Integer.compare(right, left).</li></ul></section><section><h2>OVERFLOW-SAFE SORT</h2><ul><li>Integer.compare(left, right)</li><li>Comparator.comparingInt(f)</li><li>.thenComparingInt(f)</li></ul></section><details><summary>Anatomy of an overflow-proof comparator chain</summary><div><table><tbody><tr><td>Comparator.comparingInt((int[] span) -&gt; span[0])</td><td>unboxed int primary key</td></tr><tr><td>  .thenComparingInt(span -&gt; span[1])</td><td>tie-break end without boxing</td></tr><tr><td>Comparator.comparingInt((Job job) -&gt; job.deadline)</td><td>earliest deadline first</td></tr><tr><td>  .thenComparing((l, r) -&gt; Integer.compare(r.weight, l.weight))</td><td>descending weight, zero overflow!</td></tr><tr><td>  .thenComparing(job -&gt; job.id)</td><td>lexicographic final tie-break</td></tr></tbody></table><p>Integer.compare and comparingInt compare primitives directly — no boxing, no wraparound.</p></div></details><details><summary>Why subtraction wraps while Integer.compare holds</summary><div><pre><code>left = 2_000_000_000, right = -2_000_000_000</code></pre><table><tbody><tr><td>left - right</td><td>4<em>000</em>000_000 overflows int</td><td>-294967296 (wrong!)</td></tr><tr><td>Integer.compare</td><td>left &gt; right relational test</td><td>+1 (positive &gt; negative)</td></tr><tr><td>thenComparingInt</td><td>runs only when primary == 0</td><td>2000000005 before 2000000010</td></tr></tbody></table><pre><code>-2000000000 2000000005</code></pre><p>Relational comparison never subtracts, so extreme 32-bit coordinates sort cleanly.</p></div></details><details><summary>The wraparound comparator</summary><div><div class="cards"><article><p>Shortest comparator in town — a minus b has worked since kindergarten!</p><pre><code>Arrays.sort(pts, (a, b) -&gt; a[0] - b[0]);</code></pre><pre><code>[2000000000, -2000000000]</code></pre></article><article><p>Two billion minus negative two billion wrapped negative and put +2B BEFORE -2B!</p><pre><code>Arrays.sort(pts, Comparator.comparingInt(a -&gt; a[0]));</code></pre><pre><code>[-2000000000, 2000000000]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Subtracting <code>2B - (-2B)</code> overflows 32-bit <code>int</code>. <strong>comparingInt</strong> and <strong>Integer.compare</strong> test <code>&lt;</code> and <code>&gt;</code> directly.</p><p>When primary keys tie, <strong>thenComparingInt</strong> breaks the tie on the second field without boxing.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Unsorted intervals span signed 32-bit extremes where subtraction wraps."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Overflow-free interval &amp; job ordering&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;+2B&quot;,&quot;-2B&quot;,&quot;+2B&quot;]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[&quot;+10&quot;,&quot;+10&quot;,&quot;+5&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Unsorted intervals span signed 32-bit extremes where subtraction wraps.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;2B - (-2B)&quot;,&quot;value&quot;:&quot;overflows int!&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Unsorted intervals span signed 32-bit extremes where subtraction wraps.</figcaption>
+      <ul><li>2B - (-2B): overflows int!</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="comparingInt(s -&gt; s[0]) places -2B ahead of both +2B intervals safely."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Overflow-free interval &amp; job ordering&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;+2B&quot;,&quot;-2B&quot;,&quot;+2B&quot;]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[&quot;+10&quot;,&quot;+10&quot;,&quot;+5&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;comparingInt(s -&gt; s[0]) places -2B ahead of both +2B intervals safely.&quot;,&quot;values&quot;:[[&quot;-2B&quot;,&quot;+2B&quot;,&quot;+2B&quot;],[&quot;+10&quot;,&quot;+10&quot;,&quot;+5&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;min&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;primary&quot;,&quot;value&quot;:&quot;-2B first&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>comparingInt(s -&gt; s[0]) places -2B ahead of both +2B intervals safely.</figcaption>
+      <ul><li>primary: -2B first</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="thenComparingInt(s -&gt; s[1]) resolves the +2B tie by smaller end (+5 &lt; +10)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Overflow-free interval &amp; job ordering&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;+2B&quot;,&quot;-2B&quot;,&quot;+2B&quot;]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[&quot;+10&quot;,&quot;+10&quot;,&quot;+5&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;thenComparingInt(s -&gt; s[1]) resolves the +2B tie by smaller end (+5 &lt; +10).&quot;,&quot;values&quot;:[[&quot;-2B&quot;,&quot;+2B&quot;,&quot;+2B&quot;],[&quot;+10&quot;,&quot;+5&quot;,&quot;+10&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;tie&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;tie-break&quot;,&quot;value&quot;:&quot;+5 before +10&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>thenComparingInt(s -&gt; s[1]) resolves the +2B tie by smaller end (+5 &lt; +10).</figcaption>
+      <ul><li>tie-break: +5 before +10</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Jobs sort by deadline asc, weight desc via Integer.compare(r, l), then id."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Overflow-free interval &amp; job ordering&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[&quot;+2B&quot;,&quot;-2B&quot;,&quot;+2B&quot;]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[&quot;+10&quot;,&quot;+10&quot;,&quot;+5&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Jobs sort by deadline asc, weight desc via Integer.compare(r, l), then id.&quot;,&quot;values&quot;:[[&quot;-2B&quot;,&quot;+2B&quot;,&quot;+2B&quot;],[&quot;+10&quot;,&quot;+5&quot;,&quot;+10&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;value&quot;:&quot;c -&gt; a -&gt; b&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Compare relationally, never by subtraction.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Jobs sort by deadline asc, weight desc via Integer.compare(r, l), then id.</figcaption>
+      <ul><li>jobs: c -&gt; a -&gt; b</li><li>Compare relationally, never by subtraction.</li></ul>
+    </figure></div><p>To sort one field descending, swap the arguments: Integer.compare(right, left).</p></section><section><h2>Integer.compare and thenComparingInt…</h2><p>Integer.compare and comparingInt compare primitives directly — no boxing, no…</p><details><summary>Recognize the pattern</summary><div><p>Sort intervals and multi-field records across signed 32-bit extremes without subtraction wraparound.</p><div class="cards"><article><strong>Concept</strong><ul><li>OVERFLOW-SAFE SORT</li></ul></article><article><strong>Examples</strong><ul><li>Integer.compare(lef…</li><li>Comparator.comparin…</li><li>.thenComparingInt(f)</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>unboxed int primary key</p><p>tie-break end without boxing</p><div class="cards"><article><strong>Line 1</strong><ul><li>Comparator.comparin…</li><li>unboxed int primary…</li></ul></article><article><strong>Line 2</strong><ul><li>.thenComparingInt(s…</li><li>tie-break end…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Shortest comparator in town — a minus b has worked since kindergarten!</p><p>Two billion minus negative two billion wrapped negative and put +2B BEFORE -2B!</p><div class="cards"><article><strong>First example</strong><ul><li>Arrays.sort(pts, (a…</li><li>[2000000000, -20000…</li></ul></article><article><strong>Second example</strong><ul><li>Arrays.sort(pts, Co…</li><li>[-2000000000, 20000…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Sort intervals by ascending end time first, then descending start time using <code>Integer.compare</code>.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>-2000000000 2000000…</li><li>c a b</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    static final class Job {
+        final String id;
+        final int deadline;
+        final int weight;
+
+        Job(String id, int deadline, int weight) {
+            this.id = id;
+            this.deadline = deadline;
+            this.weight = weight;
+        }
+    }
+
+    public static void main(String[] args) {
+        int[][] intervals = {
+            {2_000_000_000, 2_000_000_010},
+            {-2_000_000_000, -1_999_999_990},
+            {2_000_000_000, 2_000_000_005}
+        };
+        Arrays.sort(
+            intervals,
+            Comparator.comparingInt((int[] span) -&gt; span[0])
+                .thenComparingInt(span -&gt; span[1])
+        );
+
+        List&lt;Job&gt; jobs = new ArrayList&lt;&gt;(Arrays.asList(
+            new Job(&quot;b&quot;, 10, 5),
+            new Job(&quot;a&quot;, 10, 9),
+            new Job(&quot;c&quot;, 4, 2)
+        ));
+        jobs.sort(
+            Comparator.comparingInt((Job job) -&gt; job.deadline)
+                .thenComparing((left, right) -&gt; Integer.compare(right.weight, left.weight))
+                .thenComparing(job -&gt; job.id)
+        );
+
+        System.out.println(intervals[0][0] + &quot; &quot; + intervals[1][1]);
+        System.out.println(jobs.get(0).id + &quot; &quot; + jobs.get(1).id + &quot; &quot; + jobs.get(2).id);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why is (a, b) -&gt; a - b broken for general signed int values?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It sorts in descending order by default</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Lambdas cannot return primitive ints</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Signed 32-bit subtraction overflows when operands have large opposite signs</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Arrays.sort rejects negative return values other than -1</span>
+      </label>
+      <p class="answer-note" hidden>2<em>000</em>000<em>000 - (-2</em>000<em>000</em>000) wraps to -294<em>967</em>296, claiming the positive number is smaller.</p></fieldset><fieldset><legend>Which expression safely sorts Job objects by descending int weight?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Comparator.comparingInt(j -&gt; -j.weight)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>(a, b) -&gt; Integer.compare(b.weight, a.weight)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>(a, b) -&gt; - (a.weight - b.weight)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>(a, b) -&gt; b.weight - a.weight</span>
+      </label>
+      <p class="answer-note" hidden>Swapping arguments in Integer.compare(b.weight, a.weight) reverses order safely; -j.weight still overflows at Integer.MIN_VALUE.</p></fieldset><fieldset><legend>Why prefer Comparator.comparingInt(Job::weight) over Comparator.comparing(Job::weight)?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>comparingInt compares primitive ints without autoboxing every key to Integer</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>comparing cannot chain thenComparing</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>comparing only works on Strings</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>comparingInt sorts in O(n) radix time</span>
+      </label>
+      <p class="answer-note" hidden>comparingInt uses ToIntFunction, avoiding Integer wrapper traffic across O(n log n) comparisons.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-rank-stations.html">Rank the Signal Stations</a></li><li><a href="../items/ext-java-delivery-windows.html">Delivery Window Counts</a></li><li><a href="../items/ext-java-dock-schedule.html">Merge Dock Reservations</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/merge-sort">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-safe-comparator-chaining" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-safe-comparator-chaining">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-safe-comparator-chaining">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-safe-comparator-chaining">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-safe-comparator-chaining" hidden>
+      <label for="note-java-micro-safe-comparator-chaining">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-safe-comparator-chaining" rows="4" data-note-input="java-micro-safe-comparator-chaining" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-binary-search-bounds.html">← Binary search preserves a half-open answer range</a>
+      <a data-next-item href="ext-java-rank-stations.html">Rank the Signal Stations →</a>
+    </nav>
+  </div></main>
+</html>

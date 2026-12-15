@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pattern matching with KMP and rolling hashes</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/strings.html">Strings</a><a href="../topics/strings/strings--strings-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=strings-kmp-rolling-hash">Open in Learn</a></nav><h1>Pattern matching with KMP and rolling hashes</h1><p>Find a pattern in O(n + m) by reusing what a mismatch already proved (KMP) or by updating a window hash in O(1) (Rabin-Karp).</p></header><aside><strong>Do first</strong><ul><li><a href="strings-two-pointer-invariant.html">String scans and two-pointer invariants</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Explain why naive substring search is O(nm) in the worst case.</li><li>Build the KMP prefix function in O(m) and match in O(n + m) without moving the text index back.</li><li>Maintain a Rabin-Karp rolling hash with non-negative remainders and verify every hash hit.</li></ul></section><p>The naive search tries each of the n − m + 1 starting positions and compares up to m characters at each, so it is <em>O(nm)</em> in the worst case: searching for <code>aaaaaaab</code> in a long run of <code>a</code>s matches seven characters at every start before failing. After each failure it also moves back to the next start, rereading text it has already matched. Both algorithms below avoid that rework.</p><h2>The prefix function</h2><aside><strong>Keep this true</strong><p><code>pi[i]</code> is the length of the longest proper prefix of <code>p[0..i]</code> that is also a suffix of it (its longest border). During the scan, <code>j</code> counts matched pattern characters, so <code>p[0:j]</code> equals the last <code>j</code> text characters read. On a mismatch the longest shorter alignment still consistent with that text is <code>p[0:pi[j-1]]</code>, so only <code>j</code> falls back; the text index never moves back.</p></aside><ol><li><strong>Build pi</strong> Run the same fallback loop on the pattern against itself. <code>k</code> rises at most once per character and every fallback lowers it, so this is <em>O(m)</em>.</li><li><strong>Scan the text</strong> Advance <code>i</code> through the text once: extend <code>j</code> on a match, fall back through <code>pi</code> on a mismatch. Total work is <em>O(n)</em> by the same argument.</li><li><strong>Report and continue</strong> When <code>j == m</code>, record <code>i - m + 1</code> and set <code>j = pi[m-1]</code>, so overlapping matches are still found.</li></ol><h2>Rabin-Karp: compare fingerprints</h2><p>Read a window as a number in base B and keep it modulo M: <code>h = (s[0]·B^(m−1) + … + s[m−1]) mod M</code>. Sliding one step subtracts the leaving byte’s term <code>s[i]·B^(m−1)</code>, multiplies by B and adds the entering byte, all in <em>O(1)</em>. Go’s <code>%</code> keeps the sign of the dividend, so add M before taking the remainder of a difference; otherwise the hash can go negative and miss real matches.</p><figure><figcaption>Both searches agree. With a modulus of 5 most windows collide, and the string comparison throws every false hit away.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// prefixFunction returns pi, where pi[i] is the length of the longest proper
+// prefix of p[:i+1] that is also a suffix of it.
+func prefixFunction(p string) []int {
+	pi := make([]int, len(p))
+	k := 0 // length of the current border
+	for i := 1; i &lt; len(p); i++ {
+		for k &gt; 0 &amp;&amp; p[i] != p[k] {
+			k = pi[k-1] // fall back to the next shorter border
+		}
+		if p[i] == p[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
+}
+
+// kmpSearch reports every start of p in t. i only moves forward.
+func kmpSearch(t, p string) []int {
+	pi := prefixFunction(p)
+	var starts []int
+	j := 0 // characters of p matched so far
+	for i := 0; i &lt; len(t); i++ {
+		for j &gt; 0 &amp;&amp; t[i] != p[j] {
+			j = pi[j-1]
+		}
+		if t[i] == p[j] {
+			j++
+		}
+		if j == len(p) {
+			starts = append(starts, i-len(p)+1)
+			j = pi[j-1] // keep the border so overlapping matches are found
+		}
+	}
+	return starts
+}
+
+// rabinKarp compares window hashes and verifies every hash hit.
+func rabinKarp(t, p string, mod int) (starts []int, hits int) {
+	const base = 256
+	m := len(p)
+	if m == 0 || m &gt; len(t) {
+		return nil, 0
+	}
+	high := 1 // base^(m-1) % mod, the weight of a window&#39;s first byte
+	for i := 1; i &lt; m; i++ {
+		high = high * base % mod
+	}
+	hp, hw := 0, 0
+	for i := 0; i &lt; m; i++ {
+		hp = (hp*base + int(p[i])) % mod
+		hw = (hw*base + int(t[i])) % mod
+	}
+	for i := 0; ; i++ {
+		if hw == hp {
+			hits++
+			if t[i:i+m] == p { // equal hashes can still be different strings
+				starts = append(starts, i)
+			}
+		}
+		if i+m == len(t) {
+			return starts, hits
+		}
+		hw = (hw - int(t[i])*high%mod + mod) % mod // drop t[i]; + mod keeps it non-negative
+		hw = (hw*base + int(t[i+m])) % mod         // shift left, add t[i+m]
+	}
+}
+
+func main() {
+	t, p := &quot;aabaaabaaabaab&quot;, &quot;aabaaab&quot;
+	fmt.Println(&quot;pi:&quot;, prefixFunction(p))
+	fmt.Println(&quot;KMP:&quot;, kmpSearch(t, p))
+	for _, mod := range []int{1000000007, 5} {
+		starts, hits := rabinKarp(t, p, mod)
+		fmt.Printf(&quot;Rabin-Karp mod %d: %d hash hits, matches %v\n&quot;, mod, hits, starts)
+	}
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>pi: [0 1 0 1 2 2 3]
+KMP: [0 4]
+Rabin-Karp mod 1000000007: 2 hash hits, matches [0 4]
+Rabin-Karp mod 5: 7 hash hits, matches [0 4]
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>p</code> to &quot;abab&quot; and <code>t</code> to &quot;abababab&quot;, then predict <code>pi</code> and every match start before re-running.</p></figure><aside><strong>Interview edge</strong><p>Two different windows can share a hash, so verify every hit with a direct comparison. A large prime modulus makes hits on non-matching windows rare and the expected time <em>O(n + m)</em>; if every window collided, the verifications would cost <em>O(nm)</em>. KMP’s <em>O(n + m)</em> bound holds for every input. Rotation checks reduce to matching: <code>goal</code> is a rotation of <code>s</code> exactly when the lengths are equal and <code>goal</code> occurs in <code>s + s</code>.</p></aside><aside><strong>Watch out</strong><p>In KMP, never move the text index back on a mismatch: only <code>j</code> falls back, through <code>pi[j-1]</code>. In Rabin-Karp, never report a hash hit without comparing the actual characters.</p></aside><section><h2>Key points</h2><ul><li>Naive matching rereads text after each partial match and costs <em>O(nm)</em> in the worst case.</li><li>The prefix function stores each prefix’s longest proper border; KMP falls back through it and runs in <em>O(n + m)</em> without moving the text index back.</li><li>Rabin-Karp updates a polynomial window hash in <em>O(1)</em>, keeps remainders non-negative, and verifies every hash hit.</li></ul></section><aside><a href="prep-strings-rotate-string.html">Rotate String</a><p>Check the lengths, then search for goal in s + s; KMP makes that search O(n).</p></aside><section><h2>BORDER FALLBACK</h2><ul><li>j = pi[j-1] // on a mismatch</li><li>h = (h - out*high%M + M) % M</li><li>h = (h*B + in) % M</li></ul></section><details><summary>Anatomy of the KMP scan</summary><div><table><tbody><tr><td>for i := 0; i &lt; len(t); i++ {</td><td>i never moves back</td></tr><tr><td>  for j &gt; 0 &amp;&amp; t[i] != p[j] {</td><td>mismatch after j matches</td></tr><tr><td>    j = pi[j-1]</td><td>slide to the next border</td></tr><tr><td>  }</td><td></td></tr><tr><td>  if t[i] == p[j] { j++ }</td><td>extend the match</td></tr><tr><td>  if j == len(p) {</td><td>a full match ends at i</td></tr><tr><td>    starts = append(starts, i-len(p)+1)</td><td></td></tr><tr><td>    j = pi[j-1]</td><td>keep overlapping matches</td></tr></tbody></table><p>j rises by at most one per text character, so all fallbacks together cost at most n steps: O(n + m) overall.</p></div></details><details><summary>The unverified hash hit</summary><div><div class="cards"><article><p>Same hash, same string. Why waste time comparing characters?</p><pre><code>if hw == hp { starts = append(starts, i) }</code></pre><pre><code>mod 5: matches [0 1 2 4 5 6 7]</code></pre></article><article><p>A hash hit only says maybe. Compare the window before reporting it, and use a large prime modulus to keep false hits rare.</p><pre><code>if hw == hp &amp;&amp; t[i:i+m] == p {</code></pre><pre><code>mod 5: matches [0 4]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Searching <code>&quot;abababcabab&quot;</code> for <code>&quot;abab&quot;</code> with <code>pi = [0 0 1 2]</code>. After the full match at <code>0</code>, <code>j = pi[3] = 2</code> keeps <code>&quot;ab&quot;</code> matched, so the overlapping match at <code>[[green|2]]</code> needs only two more characters.</p><p>At the <code>c</code>, <code>j</code> falls back <code>2 -&gt; 0</code> through <code>pi[1]</code> while <code>i</code> stays on the <code>c</code>. <code>i</code> never decreases and every fallback lowers <code>j</code>, so the whole scan is <code>O(n)</code> after the <code>O(m)</code> pi build.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 0..3: a, b, a, b all match and j climbs to 4: a match starts at 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;kmpSearch(\&quot;abababcabab\&quot;, \&quot;abab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;p at&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 0..3: a, b, a, b all match and j climbs to 4: a match starts at 0&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;i=3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;j&quot;,&quot;value&quot;:&quot;4 = len(p)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;matches&quot;,&quot;value&quot;:&quot;[0]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i = 0..3: a, b, a, b all match and j climbs to 4: a match starts at 0</figcaption>
+      <ul><li>j: 4 = len(p)</li><li>matches: [0]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="j = pi[3] = 2: the last &quot;ab&quot; is already a prefix, so p slides to start 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;kmpSearch(\&quot;abababcabab\&quot;, \&quot;abab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;p at&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;j = pi[3] = 2: the last \&quot;ab\&quot; is already a prefix, so p slides to start 2&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;],[&quot;&quot;,&quot;&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;i=3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;j&quot;,&quot;value&quot;:&quot;pi[3] = 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;i&quot;,&quot;value&quot;:&quot;stays at 3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Nothing is reread: two characters stay matched&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>j = pi[3] = 2: the last &quot;ab&quot; is already a prefix, so p slides to start 2</figcaption>
+      <ul><li>j: pi[3] = 2</li><li>i: stays at 3</li><li>Nothing is reread: two characters stay matched</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i = 4, 5: a, b match and j reaches 4 again: an overlapping match at 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;kmpSearch(\&quot;abababcabab\&quot;, \&quot;abab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;p at&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 4, 5: a, b match and j reaches 4 again: an overlapping match at 2&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;],[&quot;&quot;,&quot;&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:5,&quot;label&quot;:&quot;i=5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;j&quot;,&quot;value&quot;:&quot;4 = len(p)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;matches&quot;,&quot;value&quot;:&quot;[0 2]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i = 4, 5: a, b match and j reaches 4 again: an overlapping match at 2</figcaption>
+      <ul><li>j: 4 = len(p)</li><li>matches: [0 2]</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="j = pi[3] = 2 slides p to 4; i = 6 is c, and c != p[2] = a"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;kmpSearch(\&quot;abababcabab\&quot;, \&quot;abab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;p at&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;j = pi[3] = 2 slides p to 4; i = 6 is c, and c != p[2] = a&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:6,&quot;label&quot;:&quot;i=6&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:6,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;j&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;compare&quot;,&quot;value&quot;:&quot;c vs p[2] = a&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>j = pi[3] = 2 slides p to 4; i = 6 is c, and c != p[2] = a</figcaption>
+      <ul><li>j: 2</li><li>compare: c vs p[2] = a</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="j = pi[1] = 0 slides p to 6; c != p[0] = a, so j stays 0 and i moves on"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;kmpSearch(\&quot;abababcabab\&quot;, \&quot;abab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;p at&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;j = pi[1] = 0 slides p to 6; c != p[0] = a, so j stays 0 and i moves on&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:6,&quot;label&quot;:&quot;i=6&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:6,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;j&quot;,&quot;value&quot;:&quot;2 -&gt; 0&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;i&quot;,&quot;value&quot;:&quot;still 6&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Only j falls back; i stays on the mismatch&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>j = pi[1] = 0 slides p to 6; c != p[0] = a, so j stays 0 and i moves on</figcaption>
+      <ul><li>j: 2 -&gt; 0</li><li>i: still 6</li><li>Only j falls back; i stays on the mismatch</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="i = 7..10: a, b, a, b match and j hits 4: a third match at 7"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;kmpSearch(\&quot;abababcabab\&quot;, \&quot;abab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;t&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;p at&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 7..10: a, b, a, b match and j hits 4: a third match at 7&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;b&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:10,&quot;label&quot;:&quot;i=10&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:7,&quot;to&quot;:10,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;j&quot;,&quot;value&quot;:&quot;4 = len(p)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;matches&quot;,&quot;value&quot;:&quot;[0 2 7]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i = 7..10: a, b, a, b match and j hits 4: a third match at 7</figcaption>
+      <ul><li>j: 4 = len(p)</li><li>matches: [0 2 7]</li></ul>
+    </figure></div><p>Invariant: p[0:j] always equals the last j text characters read.</p></section><section><h2>KMP and Rolling Hashes</h2><p>Reuse what a mismatch proved, or compare O(1) window fingerprints.</p><details><summary>Stop rereading the text</summary><div><p>Naive search restarts at every offset and can compare <code>m</code> characters each time: <code>O(nm)</code>. <strong>BORDER FALLBACK</strong> keeps the text index moving forward and lets the pattern slide using <code>pi</code>, the longest border of each matched prefix.</p><div class="cards"><article><strong>Naive scan</strong><ul><li>Try every start</li><li>Reread after a miss</li><li>O(nm) worst case</li></ul></article><article><strong>KMP</strong><ul><li>i only moves forward</li><li>j falls back via pi</li><li>O(n + m) always</li></ul></article></div><p>A border is a proper prefix that is also a suffix: &quot;aab&quot; in &quot;aabaaab&quot;.</p></div></details><details><summary>Anatomy of a rolling hash step</summary><div><p>The window hash is a base-B number mod M. One slide removes the leaving byte’s weight <code>high = B^(m−1) mod M</code>, then shifts and adds the entering byte. Adding <code>M</code> before <code>%</code> keeps Go’s remainder non-negative.</p><div class="cards"><article><strong>Drop t[i]</strong><ul><li>h - t[i]*high%M</li><li>+ M, then % M</li><li>never negative</li></ul></article><article><strong>Add t[i+m]</strong><ul><li>h*B + t[i+m]</li><li>then % M</li><li>O(1) per slide</li></ul></article></div></div></details><details><summary>pi for &quot;aabaaab&quot;, one border at a time</summary><div><p><code>k</code> is the current border length. A match extends it by one; a mismatch falls back to <code>pi[k-1]</code> and tries again, exactly like the text scan.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i = 1: p[1] = a matches p[0], so the border grows to 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;prefixFunction(\&quot;aabaaab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;p&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;pi&quot;,&quot;values&quot;:[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 1: p[1] = a matches p[0], so the border grows to 1&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;],[0,1,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;k&quot;,&quot;value&quot;:&quot;0 -&gt; 1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i = 1: p[1] = a matches p[0], so the border grows to 1</figcaption>
+      <ul><li>k: 0 -&gt; 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i = 2: b != p[1], k = pi[0] = 0; b != p[0], so pi[2] = 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;prefixFunction(\&quot;aabaaab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;p&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;pi&quot;,&quot;values&quot;:[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 2: b != p[1], k = pi[0] = 0; b != p[0], so pi[2] = 0&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;],[0,1,0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;k&quot;,&quot;value&quot;:&quot;1 -&gt; 0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>i = 2: b != p[1], k = pi[0] = 0; b != p[0], so pi[2] = 0</figcaption>
+      <ul><li>k: 1 -&gt; 0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i = 3, 4: a, a match p[0], p[1], so pi[3] = 1 and pi[4] = 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;prefixFunction(\&quot;aabaaab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;p&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;pi&quot;,&quot;values&quot;:[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 3, 4: a, a match p[0], p[1], so pi[3] = 1 and pi[4] = 2&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;],[0,1,0,1,2,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:4,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;k&quot;,&quot;value&quot;:&quot;0 -&gt; 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i = 3, 4: a, a match p[0], p[1], so pi[3] = 1 and pi[4] = 2</figcaption>
+      <ul><li>k: 0 -&gt; 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="i = 5: a != p[2] = b, k = pi[1] = 1; a == p[1], so pi[5] = 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;prefixFunction(\&quot;aabaaab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;p&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;pi&quot;,&quot;values&quot;:[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 5: a != p[2] = b, k = pi[1] = 1; a == p[1], so pi[5] = 2&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;],[0,1,0,1,2,2,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:5,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:5,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;k&quot;,&quot;value&quot;:&quot;2 -&gt; 1 -&gt; 2&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A fallback, then a match on the shorter border&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>i = 5: a != p[2] = b, k = pi[1] = 1; a == p[1], so pi[5] = 2</figcaption>
+      <ul><li>k: 2 -&gt; 1 -&gt; 2</li><li>A fallback, then a match on the shorter border</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="i = 6: b == p[2], so pi[6] = 3: &quot;aab&quot; is both a prefix and a suffix"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;prefixFunction(\&quot;aabaaab\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;p&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;pi&quot;,&quot;values&quot;:[0,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i = 6: b == p[2], so pi[6] = 3: \&quot;aab\&quot; is both a prefix and a suffix&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;a&quot;,&quot;b&quot;,&quot;a&quot;,&quot;a&quot;,&quot;a&quot;,&quot;b&quot;],[0,1,0,1,2,2,3]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:6,&quot;label&quot;:&quot;i&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:0,&quot;from&quot;:4,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pi&quot;,&quot;value&quot;:&quot;[0 1 0 1 2 2 3]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i = 6: b == p[2], so pi[6] = 3: &quot;aab&quot; is both a prefix and a suffix</figcaption>
+      <ul><li>pi: [0 1 0 1 2 2 3]</li></ul>
+    </figure></div></div></details><details><summary>A hash hit only means maybe</summary><div><p>With modulus <code>5</code>, the lab’s 8 windows produce 7 hash hits but only 2 real matches. Skipping the comparison would report <code>[0 1 2 4 5 6 7]</code>; verifying reports <code>[0 4]</code>.</p><div class="cards"><article><strong>Trust the hash</strong><ul><li>mod 5: 7 hash hits</li><li>reports 7 starts</li><li>5 of them are wrong</li></ul></article><article><strong>Verify each hit</strong><ul><li>t[i:i+m] == p</li><li>matches [0 4]</li><li>O(n + m) expected</li></ul></article></div></div></details><details><summary>KMP and Rabin-Karp on the same text</summary><div><p><code>prefixFunction</code> and <code>kmpSearch</code> share one fallback loop; <code>rabinKarp</code> rolls its hash and checks every hit.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+// prefixFunction returns pi, where pi[i] is the length of the longest proper
+// prefix of p[:i+1] that is also a suffix of it.
+func prefixFunction(p string) []int {
+	pi := make([]int, len(p))
+	k := 0 // length of the current border
+	for i := 1; i &lt; len(p); i++ {
+		for k &gt; 0 &amp;&amp; p[i] != p[k] {
+			k = pi[k-1] // fall back to the next shorter border
+		}
+		if p[i] == p[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
+}
+
+// kmpSearch reports every start of p in t. i only moves forward.
+func kmpSearch(t, p string) []int {
+	pi := prefixFunction(p)
+	var starts []int
+	j := 0 // characters of p matched so far
+	for i := 0; i &lt; len(t); i++ {
+		for j &gt; 0 &amp;&amp; t[i] != p[j] {
+			j = pi[j-1]
+		}
+		if t[i] == p[j] {
+			j++
+		}
+		if j == len(p) {
+			starts = append(starts, i-len(p)+1)
+			j = pi[j-1] // keep the border so overlapping matches are found
+		}
+	}
+	return starts
+}
+
+// rabinKarp compares window hashes and verifies every hash hit.
+func rabinKarp(t, p string, mod int) (starts []int, hits int) {
+	const base = 256
+	m := len(p)
+	if m == 0 || m &gt; len(t) {
+		return nil, 0
+	}
+	high := 1 // base^(m-1) % mod, the weight of a window&#39;s first byte
+	for i := 1; i &lt; m; i++ {
+		high = high * base % mod
+	}
+	hp, hw := 0, 0
+	for i := 0; i &lt; m; i++ {
+		hp = (hp*base + int(p[i])) % mod
+		hw = (hw*base + int(t[i])) % mod
+	}
+	for i := 0; ; i++ {
+		if hw == hp {
+			hits++
+			if t[i:i+m] == p { // equal hashes can still be different strings
+				starts = append(starts, i)
+			}
+		}
+		if i+m == len(t) {
+			return starts, hits
+		}
+		hw = (hw - int(t[i])*high%mod + mod) % mod // drop t[i]; + mod keeps it non-negative
+		hw = (hw*base + int(t[i+m])) % mod         // shift left, add t[i+m]
+	}
+}
+
+func main() {
+	t, p := &quot;aabaaabaaabaab&quot;, &quot;aabaaab&quot;
+	fmt.Println(&quot;pi:&quot;, prefixFunction(p))
+	fmt.Println(&quot;KMP:&quot;, kmpSearch(t, p))
+	for _, mod := range []int{1000000007, 5} {
+		starts, hits := rabinKarp(t, p, mod)
+		fmt.Printf(&quot;Rabin-Karp mod %d: %d hash hits, matches %v\n&quot;, mod, hits, starts)
+	}
+}</code></pre><ul><li>k = pi[k-1] — border too long: try the next shorter one</li><li>j = pi[j-1] — mismatch: only j falls back</li><li>starts = append(starts, i-len(p)+1) — full match ends at i</li><li>if t[i:i+m] == p { — verify: hashes can collide</li><li>hw = (hw - int(t[i])*high%mod + mod) % mod — drop the leaving byte, stay non-negative</li><li>hw = (hw*base + int(t[i+m])) % mod — shift and add the entering byte</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What is the prefix function pi for the pattern &quot;abab&quot;?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>[0 0 1 2]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[0 1 2 3]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[0 0 0 2]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[0 1 0 1]</span>
+      </label>
+      <p class="answer-note" hidden>&quot;a&quot; and &quot;ab&quot; have no proper border, &quot;aba&quot; has &quot;a&quot;, and &quot;abab&quot; has &quot;ab&quot;.</p></fieldset><fieldset><legend>KMP has matched j characters when the next text character mismatches. What happens next?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>i skips m characters past the window</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>j resets to 0 and i skips ahead by j</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>i moves back to the window start plus one</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>j becomes pi[j-1] and i stays put</span>
+      </label>
+      <p class="answer-note" hidden>p[0:j] equals the text just read, so the next candidate is its longest border; only j changes.</p></fieldset><fieldset><legend>Why does Rabin-Karp compare characters when a window hash equals the pattern hash?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The pattern hash changes as the window slides</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Different strings can share a hash modulo M</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Strings compare faster than their hashes do</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The rolling update drops the entering byte</span>
+      </label>
+      <p class="answer-note" hidden>Hashing maps many strings to M values, so equal hashes only make a match likely; the comparison confirms it.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/string-scan">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-strings-rotate-string.html">Rotate String</a></li></ul></section><div class="item-study-controls" data-item-controls="strings-kmp-rolling-hash" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="strings-kmp-rolling-hash">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="strings-kmp-rolling-hash">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="strings-kmp-rolling-hash">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="strings-kmp-rolling-hash" hidden>
+      <label for="note-strings-kmp-rolling-hash">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-strings-kmp-rolling-hash" rows="4" data-note-input="strings-kmp-rolling-hash" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="strings-expand-around-center.html">← Expand around every center</a>
+      <a data-next-item href="valid-palindrome-core.html">Valid Palindrome →</a>
+    </nav>
+  </div></main>
+</html>

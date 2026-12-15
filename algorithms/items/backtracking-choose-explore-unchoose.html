@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose, explore, un-choose</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/backtracking.html">Backtracking</a><a href="../topics/backtracking/backtracking--enumeration.html">Enumeration</a><a href="https://linearbits.com/learn/studio?item=backtracking-choose-explore-unchoose">Open in Learn</a></nav><h1>Choose, explore, un-choose</h1><p>The three-move skeleton behind every backtracking solution.</p></header><section><h2>Learning objectives</h2><ul><li>Apply choose-explore-unchoose without leaking mutable state.</li></ul></section><p>Backtracking builds a solution one decision at a time. At each step you <strong>choose</strong> a candidate, <strong>explore</strong> the rest of the problem on top of that choice, then <strong>un-choose</strong> it so the next candidate starts from a clean slate. Learn those three moves and every backtracking problem starts to look the same.</p><h2>The skeleton</h2><figure><figcaption>Subsets: every node of the recursion is itself a subset</figcaption>
+        <pre><code>func subsets(nums []int) [][]int {
+	var res [][]int
+	var path []int
+	var dfs func(start int)
+	dfs = func(start int) {
+		res = append(res, append([]int{}, path...)) // record this node
+		for i := start; i &lt; len(nums); i++ {
+			path = append(path, nums[i]) // choose
+			dfs(i + 1)                   // explore
+			path = path[:len(path)-1]    // un-choose
+		}
+	}
+	dfs(0)
+	return res
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;nums&quot;:[1,2,3]}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[[],[1],[1,2],[1,2,3],[1,3],[2],[2,3],[3]]</code></pre></div>
+  </div></div></details>
+        <p>Add a fourth number to <code>nums</code> and predict how many subsets print before re-running.</p></figure><ol><li><strong>Choose</strong> Append the next candidate to the current path.</li><li><strong>Explore</strong> Recurse to make the remaining decisions on top of that choice.</li><li><strong>Un-choose</strong> Pop the candidate so the next loop iteration starts clean.</li></ol><aside><strong>The un-choose is what people forget</strong><p>Mutating shared state without undoing it leaks a choice into every sibling branch. Each <code>choose</code> needs a matching <code>un-choose</code> on the way back up — the two bracket the recursive call.</p></aside><h2>Why undo instead of copy?</h2><p>You could pass a fresh copy of the path into every recursive call and skip the un-choose. But that allocates at every node of the tree. Mutating one shared slice and undoing the last step keeps extra space at O(depth) — you copy only when you record a finished solution.</p><section><h2>Key points</h2><ul><li>Backtracking = choose a candidate, explore deeper, then un-choose.</li><li>The un-choose restores state so sibling branches start clean.</li><li>One shared, mutated path plus undo is O(depth) space, not O(nodes).</li><li>Snapshot the path only when you record a completed solution.</li></ul></section><aside><a href="subsets.html">Subsets</a><p>Every node of the recursion tree is a subset — snapshot the path at each node.</p></aside><section><h2>UN-CHOOSE ON RETURN</h2><ul><li>path = append(path, nums[i])</li><li>dfs(i + 1)</li><li>path = path[:len(path)-1]</li></ul></section><details><summary>Anatomy of the subsets skeleton</summary><div><table><tbody><tr><td>dfs = func(start int) {</td><td>one call per tree node</td></tr><tr><td>  res = append(res, slices.Clone(path))</td><td>snapshot: path keeps changing</td></tr><tr><td>  for i := start; i &lt; len(nums); i++ {</td><td>candidates right of start</td></tr><tr><td>    path = append(path, nums[i])</td><td>choose</td></tr><tr><td>    dfs(i + 1)</td><td>explore on top of the choice</td></tr><tr><td>    path = path[:len(path)-1]</td><td>un-choose: siblings start clean</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Every append before the call has a matching pop after it, so the path is identical when each sibling starts.</p></div></details><details><summary>The leaky path</summary><div><div class="cards"><article><p>Undoing is busywork. Subsets of [1 2] only need choose and explore!</p><pre><code>path = append(path, nums[i])
+dfs(i + 1)</code></pre><pre><code>[[] [1] [1 2] [1 2 2]]</code></pre></article><article><p>Without the pop, 1 leaked into its sibling branch. Un-choose after each call: [2] is back.</p><pre><code>dfs(i + 1)
+path = path[:len(path)-1]</code></pre><pre><code>[[] [1] [1 2] [2]]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Instead of cloning <code>path</code> on every call, backtracking mutates <strong>one shared slice</strong>: <mark>append</mark> to choose, recurse to explore, and <mark>pop</mark> on return to un-choose.</p><p>Watch <code>subsets([1, 2, 3])</code>: popping <code>3</code> and <code>2</code> leaves <code>path = [1]</code> spotless before visiting <code>[1, 3]</code>, then <code>[]</code> spotless before <code>[2]</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Choose 1 -&gt; choose 2 -&gt; choose 3: path reaches deepest subset [1,2,3]."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;subsets([1,2,3]) with a single reversible path&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;n1&quot;,&quot;x&quot;:20,&quot;y&quot;:36},{&quot;id&quot;:&quot;n2&quot;,&quot;x&quot;:56,&quot;y&quot;:36},{&quot;id&quot;:&quot;n3&quot;,&quot;x&quot;:86,&quot;y&quot;:36},{&quot;id&quot;:&quot;n12&quot;,&quot;x&quot;:12,&quot;y&quot;:66},{&quot;id&quot;:&quot;n13&quot;,&quot;x&quot;:38,&quot;y&quot;:66},{&quot;id&quot;:&quot;n23&quot;,&quot;x&quot;:68,&quot;y&quot;:66},{&quot;id&quot;:&quot;n123&quot;,&quot;x&quot;:12,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n1&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n2&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n3&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n12&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n13&quot;},{&quot;from&quot;:&quot;n12&quot;,&quot;to&quot;:&quot;n123&quot;},{&quot;from&quot;:&quot;n2&quot;,&quot;to&quot;:&quot;n23&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Choose 1 -&gt; choose 2 -&gt; choose 3: path reaches deepest subset [1,2,3].&quot;,&quot;labels&quot;:{&quot;r&quot;:&quot;[]&quot;,&quot;n1&quot;:&quot;[1]&quot;,&quot;n2&quot;:&quot;[2]&quot;,&quot;n3&quot;:&quot;[3]&quot;,&quot;n12&quot;:&quot;1,2&quot;,&quot;n13&quot;:&quot;1,3&quot;,&quot;n23&quot;:&quot;2,3&quot;,&quot;n123&quot;:&quot;123&quot;},&quot;nodes&quot;:{&quot;r&quot;:&quot;visited&quot;,&quot;n1&quot;:&quot;visited&quot;,&quot;n12&quot;:&quot;visited&quot;,&quot;n123&quot;:&quot;current&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n12&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;n12&quot;,&quot;to&quot;:&quot;n123&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;saved&quot;,&quot;value&quot;:&quot;4 subsets&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;depth&quot;,&quot;value&quot;:&quot;3 ints&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Choose 1 -&gt; choose 2 -&gt; choose 3: path reaches deepest subset [1,2,3].</figcaption>
+      <ul><li>saved: 4 subsets</li><li>depth: 3 ints</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Un-choose 3, then un-choose 2: path is [1] again so sibling [1,3] starts clean!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;subsets([1,2,3]) with a single reversible path&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;n1&quot;,&quot;x&quot;:20,&quot;y&quot;:36},{&quot;id&quot;:&quot;n2&quot;,&quot;x&quot;:56,&quot;y&quot;:36},{&quot;id&quot;:&quot;n3&quot;,&quot;x&quot;:86,&quot;y&quot;:36},{&quot;id&quot;:&quot;n12&quot;,&quot;x&quot;:12,&quot;y&quot;:66},{&quot;id&quot;:&quot;n13&quot;,&quot;x&quot;:38,&quot;y&quot;:66},{&quot;id&quot;:&quot;n23&quot;,&quot;x&quot;:68,&quot;y&quot;:66},{&quot;id&quot;:&quot;n123&quot;,&quot;x&quot;:12,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n1&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n2&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n3&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n12&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n13&quot;},{&quot;from&quot;:&quot;n12&quot;,&quot;to&quot;:&quot;n123&quot;},{&quot;from&quot;:&quot;n2&quot;,&quot;to&quot;:&quot;n23&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Un-choose 3, then un-choose 2: path is [1] again so sibling [1,3] starts clean!&quot;,&quot;labels&quot;:{&quot;r&quot;:&quot;[]&quot;,&quot;n1&quot;:&quot;[1]&quot;,&quot;n2&quot;:&quot;[2]&quot;,&quot;n3&quot;:&quot;[3]&quot;,&quot;n12&quot;:&quot;1,2&quot;,&quot;n13&quot;:&quot;1,3&quot;,&quot;n23&quot;:&quot;2,3&quot;,&quot;n123&quot;:&quot;123&quot;},&quot;nodes&quot;:{&quot;r&quot;:&quot;visited&quot;,&quot;n1&quot;:&quot;visited&quot;,&quot;n12&quot;:&quot;done&quot;,&quot;n123&quot;:&quot;done&quot;,&quot;n13&quot;:&quot;current&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n13&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;undo&quot;,&quot;value&quot;:&quot;popped 3, 2&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;sibling&quot;,&quot;value&quot;:&quot;[1, 3]&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Undo erased 2 before choosing 3!&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Un-choose 3, then un-choose 2: path is [1] again so sibling [1,3] starts clean!</figcaption>
+      <ul><li>undo: popped 3, 2</li><li>sibling: [1, 3]</li><li>Undo erased 2 before choosing 3!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Un-choose 3 and 1 back to []: branch [2] begins with zero leftover state."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;subsets([1,2,3]) with a single reversible path&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;n1&quot;,&quot;x&quot;:20,&quot;y&quot;:36},{&quot;id&quot;:&quot;n2&quot;,&quot;x&quot;:56,&quot;y&quot;:36},{&quot;id&quot;:&quot;n3&quot;,&quot;x&quot;:86,&quot;y&quot;:36},{&quot;id&quot;:&quot;n12&quot;,&quot;x&quot;:12,&quot;y&quot;:66},{&quot;id&quot;:&quot;n13&quot;,&quot;x&quot;:38,&quot;y&quot;:66},{&quot;id&quot;:&quot;n23&quot;,&quot;x&quot;:68,&quot;y&quot;:66},{&quot;id&quot;:&quot;n123&quot;,&quot;x&quot;:12,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n1&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n2&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n3&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n12&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n13&quot;},{&quot;from&quot;:&quot;n12&quot;,&quot;to&quot;:&quot;n123&quot;},{&quot;from&quot;:&quot;n2&quot;,&quot;to&quot;:&quot;n23&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Un-choose 3 and 1 back to []: branch [2] begins with zero leftover state.&quot;,&quot;labels&quot;:{&quot;r&quot;:&quot;[]&quot;,&quot;n1&quot;:&quot;[1]&quot;,&quot;n2&quot;:&quot;[2]&quot;,&quot;n3&quot;:&quot;[3]&quot;,&quot;n12&quot;:&quot;1,2&quot;,&quot;n13&quot;:&quot;1,3&quot;,&quot;n23&quot;:&quot;2,3&quot;,&quot;n123&quot;:&quot;123&quot;},&quot;nodes&quot;:{&quot;r&quot;:&quot;visited&quot;,&quot;n1&quot;:&quot;done&quot;,&quot;n12&quot;:&quot;done&quot;,&quot;n123&quot;:&quot;done&quot;,&quot;n13&quot;:&quot;done&quot;,&quot;n2&quot;:&quot;current&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;undo&quot;,&quot;value&quot;:&quot;back to []&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;branch&quot;,&quot;value&quot;:&quot;[2] clean&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Un-choose 3 and 1 back to []: branch [2] begins with zero leftover state.</figcaption>
+      <ul><li>undo: back to []</li><li>branch: [2] clean</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Explore [2,3], undo to [], then [3]: all 8 subsets cloned, path back to []."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;subsets([1,2,3]) with a single reversible path&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;n1&quot;,&quot;x&quot;:20,&quot;y&quot;:36},{&quot;id&quot;:&quot;n2&quot;,&quot;x&quot;:56,&quot;y&quot;:36},{&quot;id&quot;:&quot;n3&quot;,&quot;x&quot;:86,&quot;y&quot;:36},{&quot;id&quot;:&quot;n12&quot;,&quot;x&quot;:12,&quot;y&quot;:66},{&quot;id&quot;:&quot;n13&quot;,&quot;x&quot;:38,&quot;y&quot;:66},{&quot;id&quot;:&quot;n23&quot;,&quot;x&quot;:68,&quot;y&quot;:66},{&quot;id&quot;:&quot;n123&quot;,&quot;x&quot;:12,&quot;y&quot;:92}],&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n1&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n2&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;n3&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n12&quot;},{&quot;from&quot;:&quot;n1&quot;,&quot;to&quot;:&quot;n13&quot;},{&quot;from&quot;:&quot;n12&quot;,&quot;to&quot;:&quot;n123&quot;},{&quot;from&quot;:&quot;n2&quot;,&quot;to&quot;:&quot;n23&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Explore [2,3], undo to [], then [3]: all 8 subsets cloned, path back to [].&quot;,&quot;labels&quot;:{&quot;r&quot;:&quot;[]&quot;,&quot;n1&quot;:&quot;[1]&quot;,&quot;n2&quot;:&quot;[2]&quot;,&quot;n3&quot;:&quot;[3]&quot;,&quot;n12&quot;:&quot;1,2&quot;,&quot;n13&quot;:&quot;1,3&quot;,&quot;n23&quot;:&quot;2,3&quot;,&quot;n123&quot;:&quot;123&quot;},&quot;nodes&quot;:{&quot;r&quot;:&quot;done&quot;,&quot;n1&quot;:&quot;done&quot;,&quot;n2&quot;:&quot;done&quot;,&quot;n3&quot;:&quot;done&quot;,&quot;n12&quot;:&quot;done&quot;,&quot;n13&quot;:&quot;done&quot;,&quot;n23&quot;:&quot;done&quot;,&quot;n123&quot;:&quot;done&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;path&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;recorded&quot;,&quot;value&quot;:&quot;8 subsets&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;work RAM&quot;,&quot;value&quot;:&quot;O(n) path&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Explore [2,3], undo to [], then [3]: all 8 subsets cloned, path back to [].</figcaption>
+      <ul><li>recorded: 8 subsets</li><li>work RAM: O(n) path</li></ul>
+    </figure></div><p>Every append before dfs(i+1) pairs with path[:len(path)-1] after it — siblings start clean.</p></section><section><h2>Choose, explore, un-choose</h2><p>Mutate one shared candidate path, snapshot on save, and pop on return</p><details><summary>The reversible search skeleton</summary><div><p>Every backtracking loop repeats the same rhythm: <strong>choose</strong> <code>nums[i]</code>, <strong>explore</strong> <code>dfs(i+1)</code>, and <strong>un-choose</strong> by slicing off the last element.</p><p>Cloning <code>path</code> only when saving to <code>res</code> keeps working memory at <strong>O(depth)</strong>.</p><div class="cards"><article><strong>Choose &amp; dive</strong><ul><li>path = append(path, x)</li><li>dfs(i + 1)</li><li>extend partial state</li></ul></article><article><strong>Un-choose</strong><ul><li>path = path[:len-1]</li><li>restores parent state</li><li>siblings start clean</li></ul></article></div></div></details><details><summary>Clone on save, pop on return</summary><div><p>Because <code>path</code>’s backing array is reused across branches, appending <code>path</code> directly to <code>res</code> would alias future mutations!</p><p><code>append([]int{}, path...)</code> snapshots the current subset before the loop mutates <code>path</code> again.</p><div class="cards"><article><strong>Snapshot copy</strong><ul><li>append([]int{}, path...)</li><li>decouples saved slice</li><li>safe from later pops</li></ul></article><article><strong>Symmetric pop</strong><ul><li>path = path[:len-1]</li><li>exact inverse of push</li><li>O(1) slice reslice</li></ul></article></div></div></details><details><summary>What happens on [1, 2] without undo</summary><div><p>Trace <code>nums = [1, 2]</code> when you forget <code>path = path[:len(path)-1]</code>: <code>1</code> stays glued inside <code>path</code> when the root loop moves to <code>i = 1</code> (<code>nums[1] = 2</code>)!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i=0 chooses 1, then inner i=1 chooses 2 -&gt; path holds [1, 2]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;path buffer on [1, 2]: missing pop leaks 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=0 chooses 1, then inner i=1 chooses 2 -&gt; path holds [1, 2].&quot;,&quot;values&quot;:[[&quot;1&quot;,&quot;2&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;saved&quot;,&quot;value&quot;:&quot;[], [1], [1,2]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i=0 chooses 1, then inner i=1 chooses 2 -&gt; path holds [1, 2].</figcaption>
+      <ul><li>saved: [], [1], [1,2]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Without un-choose, return to root keeps [1, 2] and appends 2 -&gt; [1, 2, 2]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;path buffer on [1, 2]: missing pop leaks 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Without un-choose, return to root keeps [1, 2] and appends 2 -&gt; [1, 2, 2]!&quot;,&quot;values&quot;:[[&quot;1&quot;,&quot;2&quot;,&quot;2&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;buggy 4th&quot;,&quot;value&quot;:&quot;[1, 2, 2]!&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;lost&quot;,&quot;value&quot;:&quot;[2]&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Without un-choose, return to root keeps [1, 2] and appends 2 -&gt; [1, 2, 2]!</figcaption>
+      <ul><li>buggy 4th: [1, 2, 2]!</li><li>lost: [2]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="With un-choose after each dfs, [1,2] pops to [1] then [], so i=1 records [2]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;path buffer on [1, 2]: missing pop leaks 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;path&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;With un-choose after each dfs, [1,2] pops to [1] then [], so i=1 records [2]!&quot;,&quot;values&quot;:[[&quot;2&quot;,&quot;&quot;,&quot;&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;fixed 4th&quot;,&quot;value&quot;:&quot;[2]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;all 4&quot;,&quot;value&quot;:&quot;[] [1] [1,2] [2]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>With un-choose after each dfs, [1,2] pops to [1] then [], so i=1 records [2]!</figcaption>
+      <ul><li>fixed 4th: [2]</li><li>all 4: [] [1] [1,2] [2]</li></ul>
+    </figure></div></div></details><details><summary>The leaky path</summary><div><p>Skipping undo corrupts every sibling branch to the right with stale choices.</p><div class="cards"><article><strong>Forgot undo</strong><ul><li>append without pop</li><li>1 leaks into sibling</li><li>[[] [1] [1 2] [1 2 2]]</li></ul><p>[1 2 2]?!</p></article><article><strong>Pop on return</strong><ul><li>path = path[:len-1]</li><li>root sees [] again</li><li>[[] [1] [1 2] [2]]</li></ul><p>4 clean</p></article></div></div></details><details><summary>The three-line backtracking heart</summary><div><p>Memorize lines 8–10 inside the <code>for</code> loop: <strong>choose, explore, un-choose</strong> powers subsets, permutations, and combinations alike.</p><pre><code>func subsets(nums []int) [][]int {
+	var res [][]int
+	var path []int
+	var dfs func(start int)
+	dfs = func(start int) {
+		res = append(res, append([]int{}, path...)) // record this node
+		for i := start; i &lt; len(nums); i++ {
+			path = append(path, nums[i]) // choose
+			dfs(i + 1)                   // explore
+			path = path[:len(path)-1]    // un-choose
+		}
+	}
+	dfs(0)
+	return res
+}</code></pre><ul><li>append([]int{}, path...) — clone snapshot into res</li><li>path = append(path, nums[i]) — choose candidate i</li><li>path = path[:len(path)-1] — un-choose on return</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why record append([]int{}, path...) instead of path itself?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Recording a copy is faster than recording a reference</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It sorts the subset before saving</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>path is mutated later, which would rewrite saved results</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>append needs a fresh slice as its first argument</span>
+      </label>
+      <p class="answer-note" hidden>A saved slice would share path’s backing array, so later appends and pops can overwrite it; a copy freezes the answer.</p></fieldset><fieldset><legend>What does the un-choose step guarantee?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The loop visits candidates in sorted order</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>path is exactly as it was before the choose when the call returns</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Every subset is recorded twice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The recursion depth never exceeds n</span>
+      </label>
+      <p class="answer-note" hidden>Restoring the path after each explore means the next loop iteration starts from the same prefix its siblings saw.</p></fieldset><fieldset><legend>Why mutate one shared path and undo, instead of passing a fresh copy to every call?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Copies would produce wrong subsets</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Go forbids passing slices to closures</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Copies make the recursion tree deeper</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Undo keeps extra space at O(depth), not a copy per node</span>
+      </label>
+      <p class="answer-note" hidden>Copying at every node allocates across the whole tree; one shared path plus undo costs O(depth), copying only finished answers.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/take-skip">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="subsets.html">Subsets</a></li></ul></section><div class="item-study-controls" data-item-controls="backtracking-choose-explore-unchoose" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="backtracking-choose-explore-unchoose">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="backtracking-choose-explore-unchoose">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="backtracking-choose-explore-unchoose">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="backtracking-choose-explore-unchoose" hidden>
+      <label for="note-backtracking-choose-explore-unchoose">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-backtracking-choose-explore-unchoose" rows="4" data-note-input="backtracking-choose-explore-unchoose" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <small></small>
+      <a data-next-item href="backtracking-recursion-tree.html">The recursion tree is the search space →</a>
+    </nav>
+  </div></main>
+</html>

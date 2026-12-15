@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lower bounds by hand and via sort.Search</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-sorting-searching.html">Sorting &amp; Searching</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-binary-search-bounds">Open in Learn</a></nav><h1>Lower bounds by hand and via sort.Search</h1>
+          <p>Find the first index where a monotonic predicate becomes true.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-sort-apis.html">Built-in and custom sorting</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Lower bounds by hand and via sort.Search”.</li><li>Apply this Go rule: Half-open bounds avoid the most common off-by-one errors.</li><li>Apply this Go rule: The return value can equal len(nums), so validate before indexing.</li></ul></section><p>The reusable Go binary-search contract is a half-open interval <code>[left, right)</code>. Both a handwritten loop and <code>sort.Search</code> return the first true position, including <code>len(nums)</code> when no value qualifies.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>left, right := 0, len(nums)</code></td><td>Search a half-open range.</td></tr><tr><td><code>mid := left + (right-left)/2</code></td><td>Compute a safe midpoint.</td></tr><tr><td><code>sort.Search(n, predicate)</code></td><td>Ask the standard library for the first true index.</td></tr><tr><td><code>index == len(nums)</code></td><td>No element satisfied the predicate.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Lower bounds by hand and via sort.Search · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+func lowerBound(nums []int, target int) int {
+	left, right := 0, len(nums)
+	for left &lt; right {
+		mid := left + (right-left)/2
+		if nums[mid] &gt;= target {
+			right = mid
+		} else {
+			left = mid + 1
+		}
+	}
+	return left
+}
+
+func main() {
+	nums := []int{1, 3, 3, 7}
+	firstThree := lowerBound(nums, 3)
+	firstAtLeastFour := sort.Search(len(nums), func(i int) bool {
+		return nums[i] &gt;= 4
+	})
+	fmt.Println(firstThree, firstAtLeastFour)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>1 3
+</code></pre></div>
+  </div></div></details>
+        <p>Change the predicate to find the first value strictly greater than 3.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in first and last occurrence, LIS tails, answer-space search, capacity planning, and sorted insertion.</p></aside><h2>Variations in the solution bank</h2><ul><li>An upper bound uses <code>nums[mid] &gt; target</code> instead of <code>&gt;=</code>.</li><li>Answer-space search calls a feasibility helper instead of indexing a slice.</li><li>Descending data needs a predicate whose false-to-true transition still remains monotonic.</li></ul><aside><strong>Semantic trap</strong><p><code>sort.Search</code> assumes the predicate is false and then true. If it flips more than once, the result has no useful meaning.</p></aside><section><h2>Key points</h2><ul><li>Half-open bounds avoid the most common off-by-one errors.</li><li>The return value can equal len(nums), so validate before indexing.</li><li>Binary search is about a monotonic predicate, not merely a sorted array.</li></ul></section><section><h2>LOWER BOUND</h2><ul><li>left, right := 0, len(nums)</li><li>mid := left + (right-left)/2</li><li>sort.Search(n, predicate)</li></ul></section><details><summary>Anatomy of a lower bound</summary><div><table><tbody><tr><td>left, right := 0, len(nums)</td><td>half-open [left, right)</td></tr><tr><td>for left &lt; right {</td><td>run until they meet</td></tr><tr><td>  mid := left + (right-left)/2</td><td>overflow-safe midpoint</td></tr><tr><td>  if nums[mid] &gt;= target {</td><td>the monotonic predicate</td></tr><tr><td>    right = mid</td><td>mid may be the answer!</td></tr><tr><td>  } else { left = mid + 1 }</td><td>mid can never be it</td></tr><tr><td>return left</td><td>first index where true</td></tr></tbody></table><p>Hand loop and sort.Search agree: return the first index where the predicate is true.</p></div></details><details><summary>The flip-flop predicate</summary><div><div class="cards"><article><p>False, false, false, TRUE — sort.Search lands right on the flip!</p><pre><code>return nums[i] &gt;= 4</code></pre><pre><code>3</code></pre></article><article><p>It said 3, but index 0 was already true. Flip-flops break the search!</p><pre><code>return nums[i] != 3</code></pre><pre><code>3</code></pre></article></div></div></details><section><h2>Animation</h2><p>A lower bound finds the <mark>first index</mark> whose value is at least the target. The search keeps a half-open range [left, right): indexes before left are too small, indexes from right on already qualify.</p><p>Each step tests the middle. If it qualifies it might be the first, so right moves onto it; if not, left jumps past it. When left meets right, that index is the answer, even if it equals the length.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Target 3. Start with the half-open range [0, 4): right sits one past the end."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Target 3. Start with the half-open range [0, 4): right sits one past the end.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;range&quot;,&quot;value&quot;:&quot;[0, 4)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Target 3. Start with the half-open range [0, 4): right sits one past the end.</figcaption>
+      <ul><li>range: [0, 4)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="mid = 2: values[2] = 3 is ≥ 3, so it might be first. Keep it: right = 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;mid = 2: values[2] = 3 is ≥ 3, so it might be first. Keep it: right = 2.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;range&quot;,&quot;value&quot;:&quot;[0, 2)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>mid = 2: values[2] = 3 is ≥ 3, so it might be first. Keep it: right = 2.</figcaption>
+      <ul><li>range: [0, 2)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="mid = 1: values[1] = 3 is ≥ 3 again. Keep it: right = 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;mid = 1: values[1] = 3 is ≥ 3 again. Keep it: right = 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;range&quot;,&quot;value&quot;:&quot;[0, 1)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>mid = 1: values[1] = 3 is ≥ 3 again. Keep it: right = 1.</figcaption>
+      <ul><li>range: [0, 1)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="mid = 0: values[0] = 1 is &lt; 3, so it cannot be the answer. Skip it: left = 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;mid = 0: values[0] = 1 is &lt; 3, so it cannot be the answer. Skip it: left = 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;range&quot;,&quot;value&quot;:&quot;[1, 1)&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>mid = 0: values[0] = 1 is &lt; 3, so it cannot be the answer. Skip it: left = 1.</figcaption>
+      <ul><li>range: [1, 1)</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="left == right == 1, so the range is empty. The lower bound of 3 is index 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;left == right == 1, so the range is empty. The lower bound of 3 is index 1.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;lower&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lower(3)&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The first 3, not just any 3.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>left <mark> right </mark> 1, so the range is empty. The lower bound of 3 is index 1.</figcaption>
+      <ul><li>lower(3): 1</li><li>The first 3, not just any 3.</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Target 4: the yes/no row now flips at index 3, so the lower bound is 3 (value 7)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Target 4: the yes/no row now flips at index 3, so the lower bound is 3 (value 7).&quot;,&quot;values&quot;:[[1,3,3,7],[&quot;no&quot;,&quot;no&quot;,&quot;no&quot;,&quot;yes&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;lower&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lower(3)&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lower(4)&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Target 4: the yes/no row now flips at index 3, so the lower bound is 3 (value 7).</figcaption>
+      <ul><li>lower(3): 1</li><li>lower(4): 3</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Target 9: nothing qualifies, so the answer is 4, one past the end. Check before reading."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;values 1 3 3 7, target 3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;values&quot;,&quot;values&quot;:[1,3,3,7]},{&quot;label&quot;:&quot;≥ target&quot;,&quot;values&quot;:[&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;]}],&quot;showIndex&quot;:true,&quot;frames&quot;:[{&quot;hint&quot;:&quot;Target 9: nothing qualifies, so the answer is 4, one past the end. Check before reading.&quot;,&quot;values&quot;:[[1,3,3,7],[&quot;no&quot;,&quot;no&quot;,&quot;no&quot;,&quot;no&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;lower&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lower(3)&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lower(4)&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lower(9)&quot;,&quot;value&quot;:&quot;4 (past end)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Target 9: nothing qualifies, so the answer is 4, one past the end. Check before reading.</figcaption>
+      <ul><li>lower(3): 1</li><li>lower(4): 3</li><li>lower(9): 4 (past end)</li></ul>
+    </figure></div><p>The yes/no row must flip only once, from no to yes. That single boundary is what the search finds.</p></section><section><h2>Lower bounds by hand and via sort.Search</h2><p>Hand loop and sort.Search agree: return the first index where the predicate is…</p><details><summary>Recognize the pattern</summary><div><p>Find the first index where a monotonic predicate becomes true.</p><div class="cards"><article><strong>Concept</strong><ul><li>LOWER BOUND</li></ul></article><article><strong>Examples</strong><ul><li>left, right := 0, l…</li><li>mid := left + (righ…</li><li>sort.Search(n, pred…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>half-open [left, right)</p><p>run until they meet</p><div class="cards"><article><strong>Line 1</strong><ul><li>left, right := 0, l…</li><li>half-open [left…</li></ul></article><article><strong>Line 2</strong><ul><li>for left &lt; right {</li><li>run until they meet</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>False, false, false, TRUE — sort.Search lands right on the flip!</p><p>It said 3, but index 0 was already true. Flip-flops break the search!</p><div class="cards"><article><strong>First example</strong><ul><li>return nums[i] &gt;= 4</li><li>3</li></ul></article><article><strong>Second example</strong><ul><li>return nums[i] != 3</li><li>3</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Change the predicate to find the first value strictly greater than 3.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>1 3</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sort&quot;
+)
+
+func lowerBound(nums []int, target int) int {
+	left, right := 0, len(nums)
+	for left &lt; right {
+		mid := left + (right-left)/2
+		if nums[mid] &gt;= target {
+			right = mid
+		} else {
+			left = mid + 1
+		}
+	}
+	return left
+}
+
+func main() {
+	nums := []int{1, 3, 3, 7}
+	firstThree := lowerBound(nums, 3)
+	firstAtLeastFour := sort.Search(len(nums), func(i int) bool {
+		return nums[i] &gt;= 4
+	})
+	fmt.Println(firstThree, firstAtLeastFour)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why use half-open bounds [left, right)?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>They halve memory usage</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Go requires them for slices</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>They avoid the most common off-by-one errors</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>They make the loop run backwards</span>
+      </label>
+      <p class="answer-note" hidden>The half-open contract keeps the loop and its exit condition simple.</p></fieldset><fieldset><legend>lowerBound returns len(nums). What does that mean?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>An integer overflow occurred</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>No element satisfied the predicate</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The slice was unsorted</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The last element matched the target</span>
+      </label>
+      <p class="answer-note" hidden>len(nums) is a valid result, so validate before indexing with it.</p></fieldset><fieldset><legend>What must a sort.Search predicate look like over the range?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Random but deterministic</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>False for a prefix, then true for the rest</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>True then false then true</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Alternating on each index</span>
+      </label>
+      <p class="answer-note" hidden>If the predicate flips more than once, the result has no useful meaning.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-first-thermostat.html">First Thermostat Match</a></li><li><a href="../items/ext-go-leaderboard.html">Leaderboard Order</a></li><li><a href="../items/ext-go-delivery-windows.html">Delivery Window Counts</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/boundary-search">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-binary-search-bounds" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-binary-search-bounds">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-binary-search-bounds">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-binary-search-bounds">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-binary-search-bounds" hidden>
+      <label for="note-go-tiny-binary-search-bounds">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-binary-search-bounds" rows="4" data-note-input="go-tiny-binary-search-bounds" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-sort-apis.html">← Built-in and custom sorting</a>
+      <a data-next-item href="ext-go-first-thermostat.html">First Thermostat Match →</a>
+    </nav>
+  </div></main>
+</html>

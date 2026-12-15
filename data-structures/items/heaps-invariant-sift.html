@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The heap invariant &amp; sift-up/sift-down</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/heaps.html">Heaps</a><a href="../topics/heaps/heaps--heap-ops.html">Operations</a><a href="https://linearbits.com/learn/studio?item=heaps-invariant-sift">Open in Learn</a></nav><h1>The heap invariant &amp; sift-up/sift-down</h1><p>A heap is just an array that keeps its smallest value on top.</p></header><section><h2>Learning objectives</h2><ul><li>Restore heap order with sift-up and sift-down.</li></ul></section><p>A <strong>binary heap</strong> is a complete binary tree flattened into an array. It never sorts its elements — it maintains one weak promise, the <em>heap invariant</em>, and that promise is exactly enough to read the min (or max) in O(1) and update it in O(log n).</p><h2>The invariant</h2><p>In a <strong>min-heap</strong>, every parent is <code>&lt;=</code> both of its children. Nothing is said about siblings or cousins — only the parent/child edge matters. Because the tree is <em>complete</em> (filled left-to-right), you never store pointers; the array index does the work.</p><ul><li>Node <code>i</code> sits at <code>data[i]</code>.</li><li>Its parent is <code>(i-1)/2</code>.</li><li>Its children are <code>2*i+1</code> and <code>2*i+2</code>.</li></ul><aside><strong>Weak by design</strong><p>The root is the global minimum, but index 1 is not <em>necessarily</em> the second smallest — the runner-up is always one of the root&#39;s two children, yet nothing pins it to index 1 rather than index 2. A heap is not a sorted array; it is the cheapest structure that keeps the extreme element reachable.</p></aside><h2>Sift-up: restore after a push</h2><p>Append the new value as the last leaf, then bubble it up while it is smaller than its parent. It travels at most the height of the tree, so a push costs O(log n).</p><figure><figcaption>Push + sift-up on a min-heap</figcaption>
+        <pre><code>type MinHeap struct{ data []int }
+
+func (h *MinHeap) Push(x int) {
+	h.data = append(h.data, x) // add at the end...
+	i := len(h.data) - 1
+	for i &gt; 0 { // ...then sift it up
+		parent := (i - 1) / 2
+		if h.data[parent] &lt;= h.data[i] {
+			break
+		}
+		h.data[parent], h.data[i] = h.data[i], h.data[parent]
+		i = parent
+	}
+}</code></pre>
+        
+        </figure><h2>Sift-down: restore after a pop</h2><p>To remove the min, save the root, move the last leaf into its place, then push that value down — always swapping toward the <em>smaller</em> child until both children are <code>&gt;=</code> it. Picking the smaller child is what preserves the invariant.</p><figure><figcaption>Pop + sift-down on a min-heap</figcaption>
+        <pre><code>func (h *MinHeap) Pop() int {
+	top := h.data[0]
+	n := len(h.data) - 1
+	h.data[0] = h.data[n] // move the last leaf to the root...
+	h.data = h.data[:n]
+	i := 0
+	for { // ...then sift it down
+		l, r, small := 2*i+1, 2*i+2, i
+		if l &lt; n &amp;&amp; h.data[l] &lt; h.data[small] {
+			small = l
+		}
+		if r &lt; n &amp;&amp; h.data[r] &lt; h.data[small] {
+			small = r
+		}
+		if small == i {
+			break
+		}
+		h.data[i], h.data[small] = h.data[small], h.data[i]
+		i = small
+	}
+	return top
+}</code></pre>
+        
+        </figure><aside><strong>Watch out</strong><p>In a min-heap, sift down by swapping with the smaller child. Swapping with the larger child puts it above its smaller sibling and breaks parent ≤ children.</p></aside><h2>Trace every swap</h2><figure><figcaption>Each swap moves one level along a single root-to-leaf path, so no sift takes more swaps than the tree is tall.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type MinHeap struct{ data []int }
+
+func (h *MinHeap) Push(x int) {
+	h.data = append(h.data, x) // add at the end...
+	i := len(h.data) - 1
+	fmt.Printf(&quot;Push(%d): append at %d -&gt; %v\n&quot;, x, i, h.data)
+	for i &gt; 0 { // ...then sift it up
+		parent := (i - 1) / 2
+		if h.data[parent] &lt;= h.data[i] {
+			break
+		}
+		h.data[parent], h.data[i] = h.data[i], h.data[parent]
+		fmt.Printf(&quot;  sift-up: swap %d &lt;-&gt; %d -&gt; %v\n&quot;, i, parent, h.data)
+		i = parent
+	}
+}
+
+func (h *MinHeap) Pop() int {
+	top := h.data[0]
+	n := len(h.data) - 1
+	h.data[0] = h.data[n] // move the last leaf to the root...
+	h.data = h.data[:n]
+	fmt.Printf(&quot;Pop(): last leaf to the root -&gt; %v\n&quot;, h.data)
+	i := 0
+	for { // ...then sift it down
+		l, r, small := 2*i+1, 2*i+2, i
+		if l &lt; n &amp;&amp; h.data[l] &lt; h.data[small] {
+			small = l
+		}
+		if r &lt; n &amp;&amp; h.data[r] &lt; h.data[small] {
+			small = r
+		}
+		if small == i {
+			break
+		}
+		h.data[i], h.data[small] = h.data[small], h.data[i]
+		fmt.Printf(&quot;  sift-down: swap %d &lt;-&gt; %d -&gt; %v\n&quot;, i, small, h.data)
+		i = small
+	}
+	return top
+}
+
+func main() {
+	h := &amp;MinHeap{data: []int{2, 5, 4, 9, 7}} // already a valid min-heap
+	h.Push(1)
+	fmt.Println(&quot;popped&quot;, h.Pop())
+	fmt.Println(&quot;popped&quot;, h.Pop())
+	fmt.Println(&quot;min is data[0] =&quot;, h.data[0])
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>Push(1): append at 5 -&gt; [2 5 4 9 7 1]
+  sift-up: swap 5 &lt;-&gt; 2 -&gt; [2 5 1 9 7 4]
+  sift-up: swap 2 &lt;-&gt; 0 -&gt; [1 5 2 9 7 4]
+Pop(): last leaf to the root -&gt; [4 5 2 9 7]
+  sift-down: swap 0 &lt;-&gt; 2 -&gt; [2 5 4 9 7]
+popped 1
+Pop(): last leaf to the root -&gt; [7 5 4 9]
+  sift-down: swap 0 &lt;-&gt; 2 -&gt; [4 5 7 9]
+popped 2
+min is data[0] = 4
+</code></pre></div>
+  </div></div></details>
+        <p>Push 3 instead of 1 and predict how many sift-up swaps happen before re-running.</p></figure><section><h2>Key points</h2><ul><li>A heap is a complete tree stored in an array — indices replace pointers.</li><li>The only rule: parent <code>&lt;=</code> children (min-heap). Siblings are unordered.</li><li>Push = append + sift-up; Pop = swap-root-with-last + sift-down. Both O(log n).</li><li>Peek at the min is O(1) — it is always <code>data[0]</code>.</li></ul></section><aside><a href="heap-operations.html">Heap Operations</a><p>Trace push and pop by hand, watching each sift restore the invariant one swap at a time.</p></aside><section><h2>PARENT ≤ CHILDREN</h2><ul><li>parent := (i - 1) / 2</li><li>l, r := 2*i+1, 2*i+2</li><li>data[0] is the minimum</li></ul></section><details><summary>Anatomy of a sift-up</summary><div><table><tbody><tr><td>h.data = append(h.data, x)</td><td>new value starts as the last leaf</td></tr><tr><td>i := len(h.data) - 1</td><td>track its index</td></tr><tr><td>for i &gt; 0 {</td><td>stop at the root</td></tr><tr><td>  parent := (i - 1) / 2</td><td>index arithmetic, no pointers</td></tr><tr><td>  if h.data[parent] &lt;= h.data[i] { break }</td><td>order holds: done</td></tr><tr><td>  swap(parent, i); i = parent</td><td>climb one level</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Only the new leaf’s path to the root can break order, so a push costs at most O(log n) swaps.</p></div></details><details><summary>The larger-child swap</summary><div><div class="cards"><article><p>Sift down toward the bigger child — it has more room to fall!</p><pre><code>swap with the larger child // pop from [1 5 3 7 9]</code></pre><pre><code>root after pop: 5 (min is 3)</code></pre></article><article><p>Only the smaller child can sit above its sibling. Swap with it and parent ≤ children holds.</p><pre><code>if h.data[r] &lt; h.data[small] { small = r }</code></pre><pre><code>root after pop: 3</code></pre></article></div></div></details><section><h2>Animation</h2><p>Min-heap <code>[2, 5, 4, 9, 7]</code> packs a complete binary tree into a slice with <strong>no pointers</strong>: parent of <code>i</code> sits at <code>(i - 1) / 2</code>. <code>Push(1)</code> appends <code>1</code> at leaf index <code>i = 5</code>.</p><p>At <code>i = 5</code>, parent <code>data[2] = 4 &gt; 1</code>, so swap <code>5 &lt;-&gt; 2</code>. At <code>i = 2</code>, parent <code>data[0] = 2 &gt; 1</code>, so swap <code>2 &lt;-&gt; 0</code>. Now <code>[[green|1]]</code> crowns <code>data[0]</code> in just 2 swaps!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Append 1 at last leaf index i = 5; parent is (5 - 1) / 2 = 2 (val 4)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;MinHeap [2, 5, 4, 9, 7] -&gt; Push(1)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;h.data&quot;,&quot;values&quot;:[2,5,4,9,7,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Append 1 at last leaf index i = 5; parent is (5 - 1) / 2 = 2 (val 4)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;par=2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:5,&quot;label&quot;:&quot;i=5&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:5,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;Push(1)&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;compare&quot;,&quot;value&quot;:&quot;4 &gt; 1 (swap)&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Only the path from leaf 5 to root 0 can break order&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Append 1 at last leaf index i = 5; parent is (5 - 1) / 2 = 2 (val 4)</figcaption>
+      <ul><li>op: Push(1)</li><li>compare: 4 &gt; 1 (swap)</li><li>Only the path from leaf 5 to root 0 can break order</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Swap i=5 and parent=2: 1 climbs to index 2; next parent is (2-1)/2 = 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;MinHeap [2, 5, 4, 9, 7] -&gt; Push(1)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;h.data&quot;,&quot;values&quot;:[2,5,4,9,7,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Swap i=5 and parent=2: 1 climbs to index 2; next parent is (2-1)/2 = 0&quot;,&quot;values&quot;:[[2,5,1,9,7,4]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;par=0&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;hops&quot;:[{&quot;from&quot;:5,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;swap 1&lt;-&gt;4&quot;,&quot;both&quot;:true}],&quot;board&quot;:[{&quot;label&quot;:&quot;i&quot;,&quot;value&quot;:&quot;5 -&gt; 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;compare&quot;,&quot;value&quot;:&quot;2 &gt; 1 (swap)&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Siblings (5 and 1) need no relative order&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Swap i=5 and parent=2: 1 climbs to index 2; next parent is (2-1)/2 = 0</figcaption>
+      <ul><li>i: 5 -&gt; 2</li><li>compare: 2 &gt; 1 (swap)</li><li>Siblings (5 and 1) need no relative order</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Swap i=2 and parent=0: 1 reaches root index 0!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;MinHeap [2, 5, 4, 9, 7] -&gt; Push(1)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;h.data&quot;,&quot;values&quot;:[2,5,4,9,7,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Swap i=2 and parent=0: 1 reaches root index 0!&quot;,&quot;values&quot;:[[1,5,2,9,7,4]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;hops&quot;:[{&quot;from&quot;:2,&quot;to&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;swap 1&lt;-&gt;2&quot;,&quot;both&quot;:true}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;i&quot;,&quot;value&quot;:&quot;2 -&gt; 0 (root)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;min&quot;,&quot;value&quot;:&quot;data[0] = 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Loop i &gt; 0 terminates at the root: 2 swaps &lt;= log2(6)&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Swap i=2 and parent=0: 1 reaches root index 0!</figcaption>
+      <ul><li>i: 2 -&gt; 0 (root)</li><li>min: data[0] = 1</li><li>Loop i &gt; 0 terminates at the root: 2 swaps &lt;= log2(6)</li></ul>
+    </figure></div><p>Invariant: data[(i-1)/2] &lt;= data[i] for every i &gt; 0, so data[0] is always the global minimum.</p></section><section><h2>Heap Invariant &amp; Sift Up / Down</h2><p>Only the leaf-to-root path can break order, so push swaps at most O(log n).</p><details><summary>A tree inside an array via index math</summary><div><p>A binary min-heap enforces <strong>PARENT ≤ CHILDREN</strong> without node structs: children of <code>i</code> live at <code>2*i + 1</code> and <code>2*i + 2</code>, and the minimum always sits at <code>data[0]</code>.</p><div class="cards"><article><strong>Index formulas</strong><ul><li>parent = (i - 1) / 2</li><li>left   = 2*i + 1</li><li>right  = 2*i + 2</li></ul></article><article><strong>Heap costs</strong><ul><li>Peek min: data[0] O(1)</li><li>Push: sift-up O(logn)</li><li>Pop: sift-dn O(logn)</li></ul></article></div><p>Siblings are intentionally unordered — partial order is why push/pop cost O(log n), not O(n).</p></div></details><details><summary>Anatomy of Push + sift-up</summary><div><p>Append <code>x</code> at the end to keep the tree shape complete, then climb toward <code>0</code> until <code>data[parent] &lt;= data[i]</code> holds.</p><div class="cards"><article><strong>1. Append leaf</strong><ul><li>append(h.data, x)</li><li>i := len(h.data) - 1</li><li>Shape stays complete</li></ul></article><article><strong>2. Sift upward</strong><ul><li>parent := (i-1) / 2</li><li>parent &lt;= cur: break</li><li>swap(parent, i)</li></ul></article></div></div></details><details><summary>Sifting down swaps with the SMALLER child</summary><div><p><code>Pop()</code> from <code>[1, 5, 3, 7, 9]</code> saves <code>1</code>, moves last leaf <code>9</code> to <code>data[0]</code>, and compares children <code>5</code> (<code>l=1</code>) and <code>3</code> (<code>r=2</code>): swapping with <strong>smaller</strong> child <code>3</code> restores <code>3 &lt;= 5, 9</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Save top = 1, move last leaf 9 into data[0], shrink len to 4"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Pop() from [1, 5, 3, 7, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;h.data&quot;,&quot;values&quot;:[1,5,3,7,9]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Save top = 1, move last leaf 9 into data[0], shrink len to 4&quot;,&quot;values&quot;:[[9,5,3,7,&quot;.&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;l=1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;r=2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;top&quot;,&quot;value&quot;:&quot;1 (saved)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;kids&quot;,&quot;value&quot;:&quot;l=5, r=3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Save top = 1, move last leaf 9 into data[0], shrink len to 4</figcaption>
+      <ul><li>top: 1 (saved)</li><li>kids: l=5, r=3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pick smaller child small = 2 (val 3 &lt; 5) and swap 9 &lt;-&gt; 3"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Pop() from [1, 5, 3, 7, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;h.data&quot;,&quot;values&quot;:[1,5,3,7,9]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pick smaller child small = 2 (val 3 &lt; 5) and swap 9 &lt;-&gt; 3&quot;,&quot;values&quot;:[[3,5,9,7,&quot;.&quot;]],&quot;fresh&quot;:true,&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;swap 9&lt;-&gt;3&quot;,&quot;both&quot;:true}],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;small&quot;,&quot;value&quot;:&quot;idx 2 (val 3)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;new root&quot;,&quot;value&quot;:&quot;3 &lt;= 5, 9&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Pick smaller child small = 2 (val 3 &lt; 5) and swap 9 &lt;-&gt; 3</figcaption>
+      <ul><li>small: idx 2 (val 3)</li><li>new root: 3 &lt;= 5, 9</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="At i = 2, 2*2+1 = 5 &gt;= n (4): no children left -&gt; return top = 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Pop() from [1, 5, 3, 7, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;h.data&quot;,&quot;values&quot;:[1,5,3,7,9]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;At i = 2, 2*2+1 = 5 &gt;= n (4): no children left -&gt; return top = 1!&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next min&quot;,&quot;value&quot;:&quot;data[0] = 3&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>At i = 2, 2*2+1 = 5 &gt;= n (4): no children left -&gt; return top = 1!</figcaption>
+      <ul><li>returns: 1</li><li>next min: data[0] = 3</li></ul>
+    </figure></div></div></details><details><summary>Swapping the larger child breaks heap min</summary><div><p>If <code>Pop()</code> swaps <code>9</code> with larger child <code>5</code> instead of <code>3</code>, <code>5</code> rises above <code>3</code> (<code>5 &gt; 3</code>) and <code>data[0]</code> lies about the minimum!</p><div class="cards"><article><strong>Swap larger (5)</strong><ul><li>[5, 9, 3, 7]</li><li>Root 5 &gt; child 3!</li><li>Heap order broken</li></ul></article><article><strong>Pick smaller 3</strong><ul><li>[3, 5, 9, 7]</li><li>Root 3 &lt;= 5 and 9</li><li>Invariant holds</li></ul></article></div></div></details><details><summary>Min-heap Push and sift-up</summary><div><p>Index arithmetic walks from the new leaf to the root in <code>O(log n)</code> swaps.</p><pre><code>type MinHeap struct{ data []int }
+
+func (h *MinHeap) Push(x int) {
+	h.data = append(h.data, x) // add at the end...
+	i := len(h.data) - 1
+	for i &gt; 0 { // ...then sift it up
+		parent := (i - 1) / 2
+		if h.data[parent] &lt;= h.data[i] {
+			break
+		}
+		h.data[parent], h.data[i] = h.data[i], h.data[parent]
+		i = parent
+	}
+}</code></pre><ul><li>h.data = append(h.data, x) — place newcomer at last leaf slot</li><li>parent := (i - 1) / 2 — compute parent index without pointers</li><li>if h.data[parent] &lt;= h.data[i] — stop as soon as heap order holds</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>In the array-backed heap, where are the children of index 4?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>8 and 9</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>3 and 5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>1 and 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>9 and 10</span>
+      </label>
+      <p class="answer-note" hidden>The children of i are 2i + 1 and 2i + 2, which is 9 and 10.</p></fieldset><fieldset><legend>Which pairs does a min-heap order?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Siblings: left ≤ right</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The full array, ascending</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Whole levels: every value ≤ every value on the next level</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Every parent and each of its children: parent ≤ child</span>
+      </label>
+      <p class="answer-note" hidden>Only parent-child edges are constrained, which is why the heap is cheap to maintain.</p></fieldset><fieldset><legend>Pop moves the last leaf to the root. Why sift it toward the smaller child?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Swapping with the larger child would leave one subtree empty</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The smaller child sits closer to the root, so the sift needs fewer swaps</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The smaller child can become its sibling’s parent without breaking order</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The smaller child is always the left one, so its index is cheaper</span>
+      </label>
+      <p class="answer-note" hidden>Promoting the smaller child keeps it ≤ its former sibling; promoting the larger would not.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/heap">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="heap-operations.html">Heap Operations</a></li></ul></section><div class="item-study-controls" data-item-controls="heaps-invariant-sift" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="heaps-invariant-sift">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="heaps-invariant-sift">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="heaps-invariant-sift">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="heaps-invariant-sift" hidden>
+      <label for="note-heaps-invariant-sift">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-heaps-invariant-sift" rows="4" data-note-input="heaps-invariant-sift" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="tries-pattern-quest.html">← Tries Pattern Quest</a>
+      <a data-next-item href="heaps-priority-queue-top-k.html">Top-K with a priority queue →</a>
+    </nav>
+  </div></main>
+</html>

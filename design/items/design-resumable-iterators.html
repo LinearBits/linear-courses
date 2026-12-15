@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iterators that resume between calls</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-resumable-iterators">Open in Learn</a></nav><h1>Iterators that resume between calls</h1><p>Keep the cursor and any buffered leftovers in fields so each call continues exactly where the last one stopped.</p></header><aside><strong>Do first</strong><ul><li><a href="design-versioned-state.html">Versioned state and time-travel reads</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Keep iterator progress in fields so each call resumes where the last one stopped.</li><li>Consume compressed or chunked input unit by unit without expanding it.</li><li>Buffer fetched-but-unreturned data across calls and drain it before fetching more.</li></ul></section><p>An iterator-style API is called repeatedly, and every call must continue from where the previous one stopped. The design question is which progress to keep between calls: a position inside compressed input, characters fetched but not yet returned, or a cursor in each of two sorted lists. Keep that progress in fields, never in locals, and walk compressed input unit by unit instead of expanding it.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Between calls, the fields record exactly what has been consumed and what is still owed. RLE Iterator keeps one pair index and the remaining count of that pair; Read4 II keeps the unread characters of read4&#39;s last delivery.</p></aside><ol><li><strong>Consume whole units</strong> While the request is larger than the current unit, subtract the unit and advance to the next one.</li><li><strong>Stop inside a unit</strong> Take only what the request needs and leave the remainder in place for the next call.</li><li><strong>Report exhaustion</strong> Once the input runs out, return the sentinel, such as -1 or 0, on this and every later call.</li></ol><figure><figcaption>Counts can reach 10⁹, so walk the run pairs and never expand them.</figcaption>
+        <pre><code>next(n):
+  while idx &lt; len(enc) and n &gt; enc[idx]:
+    n -= enc[idx]             // this run is fully spent
+    idx += 2
+  if idx &gt;= len(enc): return -1
+  enc[idx] -= n               // leave the remainder for later calls
+  return enc[idx + 1]</code></pre>
+        
+        </figure><h2>Buffered reads</h2><p>Read N Characters Given Read4 II can read the file only in chunks of up to four characters, but callers ask for any count. read4 cannot unread, so characters fetched past the request must wait in a buffer until the next call. The buffer and its read position are fields of the reader.</p><figure><figcaption><code>buf4</code>, <code>i4</code>, and <code>n4</code> are fields, so read(1) then read(3) on &quot;abc&quot; return 1 and then 2.</figcaption>
+        <pre><code>read(buf, n):
+  copied = 0
+  while copied &lt; n:
+    if i4 == n4:              // buffer drained: refill it
+      n4 = read4(buf4)
+      i4 = 0
+      if n4 == 0: break       // end of file
+    buf[copied] = buf4[i4]
+    copied += 1
+    i4 += 1
+  return copied</code></pre>
+        
+        </figure><p>Dot Product of Two Sparse Vectors applies the same cursor discipline to two inputs. Each vector keeps its nonzero (index, value) pairs in index order; the product advances whichever cursor holds the smaller index and multiplies only when the two indices match.</p><aside><strong>Watch out</strong><p>Calling read4 at the start of every read throws away the characters still waiting in the buffer, and advancing past a run that only partly covered the request drops its leftover copies. Both bugs pass single-call tests and fail on the second call.</p></aside><section><h2>Key points</h2><ul><li>Progress lives in fields; locals reset on every call.</li><li>Walk compressed or chunked input by units, never by expanding it.</li><li>Leave a partial unit in place so the next call starts from it.</li><li>Test call sequences, not single calls: these bugs appear on the second call.</li></ul></section><aside><a href="prep-design-rle-iterator.html">RLE Iterator</a><p>Consume whole runs, stop inside a partial one, and return -1 once exhausted.</p></aside><aside><a href="prep-design-read-n-characters-given-read4-ii-call-multiple-times.html">Read N Characters Given Read4 II - Call Multiple Times</a><p>Drain buffered characters before calling read4 again.</p></aside><aside><a href="prep-design-dot-product-of-two-sparse-vectors.html">Dot Product of Two Sparse Vectors</a><p>Store nonzero pairs in index order and advance only the cursor on the smaller index.</p></aside><section><h2>CURSOR IN FIELDS</h2><ul><li>it.idx += 2</li><li>it.enc[it.idx] -= n</li><li>r.n4 = read4(r.buf4)</li></ul></section><details><summary>Anatomy of RLE next(n)</summary><div><table><tbody><tr><td>for it.idx &lt; len(it.enc) &amp;&amp; n &gt; it.enc[it.idx] {</td><td>this run cannot cover n</td></tr><tr><td>  n -= it.enc[it.idx]</td><td>spend the whole run</td></tr><tr><td>  it.idx += 2</td><td>move to the next pair</td></tr><tr><td>}</td><td></td></tr><tr><td>if it.idx &gt;= len(it.enc) { return -1 }</td><td>exhausted, and stays so</td></tr><tr><td>it.enc[it.idx] -= n</td><td>leave the remainder</td></tr><tr><td>return it.enc[it.idx+1]</td><td>value of the last one consumed</td></tr></tbody></table><p>The index and remaining count are fields, so the next call resumes mid-run.</p></div></details><details><summary>The forgotten leftovers</summary><div><div class="cards"><article><p>Every read gets its own fresh buffer. Clean, stateless, elegant!</p><pre><code>n4 := read4(buf4) // fresh buffer per call</code></pre><pre><code>read(1)=1 &quot;a&quot;, read(3)=0 &quot;&quot;</code></pre></article><article><p>read4 already took b and c, and the local buffer dropped them. Keep the buffer in fields!</p><pre><code>if r.i4 == r.n4 { r.n4 = read4(r.buf4); r.i4 = 0 }</code></pre><pre><code>read(1)=1 &quot;a&quot;, read(3)=2 &quot;bc&quot;</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>enc = [3, 8, 0, 9, 2, 5]</code> encodes three <code>8</code>s, zero <code>9</code>s, and two <code>5</code>s as <code>(count, value)</code> pairs. <strong>idx</strong> lives on the struct, so <code>next(2)</code> deducts <code>2</code> from <code>enc[0]</code> in place and leaves <code>[[green|1]]</code> behind.</p><p>The second <code>next(2)</code> subtracts that leftover <code>1</code> of <code>8</code> from <code>n</code> and moves past it, skips the empty <code>0</code> of <code>9</code>, and deducts <code>1</code> from <code>2</code> of <code>5</code> to return <code>5</code>. A third <code>next(2)</code> drains the stream and sticks at <code>-1</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start at idx = 0 (3 copies of 8); never expand 10^9 counts into memory"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RLE enc = [cnt, val, ...]: [3, 8, 0, 9, 2, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;enc&quot;,&quot;values&quot;:[3,8,0,9,2,5]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start at idx = 0 (3 copies of 8); never expand 10^9 counts into memory&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;idx&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;val&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;idx&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;run&quot;,&quot;value&quot;:&quot;3 x 8&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Even indices hold counts; odd indices hold values&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Start at idx = 0 (3 copies of 8); never expand 10^9 counts into memory</figcaption>
+      <ul><li>idx: 0</li><li>run: 3 x 8</li><li>Even indices hold counts; odd indices hold values</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="next(2): 2 &lt;= enc[0] (3) -&gt; enc[0] -= 2 leaves 1, returns enc[1] = 8"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RLE enc = [cnt, val, ...]: [3, 8, 0, 9, 2, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;enc&quot;,&quot;values&quot;:[3,8,0,9,2,5]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;next(2): 2 &lt;= enc[0] (3) -&gt; enc[0] -= 2 leaves 1, returns enc[1] = 8&quot;,&quot;values&quot;:[[1,8,0,9,2,5]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;idx&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;next(2)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;rem&quot;,&quot;value&quot;:&quot;1 x 8&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Remainder 1 stays in enc[0] for the next call&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>next(2): 2 &lt;= enc[0] (3) -&gt; enc[0] -= 2 leaves 1, returns enc[1] = 8</figcaption>
+      <ul><li>call: next(2)</li><li>rem: 1 x 8</li><li>gives: 8</li><li>Remainder 1 stays in enc[0] for the next call</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="next(2): n uses the 1 left of 8, skips 0 of 9, takes 1 of 5 -&gt; enc[4] = 1, gives 5"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RLE enc = [cnt, val, ...]: [3, 8, 0, 9, 2, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;enc&quot;,&quot;values&quot;:[3,8,0,9,2,5]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;next(2): n uses the 1 left of 8, skips 0 of 9, takes 1 of 5 -&gt; enc[4] = 1, gives 5&quot;,&quot;values&quot;:[[1,8,0,9,1,5]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;idx&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;n=1 left&quot;},{&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;skip 0&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:4,&quot;to&quot;:5,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;next(2)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;idx&quot;,&quot;value&quot;:&quot;0 -&gt; 4&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Pairs behind idx are spent; their counts are never read&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>next(2): n uses the 1 left of 8, skips 0 of 9, takes 1 of 5 -&gt; enc[4] = 1, gives 5</figcaption>
+      <ul><li>call: next(2)</li><li>idx: 0 -&gt; 4</li><li>gives: 5</li><li>Pairs behind idx are spent; their counts are never read</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="next(2): n uses the last 1 of 5, idx hits 6 == len(enc) -&gt; returns -1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;RLE enc = [cnt, val, ...]: [3, 8, 0, 9, 2, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;enc&quot;,&quot;values&quot;:[3,8,0,9,2,5]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;next(2): n uses the last 1 of 5, idx hits 6 == len(enc) -&gt; returns -1&quot;,&quot;values&quot;:[[1,8,0,9,1,5]],&quot;pointers&quot;:[{&quot;at&quot;:6,&quot;label&quot;:&quot;EOF&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:5,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;next(2)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;idx&quot;,&quot;value&quot;:&quot;6 (done)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;-1&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Exhausted iterator stays at idx == len(enc)&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>next(2): n uses the last 1 of 5, idx hits 6 == len(enc) -&gt; returns -1</figcaption>
+      <ul><li>call: next(2)</li><li>idx: 6 (done)</li><li>gives: -1</li><li>Exhausted iterator stays at idx == len(enc)</li></ul>
+    </figure></div><p>Invariant: enc[idx] holds the unspent count of the current run; pairs before idx are spent.</p></section><section><h2>Iterators That Resume Between Calls</h2><p>The index and remaining count are fields, so the next call resumes mid-run.</p><details><summary>Persist both cursor and leftover chunk</summary><div><p>Local variables vanish on <code>return</code>. <strong>CURSOR IN FIELDS</strong> keeps the position and unconsumed chunk in struct fields so call <code>k + 1</code> picks up seamlessly from call <code>k</code>.</p><div class="cards"><article><strong>RLE runs</strong><ul><li>it.idx += 2 per run</li><li>it.enc[it.idx] -= n</li><li>Never expand 10^9</li></ul></article><article><strong>Chunked read4</strong><ul><li>buf4, i4, n4 fields</li><li>Drain i4 &lt; n4 first</li><li>Refill at i4 == n4</li></ul></article></div><p>Test iterators with multi-call sequences — call #1 alone hides state-loss bugs.</p></div></details><details><summary>Anatomy of RLE next(n)</summary><div><p>While <code>n</code> exceeds the current run <code>enc[idx]</code>, subtract that whole run and jump <code>idx += 2</code>. Once a run covers <code>n</code>, subtract <code>n</code> in place and return <code>enc[idx + 1]</code>.</p><div class="cards"><article><strong>Spend full runs</strong><ul><li>while n &gt; enc[idx]</li><li>n -= enc[idx]</li><li>idx += 2</li></ul></article><article><strong>Leave remainder</strong><ul><li>if idx &gt;= len: -1</li><li>enc[idx] -= n</li><li>return enc[idx+1]</li></ul></article></div></div></details><details><summary>Draining leftovers across read() calls</summary><div><p>File <code>&quot;abc&quot;</code> is read via <code>read4</code>: <code>read(1)</code> pulls all 3 bytes into <code>r.buf4</code> (<code>n4 = 3</code>), emits <code>&quot;a&quot;</code> (<code>i4 = 1</code>), and preserves <code>&quot;b&quot;,&quot;c&quot;</code> for <code>read(3)</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="read(1): i4==n4==0 triggers read4 -&gt; loads &quot;a&quot;,&quot;b&quot;,&quot;c&quot; (n4 = 3)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;File \&quot;abc\&quot;: read(1) then read(3) via r.buf4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;r.buf4&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;read(1): i4==n4==0 triggers read4 -&gt; loads \&quot;a\&quot;,\&quot;b\&quot;,\&quot;c\&quot; (n4 = 3)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i4=0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;n4=3&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;read(1)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;n4&quot;,&quot;value&quot;:&quot;3 loaded&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>read(1): i4<mark>n4</mark>0 triggers read4 -&gt; loads &quot;a&quot;,&quot;b&quot;,&quot;c&quot; (n4 = 3)</figcaption>
+      <ul><li>call: read(1)</li><li>n4: 3 loaded</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="read(1) copies buf4[0]=&quot;a&quot;, sets i4 = 1, and returns 1 (&quot;b&quot;,&quot;c&quot; wait!)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;File \&quot;abc\&quot;: read(1) then read(3) via r.buf4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;r.buf4&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;read(1) copies buf4[0]=\&quot;a\&quot;, sets i4 = 1, and returns 1 (\&quot;b\&quot;,\&quot;c\&quot; wait!)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i4=1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;n4=3&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;1 (\&quot;a\&quot;)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;saved&quot;,&quot;value&quot;:&quot;\&quot;bc\&quot; in buf4&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>read(1) copies buf4[0]=&quot;a&quot;, sets i4 = 1, and returns 1 (&quot;b&quot;,&quot;c&quot; wait!)</figcaption>
+      <ul><li>gives: 1 (&quot;a&quot;)</li><li>saved: &quot;bc&quot; in buf4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="read(3) drains &quot;b&quot;,&quot;c&quot; (i4: 1-&gt;3), refills (EOF 0), returns 2 (&quot;bc&quot;)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;File \&quot;abc\&quot;: read(1) then read(3) via r.buf4&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;r.buf4&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;read(3) drains \&quot;b\&quot;,\&quot;c\&quot; (i4: 1-&gt;3), refills (EOF 0), returns 2 (\&quot;bc\&quot;)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;i4=n4&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;read(3)&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;2 (\&quot;bc\&quot;)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>read(3) drains &quot;b&quot;,&quot;c&quot; (i4: 1-&gt;3), refills (EOF 0), returns 2 (&quot;bc&quot;)</figcaption>
+      <ul><li>call: read(3)</li><li>gives: 2 (&quot;bc&quot;)</li></ul>
+    </figure></div></div></details><details><summary>A local buffer throws away unread bytes</summary><div><p>Allocating <code>buf4</code> inside <code>read()</code> discards <code>&quot;b&quot;</code> and <code>&quot;c&quot;</code> when <code>read(1)</code> returns, so the next <code>read(3)</code> hits EOF and loses two characters.</p><div class="cards"><article><strong>Local buf4</strong><ul><li>read4 pulls &quot;abc&quot;</li><li>Returns &quot;a&quot;, drops bc</li><li>read(3) = 0 &quot;&quot;!</li></ul></article><article><strong>Field r.buf4</strong><ul><li>r.i4=1, r.n4=3 kept</li><li>Drains &quot;bc&quot; first</li><li>read(3) = 2 &quot;bc&quot;</li></ul></article></div></div></details><details><summary>Resumable RLE next(n)</summary><div><p>Each run pair is stepped past at most once across all calls, while partial runs are decremented in place.</p><pre><code>next(n):
+  while idx &lt; len(enc) and n &gt; enc[idx]:
+    n -= enc[idx]             // this run is fully spent
+    idx += 2
+  if idx &gt;= len(enc): return -1
+  enc[idx] -= n               // leave the remainder for later calls
+  return enc[idx + 1]</code></pre><ul><li>while idx &lt; len(enc) — skip runs smaller than remaining n</li><li>if idx &gt;= len(enc): return -1 — exhausted stream stays at end</li><li>enc[idx] -= n — persist unspent count for next call</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>enc = [3,8,0,9,2,5]. What do next(2), next(1), next(1) return?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>8, 9, 5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>8, -1, 5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>8, 8, 9</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>8, 8, 5</span>
+      </label>
+      <p class="answer-note" hidden>next(2) spends two 8s and next(1) spends the last one; the zero-count 9 run is skipped, so 5 answers the third call.</p></fieldset><fieldset><legend>File &quot;abcd&quot;: read(3) returned &quot;abc&quot;. What does read(2) return?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>1, with &quot;d&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>2, with &quot;cd&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>1, with &quot;c&quot;</span>
+      </label>
+      <p class="answer-note" hidden>read4 delivered all four characters; d waited in the buffer, then read4 returned 0 at end of file.</p></fieldset><fieldset><legend>In a sparse dot product, why advance only the cursor on the smaller index?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It halves the multiplications compared with advancing both</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>The smaller index has no partner left in the other sorted list</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Larger indices always hold zeros in a sparse vector</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It keeps the two cursors the same distance into both lists</span>
+      </label>
+      <p class="answer-note" hidden>Both lists are sorted, so every index left in the other list is larger; the smaller pair can never match.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/running-scan">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-rle-iterator.html">RLE Iterator</a></li><li><a href="prep-design-read-n-characters-given-read4-ii-call-multiple-times.html">Read N Characters Given Read4 II - Call Multiple Times</a></li><li><a href="prep-design-dot-product-of-two-sparse-vectors.html">Dot Product of Two Sparse Vectors</a></li></ul></section><div class="item-study-controls" data-item-controls="design-resumable-iterators" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-resumable-iterators">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-resumable-iterators">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-resumable-iterators">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-resumable-iterators" hidden>
+      <label for="note-design-resumable-iterators">Saved locally in this browser for Design</label>
+      <textarea id="note-design-resumable-iterators" rows="4" data-note-input="design-resumable-iterators" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-versioned-state.html">← Versioned state and time-travel reads</a>
+      <a data-next-item href="design-interval-sets.html">Interval sets that stay disjoint →</a>
+    </nav>
+  </div></main>
+</html>

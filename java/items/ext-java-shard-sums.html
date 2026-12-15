@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Shard Sums</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-streams-generics-concurrency.html">Streams, Generics &amp; Concurrency</a>
+          <a href="https://linearbits.com/learn/studio?item=ext-java-shard-sums">Open in Learn</a></nav><h1>Parallel Shard Sums</h1>
+          </header><p>A batch job splits n sensor readings into k contiguous shards as evenly as possible: every shard gets n / k readings (integer division), and the first n mod k shards get one more. A shard may be empty when n is smaller than k. Read n and k, then the n readings in order. Sum each shard in its own task on a fixed thread pool, then print the k shard sums in shard order on one line, separated by spaces, and the total of all readings on the next line. 0 ≤ n ≤ 200,000, 1 ≤ k ≤ 8, and every reading fits in a signed 32-bit int; use 64-bit sums.</p><section><h2>Example</h2><div class="example">
+    <div><h3>Input</h3><pre><code>7 3
+4 -1 6 2 8 3 5
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>9 10 8
+27
+</code></pre></div>
+  </div></section><section><h2>Replay</h2><details><summary>Size the shards</summary><div><p>7 / 3 is 2 with remainder 1, so shard 0 takes three readings and shards 1 and 2 take two each.</p><table><tbody><tr><td>readings</td><td>4</td><td>-1</td><td>6</td><td>2</td><td>8</td><td>3</td><td>5</td></tr><tr><td>shard</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>2</td><td>2</td></tr></tbody></table></div></details><details><summary>Submit three tasks</summary><div><p>Each submit captures its own from and to bounds and returns a Future at once. The tasks may run and finish in any order.</p><table><tbody><tr><td>shard</td><td>0</td><td>1</td><td>2</td></tr><tr><td>from</td><td>0</td><td>3</td><td>5</td></tr><tr><td>to</td><td>3</td><td>5</td><td>7</td></tr></tbody></table></div></details><details><summary>Read futures in order</summary><div><p>get() on shard 0 waits for 4 - 1 + 6 = 9, then shard 1 gives 2 + 8 = 10 and shard 2 gives 3 + 5 = 8. Reading in submission order fixes the printed order.</p><table><tbody><tr><td>shard</td><td>0</td><td>1</td><td>2</td></tr><tr><td>sum</td><td>9</td><td>10</td><td>8</td></tr></tbody></table></div></details><details><summary>Add the total</summary><div><p>The caller adds each sum as it reads it, prints 27, and shuts the pool down in finally so the program can exit.</p><table><tbody><tr><td>sum</td><td>9</td><td>10</td><td>8</td></tr><tr><td>total</td><td>27</td></tr></tbody></table></div></details></section><section><h2>Parallel Shard Sums</h2><p>Sum contiguous shards on a thread pool and read the futures in order.</p><details><summary>Size the shards</summary><div><p>7 / 3 is 2 with remainder 1, so shard 0 takes three readings and shards 1 and 2 take two each.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Size the shards"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;readings&quot;,&quot;values&quot;:[4,-1,6,2,8,3,5]},{&quot;label&quot;:&quot;shard&quot;,&quot;values&quot;:[0,0,0,1,1,2,2]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Size the shards&quot;}]}"></canvas>
+      <figcaption>Size the shards</figcaption>
+      
+    </figure></div></div></details><details><summary>Submit three tasks</summary><div><p>Each submit captures its own from and to bounds and returns a Future at once. The tasks may run and finish in any order.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Submit three tasks"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;shard&quot;,&quot;values&quot;:[0,1,2]},{&quot;label&quot;:&quot;from&quot;,&quot;values&quot;:[0,3,5]},{&quot;label&quot;:&quot;to&quot;,&quot;values&quot;:[3,5,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Submit three tasks&quot;}]}"></canvas>
+      <figcaption>Submit three tasks</figcaption>
+      
+    </figure></div></div></details><details><summary>Read futures in order</summary><div><p>get() on shard 0 waits for 4 - 1 + 6 = 9, then shard 1 gives 2 + 8 = 10 and shard 2 gives 3 + 5 = 8. Reading in submission order fixes the printed order.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Read futures in order"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;shard&quot;,&quot;values&quot;:[0,1,2]},{&quot;label&quot;:&quot;sum&quot;,&quot;values&quot;:[9,10,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read futures in order&quot;}]}"></canvas>
+      <figcaption>Read futures in order</figcaption>
+      
+    </figure></div></div></details><details><summary>Add the total</summary><div><p>The caller adds each sum as it reads it, prints 27, and shuts the pool down in finally so the program can exit.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Add the total"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;values&quot;:[9,10,8]},{&quot;label&quot;:&quot;total&quot;,&quot;values&quot;:[27]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add the total&quot;}]}"></canvas>
+      <figcaption>Add the total</figcaption>
+      
+    </figure></div></div></details><details><summary>Read the reference solution</summary><div><p>The reference program reads the sample input and prints 9 10 8
+27.</p><pre><code>import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.StringJoiner;
+import java.util.StringTokenizer;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+public class Main {
+    private static BufferedReader in;
+    private static StringTokenizer tokens = new StringTokenizer(&quot;&quot;);
+
+    private static int nextInt() throws IOException {
+        while (!tokens.hasMoreTokens()) {
+            tokens = new StringTokenizer(in.readLine());
+        }
+        return Integer.parseInt(tokens.nextToken());
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException, ExecutionException {
+        in = new BufferedReader(new InputStreamReader(System.in));
+        int n = nextInt();
+        int k = nextInt();
+        int[] readings = new int[n];
+        for (int i = 0; i &lt; n; i++) {
+            readings[i] = nextInt();
+        }
+
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(k, 4));
+        try {
+            List&lt;Future&lt;Long&gt;&gt; shards = new ArrayList&lt;&gt;();
+            int start = 0;
+            for (int shard = 0; shard &lt; k; shard++) {
+                int size = n / k + (shard &lt; n % k ? 1 : 0);
+                final int from = start;
+                final int to = start + size;
+                shards.add(pool.submit(() -&gt; {
+                    long sum = 0;
+                    for (int i = from; i &lt; to; i++) {
+                        sum += readings[i];
+                    }
+                    return sum;
+                }));
+                start = to;
+            }
+
+            StringJoiner line = new StringJoiner(&quot; &quot;);
+            long total = 0;
+            for (Future&lt;Long&gt; shard : shards) {
+                long sum = shard.get();
+                line.add(Long.toString(sum));
+                total += sum;
+            }
+            System.out.println(line);
+            System.out.println(total);
+        } finally {
+            pool.shutdown();
+        }
+    }
+}
+</code></pre></div></details></section><section><h2>Reference solutions</h2><details><summary>Main.java</summary><div><pre><code>import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.StringJoiner;
+import java.util.StringTokenizer;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+public class Main {
+    private static BufferedReader in;
+    private static StringTokenizer tokens = new StringTokenizer(&quot;&quot;);
+
+    private static int nextInt() throws IOException {
+        while (!tokens.hasMoreTokens()) {
+            tokens = new StringTokenizer(in.readLine());
+        }
+        return Integer.parseInt(tokens.nextToken());
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException, ExecutionException {
+        in = new BufferedReader(new InputStreamReader(System.in));
+        int n = nextInt();
+        int k = nextInt();
+        int[] readings = new int[n];
+        for (int i = 0; i &lt; n; i++) {
+            readings[i] = nextInt();
+        }
+
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(k, 4));
+        try {
+            List&lt;Future&lt;Long&gt;&gt; shards = new ArrayList&lt;&gt;();
+            int start = 0;
+            for (int shard = 0; shard &lt; k; shard++) {
+                int size = n / k + (shard &lt; n % k ? 1 : 0);
+                final int from = start;
+                final int to = start + size;
+                shards.add(pool.submit(() -&gt; {
+                    long sum = 0;
+                    for (int i = from; i &lt; to; i++) {
+                        sum += readings[i];
+                    }
+                    return sum;
+                }));
+                start = to;
+            }
+
+            StringJoiner line = new StringJoiner(&quot; &quot;);
+            long total = 0;
+            for (Future&lt;Long&gt; shard : shards) {
+                long sum = shard.get();
+                line.add(Long.toString(sum));
+                total += sum;
+            }
+            System.out.println(line);
+            System.out.println(total);
+        } finally {
+            pool.shutdown();
+        }
+    }
+}
+</code></pre></div></details></section><details><summary>Reference test cases</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>0 2
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>0 0
+0
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3 5
+1 2 3
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>1 2 3 0 0
+6
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>4 1
+2147483647 2147483647 -5 1
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>4294967290
+4294967290
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>5 2
+-3 -3 -3 -3 -3
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>-9 -6
+-15
+</code></pre></div>
+  </div></div></details><section><h2>Similar</h2><ul><li><a href="../items/ext-java-tag-tally.html">Concurrent Tag Tally</a></li><li><a href="../items/ext-java-trail-elevation.html">Trail Elevation Change</a></li><li><a href="../items/ext-java-length-buckets.html">Word Length Buckets</a></li></ul></section><div class="item-study-controls" data-item-controls="ext-java-shard-sums" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="ext-java-shard-sums">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="ext-java-shard-sums">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="ext-java-shard-sums">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="ext-java-shard-sums" hidden>
+      <label for="note-ext-java-shard-sums">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-ext-java-shard-sums" rows="4" data-note-input="ext-java-shard-sums" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="ext-java-length-buckets.html">← Word Length Buckets</a>
+      <a data-next-item href="ext-java-tag-tally.html">Concurrent Tag Tally →</a>
+    </nav>
+  </div></main>
+</html>

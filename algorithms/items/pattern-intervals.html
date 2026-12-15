@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge intervals</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-search-order.html">Search &amp; ordering</a><a href="../topics/patterns-search-order/algorithm-patterns--patterns-search-order.html">Search &amp; ordering</a><a href="https://linearbits.com/learn/studio?item=pattern-intervals">Open in Learn</a></nav><h1>Merge intervals</h1><p>Sort by start, then sweep once: extend the running block on overlap, emit it at a gap.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-monotonic-stack.html">Monotonic stack</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Merge intervals applies and run its canonical Go version.</li><li>Apply this pattern rule: Sort by start; overlap then reduces to next.start &lt;= running end.</li><li>Apply this pattern rule: Extend with max(curEnd, next.end) — nested intervals never shrink the block.</li></ul></section><p>The smell: a pile of <code>[start, end]</code> ranges — meetings, bookings, IP blocks — and a question about overlap, coverage, or free gaps. Sorting by start makes every overlap <strong>adjacent</strong>, so a single sweep with one running block replaces <mark>n² pairwise comparisons</mark>.</p><aside><strong>The invariant</strong><p>After sorting by start, the next interval overlaps the running block exactly when <code>next.start &lt;= curEnd</code> — and extending with <code>max(curEnd, next.end)</code> keeps every absorbed interval covered.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>sort.Slice(iv, byStart)</code></td><td>order by start so any overlap must touch the running block</td></tr><tr><td><code>cur := iv[0]</code></td><td>the running merged block — its end only ever grows</td></tr><tr><td><code>next[0] &lt;= cur[1]</code></td><td>overlap test: does the newcomer start before the running end?</td></tr><tr><td><code>cur[1] = max(cur[1], next[1])</code></td><td>extend, never assign — a nested interval must not shrink the end</td></tr><tr><td><code>else: emit, cur = next</code></td><td>a gap proves the block is final; start a fresh one</td></tr><tr><td><code>O(n log n)</code></td><td>sorting dominates; the merged output can hold O(n) intervals</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Merge intervals · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  iv := [][2]int{{5, 7}, {1, 3}, {2, 6}, {8, 10}}
+  sort.Slice(iv, func(a, b int) bool { return iv[a][0] &lt; iv[b][0] })
+  fmt.Println(&quot;sorted:&quot;, iv)
+  merged := [][2]int{iv[0]}
+  for _, next := range iv[1:] {
+    cur := &amp;merged[len(merged)-1]
+    if next[0] &lt;= cur[1] {
+      if next[1] &gt; cur[1] {
+        cur[1] = next[1]
+      }
+      fmt.Printf(&quot;%v overlaps, block grows to %v\n&quot;, next, *cur)
+    } else {
+      fmt.Printf(&quot;%v starts past end=%d, new block\n&quot;, next, cur[1])
+      merged = append(merged, next)
+    }
+  }
+  fmt.Println(&quot;merged:&quot;, merged)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>sorted: [[1 3] [2 6] [5 7] [8 10]]
+[2 6] overlaps, block grows to [1 6]
+[5 7] overlaps, block grows to [1 7]
+[8 10] starts past end=7, new block
+merged: [[1 7] [8 10]]
+</code></pre></div>
+  </div></div></details>
+        <p>Add the interval <code>{6, 9}</code> to the input and predict the full trace — every line — before running.</p></figure><aside><strong>Where this appears</strong><p>Calendar and meeting-room scheduling, memory allocators coalescing adjacent free blocks, and firewalls collapsing IP ranges.</p></aside><h2>Variations you will meet</h2><ul><li><strong>Insert interval</strong> — the list is already sorted: copy the left part, merge the overlap span, copy the right.</li><li><strong>Sweep line / meeting rooms</strong> — emit <code>(start, +1)</code> and <code>(end, -1)</code> events, sort them, and track the running sum&#39;s maximum.</li><li><strong>Interval intersection</strong> — walk two sorted lists with two pointers; intersect, then advance whichever interval ends first.</li><li><strong>Free time</strong> — merge first, then read off the gaps between blocks; the holes are the answer.</li><li><strong>Sort by end instead</strong> — activity selection and &quot;minimum arrows&quot; greedily keep the earliest-ending interval.</li></ul><aside><strong>Watch out</strong><p>Compare against the <strong>running</strong> end, not the previous interval&#39;s own end: on <code>[1,10] [2,3] [4,5]</code>, assigning <code>cur[1] = next[1]</code> shrinks the block to 3 and wrongly splits off <code>[4,5]</code>. Also decide up front whether touching endpoints like <code>[1,3] [3,5]</code> count as overlap.</p></aside><aside><strong>Say it in the interview</strong><p>Open with &quot;I sort by start so any overlap must involve the block I am building&quot;, then ask whether touching endpoints merge — that one clarifying question signals you have been bitten before.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Intervals topic: <strong>Sort and merge overlapping intervals</strong>; and in the Algorithms Greedy topic: <strong>Interval scheduling by earliest finish time</strong>.</p></aside><section><h2>Key points</h2><ul><li>Sort by start; overlap then reduces to next.start &lt;= running end.</li><li>Extend with max(curEnd, next.end) — nested intervals never shrink the block.</li><li>A gap finalizes the block: once starts are sorted, nothing later can reach back.</li><li>Sweep line (+1/-1 events) answers &quot;how many overlap at once&quot; — max rooms, peak load.</li></ul></section><aside><a href="prep-intervals-insert-interval.html">Insert Interval</a><p>Copy the intervals that end before the new one, fold every overlap into it, then copy the rest.</p></aside><section><h2>RUNNING END</h2><ul><li>sort.Slice(iv, byStart)</li><li>next[0] &lt;= cur[1]</li><li>cur[1] = max(cur[1], next[1])</li></ul></section><details><summary>Anatomy of an interval sweep</summary><div><table><tbody><tr><td>sort.Slice(iv, byStart)</td><td>overlaps become adjacent</td></tr><tr><td>cur := iv[0]</td><td>the running merged block</td></tr><tr><td>for _, next := range iv[1:] {</td><td>one forward sweep</td></tr><tr><td>  if next[0] &lt;= cur[1] {</td><td>starts before running end?</td></tr><tr><td>    cur[1] = max(cur[1], next[1])</td><td>extend, never shrink</td></tr><tr><td>  } else { emit(cur); cur = next }</td><td>gap: the block is final</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Sorting by start guarantees every overlap shows up against the running end.</p></div></details><details><summary>The shrinking block</summary><div><div class="cards"><article><p>Overlap found — I just take the newer end. Who needs max()?</p><pre><code>cur[1] = next[1]</code></pre><pre><code>block [1 10] + [2 3] -&gt; [1 3]</code></pre></article><article><p>Half of [1 10] vanished! [2 3] was nested — extend with max, never assign.</p><pre><code>fmt.Println(merged)</code></pre><pre><code>merged: [[1 3] [4 5]]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Sorting <code>{{5,7}, {1,3}, {2,6}, {8,10}}</code> by start produces <code>[&quot;1-3&quot;, &quot;2-6&quot;, &quot;5-7&quot;, &quot;8-10&quot;]</code>. Seed <code>merged</code> with <code>&quot;1-3&quot;</code>, then check each <code>next[0] &lt;= cur[1]</code> against the <strong>running end</strong>.</p><p><code>&quot;2-6&quot;</code> (<code>2 &lt;= 3</code>) grows the block to <code>&quot;1-6&quot;</code>, and <code>&quot;5-7&quot;</code> (<code>5 &lt;= 6</code>) grows it to <code>&quot;1-7&quot;</code>. <code>&quot;8-10&quot;</code> starts at <code>8 &gt; 7</code> — a gap seals <code>&quot;1-7&quot;</code> forever and opens <code>&quot;8-10&quot;</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Sort by start to [1-3, 2-6, 5-7, 8-10] and seed out[0] with 1-3 (end = 3)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merging {{5,7}, {1,3}, {2,6}, {8,10}}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;5-7&quot;,&quot;1-3&quot;,&quot;2-6&quot;,&quot;8-10&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sort by start to [1-3, 2-6, 5-7, 8-10] and seed out[0] with 1-3 (end = 3).&quot;,&quot;fresh&quot;:true,&quot;values&quot;:[[&quot;1-3&quot;,&quot;2-6&quot;,&quot;5-7&quot;,&quot;8-10&quot;],[&quot;1-3&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;seed&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cur&quot;,&quot;value&quot;:&quot;[1, 3]&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;end&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Sort by start to [1-3, 2-6, 5-7, 8-10] and seed out[0] with 1-3 (end = 3).</figcaption>
+      <ul><li>cur: [1, 3]</li><li>end: 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="2-6 has start 2 &lt;= end 3 (overlap!): extend out[0] to max(3, 6) = 1-6."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merging {{5,7}, {1,3}, {2,6}, {8,10}}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;5-7&quot;,&quot;1-3&quot;,&quot;2-6&quot;,&quot;8-10&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;2-6 has start 2 &lt;= end 3 (overlap!): extend out[0] to max(3, 6) = 1-6.&quot;,&quot;values&quot;:[[&quot;1-3&quot;,&quot;2-6&quot;,&quot;5-7&quot;,&quot;8-10&quot;],[&quot;1-6&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;next&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;check&quot;,&quot;value&quot;:&quot;2 &lt;= 3 (overlap)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;cur&quot;,&quot;value&quot;:&quot;[1, 6]&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>2-6 has start 2 &lt;= end 3 (overlap!): extend out[0] to max(3, 6) = 1-6.</figcaption>
+      <ul><li>check: 2 &lt;= 3 (overlap)</li><li>cur: [1, 6]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="5-7 has start 5 &lt;= end 6 (overlap!): extend out[0] to max(6, 7) = 1-7."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merging {{5,7}, {1,3}, {2,6}, {8,10}}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;5-7&quot;,&quot;1-3&quot;,&quot;2-6&quot;,&quot;8-10&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;5-7 has start 5 &lt;= end 6 (overlap!): extend out[0] to max(6, 7) = 1-7.&quot;,&quot;values&quot;:[[&quot;1-3&quot;,&quot;2-6&quot;,&quot;5-7&quot;,&quot;8-10&quot;],[&quot;1-7&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;next&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;check&quot;,&quot;value&quot;:&quot;5 &lt;= 6 (overlap)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;cur&quot;,&quot;value&quot;:&quot;[1, 7]&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>5-7 has start 5 &lt;= end 6 (overlap!): extend out[0] to max(6, 7) = 1-7.</figcaption>
+      <ul><li>check: 5 &lt;= 6 (overlap)</li><li>cur: [1, 7]</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="8-10 starts at 8 &gt; end 7 (gap!): seal 1-7 and append new block 8-10."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merging {{5,7}, {1,3}, {2,6}, {8,10}}&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;5-7&quot;,&quot;1-3&quot;,&quot;2-6&quot;,&quot;8-10&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;8-10 starts at 8 &gt; end 7 (gap!): seal 1-7 and append new block 8-10.&quot;,&quot;values&quot;:[[&quot;1-3&quot;,&quot;2-6&quot;,&quot;5-7&quot;,&quot;8-10&quot;],[&quot;1-7&quot;,&quot;8-10&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;gap&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;check&quot;,&quot;value&quot;:&quot;8 &gt; 7 (new)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;merged&quot;,&quot;value&quot;:&quot;[1-7, 8-10]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Sorted starts mean nothing later can bridge past 8.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>8-10 starts at 8 &gt; end 7 (gap!): seal 1-7 and append new block 8-10.</figcaption>
+      <ul><li>check: 8 &gt; 7 (new)</li><li>merged: [1-7, 8-10]</li><li>Sorted starts mean nothing later can bridge past 8.</li></ul>
+    </figure></div><p>Cue: merge/insert intervals or calendar blocks. Invariant: once starts are sorted, nothing after a gap can reach into a sealed block.</p></section><section><h2>How interval merging sweeps once</h2><p>Sort starts once, then compare each newcomer against the running end</p><details><summary>Track one active merged block</summary><div><p><strong>RUNNING END</strong> sorts intervals by start so every overlap occurs at the tail of <code>merged</code>: either <code>next</code> extends <code>cur[1]</code> or a gap starts a fresh block.</p><div class="cards"><article><strong>Overlap case</strong><ul><li>next[0] &lt;= cur[1]</li><li>cur[1]=max(cur[1],..)</li><li>grow active block</li></ul></article><article><strong>Gap case</strong><ul><li>next[0] &gt; cur[1]</li><li>previous block final</li><li>append next as cur</li></ul></article></div></div></details><details><summary>Mutate merged[last] in place via pointer</summary><div><p>Taking <code>cur := &amp;merged[len(merged)-1]</code> updates the active block directly inside <code>merged</code>, avoiding a separate post-loop flush for the final block.</p><div class="cards"><article><strong>Sort starts</strong><ul><li>iv[a][0] &lt; iv[b][0]</li><li>O(n log n) setup</li><li>orders left edges</li></ul></article><article><strong>Guard shrink</strong><ul><li>if next[1] &gt; cur[1]</li><li>  cur[1] = next[1]</li><li>nested stays safe</li></ul></article></div></div></details><details><summary>Nested interval + bridge [6, 12]</summary><div><p>Watch <code>[1, 10]</code>, nested <code>[2, 3]</code>, and <code>[6, 12]</code>: keeping <code>cur[1] = max(10, 3) = 10</code> is what lets <code>[6, 12]</code> still merge into <code>[1, 12]</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed cur = [1, 10] from the first sorted interval."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Nested [2-3] inside [1-10] + [6-12]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;1-10&quot;,&quot;2-3&quot;,&quot;6-12&quot;]},{&quot;label&quot;:&quot;cur&quot;,&quot;values&quot;:[1,10],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed cur = [1, 10] from the first sorted interval.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;seed&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;cur&quot;,&quot;value&quot;:&quot;[1, 10]&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Seed cur = [1, 10] from the first sorted interval.</figcaption>
+      <ul><li>cur: [1, 10]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="2-3 overlaps (2 &lt;= 10), and max(10, 3) = 10 prevents shrinking!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Nested [2-3] inside [1-10] + [6-12]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;1-10&quot;,&quot;2-3&quot;,&quot;6-12&quot;]},{&quot;label&quot;:&quot;cur&quot;,&quot;values&quot;:[1,10],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;2-3 overlaps (2 &lt;= 10), and max(10, 3) = 10 prevents shrinking!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;nest&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;end&quot;,&quot;value&quot;:&quot;max(10, 3) = 10&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>2-3 overlaps (2 &lt;= 10), and max(10, 3) = 10 prevents shrinking!</figcaption>
+      <ul><li>end: max(10, 3) = 10</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="6-12 still sees 6 &lt;= 10 and extends cur to [1, 12]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Nested [2-3] inside [1-10] + [6-12]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;values&quot;:[&quot;1-10&quot;,&quot;2-3&quot;,&quot;6-12&quot;]},{&quot;label&quot;:&quot;cur&quot;,&quot;values&quot;:[1,10],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;6-12 still sees 6 &lt;= 10 and extends cur to [1, 12]!&quot;,&quot;values&quot;:[[&quot;1-10&quot;,&quot;2-3&quot;,&quot;6-12&quot;],[1,12]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;join&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;merged&quot;,&quot;value&quot;:&quot;[1, 12]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>6-12 still sees 6 &lt;= 10 and extends cur to [1, 12]!</figcaption>
+      <ul><li>merged: [1, 12]</li></ul>
+    </figure></div></div></details><details><summary>Blind cur[1] = next[1] shrinks blocks</summary><div><p>Writing <code>cur[1] = next[1]</code> shrinks <code>[1, 10] + [2, 3]</code> down to <code>[1, 3]</code>, losing <code>4..10</code> and failing to merge a later <code>[4, 5]</code>!</p><div class="cards"><article><strong>cur[1]=next[1]</strong><ul><li>[1, 10] + [2, 3]</li><li>shrinks to [1, 3]</li><li>drops [4, 5] merge!</li></ul></article><article><strong>max(cur, next)</strong><ul><li>[1, 10] + [2, 3]</li><li>keeps end = 10</li><li>absorbs [4, 5] too</li></ul></article></div></div></details><details><summary>Runnable interval merge sweep</summary><div><p>Sort once in <code>O(n log n)</code>, then sweep <code>iv[1:]</code> in <code>O(n)</code> comparing only against <code>merged[len(merged)-1]</code>.</p><pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  iv := [][2]int{{5, 7}, {1, 3}, {2, 6}, {8, 10}}
+  sort.Slice(iv, func(a, b int) bool { return iv[a][0] &lt; iv[b][0] })
+  fmt.Println(&quot;sorted:&quot;, iv)
+  merged := [][2]int{iv[0]}
+  for _, next := range iv[1:] {
+    cur := &amp;merged[len(merged)-1]
+    if next[0] &lt;= cur[1] {
+      if next[1] &gt; cur[1] {
+        cur[1] = next[1]
+      }
+      fmt.Printf(&quot;%v overlaps, block grows to %v\n&quot;, next, *cur)
+    } else {
+      fmt.Printf(&quot;%v starts past end=%d, new block\n&quot;, next, cur[1])
+      merged = append(merged, next)
+    }
+  }
+  fmt.Println(&quot;merged:&quot;, merged)
+}</code></pre><ul><li>sort.Slice(iv, func(a, b int) bool — sort by start so overlaps become adjacent</li><li>if next[0] &lt;= cur[1] { — overlap iff next starts by running end</li><li>merged = append(merged, next) — gap seals prior block and starts a new one</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Sorted: [1,10] [2,3] [4,5]. Why is 4 compared against 10, not 3?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>The running end keeps the max — [2,3] sat inside the block</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Sorting by start also sorts the ends</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>4 is compared with 3, and they do not overlap</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Because [2,3] was already emitted as final</span>
+      </label>
+      <p class="answer-note" hidden>Extending with max left the running end at 10, so [4,5] is swallowed too.</p></fieldset><fieldset><legend>What exactly does sorting by start buy the one-pass merge?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>Any overlap must involve the block currently being built</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It makes the ends sorted as well</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>It removes duplicate intervals up front</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It lets the sweep skip the max() call</span>
+      </label>
+      <p class="answer-note" hidden>With starts in order, no later interval can reach back across a gap.</p></fieldset><fieldset><legend>Input [1,3] and [3,5] with the test next[0] &lt;= cur[1]. Result?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>One block: [1,5] — touching endpoints merge</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>One block: [1,3] — [3,5] is dropped</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Two blocks: [1,3] [3,5]</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>A panic on the equal endpoints</span>
+      </label>
+      <p class="answer-note" hidden>3 &lt;= 3 passes the overlap test; switch to &lt; if touching must stay separate.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/greedy-intervals">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="merge-intervals-core.html">Merge Intervals</a></li><li><a href="prep-intervals-insert-interval.html">Insert Interval</a></li><li><a href="prep-intervals-meeting-rooms-ii.html">Meeting Rooms II</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-intervals" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-intervals">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-intervals">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-intervals">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-intervals" hidden>
+      <label for="note-pattern-intervals">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-intervals" rows="4" data-note-input="pattern-intervals" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-monotonic-stack.html">← Monotonic stack</a>
+      <a data-next-item href="pattern-heap-top-k.html">Heap / top-k →</a>
+    </nav>
+  </div></main>
+</html>

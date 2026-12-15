@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replicas, versions, and quorum reads</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-replication-quorums">Open in Learn</a></nav><h1>Replicas, versions, and quorum reads</h1><p>Stamp every write with a version, make write and read quorums overlap, and return the newest version a read quorum sees.</p></header><aside><strong>Do first</strong><ul><li><a href="design-consistent-hashing.html">Partitioning keys with consistent hashing</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Compare leader-follower replication with quorum replication by freshness, latency, and availability.</li><li>Choose W and R with W + R &gt; N so every read quorum overlaps the latest write quorum.</li><li>Return the highest version among the replies, repair stale replicas, and give clients read-your-writes.</li></ul></section><p>One copy of the data is one failure away from an outage, so real systems keep N replicas. Copies drift: a replica that missed a write still answers reads. Two rules keep reads honest. Every write carries a version that only grows, like Snapshot Array&#39;s (snapId, value) pairs, and a read that hears from enough replicas is guaranteed to reach at least one that saw the latest write.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Each replica keeps the highest-versioned value it has seen for a key. A write succeeds once W replicas store it and a read waits for R replies; with W + R &gt; N, the two sets share a replica, so the highest version among the replies is at least as new as every write that completed before the read began.</p></aside><ol><li><strong>Version</strong> Stamp each write with a version higher than any earlier version of that key.</li><li><strong>Write to W</strong> Send the write to all N replicas and report success once W of them have stored it.</li><li><strong>Read from R</strong> Ask the replicas and wait for R replies.</li><li><strong>Pick the newest</strong> Return the value with the highest version, and send it to any replica that replied with an older one.</li></ol><figure><figcaption>With W + R &gt; N, at least one of the R replies saw the latest completed write, and the highest version finds it.</figcaption>
+        <pre><code>read(key):
+  replies = ask all N replicas for (version, value) of key
+  wait until R replies arrive
+  best = the reply with the highest version
+  for each reply older than best:
+    send best to that replica       // read repair
+  return best.value</code></pre>
+        
+        </figure><table><tbody><tr><th>N, W, R</th><th>Overlap</th><th>Behavior</th></tr><tr><td>3, 2, 2</td><td>yes: 2 + 2 &gt; 3</td><td>reads see the latest completed write; one replica can be down for both reads and writes</td></tr><tr><td>3, 3, 1</td><td>yes: 3 + 1 &gt; 3</td><td>fast reads, but one down replica blocks every write</td></tr><tr><td>3, 1, 1</td><td>no: 1 + 1 &lt;= 3</td><td>fast and available, but a read can miss a completed write</td></tr><tr><td>5, 3, 3</td><td>yes: 3 + 3 &gt; 5</td><td>reads and writes both survive two down replicas</td></tr></tbody></table><h2>One leader, many followers</h2><p>Leader-follower replication sends every write through one leader, which orders the writes and ships them to followers. Reads from the leader are fresh; reads from a follower can lag behind. A client that just wrote can keep the version its write returned and read only from a replica that has reached that version, which gives read-your-writes without sending every read to the leader.</p><aside><strong>Interview edge</strong><p>Name the trade you are making. Synchronous replication waits for followers and loses nothing when the leader dies; asynchronous replication answers sooner but can lose the newest writes on failover. During a network partition, a replicated system must either refuse some requests or serve possibly stale answers, which is the CAP choice.</p></aside><aside><strong>Watch out</strong><p>Returning the first reply instead of the highest version hands back whatever the fastest replica holds, and nothing says the fastest replica saw the latest write. Wait for R replies and compare versions.</p></aside><h2>Read from every quorum</h2><figure><figcaption>v1 reached all three replicas and v2 reached only the last W. Each read starts from that state: with W + R &gt; N every read quorum includes a replica holding v2 and repairs r1 when it replies; with W = R = 1, two of the three reads return the stale v1.</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;strings&quot;
+)
+
+type Version struct {
+	n     int
+	value string
+}
+
+func (v Version) String() string { return fmt.Sprintf(&quot;v%d:%s&quot;, v.n, v.value) }
+
+// write stores v on the last w replicas; the others missed it (down or slow).
+func write(replicas []Version, w int, v Version) {
+	for i := len(replicas) - w; i &lt; len(replicas); i++ {
+		if v.n &gt; replicas[i].n {
+			replicas[i] = v
+		}
+	}
+}
+
+// read returns the highest version in the quorum and repairs older replies.
+func read(replicas []Version, quorum []int) (Version, []string) {
+	best := replicas[quorum[0]]
+	for _, i := range quorum {
+		if replicas[i].n &gt; best.n {
+			best = replicas[i]
+		}
+	}
+	var repaired []string
+	for _, i := range quorum {
+		if replicas[i].n &lt; best.n {
+			replicas[i] = best // read repair
+			repaired = append(repaired, fmt.Sprintf(&quot;r%d&quot;, i+1))
+		}
+	}
+	return best, repaired
+}
+
+// quorums lists every set of r replica indexes out of n.
+func quorums(n, r int) [][]int {
+	var out [][]int
+	for mask := 0; mask &lt; 1&lt;&lt;n; mask++ {
+		var q []int
+		for i := 0; i &lt; n; i++ {
+			if mask&gt;&gt;i&amp;1 == 1 {
+				q = append(q, i)
+			}
+		}
+		if len(q) == r {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+func main() {
+	for _, c := range []struct{ n, w, r int }{{3, 2, 2}, {3, 1, 1}} {
+		replicas := make([]Version, c.n)
+		write(replicas, c.n, Version{1, &quot;blue&quot;})  // v1 reached every replica
+		write(replicas, c.w, Version{2, &quot;green&quot;}) // v2 succeeded once W stored it
+		overlap := &quot;&gt; N: quorums always overlap&quot;
+		if c.w+c.r &lt;= c.n {
+			overlap = &quot;&lt;= N: overlap not guaranteed&quot;
+		}
+		fmt.Printf(&quot;N=%d W=%d R=%d, W+R=%d %s\n&quot;, c.n, c.w, c.r, c.w+c.r, overlap)
+		var state []string
+		for i, v := range replicas {
+			state = append(state, fmt.Sprintf(&quot;r%d=%v&quot;, i+1, v))
+		}
+		fmt.Println(&quot;  after writes:&quot;, strings.Join(state, &quot; &quot;))
+		missed := 0
+		all := quorums(c.n, c.r)
+		for _, q := range all {
+			var names []string
+			for _, i := range q {
+				names = append(names, fmt.Sprintf(&quot;r%d&quot;, i+1))
+			}
+			copied := append([]Version(nil), replicas...) // each read starts after the writes
+			best, repaired := read(copied, q)
+			fmt.Printf(&quot;  read %s -&gt; %v&quot;, strings.Join(names, &quot;,&quot;), best)
+			if len(repaired) &gt; 0 {
+				fmt.Printf(&quot;, repaired %s&quot;, strings.Join(repaired, &quot;,&quot;))
+			}
+			if best.n &lt; 2 {
+				missed++
+				fmt.Print(&quot;, missed v2&quot;)
+			}
+			fmt.Println()
+		}
+		fmt.Printf(&quot;  reads that missed v2: %d of %d\n&quot;, missed, len(all))
+	}
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>N=3 W=2 R=2, W+R=4 &gt; N: quorums always overlap
+  after writes: r1=v1:blue r2=v2:green r3=v2:green
+  read r1,r2 -&gt; v2:green, repaired r1
+  read r1,r3 -&gt; v2:green, repaired r1
+  read r2,r3 -&gt; v2:green
+  reads that missed v2: 0 of 3
+N=3 W=1 R=1, W+R=2 &lt;= N: overlap not guaranteed
+  after writes: r1=v1:blue r2=v1:blue r3=v2:green
+  read r1 -&gt; v1:blue, missed v2
+  read r2 -&gt; v1:blue, missed v2
+  read r3 -&gt; v2:green
+  reads that missed v2: 2 of 3
+</code></pre></div>
+  </div></div></details>
+        <p>Change the first configuration to W=2 R=1 and predict how many of its reads miss v2 before re-running.</p></figure><section><h2>Key points</h2><ul><li>Version every write; the highest version is the newest value.</li><li>W + R &gt; N makes every read quorum overlap the latest write quorum.</li><li>Smaller W or R trades freshness for latency and availability.</li><li>Read repair heals stale replicas, and a version token gives read-your-writes.</li></ul></section><aside><a href="prep-design-snapshot-array.html">Snapshot Array</a><p>Each index keeps (snapId, value) pairs in increasing order; replicas compare the same kind of growing version to pick the newest value.</p></aside><aside><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a><p>Every set appends a version that never changes, the same append-only history a leader ships to its followers.</p></aside><section><h2>OVERLAPPING QUORUMS</h2><ul><li>ok := w+r &gt; n</li><li>if rep.Version &gt; best.Version { best = rep }</li><li>go repair(stale, best)</li></ul></section><details><summary>Anatomy of a quorum read</summary><div><table><tbody><tr><td>replies := askAll(key)</td><td>all N replicas, answering async</td></tr><tr><td>best := Reply{Version: -1}</td><td>nothing seen yet</td></tr><tr><td>for i := 0; i &lt; r; i++ {</td><td>wait for exactly R answers</td></tr><tr><td>  rep := &lt;-replies</td><td>whichever reply arrives next</td></tr><tr><td>  if rep.Version &gt; best.Version { best = rep }</td><td>keep the newest</td></tr><tr><td>}</td><td></td></tr><tr><td>return best.Value</td><td>W + R &gt; N: the latest write</td></tr></tbody></table><p>Arrival order means nothing; only the version decides which reply is current.</p></div></details><details><summary>The fastest replica</summary><div><div class="cards"><article><p>Why wait for two replies? The first one in is the quickest answer!</p><pre><code>rep := &lt;-replies; return rep.Value</code></pre><pre><code>get(x) = 4 (version 7)</code></pre></article><article><p>The first replica to answer had missed the write. Wait for R replies and keep the highest version!</p><pre><code>if rep.Version &gt; best.Version { best = rep }</code></pre><pre><code>get(x) = 9 (version 8)</code></pre></article></div></div></details><section><h2>Animation</h2><p>Three replicas hold <code>x = 4</code> at version <code>7</code>. With <code>N = 3</code>, <code>W = 2</code> and <code>R = 2</code>, a write succeeds after <strong>2</strong> acks and a read waits for <strong>2</strong> replies, and <code>2 + 2 &gt; 3</code>.</p><p><code>write(x, 9)</code> reaches R1 and R2 as version <code>8</code>; R3 misses it. A read that asks R2 and R3 sees <code>(v8, 9)</code> and <code>(v7, 4)</code>, <mark>returns the higher version</mark>, and repairs R3.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="All three replicas hold x = 4 at version 7"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[7,7,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,4,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;All three replicas hold x = 4 at version 7&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;N, W, R&quot;,&quot;value&quot;:&quot;3, 2, 2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;x&quot;,&quot;value&quot;:&quot;4 @ v7&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Two plus two beats three: quorums overlap&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>All three replicas hold x = 4 at version 7</figcaption>
+      <ul><li>N, W, R: 3, 2, 2</li><li>x: 4 @ v7</li><li>Two plus two beats three: quorums overlap</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="write(x, 9) gets version 8: R1 and R2 store it, R3 misses it"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[7,7,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,4,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;write(x, 9) gets version 8: R1 and R2 store it, R3 misses it&quot;,&quot;values&quot;:[[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;],[8,8,7],[9,9,4]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;write&quot;,&quot;value&quot;:&quot;x = 9 @ v8&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;acks&quot;,&quot;value&quot;:&quot;2 of 3 = W&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;W acks are enough; R3 is now stale&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>write(x, 9) gets version 8: R1 and R2 store it, R3 misses it</figcaption>
+      <ul><li>write: x = 9 @ v8</li><li>acks: 2 of 3 = W</li><li>W acks are enough; R3 is now stale</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="A read asks R2 and R3: (v8, 9) and (v7, 4) come back; keep the higher version"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[7,7,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,4,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A read asks R2 and R3: (v8, 9) and (v7, 4) come back; keep the higher version&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:2,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;replies&quot;,&quot;value&quot;:&quot;v8:9, v7:4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The overlap at R2 carries the new write&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>A read asks R2 and R3: (v8, 9) and (v7, 4) come back; keep the higher version</figcaption>
+      <ul><li>replies: v8:9, v7:4</li><li>gives: 9</li><li>The overlap at R2 carries the new write</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Read repair sends (v8, 9) to R3, so all three replicas agree again"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[7,7,7],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,4,4],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read repair sends (v8, 9) to R3, so all three replicas agree again&quot;,&quot;values&quot;:[[&quot;R1&quot;,&quot;R2&quot;,&quot;R3&quot;],[8,8,8],[9,9,9]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;repair&quot;,&quot;value&quot;:&quot;R3 -&gt; v8&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;replicas&quot;,&quot;value&quot;:&quot;all at v8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Stale replicas heal on the read path&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Read repair sends (v8, 9) to R3, so all three replicas agree again</figcaption>
+      <ul><li>repair: R3 -&gt; v8</li><li>replicas: all at v8</li><li>Stale replicas heal on the read path</li></ul>
+    </figure></div><p>Invariant: any R replicas include one that holds the latest completed write, because W + R &gt; N.</p></section><section><h2>Replicas and Quorum Reads</h2><p>Versions say which copy is newest; overlapping quorums make sure you ask it.</p><details><summary>Why W + R &gt; N keeps reads fresh</summary><div><p>Each write lands on at least <code>W</code> of <code>N</code> replicas and each read asks <code>R</code>. With <strong>OVERLAPPING QUORUMS</strong>, <code>W + R &gt; N</code>, so every read set shares a replica with the last write set.</p><div class="cards"><article><strong>W + R &lt;= N</strong><ul><li>N = 3, W = 1, R = 1</li><li>the read may skip the write</li><li>fast but possibly stale</li></ul></article><article><strong>W + R &gt; N</strong><ul><li>N = 3, W = 2, R = 2</li><li>the sets share a replica</li><li>the read sees the write</li></ul></article></div><p>Versions only grow, so the newest reply is the one with the highest version.</p></div></details><details><summary>Anatomy of a quorum read</summary><div><p>Ask the replicas, wait for exactly <code>R</code> replies, keep the reply with the highest version, and write it back to any replica that answered with an older one.</p><div class="cards"><article><strong>Collect</strong><ul><li>ask all N replicas</li><li>wait for R replies</li><li>arrival order is noise</li></ul></article><article><strong>Compare</strong><ul><li>best = highest version</li><li>repair older replicas</li><li>return best.value</li></ul></article></div></div></details><details><summary>A version token routes the next read</summary><div><p>A client writes <code>x = 9</code> through leader <strong>L</strong> and gets back version <code>8</code>. Its next read carries <code>8</code> as a token and skips any follower that has not reached version <code>8</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="write(x, 9) commits on leader L as version 8, and the client keeps token 8"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Leader L and followers F1, F2 after write(x, 9)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[8,8,6],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;write(x, 9) commits on leader L as version 8, and the client keeps token 8&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;token&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;L&quot;,&quot;value&quot;:&quot;at v8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The write returns the version it created&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>write(x, 9) commits on leader L as version 8, and the client keeps token 8</figcaption>
+      <ul><li>token: 8</li><li>L: at v8</li><li>The write returns the version it created</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="F2 has only applied changes up to version 6, so a read there would miss x = 9"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Leader L and followers F1, F2 after write(x, 9)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[8,8,6],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;F2 has only applied changes up to version 6, so a read there would miss x = 9&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;F2&quot;,&quot;value&quot;:&quot;v6 &lt; 8: skip&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A lagging follower fails the token check&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>F2 has only applied changes up to version 6, so a read there would miss x = 9</figcaption>
+      <ul><li>F2: v6 &lt; 8: skip</li><li>A lagging follower fails the token check</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="F1 has reached version 8, so it serves the read: x = 9, as the client wrote"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Leader L and followers F1, F2 after write(x, 9)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[8,8,6],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;F1 has reached version 8, so it serves the read: x = 9, as the client wrote&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;F1&quot;,&quot;value&quot;:&quot;v8 &gt;= 8: ok&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;9&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Read-your-writes without asking the leader&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>F1 has reached version 8, so it serves the read: x = 9, as the client wrote</figcaption>
+      <ul><li>F1: v8 &gt;= 8: ok</li><li>gives: 9</li><li>Read-your-writes without asking the leader</li></ul>
+    </figure></div></div></details><details><summary>The fastest reply can be the stale one</summary><div><p>Whichever replica answers first wins the race, and nothing says it holds the newest write. Returning the first reply hands back <code>4</code> at version <code>7</code>; waiting for <code>R</code> replies and comparing versions returns <code>9</code>.</p><div class="cards"><article><strong>First reply</strong><ul><li>R3 answers first</li><li>(v7, 4)</li><li>get(x) = 4</li></ul></article><article><strong>Highest version</strong><ul><li>wait for R = 2 replies</li><li>(v8, 9) beats (v7, 4)</li><li>get(x) = 9</li></ul></article></div></div></details><details><summary>Quorum read with read repair</summary><div><p>Wait for <code>R</code> replies, keep the highest version, and push it to any stale replica that answered.</p><pre><code>read(key):
+  replies = ask all N replicas for (version, value) of key
+  wait until R replies arrive
+  best = the reply with the highest version
+  for each reply older than best:
+    send best to that replica       // read repair
+  return best.value</code></pre><ul><li>wait until R replies arrive — R replies, not just the first one</li><li>best = the reply with the highest version — the version decides which value is newest</li><li>send best to that replica — read repair heals a stale copy</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>N = 3 replicas. Which W and R guarantee that a read sees the latest completed write?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>W = 2, R = 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>W = 2, R = 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>W = 1, R = 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>W = 1, R = 1</span>
+      </label>
+      <p class="answer-note" hidden>Only 2 + 2 &gt; 3 forces every read quorum to share a replica with the last write quorum.</p></fieldset><fieldset><legend>A quorum read gets (version 7, value 4) and (version 8, value 9). What should it return?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Either one, since both replicas are live</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>4, because it arrived first</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>13, the sum of both values</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>9, the value with the higher version</span>
+      </label>
+      <p class="answer-note" hidden>Versions only grow, so version 8 is the newer write; the replica at version 7 missed it and should be repaired.</p></fieldset><fieldset><legend>With N = 3, W = 3, R = 1, one replica goes down. What happens?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Reads may now return stale data</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Writes cannot collect W = 3 acks, while reads still succeed</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Reads fail, but writes still succeed</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Nothing changes</span>
+      </label>
+      <p class="answer-note" hidden>A write needs all 3 acks; a read needs any 1 live replica, and with W = N every live replica holds the latest write.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/running-scan">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li></ul></section><div class="item-study-controls" data-item-controls="design-replication-quorums" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-replication-quorums">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-replication-quorums">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-replication-quorums">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-replication-quorums" hidden>
+      <label for="note-design-replication-quorums">Saved locally in this browser for Design</label>
+      <textarea id="note-design-replication-quorums" rows="4" data-note-input="design-replication-quorums" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-consistent-hashing.html">← Partitioning keys with consistent hashing</a>
+      <a data-next-item href="design-idempotent-retries.html">Retries, queues, and idempotency keys →</a>
+    </nav>
+  </div></main>
+</html>

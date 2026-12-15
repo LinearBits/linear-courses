@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trie nodes descend one character at a time</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-structs-pointers.html">Structs &amp; Pointers</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-trie-map-children">Open in Learn</a></nav><h1>Trie nodes descend one character at a time</h1>
+          <p>Build a prefix tree from pointer nodes whose child map creates edges on demand.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-linked-list-surgery.html">Dummy heads, reversed links, and fast/slow pointers</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Trie nodes descend one character at a time”.</li><li>Apply this Go rule: Each loop iteration consumes one character and follows or creates exactly one edge.</li><li>Apply this Go rule: A terminal flag separates complete words from valid prefixes.</li></ul></section><p>A trie stores one character per edge. Each node owns a map from rune to child pointer, and a terminal flag distinguishes a complete word from a prefix that merely leads to longer words.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>Children map[rune]*TrieNode</code></td><td>Map each next character to its child node.</td></tr><tr><td><code>child, ok := node.Children[letter]</code></td><td>Look up one trie edge with comma-ok.</td></tr><tr><td><code>child = newTrieNode()</code></td><td>Allocate a missing child before descending.</td></tr><tr><td><code>node = child</code></td><td>Move the cursor one character deeper.</td></tr><tr><td><code>node.Terminal = true</code></td><td>Mark the final node as a complete word.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Trie nodes descend one character at a time · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type TrieNode struct {
+	Children map[rune]*TrieNode
+	Terminal bool
+}
+
+func newTrieNode() *TrieNode {
+	return &amp;TrieNode{Children: make(map[rune]*TrieNode)}
+}
+
+func insert(root *TrieNode, word string) {
+	node := root
+	for _, letter := range word {
+		child, ok := node.Children[letter]
+		if !ok {
+			child = newTrieNode()
+			node.Children[letter] = child
+		}
+		node = child
+	}
+	node.Terminal = true
+}
+
+func contains(root *TrieNode, word string) bool {
+	node := root
+	for _, letter := range word {
+		child, ok := node.Children[letter]
+		if !ok {
+			return false
+		}
+		node = child
+	}
+	return node.Terminal
+}
+
+func main() {
+	root := newTrieNode()
+	insert(root, &quot;go&quot;)
+	insert(root, &quot;goal&quot;)
+
+	fmt.Println(contains(root, &quot;go&quot;))
+	fmt.Println(contains(root, &quot;goal&quot;))
+	fmt.Println(contains(root, &quot;goa&quot;))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>true
+true
+false
+</code></pre></div>
+  </div></div></details>
+        <p>Add <code>hasPrefix</code> so <code>goa</code> returns true even though it is not marked as a complete word.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in implement-trie, word-search, autocomplete, dictionary matching, in-memory paths, and prefix counting.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>[26]*TrieNode</code> instead of a map when input is guaranteed to be lowercase ASCII.</li><li>Store a word, count, or index at terminal nodes when callers need more than a boolean.</li><li>Delete safely by unmarking the terminal node, then pruning only nodes with no children and no word.</li></ul><aside><strong>Semantic trap</strong><p>A zero-valued child map is nil: lookups are safe, but insertion panics. Constructors must allocate every node map that will receive children.</p></aside><section><h2>Key points</h2><ul><li>Each loop iteration consumes one character and follows or creates exactly one edge.</li><li>A terminal flag separates complete words from valid prefixes.</li><li>Map-backed children trade fixed-array speed for a flexible alphabet.</li></ul></section><section><h2>TRIE EDGES</h2><ul><li>Children map[rune]*TrieNode</li><li>child, ok := node.Children[letter]</li><li>node.Terminal = true</li></ul></section><details><summary>Anatomy of a trie insert</summary><div><table><tbody><tr><td>Children map[rune]*TrieNode</td><td>one rune, one edge</td></tr><tr><td>for _, letter := range word {</td><td>descend char by char</td></tr><tr><td>  child, ok := node.Children[letter]</td><td>comma-ok edge lookup</td></tr><tr><td>  …</td><td></td></tr><tr><td>  node = child</td><td>cursor drops one level</td></tr><tr><td>}</td><td></td></tr><tr><td>node.Terminal = true</td><td>a word ends HERE!</td></tr></tbody></table><p>Insert walks the word, creating exactly one edge per missing character.</p></div></details><details><summary>A trie inside a trie</summary><div><ol><li>TrieNode</li><li>Children map</li><li>child *TrieNode</li><li>Terminal flag</li></ol><p>Every child in the map is itself a full trie, one letter deeper.</p></div></details><details><summary>The nil map trap</summary><div><div class="cards"><article><p>Nil map reads are safe — who needs a constructor?</p><pre><code>root := &amp;TrieNode{}</code></pre><pre><code>lookups return false, fine</code></pre></article><article><p>Insert WRITES to the map… nil maps accept no entries!</p><pre><code>root.Children[&#39;g&#39;] = child</code></pre><pre><code>panic: assignment to entry in nil map</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each trie node maps a next letter to a child node. Inserting a word follows existing edges and <mark>creates</mark> only the missing ones, then marks the last node as a word <mark>end</mark>.</p><p><strong>cat</strong> and <strong>car</strong> share c → a. Searching &quot;ca&quot; reaches a real node, but it has no end mark, so ca is only a prefix.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="An empty trie is one root node with no children."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert cat, car; search cat, ca, car&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:8},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:60},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;An empty trie is one root node with no children.&quot;,&quot;hide&quot;:[&quot;c&quot;,&quot;a&quot;,&quot;t&quot;,&quot;r&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;words&quot;,&quot;value&quot;:&quot;none&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>An empty trie is one root node with no children.</figcaption>
+      <ul><li>words: none</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;cat&quot;: no child c, a or t exists, so create all three. Mark t as an end."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert cat, car; search cat, ca, car&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:8},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:60},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;cat\&quot;: no child c, a or t exists, so create all three. Mark t as an end.&quot;,&quot;hide&quot;:[&quot;r&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;frontier&quot;,&quot;a&quot;:&quot;frontier&quot;,&quot;t&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;},&quot;tags&quot;:{&quot;t&quot;:&quot;end&quot;},&quot;tones&quot;:{&quot;c&quot;:&quot;green&quot;,&quot;a&quot;:&quot;green&quot;,&quot;t&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;created&quot;,&quot;value&quot;:&quot;c, a, t&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Insert &quot;cat&quot;: no child c, a or t exists, so create all three. Mark t as an end.</figcaption>
+      <ul><li>created: c, a, t</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;car&quot;: c and a already exist, so follow them. Only r is new. Mark it an end."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert cat, car; search cat, ca, car&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:8},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:60},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;car\&quot;: c and a already exist, so follow them. Only r is new. Mark it an end.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;t&quot;:&quot;done&quot;,&quot;r&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;},&quot;tags&quot;:{&quot;t&quot;:&quot;end&quot;,&quot;r&quot;:&quot;end&quot;},&quot;tones&quot;:{&quot;r&quot;:&quot;purple&quot;,&quot;t&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;followed&quot;,&quot;value&quot;:&quot;c, a&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;created&quot;,&quot;value&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Shared prefix, shared nodes.&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Insert &quot;car&quot;: c and a already exist, so follow them. Only r is new. Mark it an end.</figcaption>
+      <ul><li>followed: c, a</li><li>created: r</li><li>Shared prefix, shared nodes.</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Search &quot;cat&quot;: c, a, t all exist and t carries the end mark: found."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert cat, car; search cat, ca, car&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:8},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:60},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Search \&quot;cat\&quot;: c, a, t all exist and t carries the end mark: found.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;t&quot;:&quot;current&quot;,&quot;r&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;},&quot;tags&quot;:{&quot;t&quot;:&quot;end&quot;,&quot;r&quot;:&quot;end&quot;},&quot;tones&quot;:{&quot;t&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;search&quot;,&quot;items&quot;:[&quot;yes&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;cat&quot;,&quot;value&quot;:&quot;found&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Search &quot;cat&quot;: c, a, t all exist and t carries the end mark: found.</figcaption>
+      <ul><li>cat: found</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Search &quot;ca&quot;: the path exists, but a has no end mark. ca is a prefix, not a word."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert cat, car; search cat, ca, car&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:8},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:60},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Search \&quot;ca\&quot;: the path exists, but a has no end mark. ca is a prefix, not a word.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;current&quot;,&quot;t&quot;:&quot;dim&quot;,&quot;r&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;none&quot;,&quot;t&quot;:&quot;end&quot;,&quot;r&quot;:&quot;end&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;red&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;search&quot;,&quot;items&quot;:[&quot;yes&quot;,&quot;no&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ca&quot;,&quot;value&quot;:&quot;prefix only&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Reaching a node is not the same as a word.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Search &quot;ca&quot;: the path exists, but a has no end mark. ca is a prefix, not a word.</figcaption>
+      <ul><li>ca: prefix only</li><li>Reaching a node is not the same as a word.</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Search &quot;car&quot;: c, a, r exist and r is marked: found. Results: yes, no, yes."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert cat, car; search cat, ca, car&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:8},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:60},{&quot;id&quot;:&quot;t&quot;,&quot;x&quot;:30,&quot;y&quot;:90},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:70,&quot;y&quot;:90}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;t&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Search \&quot;car\&quot;: c, a, r exist and r is marked: found. Results: yes, no, yes.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;t&quot;:&quot;dim&quot;,&quot;r&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;},&quot;tags&quot;:{&quot;t&quot;:&quot;end&quot;,&quot;r&quot;:&quot;end&quot;},&quot;tones&quot;:{&quot;r&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;search&quot;,&quot;items&quot;:[&quot;yes&quot;,&quot;no&quot;,&quot;yes&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;car&quot;,&quot;value&quot;:&quot;found&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Search &quot;car&quot;: c, a, r exist and r is marked: found. Results: yes, no, yes.</figcaption>
+      <ul><li>car: found</li></ul>
+    </figure></div><p>A prefix search succeeds on reaching the node; a word search also needs the end mark.</p></section><section><h2>Trie nodes descend one character at a…</h2><p>Insert walks the word, creating exactly one edge per missing character.</p><details><summary>Recognize the pattern</summary><div><p>Build a prefix tree from pointer nodes whose child map creates edges on demand.</p><div class="cards"><article><strong>Concept</strong><ul><li>TRIE EDGES</li></ul></article><article><strong>Examples</strong><ul><li>Children map[rune]*…</li><li>child, ok := node.C…</li><li>node.Terminal = true</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>one rune, one edge</p><p>descend char by char</p><div class="cards"><article><strong>Line 1</strong><ul><li>Children map[rune]*…</li><li>one rune, one edge</li></ul></article><article><strong>Line 2</strong><ul><li>for _, letter := ra…</li><li>descend char by char</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Nil map reads are safe — who needs a constructor?</p><p>Insert WRITES to the map… nil maps accept no entries!</p><div class="cards"><article><strong>First example</strong><ul><li>root := &amp;TrieNode{}</li><li>lookups return fals…</li></ul></article><article><strong>Second example</strong><ul><li>root.Children[&#39;g&#39;]…</li><li>panic: assignment t…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Add <code>hasPrefix</code> so <code>goa</code> returns true even though it is not marked as a complete word.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>true</li><li>true</li><li>false</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type TrieNode struct {
+	Children map[rune]*TrieNode
+	Terminal bool
+}
+
+func newTrieNode() *TrieNode {
+	return &amp;TrieNode{Children: make(map[rune]*TrieNode)}
+}
+
+func insert(root *TrieNode, word string) {
+	node := root
+	for _, letter := range word {
+		child, ok := node.Children[letter]
+		if !ok {
+			child = newTrieNode()
+			node.Children[letter] = child
+		}
+		node = child
+	}
+	node.Terminal = true
+}
+
+func contains(root *TrieNode, word string) bool {
+	node := root
+	for _, letter := range word {
+		child, ok := node.Children[letter]
+		if !ok {
+			return false
+		}
+		node = child
+	}
+	return node.Terminal
+}
+
+func main() {
+	root := newTrieNode()
+	insert(root, &quot;go&quot;)
+	insert(root, &quot;goal&quot;)
+
+	fmt.Println(contains(root, &quot;go&quot;))
+	fmt.Println(contains(root, &quot;goal&quot;))
+	fmt.Println(contains(root, &quot;goa&quot;))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A child map is nil. Which operation panics?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Checking its length</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Writing a new child into it</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Ranging over the map</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Looking up a missing rune</span>
+      </label>
+      <p class="answer-note" hidden>Nil map reads are safe; insertion panics, so constructors must allocate.</p></fieldset><fieldset><legend>What separates the complete word &quot;go&quot; from the prefix &quot;goa&quot;?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The rune count</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The node depth</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>The map length</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>The Terminal flag</span>
+      </label>
+      <p class="answer-note" hidden>Only nodes marked Terminal count as complete words; prefixes stay false.</p></fieldset><fieldset><legend>How many edges does each insert loop iteration follow or create?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>One per remaining letter</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Two — down and back up</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Zero or many</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Exactly one</span>
+      </label>
+      <p class="answer-note" hidden>Each iteration consumes one character and takes exactly one edge.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-cancel-first-stop.html">Cancel the First Stop</a></li><li><a href="../items/ext-go-parking-tariffs.html">Parking Tariff Rules</a></li><li><a href="../items/ext-go-price-tag-tree.html">Price Tag Tree</a></li><li><a href="../items/ext-go-prefix-directory.html">Prefix Directory</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/trie">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-trie-map-children" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-trie-map-children">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-trie-map-children">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-trie-map-children">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-trie-map-children" hidden>
+      <label for="note-go-tiny-trie-map-children">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-trie-map-children" rows="4" data-note-input="go-tiny-trie-map-children" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-linked-list-surgery.html">← Dummy heads, reversed links, and fast/slow pointers</a>
+      <a data-next-item href="go-tiny-method-sets-interfaces.html">Receivers determine behavior and interfaces →</a>
+    </nav>
+  </div></main>
+</html>

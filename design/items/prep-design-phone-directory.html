@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Directory</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-phone-directory">Open in Learn</a></nav><h1>Phone Directory</h1><p>Keep a number-to-name map for exact lookup and a digit trie whose nodes list the names below them, so a prefix suggestion is one walk.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-phone-directory">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-phone-directory&amp;anim=prep-design-phone-directory">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A number → name map answers lookup; a digit trie whose nodes keep name lists answers suggest.</p><div class="cards"><article><strong>contacts map</strong><ul><li>123 → Alice</li><li>124 → Bob</li></ul></article><article><strong>trie root</strong><ul><li>Alice, Bob</li></ul></article><article><strong>&quot;1&quot;</strong><ul><li>Alice, Bob</li></ul></article><article><strong>&quot;12&quot;</strong><ul><li>Alice, Bob</li></ul></article><article><strong>&quot;123&quot;</strong><ul><li>Alice</li></ul></article><article><strong>&quot;124&quot;</strong><ul><li>Bob</li></ul></article></div><ul><li>trie root → &quot;1&quot; · &#39;1&#39;</li><li>&quot;1&quot; → &quot;12&quot; · &#39;2&#39;</li><li>&quot;12&quot; → &quot;123&quot; · &#39;3&#39;</li><li>&quot;12&quot; → &quot;124&quot; · &#39;4&#39;</li></ul></div></details><details><summary>Operations</summary><div><p>add writes the name at the root and at every digit node; suggest walks the prefix and returns that node’s list — no DFS.</p><div class="cards"><article><strong>add(number, name)</strong></article><article><strong>map + path</strong><ul><li>map[number] = name</li><li>append name on each node</li></ul></article><article><strong>suggest(prefix)</strong></article><article><strong>walk prefix digits</strong><ul><li>missing child → []</li></ul></article><article><strong>node.names</strong></article><article><strong>lookup(number)</strong><ul><li>one map read</li></ul></article></div><ul><li>add(number, name) → map + path</li><li>suggest(prefix) → walk prefix digits</li><li>walk prefix digits → node.names · copy list</li></ul></div></details><details><summary>Complexity</summary><div><p>add and the walk are linear in the digits; suggest also copies the k names it returns.</p><div class="cards"><article><strong>add</strong><ul><li>O(d)</li></ul></article><article><strong>suggest</strong><ul><li>O(p + k)</li></ul></article><article><strong>lookup</strong><ul><li>O(1) average</li></ul></article><article><strong>Space</strong><ul><li>O(total digits)</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>One class owns two structures — a hash map for exact lookup and a digit trie whose nodes each carry a pre-filled names bucket.</p><pre><code>classDiagram
+  direction LR
+  class PhoneDirectory {
+    -contacts HashMap
+    -root PhoneNode
+    +add(number, name) void
+    +lookup(number) string
+    +suggest(prefix) string[]
+  }
+  class PhoneNode {
+    -children Map
+    -names string[]
+  }
+  PhoneDirectory *-- PhoneNode : owns root
+  PhoneNode *-- PhoneNode : digit children
+  note for PhoneDirectory &quot;hash map answers exact lookup — digit trie answers prefix suggest&quot;</code></pre></div></details><details><summary>add flow</summary><div><p>add writes twice — the exact number into the map, then the name into the root and every node along its digit path.</p><pre><code>flowchart TD
+  in([&quot;add(number, name)&quot;]) --&gt; m[&quot;map[number] = name&quot;]
+  m --&gt; init[&quot;node = root, root.names.push(name)&quot;]
+  init --&gt; loop{&quot;more digits ?&quot;}
+  loop -- yes --&gt; desc[&quot;descend to child[digit], create if missing&quot;]
+  desc --&gt; push[&quot;node.names.push(name)&quot;]
+  push --&gt; loop
+  loop -- no --&gt; done([&quot;stored in map and trie&quot;])</code></pre></div></details><details><summary>suggest flow</summary><div><p>suggest just walks the prefix and reads the node names — no subtree DFS, because add already collected them.</p><pre><code>flowchart TD
+  in([&quot;suggest(prefix)&quot;]) --&gt; init[&quot;node = root&quot;]
+  init --&gt; loop{&quot;more prefix digits ?&quot;}
+  loop -- yes --&gt; step{&quot;child[digit] exists ?&quot;}
+  step -- no --&gt; empty([&quot;return empty list&quot;])
+  step -- yes --&gt; adv[&quot;node = child[digit]&quot;]
+  adv --&gt; loop
+  loop -- no --&gt; ret([&quot;return node.names&quot;])</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the API that forces it.</p><details><summary>lookup(number) returns the name for one complete number — nothing prefix about it</summary><div><p>Keep a plain hash map number to name</p><p>An exact-key retrieval wants O(1) direct access, so a hash map answers lookup and never touches the trie.</p></div></details><details><summary>suggest(prefix) matches contacts by the leading digits of their number</summary><div><p>Branch a trie on each digit character</p><p>Prefix matching is a walk down digit-keyed children, so a digit trie lands you straight on the prefix node.</p></div></details><details><summary>add pushes the name into every node it passes along the digit path</summary><div><p>Give each trie node a names bucket, filled on the way down</p><p>Paying at write time to append the name at each node pre-buckets exactly who lives under every prefix.</p></div></details><details><summary>suggest hands back node.names with no subtree traversal</summary><div><p>Walk to the prefix node and return its list — no DFS</p><p>Because add pre-collected the names, the whole answer already sits at the single node, so suggest is one prefix walk plus copying that list.</p></div></details><details><summary>Trie keyed by name letters, DFS the subtree to collect matches</summary><div><p>That is textbook autocomplete, but suggest matches phone digits not name letters, and it re-DFSes the subtree every query instead of reading one pre-filled node.</p></div></details><details><summary>Balanced BST of numbers for prefix range scans</summary><div><p>A sorted tree can range-scan a prefix, but the scan yields names in number order, not the order they were added, and each step costs O(log n) — the digit trie reaches the prefix in O(prefix) and its list is already in insertion order.</p></div></details><details><summary>Solution insight</summary><div><p>You are not searching a name tree — you keep exact numbers in a hash map and pre-bucket names in a digit trie so suggest is a walk, not a search.</p><pre><code>add(num, name): map[num] = name; root.names.push(name); for d in num: node = descend(d); node.names.push(name)
+lookup(num): return map[num]
+suggest(pfx): node = walk(root, pfx); return node ? node.names : []</code></pre><p>add O(number length) · lookup O(1) · suggest O(prefix + matches) · O(total digits) space</p></div></details></section><section><h2>Memory card</h2><p>Given addContact/lookup/suggest calls with each number added once, return a contact&#39;s name by exact number and, in the order they were added, the names of every contact whose number starts with a prefix. Exact lookup plus prefix queries over digit strings signals a hash map beside a digit trie.</p><p><strong>The map answers one; the digit node already holds the many.</strong></p><p>Every trie node, the root included, lists in insertion order the names of all contacts whose number passes through it, so suggest(prefix) is exactly the list at the prefix&#39;s node.</p><ul><li>addContact: map[number] = name, then append name at the root and at every node along the number&#39;s digits, creating missing children.</li><li>lookup: read map[number]; the trie is never touched.</li><li>suggest: walk the prefix digits from the root and return a copy of that node&#39;s names, or [] when a digit child is missing.</li></ul><p>Appending the name only at the last digit node: suggest(&quot;12&quot;) then returns [] although Alice (123) and Bob (124) both sit below it.</p><ul><li>suggest(&quot;556&quot;) when no number starts with 556 → []: the walk hits a missing child.</li><li>suggest(&quot;&quot;) → every name in the order added (Dana, Fay, Eli), since the root lies on every number&#39;s path.</li><li>lookup of an unknown number returns nothing.</li></ul><p>O(d) add, O(p + k) suggest, O(1) lookup time · O(total digits) space</p><p>A clerk files each contact by walking a hallway of numbered doors and pinning the name on every door passed, so whoever stops at door 12 reads Alice and Bob off it at once.</p></section><section><h2>Memory Room</h2><p>Ben lifts the first name from the shared digit-door pocket; the second name is already waiting behind it.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-phone-directory&amp;memroom=prep-design-phone-directory">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>With 123→Alice and 124→Bob, what do lookup(123) and suggest(12) return?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Alice and [Alice]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Alice and [Alice, Bob]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>No exact match and [Alice, Bob]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Bob and [Bob]</span>
+      </label>
+      <p class="answer-note" hidden>123 is an exact key; both numbers share the prefix 12.</p></fieldset><fieldset><legend>What does a digit trie make efficient?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Following a prefix to the matching contact subtree</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Finding the median phone number</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Sorting log messages by timestamp</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Assigning round-robin server IDs</span>
+      </label>
+      <p class="answer-note" hidden>Each digit follows one edge to narrow the set of matching numbers.</p></fieldset><fieldset><legend>Does a prefix match imply the same result as an exact-number lookup?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>No; prefix searches never return contacts</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Yes; only the first matching contact is stored</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Yes; every prefix is an exact stored contact</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>No; 12 can suggest 123 and 124 without being an exact contact</span>
+      </label>
+      <p class="answer-note" hidden>Lookup and suggestion have different match rules.</p></fieldset><fieldset><legend>A new 125→Cara entry is added. What should suggest(12) include?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>Only Alice and Bob</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>No contacts because the prefix is ambiguous</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Only Cara</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>Alice, Bob, and Cara</span>
+      </label>
+      <p class="answer-note" hidden>All three numbers begin with the requested prefix.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-design-in-memory-file-system.html">Design In-Memory File System</a></li><li><a href="prep-design-dictionary-and-spell.html">Dictionary and Spell</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-tries-find-distinct-palindromic-sub">Find Distinct Palindromic Substrings</a></li><li><a href="https://linearbits.com/learn/studio?item=trie">Implement Trie (Prefix Tree)</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-phone-directory" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-phone-directory">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-phone-directory">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-phone-directory">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-phone-directory" hidden>
+      <label for="note-prep-design-phone-directory">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-phone-directory" rows="4" data-note-input="prep-design-phone-directory" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-my-calendar-i.html">← My Calendar I</a>
+      <a data-next-item href="prep-design-random-pick-index.html">Random Pick Index →</a>
+    </nav>
+  </div></main>
+</html>

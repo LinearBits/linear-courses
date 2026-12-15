@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input, exceptions, cleanup, and tiny checks</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-bits-math-strings.html">Bits, Math &amp; Strings</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-io-exceptions-tests">Open in Learn</a></nav><h1>Input, exceptions, cleanup, and tiny checks</h1>
+          <p>Read tokens in a scoped resource, reject invalid arithmetic, and verify outputs with a minimal assertion helper.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-unicode-builders-parsing.html">Code points, builders, and parsing clarify text work</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Input, exceptions, cleanup, and tiny checks”.</li><li>Parsing converts external text into typed state.</li><li>Exceptions make invalid paths distinct from valid return values.</li></ul></section><p>Complete programs must parse input and make failure behavior visible. Try-with-resources closes owned resources, exceptions separate invalid paths, and a tiny assertion helper turns examples into executable checks.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>try (Scanner scanner = new Scanner(input))</code></td><td>Close an owned resource automatically.</td></tr><tr><td><code>scanner.nextInt()</code></td><td>Read a whitespace-delimited integer.</td></tr><tr><td><code>throw new IllegalArgumentException(...)</code></td><td>Reject invalid input explicitly.</td></tr><tr><td><code>if (expected != actual) throw new AssertionError(...)</code></td><td>Fail a tiny executable check.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Input, exceptions, cleanup, and tiny checks · runnable Java</figcaption>
+        <pre><code>import java.util.Scanner;
+
+public class Main {
+    static int divide(int left, int right) {
+        if (right == 0) throw new IllegalArgumentException(&quot;division by zero&quot;);
+        return left / right;
+    }
+
+    static boolean expectEquals(int expected, int actual) {
+        if (expected != actual) {
+            throw new AssertionError(&quot;expected &quot; + expected + &quot; but received &quot; + actual);
+        }
+        return true;
+    }
+
+    public static void main(String[] args) {
+        int sum;
+        try (Scanner scanner = new Scanner(&quot;3 4&quot;)) {
+            sum = scanner.nextInt() + scanner.nextInt();
+        }
+
+        int passed = 0;
+        if (expectEquals(7, sum)) passed++;
+        int quotient = divide(8, 2);
+        if (expectEquals(4, quotient)) passed++;
+
+        boolean caught = false;
+        try {
+            divide(1, 0);
+        } catch (IllegalArgumentException error) {
+            caught = true;
+        }
+
+        System.out.println(sum);
+        System.out.println(quotient);
+        System.out.println(&quot;tests=&quot; + passed + &quot; caught=&quot; + caught);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>7
+4
+tests=2 caught=true
+</code></pre></div>
+  </div></div></details>
+        <p>Parse a missing token, catch the scanner exception, and return a clear fallback result.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in contest input, parsers, file and stream exercises, validation boundaries, cleanup, and solution tests.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use BufferedReader and StringTokenizer for high-volume token input.</li><li>Declare a checked exception when callers can meaningfully recover.</li><li>Move assertions into JUnit when the code belongs to a project test suite.</li></ul><aside><strong>Semantic trap</strong><p>Close resources you own, but do not close a shared system stream when later code still needs it.</p></aside><section><h2>Key points</h2><ul><li>Parsing converts external text into typed state.</li><li>Exceptions make invalid paths distinct from valid return values.</li><li>Executable checks verify both expected values and failure behavior.</li></ul></section><section><h2>INPUT &amp; FAILURE</h2><ul><li>scanner.nextInt()</li><li>try (Scanner scanner = new Scanner(input))</li><li>throw new IllegalArgumentException(msg)</li><li>new AssertionError(&quot;expected 7&quot;)</li></ul></section><details><summary>Anatomy of a self-checking program</summary><div><table><tbody><tr><td>try (Scanner scanner = new Scanner(&quot;3 4&quot;)) {</td><td>closes itself at }</td></tr><tr><td>  sum = scanner.nextInt() + scanner.nextInt();</td><td>reads &quot;3&quot; then &quot;4&quot;</td></tr><tr><td>}</td><td></td></tr><tr><td>if (right == 0) throw new</td><td>reject before dividing</td></tr><tr><td>  IllegalArgumentException(&quot;division by zero&quot;);</td><td></td></tr><tr><td>catch (IllegalArgumentException error) {</td><td>expected failure, caught</td></tr><tr><td>  caught = true;</td><td></td></tr><tr><td>if (expectEquals(7, sum)) passed++;</td><td>examples become checks!</td></tr></tbody></table><p>Valid values return, invalid paths throw, and tiny checks prove both on every run.</p></div></details><details><summary>The lab verifies itself</summary><div><pre><code>parse → assert → provoke a failure</code></pre><table><tbody><tr><td>parse</td><td>new Scanner(&quot;3 4&quot;)</td><td>sum = 7</td></tr><tr><td>assert</td><td>expectEquals(…) × 2</td><td>passed = 2</td></tr><tr><td>provoke</td><td>divide(1, 0)</td><td>caught = true</td></tr></tbody></table><pre><code>tests=2 caught=true</code></pre><p>The program asserts its answers and its failures — both are part of the output.</p></div></details><details><summary>The overzealous janitor</summary><div><div class="cards"><article><p>Try-with-resources tidies up everything I open. Spotless!</p><pre><code>try (Scanner in = new Scanner(System.in))</code></pre><pre><code>7</code></pre></article><article><p>I closed System.in itself — stdin is gone for the whole program!</p><pre><code>new Scanner(System.in).nextInt()</code></pre><pre><code>NoSuchElementException</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each run opens an input, reads two numbers, and divides. <strong>8 2</strong> takes the <mark>ok</mark> exit with 4; <strong>1 0</strong> hits a zero divisor and takes the <mark>error</mark> exit with “division by zero”.</p><p>The input is opened in a try-with-resources header, so <strong>both</strong> exits pass through the block <mark>end</mark>, where close() shuts the input.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Open the input in a try-with-resources header: close() is now guaranteed."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Open the input in a try-with-resources header: close() is now guaranteed.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;end&quot;:&quot;purple&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;input&quot;,&quot;items&quot;:[&quot;8 2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;cleanup&quot;,&quot;value&quot;:&quot;guaranteed&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Open the input in a try-with-resources header: close() is now guaranteed.</figcaption>
+      <ul><li>cleanup: guaranteed</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Read the line &quot;8 2&quot; and parse two numbers: 8 and 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read the line \&quot;8 2\&quot; and parse two numbers: 8 and 2.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;right&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Read the line &quot;8 2&quot; and parse two numbers: 8 and 2.</figcaption>
+      <ul><li>left: 8</li><li>right: 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="The divisor is not 0, so 8 / 2 = 4 leaves through the ok exit."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The divisor is not 0, so 8 / 2 = 4 leaves through the ok exit.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;ok&quot;:&quot;4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;test&quot;,&quot;value&quot;:&quot;expect 4, got 4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>The divisor is not 0, so 8 / 2 = 4 leaves through the ok exit.</figcaption>
+      <ul><li>result: 4</li><li>test: expect 4, got 4</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Leaving the ok exit still runs cleanup: the input is closed."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Leaving the ok exit still runs cleanup: the input is closed.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;done&quot;,&quot;end&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;closed&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Leaving the ok exit still runs cleanup: the input is closed.</figcaption>
+      <ul><li>closed: true</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Second run, input &quot;1 0&quot;: the divisor is 0, so divide throws IllegalArgumentException."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Second run, input \&quot;1 0\&quot;: the divisor is 0, so divide throws IllegalArgumentException.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;err&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;err&quot;:&quot;red&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;err&quot;:&quot;÷0&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;input&quot;,&quot;items&quot;:[&quot;1 0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;error&quot;,&quot;value&quot;:&quot;division by zero&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Second run, input &quot;1 0&quot;: the divisor is 0, so divide throws IllegalArgumentException.</figcaption>
+      <ul><li>error: division by zero</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="The error skips the normal result, yet cleanup runs on the way out."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The error skips the normal result, yet cleanup runs on the way out.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;err&quot;:&quot;done&quot;,&quot;end&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;err&quot;:&quot;red&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;closed&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;caller&quot;,&quot;value&quot;:&quot;handles the error&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>The error skips the normal result, yet cleanup runs on the way out.</figcaption>
+      <ul><li>closed: true</li><li>caller: handles the error</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Both exits meet at cleanup. Success returns 4; failure carries its message out."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Both exits meet at cleanup. Success returns 4; failure carries its message out.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;done&quot;,&quot;err&quot;:&quot;done&quot;,&quot;end&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;err&quot;:&quot;red&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;8 2&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;1 0&quot;,&quot;value&quot;:&quot;division by zero&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;cleanup&quot;,&quot;value&quot;:&quot;2 of 2 runs&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cleanup does not care how you leave.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Both exits meet at cleanup. Success returns 4; failure carries its message out.</figcaption>
+      <ul><li>8 2: 4</li><li>1 0: division by zero</li><li>cleanup: 2 of 2 runs</li><li>Cleanup does not care how you leave.</li></ul>
+    </figure></div><p>A tiny test checks the success value: expected 4, actual 4.</p></section><section><h2>Input, exceptions, cleanup, and tiny…</h2><p>Valid values return, invalid paths throw, and tiny checks prove both on every…</p><details><summary>Recognize the pattern</summary><div><p>Read tokens in a scoped resource, reject invalid arithmetic, and verify outputs with a minimal assertion helper.</p><div class="cards"><article><strong>Concept</strong><ul><li>INPUT &amp; FAILURE</li></ul></article><article><strong>Examples</strong><ul><li>scanner.nextInt()</li><li>try (Scanner scanne…</li><li>throw new IllegalAr…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>closes itself at }</p><p>reads &quot;3&quot; then &quot;4&quot;</p><div class="cards"><article><strong>Line 1</strong><ul><li>try (Scanner scanne…</li><li>closes itself at }</li></ul></article><article><strong>Line 2</strong><ul><li>sum = scanner.nextI…</li><li>reads &quot;3&quot; then &quot;4&quot;</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Try-with-resources tidies up everything I open. Spotless!</p><p>I closed System.in itself — stdin is gone for the whole program!</p><div class="cards"><article><strong>First example</strong><ul><li>try (Scanner in = n…</li><li>7</li></ul></article><article><strong>Second example</strong><ul><li>new Scanner(System.…</li><li>NoSuchElementExcept…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Parse a missing token, catch the scanner exception, and return a clear fallback result.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>7</li><li>4</li><li>tests=2 caught=true</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.Scanner;
+
+public class Main {
+    static int divide(int left, int right) {
+        if (right == 0) throw new IllegalArgumentException(&quot;division by zero&quot;);
+        return left / right;
+    }
+
+    static boolean expectEquals(int expected, int actual) {
+        if (expected != actual) {
+            throw new AssertionError(&quot;expected &quot; + expected + &quot; but received &quot; + actual);
+        }
+        return true;
+    }
+
+    public static void main(String[] args) {
+        int sum;
+        try (Scanner scanner = new Scanner(&quot;3 4&quot;)) {
+            sum = scanner.nextInt() + scanner.nextInt();
+        }
+
+        int passed = 0;
+        if (expectEquals(7, sum)) passed++;
+        int quotient = divide(8, 2);
+        if (expectEquals(4, quotient)) passed++;
+
+        boolean caught = false;
+        try {
+            divide(1, 0);
+        } catch (IllegalArgumentException error) {
+            caught = true;
+        }
+
+        System.out.println(sum);
+        System.out.println(quotient);
+        System.out.println(&quot;tests=&quot; + passed + &quot; caught=&quot; + caught);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When is the Scanner in try (Scanner s = new Scanner(&quot;3 4&quot;)) { … } closed?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>When the block exits — normally or by exception</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>When the garbage collector finalizes it</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>When main returns</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Only if close() runs in a finally block</span>
+      </label>
+      <p class="answer-note" hidden>Try-with-resources guarantees close() on every exit path, including thrown exceptions.</p></fieldset><fieldset><legend>Why does divide throw IllegalArgumentException instead of returning -1?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>int methods cannot return negative values</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Exceptions are faster than return values</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>-1 is a valid quotient — failure must be distinct from every real answer</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The compiler requires a throw in every static method</span>
+      </label>
+      <p class="answer-note" hidden>divide(-8, 8) legitimately returns -1, so a sentinel would be indistinguishable.</p></fieldset><fieldset><legend>A Scanner wrapping System.in is closed by try-with-resources. Later stdin reads…</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>work — each Scanner owns a private stream</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>block until new input arrives</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>return 0 as a safe default</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>fail — closing the Scanner closed System.in for the whole program</span>
+      </label>
+      <p class="answer-note" hidden>Scanner.close() closes its source; a shared system stream stays closed for everyone.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-shift-flags.html">Toggle the Shift Flags</a></li><li><a href="../items/ext-java-meter-tokens.html">Meter Log Cleanup</a></li><li><a href="../items/ext-java-sensor-overlap.html">Shared Sensor Channels</a></li><li><a href="../items/ext-java-drone-zones.html">Drone Zone Assignment</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-io-exceptions-tests" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-io-exceptions-tests">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-io-exceptions-tests">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-io-exceptions-tests">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-io-exceptions-tests" hidden>
+      <label for="note-java-micro-io-exceptions-tests">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-io-exceptions-tests" rows="4" data-note-input="java-micro-io-exceptions-tests" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-unicode-builders-parsing.html">← Code points, builders, and parsing clarify text work</a>
+      <a data-next-item href="java-micro-bitset-compact-state.html">BitSet packs dense boolean flags into word-level operations →</a>
+    </nav>
+  </div></main>
+</html>

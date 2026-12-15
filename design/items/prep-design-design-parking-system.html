@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Parking System</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-design-parking-system">Open in Learn</a></nav><h1>Design Parking System</h1><p>Track remaining spaces by car type and accept a car only when its matching capacity is available.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-design-parking-system">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-design-parking-system&amp;anim=prep-design-design-parking-system">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>One counter per car size holds remaining spaces.</p><div class="cards"><article><strong>slots[1..3]</strong><ul><li>big, medium, small left</li><li>index = carType</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>addCar checks and decrements the right counter.</p><div class="cards"><article><strong>addCar(carType)</strong></article><article><strong>slots[type] &gt; 0?</strong><ul><li>check available</li></ul></article><article><strong>slots[type]--</strong><ul><li>park the car</li></ul></article><article><strong>return bool</strong></article></div><ul><li>addCar(carType) → slots[type] &gt; 0?</li><li>slots[type] &gt; 0? → slots[type]-- · yes</li><li>slots[type] &gt; 0? → return bool · no → false</li><li>slots[type]-- → return bool · true</li></ul></div></details><details><summary>Complexity</summary><div><p>Constant time and space — just three integers.</p><div class="cards"><article><strong>Time</strong><ul><li>O(1)</li></ul></article><article><strong>Space</strong><ul><li>O(1) — 3 ints</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>The whole design is one class owning three countdown counters — no spot objects.</p><pre><code>classDiagram
+  direction LR
+  class ParkingSystem {
+    -slots int[4]
+    +ParkingSystem(big, medium, small)
+    +addCar(carType) bool
+  }
+  class Slots {
+    &lt;&lt;state&gt;&gt;
+    slots[0] unused
+    slots[1] big remaining
+    slots[2] medium remaining
+    slots[3] small remaining
+  }
+  ParkingSystem *-- Slots : owns
+  note for Slots &quot;carType 1 | 2 | 3 indexes straight into its counter&quot;</code></pre></div></details><details><summary>addCar flow</summary><div><p>addCar checks the one counter the carType addresses, then decrements it.</p><pre><code>flowchart LR
+  in([&quot;addCar(carType)&quot;]) --&gt; chk{&quot;slots[carType] &gt; 0 ?&quot;}
+  chk -- yes --&gt; dec[&quot;slots[carType]--&quot;]
+  dec --&gt; ok([&quot;return true&quot;])
+  chk -- no --&gt; fail([&quot;return false&quot;])</code></pre></div></details><details><summary>Example trace</summary><div><p>ParkingSystem(1, 1, 0): each success ticks a counter down; empty counters refuse.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant P as ParkingSystem(1, 1, 0)
+  C-&gt;&gt;P: addCar(1) big
+  P--&gt;&gt;C: true — big 1 to 0
+  C-&gt;&gt;P: addCar(2) medium
+  P--&gt;&gt;C: true — medium 1 to 0
+  C-&gt;&gt;P: addCar(3) small
+  P--&gt;&gt;C: false — small already 0
+  C-&gt;&gt;P: addCar(1) big again
+  P--&gt;&gt;C: false — big already 0</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the statement that forces it.</p><details><summary>The constructor is just three numbers: big, medium, small</summary><div><p>The entire state is 3 counters</p><p>Capacity arrives as three ints — so keep three ints. No spot ever needs to be an object.</p></div></details><details><summary>addCar answers only true or false</summary><div><p>Nobody ever asks which spot</p><p>No answer ever names a spot, so storing spot identity is paid-for state with no query.</p></div></details><details><summary>carType is 1, 2 or 3 — a car only fits its own size</summary><div><p>The car type is the index</p><p>free[carType] — the input itself addresses the right counter. Zero lookup work.</p></div></details><details><summary>Cars never leave — there is no removeCar</summary><div><p>Counters only tick down</p><p>No frees, no reuse: every success is one decrement, and state can never grow.</p></div></details><details><summary>HashMap of spotId → parked car</summary><div><p>It would work — but nobody ever asks which car sits where. That map answers a question no one poses.</p></div></details><details><summary>Min-heap of closest free spots</summary><div><p>There is no “closest” — every spot of a size is interchangeable, so the ordering is imaginary.</p></div></details><details><summary>Solution insight</summary><div><p>You are not managing a parking lot — you are counting down three integers.</p><pre><code>free = [0, big, medium, small]
+addCar(t):
+  if free[t] == 0: return false
+  free[t] -= 1;    return true</code></pre><p>addCar · O(1) time · O(1) space</p></div></details></section><section><h2>Memory card</h2><p>Given the numbers of big, medium and small spaces, answer each addCar(carType) with whether a car of that size (1, 2 or 3) can take a free space of its own size. Fixed sizes and yes/no answers signal three counters.</p><p><strong>Three counters, not cars: spend one or refuse.</strong></p><p>slots[t] always equals the free spaces of size t: it starts at its capacity, drops by one on each successful park, and never goes below 0.</p><ul><li>Store the capacities as slots[1..3] = big, medium, small, so carType indexes its own counter.</li><li>addCar(t): if slots[t] is 0, return false and change nothing.</li><li>Otherwise decrement slots[t] and return true; a car never takes a space of another size.</li></ul><p>Guarding with slots[t] &gt;= 0: with capacities 1, 1, 0, addCar(3) passes 0 ≥ 0, returns true instead of false, and leaves the small counter at −1.</p><ul><li>Capacities 1, 1, 0 with cars 1, 2, 1, 3 → [true, true, false, false].</li><li>A spent size refuses its cars while other sizes have room: 1, 0, 2 with cars 3, 1, 1 → [true, true, false].</li><li>All capacities 0: every addCar returns false and no counter moves.</li><li>There is no removeCar, so a size that fills up stays full.</li></ul><p>O(1) time per addCar · O(1) space</p><p>A lot keeper keeps three chalk tallies for big, medium and small: each arriving car checks only its own tally, rubs out one mark to park, and is waved off when that tally is empty.</p></section><section><h2>Memory Room</h2><p>Bruno holds the small-car gate shut although the neighboring lanes have open spaces.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-design-parking-system&amp;memroom=prep-design-design-parking-system">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>There is 1 big space, 1 medium space, and 0 small spaces. The calls are big, medium, big, small. What is returned?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[false, false, false, false]: one zero slot count rejects all cars</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[true, false, false, false]. Only the first car can park</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>[true, true, false, false]. Every count ends at 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[true, true, true, false]. The second big uses the leftover medium space</span>
+      </label>
+      <p class="answer-note" hidden>The first big takes the only big space, and the medium takes the only medium space. Both later calls find 0.</p></fieldset><fieldset><legend>The counts are big 0, medium 0, and small 0. The next cars are a big and a small. What happens?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>True for the small. The small count is raised from 0 on demand</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Big is decremented below 0 and the call returns true</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>True for the big. A full size still accepts one more car</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>False for the big and false for the small. No count changes</span>
+      </label>
+      <p class="answer-note" hidden>A count of 0 refuses the car and stays 0. No size borrows from another.</p></fieldset><fieldset><legend>Just after the first big and the medium park in a lot of 1, 1, and 0, what is free?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Big 1. A successful park does not decrement</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Big 0, medium 0, and small 0</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Small 1. An empty size is raised when another size fills</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Medium 1. The big car spent the medium space</span>
+      </label>
+      <p class="answer-note" hidden>Each successful call decrements only its own size. Small started at 0 and was never touched.</p></fieldset><fieldset><legend>There is 1 big, 0 medium, and 2 small. The calls are small, big, big, medium, small, small. A shared pool of 3 would accept the second big. What is missed?</legend><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Nothing changes: the 2nd big car parks using another size’s open slot</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>The first big returns false because an earlier small car blocks it</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The second small is false. A refused big car also spends a small space</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>[true, true, false, false, true, false]: 2nd big fails while small fits</span>
+      </label>
+      <p class="answer-note" hidden>The second big looks only at the big count, which is already 0. The remaining small space is still there for a later small car.</p></fieldset><fieldset><legend>Each call reads and maybe decrements one count. What is the cost?</legend><label>
+        <input type="radio" required name="question-4" value="0" data-correct="true">
+        <span>O(1) time and O(1) space</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="1" data-correct="false">
+        <span>O(n) time and O(1) space — every parked car is scanned</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="2" data-correct="false">
+        <span>O(1) time and O(n) space — allocate a record per arriving car call</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="3" data-correct="false">
+        <span>O(n) time and O(n) space — the three sizes are rebuilt on every call</span>
+      </label>
+      <p class="answer-note" hidden>Three counts are enough. One call touches one of them.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-design-in-memory-file-system.html">Design In-Memory File System</a></li><li><a href="prep-design-design-tic-tac-toe.html">Design Tic-Tac-Toe</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-design-parking-system" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-design-parking-system">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-design-parking-system">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-design-parking-system">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-design-parking-system" hidden>
+      <label for="note-prep-design-design-parking-system">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-design-parking-system" rows="4" data-note-input="prep-design-design-parking-system" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-design-in-memory-file-system.html">← Design In-Memory File System</a>
+      <a data-next-item href="prep-design-design-tic-tac-toe.html">Design Tic-Tac-Toe →</a>
+    </nav>
+  </div></main>
+</html>

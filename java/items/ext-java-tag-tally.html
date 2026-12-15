@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concurrent Tag Tally</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-streams-generics-concurrency.html">Streams, Generics &amp; Concurrency</a>
+          <a href="https://linearbits.com/learn/studio?item=ext-java-tag-tally">Open in Learn</a></nav><h1>Concurrent Tag Tally</h1>
+          </header><p>A feed has n posts. Each post line starts with its tag count m ≥ 1, followed by m lowercase tags; a tag repeated inside one post counts every time. Process each post as a separate task on a thread pool, and let every task add its tags to one shared ConcurrentHashMap. When all tasks have finished, print the k most frequent tags, one per line as the tag and its count: higher counts first, and equal counts in alphabetical order. Print every tag when there are fewer than k distinct tags. 1 ≤ n ≤ 10,000, 1 ≤ k ≤ 100,000, there are at most 200,000 tags in total, and each tag has 1 to 20 letters.</p><section><h2>Example</h2><div class="example">
+    <div><h3>Input</h3><pre><code>4 3
+3 java go java
+2 rust go
+1 java
+2 go zig
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>go 3
+java 3
+rust 1
+</code></pre></div>
+  </div></section><section><h2>Replay</h2><details><summary>One task per post</summary><div><p>Four posts become four tasks. Workers may run them in any order, and several can update the map at the same moment.</p><table><tbody><tr><td>post 0</td><td>java</td><td>go</td><td>java</td></tr><tr><td>post 1</td><td>rust</td><td>go</td></tr><tr><td>post 3</td><td>go</td><td>zig</td></tr></tbody></table></div></details><details><summary>Merge each tag</summary><div><p>merge(tag, 1, Integer::sum) inserts 1 or adds 1 in a single atomic step, so no count is lost whatever the order. A get followed by a put could lose one.</p><table><tbody><tr><td>tag</td><td>java</td><td>go</td><td>rust</td><td>zig</td></tr><tr><td>count</td><td>3</td><td>3</td><td>1</td><td>1</td></tr></tbody></table></div></details><details><summary>Wait for every task</summary><div><p>shutdown() stops new work and awaitTermination waits until every task is done, so the counts are final before anything is printed.</p><table><tbody><tr><td>tasks</td><td>4</td></tr><tr><td>done</td><td>4</td></tr></tbody></table></div></details><details><summary>Rank by count, name</summary><div><p>Sort the entries by count, highest first, and break the go-java tie alphabetically. rust beats zig the same way.</p><table><tbody><tr><td>order</td><td>go</td><td>java</td><td>rust</td><td>zig</td></tr><tr><td>count</td><td>3</td><td>3</td><td>1</td><td>1</td></tr></tbody></table></div></details><details><summary>Keep the top three</summary><div><p>limit(3) keeps go, java and rust. The printed order comes from the sort, not from which task finished first.</p><table><tbody><tr><td>answer</td><td>go</td><td>java</td><td>rust</td></tr><tr><td>count</td><td>3</td><td>3</td><td>1</td></tr></tbody></table></div></details></section><section><h2>Concurrent Tag Tally</h2><p>Count tags from many tasks with ConcurrentHashMap.merge, then rank the top k.</p><details><summary>One task per post</summary><div><p>Four posts become four tasks. Workers may run them in any order, and several can update the map at the same moment.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="One task per post"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;post 0&quot;,&quot;values&quot;:[&quot;java&quot;,&quot;go&quot;,&quot;java&quot;]},{&quot;label&quot;:&quot;post 1&quot;,&quot;values&quot;:[&quot;rust&quot;,&quot;go&quot;]},{&quot;label&quot;:&quot;post 3&quot;,&quot;values&quot;:[&quot;go&quot;,&quot;zig&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;One task per post&quot;}]}"></canvas>
+      <figcaption>One task per post</figcaption>
+      
+    </figure></div></div></details><details><summary>Merge each tag</summary><div><p>merge(tag, 1, Integer::sum) inserts 1 or adds 1 in a single atomic step, so no count is lost whatever the order. A get followed by a put could lose one.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Merge each tag"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;tag&quot;,&quot;values&quot;:[&quot;java&quot;,&quot;go&quot;,&quot;rust&quot;,&quot;zig&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[3,3,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Merge each tag&quot;}]}"></canvas>
+      <figcaption>Merge each tag</figcaption>
+      
+    </figure></div></div></details><details><summary>Wait for every task</summary><div><p>shutdown() stops new work and awaitTermination waits until every task is done, so the counts are final before anything is printed.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Wait for every task"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;tasks&quot;,&quot;values&quot;:[4]},{&quot;label&quot;:&quot;done&quot;,&quot;values&quot;:[4]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Wait for every task&quot;}]}"></canvas>
+      <figcaption>Wait for every task</figcaption>
+      
+    </figure></div></div></details><details><summary>Rank by count, name</summary><div><p>Sort the entries by count, highest first, and break the go-java tie alphabetically. rust beats zig the same way.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Rank by count, name"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;values&quot;:[&quot;go&quot;,&quot;java&quot;,&quot;rust&quot;,&quot;zig&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[3,3,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Rank by count, name&quot;}]}"></canvas>
+      <figcaption>Rank by count, name</figcaption>
+      
+    </figure></div></div></details><details><summary>Keep the top three</summary><div><p>limit(3) keeps go, java and rust. The printed order comes from the sort, not from which task finished first.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Keep the top three"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;values&quot;:[&quot;go&quot;,&quot;java&quot;,&quot;rust&quot;]},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[3,3,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Keep the top three&quot;}]}"></canvas>
+      <figcaption>Keep the top three</figcaption>
+      
+    </figure></div></div></details><details><summary>Read the reference solution</summary><div><p>The reference program reads the sample input and prints go 3
+java 3
+rust 1.</p><pre><code>import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.StringTokenizer;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+public class Main {
+    static &lt;K extends Comparable&lt;K&gt;&gt; List&lt;Map.Entry&lt;K, Integer&gt;&gt; topK(Map&lt;K, Integer&gt; counts, int k) {
+        return counts.entrySet().stream()
+                .sorted((left, right) -&gt; {
+                    int byCount = Integer.compare(right.getValue(), left.getValue());
+                    return byCount != 0 ? byCount : left.getKey().compareTo(right.getKey());
+                })
+                .limit(k)
+                .collect(Collectors.toList());
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
+        StringTokenizer header = new StringTokenizer(in.readLine());
+        int n = Integer.parseInt(header.nextToken());
+        int k = Integer.parseInt(header.nextToken());
+        List&lt;String[]&gt; posts = new ArrayList&lt;&gt;(n);
+        for (int i = 0; i &lt; n; i++) {
+            StringTokenizer line = new StringTokenizer(in.readLine());
+            String[] tags = new String[Integer.parseInt(line.nextToken())];
+            for (int j = 0; j &lt; tags.length; j++) {
+                tags[j] = line.nextToken();
+            }
+            posts.add(tags);
+        }
+
+        ConcurrentHashMap&lt;String, Integer&gt; counts = new ConcurrentHashMap&lt;&gt;();
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        for (String[] post : posts) {
+            pool.execute(() -&gt; {
+                for (String tag : post) {
+                    counts.merge(tag, 1, Integer::sum);
+                }
+            });
+        }
+        pool.shutdown();
+        pool.awaitTermination(1, TimeUnit.MINUTES);
+
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry&lt;String, Integer&gt; entry : topK(counts, k)) {
+            out.append(entry.getKey()).append(&#39; &#39;).append(entry.getValue()).append(&#39;\n&#39;);
+        }
+        System.out.print(out);
+    }
+}
+</code></pre></div></details></section><section><h2>Reference solutions</h2><details><summary>Main.java</summary><div><pre><code>import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.StringTokenizer;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+public class Main {
+    static &lt;K extends Comparable&lt;K&gt;&gt; List&lt;Map.Entry&lt;K, Integer&gt;&gt; topK(Map&lt;K, Integer&gt; counts, int k) {
+        return counts.entrySet().stream()
+                .sorted((left, right) -&gt; {
+                    int byCount = Integer.compare(right.getValue(), left.getValue());
+                    return byCount != 0 ? byCount : left.getKey().compareTo(right.getKey());
+                })
+                .limit(k)
+                .collect(Collectors.toList());
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
+        StringTokenizer header = new StringTokenizer(in.readLine());
+        int n = Integer.parseInt(header.nextToken());
+        int k = Integer.parseInt(header.nextToken());
+        List&lt;String[]&gt; posts = new ArrayList&lt;&gt;(n);
+        for (int i = 0; i &lt; n; i++) {
+            StringTokenizer line = new StringTokenizer(in.readLine());
+            String[] tags = new String[Integer.parseInt(line.nextToken())];
+            for (int j = 0; j &lt; tags.length; j++) {
+                tags[j] = line.nextToken();
+            }
+            posts.add(tags);
+        }
+
+        ConcurrentHashMap&lt;String, Integer&gt; counts = new ConcurrentHashMap&lt;&gt;();
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        for (String[] post : posts) {
+            pool.execute(() -&gt; {
+                for (String tag : post) {
+                    counts.merge(tag, 1, Integer::sum);
+                }
+            });
+        }
+        pool.shutdown();
+        pool.awaitTermination(1, TimeUnit.MINUTES);
+
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry&lt;String, Integer&gt; entry : topK(counts, k)) {
+            out.append(entry.getKey()).append(&#39; &#39;).append(entry.getValue()).append(&#39;\n&#39;);
+        }
+        System.out.print(out);
+    }
+}
+</code></pre></div></details></section><details><summary>Reference test cases</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>1 5
+1 solo
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>solo 1
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3 2
+2 b a
+2 a b
+2 c c
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>a 2
+b 2
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>2 1
+4 x x x y
+3 y y z
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>x 3
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3 3
+1 delta
+2 alpha delta
+3 beta alpha delta
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>delta 3
+alpha 2
+beta 1
+</code></pre></div>
+  </div></div></details><section><h2>Similar</h2><ul><li><a href="../items/ext-java-length-buckets.html">Word Length Buckets</a></li><li><a href="../items/ext-java-shard-sums.html">Parallel Shard Sums</a></li><li><a href="../items/ext-java-exhibit-votes.html">Exhibit Votes</a></li></ul></section><div class="item-study-controls" data-item-controls="ext-java-tag-tally" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="ext-java-tag-tally">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="ext-java-tag-tally">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="ext-java-tag-tally">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="ext-java-tag-tally" hidden>
+      <label for="note-ext-java-tag-tally">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-ext-java-tag-tally" rows="4" data-note-input="ext-java-tag-tally" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="ext-java-shard-sums.html">← Parallel Shard Sums</a>
+      <a data-next-item href="java-streams-generics-concurrency-checkpoint.html">Streams, Generics &amp; Concurrency checkpoint →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adjacency lists and indegrees</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-graphs-traversal.html">Graphs &amp; Traversal</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-adjacency-lists">Open in Learn</a></nav><h1>Adjacency lists and indegrees</h1>
+          <p>Build directed or undirected graphs with nested slices and explicit degree counts.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Adjacency lists and indegrees”.</li><li>Apply this Go rule: Nested slices provide compact adjacency lists for dense integer node IDs.</li><li>Apply this Go rule: Indegree is independent state and should be updated while ingesting edges.</li></ul></section><p>Most Go graph solutions allocate <code>make([][]int, n)</code>. Each edge appends a neighbor; directed algorithms often update an indegree slice at the same time.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>graph := make([][]int, n)</code></td><td>Allocate one neighbor slice per node.</td></tr><tr><td><code>graph[from] = append(graph[from], to)</code></td><td>Add a directed edge.</td></tr><tr><td><code>graph[to] = append(graph[to], from)</code></td><td>Add the reverse edge for an undirected graph.</td></tr><tr><td><code>indegree[to]++</code></td><td>Count prerequisites or incoming edges.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Adjacency lists and indegrees · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	n := 4
+	edges := [][2]int{{0, 1}, {0, 2}, {2, 3}}
+	graph := make([][]int, n)
+	indegree := make([]int, n)
+
+	for _, edge := range edges {
+		from, to := edge[0], edge[1]
+		graph[from] = append(graph[from], to)
+		indegree[to]++
+	}
+
+	fmt.Println(graph)
+	fmt.Println(indegree)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[[1 2] [] [3] []]
+[0 1 1 1]
+</code></pre></div>
+  </div></div></details>
+        <p>Make the graph undirected and remove the indegree update.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in course scheduling, network delay, bipartite checks, tree traversals, and dependency graphs.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>[][]Edge</code> when every neighbor also has a weight.</li><li>Use <code>map[string][]string</code> when node labels are sparse strings.</li><li>A grid usually computes neighbors from direction offsets instead of storing an adjacency list.</li></ul><aside><strong>Semantic trap</strong><p>Directed and undirected edge insertion differ by one reverse append. Mixing them changes the problem.</p></aside><section><h2>Key points</h2><ul><li>Nested slices provide compact adjacency lists for dense integer node IDs.</li><li>Indegree is independent state and should be updated while ingesting edges.</li><li>Weighted graphs replace an integer neighbor with a small edge struct or pair.</li></ul></section><section><h2>ADJACENCY LIST</h2><ul><li>graph := make([][]int, n)</li><li>graph[from] = append(graph[from], to)</li><li>indegree[to]++</li></ul></section><details><summary>Anatomy of a graph build</summary><div><table><tbody><tr><td>graph := make([][]int, n)</td><td>one slice per node</td></tr><tr><td>indegree := make([]int, n)</td><td>incoming-edge counters</td></tr><tr><td>for _, edge := range edges {</td><td></td></tr><tr><td>  from, to := edge[0], edge[1]</td><td>unpack the edge pair</td></tr><tr><td>  graph[from] = append(graph[from], to)</td><td>directed: one append only</td></tr><tr><td>  indegree[to]++</td><td>count the prerequisite</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Ingest each edge once — neighbors and indegrees grow in the same pass.</p></div></details><details><summary>A graph in nested slices</summary><div><ol><li>graph [][]int</li><li>graph[node]</li><li>neighbor ids</li><li>indegree []int</li></ol><p>Each node owns a slice of neighbor ids; indegree counts sit alongside.</p></div></details><details><summary>The one-way street</summary><div><div class="cards"><article><p>One append and my &quot;undirected&quot; edge is in!</p><pre><code>graph[a] = append(graph[a], b)</code></pre><pre><code>graph[0] = [1]</code></pre></article><article><p>Node 1 can&#39;t see node 0 — undirected needs the reverse append too!</p><pre><code>fmt.Println(graph[1])</code></pre><pre><code>[]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Take the edges <strong>0→1</strong>, <strong>0→2</strong> and <strong>2→3</strong> over four nodes. Each edge does two jobs: append the target to the source’s <mark>neighbor list</mark>, and add one to the target’s <mark>indegree</mark>.</p><p>Watch the two rows fill one edge at a time. A node whose indegree stays <strong>0</strong> has no prerequisites, so it can start first.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start with one empty neighbor list and a zero indegree for every node."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edges 0→1, 0→2, 2→3 on nodes 0..3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;values&quot;:[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;indegree&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start with one empty neighbor list and a zero indegree for every node.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;nodes&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;edges&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each list must be its own, not one shared list.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Start with one empty neighbor list and a zero indegree for every node.</figcaption>
+      <ul><li>nodes: 4</li><li>edges: 3</li><li>Each list must be its own, not one shared list.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Edge 0→1: append 1 to node 0’s list, and node 1 gains one incoming edge."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edges 0→1, 0→2, 2→3 on nodes 0..3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;values&quot;:[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;indegree&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge 0→1: append 1 to node 0’s list, and node 1 gains one incoming edge.&quot;,&quot;values&quot;:[[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;],[&quot;1&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,1,0,0]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;edge&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;append&quot;},{&quot;from&quot;:[0,0],&quot;to&quot;:[2,1],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;+1&quot;}]}]}"></canvas>
+      <figcaption>Edge 0→1: append 1 to node 0’s list, and node 1 gains one incoming edge.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Edge 0→2: node 0 now lists 1 and 2; node 2’s indegree becomes 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edges 0→1, 0→2, 2→3 on nodes 0..3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;values&quot;:[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;indegree&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge 0→2: node 0 now lists 1 and 2; node 2’s indegree becomes 1.&quot;,&quot;values&quot;:[[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;],[&quot;1,2&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],[0,1,1,0]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;edge&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;append&quot;},{&quot;from&quot;:[0,1],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;+1&quot;}]}]}"></canvas>
+      <figcaption>Edge 0→2: node 0 now lists 1 and 2; node 2’s indegree becomes 1.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Edge 2→3: append 3 to node 2’s list; node 3’s indegree becomes 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edges 0→1, 0→2, 2→3 on nodes 0..3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;values&quot;:[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;indegree&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge 2→3: append 3 to node 2’s list; node 3’s indegree becomes 1.&quot;,&quot;values&quot;:[[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;],[&quot;1,2&quot;,&quot;&quot;,&quot;3&quot;,&quot;&quot;],[0,1,1,1]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;edge&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,2],&quot;to&quot;:[1,2],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;append&quot;},{&quot;from&quot;:[0,2],&quot;to&quot;:[2,3],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;+1&quot;}]}]}"></canvas>
+      <figcaption>Edge 2→3: append 3 to node 2’s list; node 3’s indegree becomes 1.</figcaption>
+      
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Done: lists [[1,2],[],[3],[]] and indegrees [0,1,1,1]. Only node 0 has indegree 0."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edges 0→1, 0→2, 2→3 on nodes 0..3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;values&quot;:[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;indegree&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Done: lists [[1,2],[],[3],[]] and indegrees [0,1,1,1]. Only node 0 has indegree 0.&quot;,&quot;values&quot;:[[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;],[&quot;1,2&quot;,&quot;&quot;,&quot;3&quot;,&quot;&quot;],[0,1,1,1]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;lists&quot;,&quot;value&quot;:&quot;[[1,2],[],[3],[]]&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;indegree&quot;,&quot;value&quot;:&quot;[0,1,1,1]&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Node 0 has no prerequisites: it can go first.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Done: lists [[1,2],[],[3],[]] and indegrees [0,1,1,1]. Only node 0 has indegree 0.</figcaption>
+      <ul><li>lists: [[1,2],[],[3],[]]</li><li>indegree: [0,1,1,1]</li><li>Node 0 has no prerequisites: it can go first.</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Undirected twist: also append the reverse, giving [[1,2],[0],[0,3],[2]]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edges 0→1, 0→2, 2→3 on nodes 0..3&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;edges&quot;,&quot;values&quot;:[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;]},{&quot;label&quot;:&quot;out&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;],&quot;showIndex&quot;:true},{&quot;label&quot;:&quot;indegree&quot;,&quot;values&quot;:[0,0,0,0],&quot;showIndex&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Undirected twist: also append the reverse, giving [[1,2],[0],[0,3],[2]].&quot;,&quot;values&quot;:[[&quot;0→1&quot;,&quot;0→2&quot;,&quot;2→3&quot;],[&quot;1,2&quot;,&quot;0&quot;,&quot;0,3&quot;,&quot;2&quot;],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;undirected&quot;,&quot;value&quot;:&quot;[1,2] [0] [0,3] [2]&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One extra reverse append per edge; no indegrees.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Undirected twist: also append the reverse, giving [[1,2],[0],[0,3],[2]].</figcaption>
+      <ul><li>undirected: [1,2] [0] [0,3] [2]</li><li>One extra reverse append per edge; no indegrees.</li></ul>
+    </figure></div><p>Undirected graphs append both ways and usually skip indegrees.</p></section><section><h2>Adjacency lists and indegrees</h2><p>Ingest each edge once — neighbors and indegrees grow in the same pass.</p><details><summary>Recognize the pattern</summary><div><p>Build directed or undirected graphs with nested slices and explicit degree counts.</p><div class="cards"><article><strong>Concept</strong><ul><li>ADJACENCY LIST</li></ul></article><article><strong>Examples</strong><ul><li>graph := make([][]i…</li><li>graph[from] = appen…</li><li>indegree[to]++</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>one slice per node</p><p>incoming-edge counters</p><div class="cards"><article><strong>Line 1</strong><ul><li>graph := make([][]i…</li><li>one slice per node</li></ul></article><article><strong>Line 2</strong><ul><li>indegree := make([]…</li><li>incoming-edge…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>One append and my &quot;undirected&quot; edge is in!</p><p>Node 1 can&#39;t see node 0 — undirected needs the reverse append too!</p><div class="cards"><article><strong>First example</strong><ul><li>graph[a] = append(g…</li><li>graph[0] = [1]</li></ul></article><article><strong>Second example</strong><ul><li>fmt.Println(graph[1…</li><li>[]</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Make the graph undirected and remove the indegree update.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[[1 2] [] [3] []]</li><li>[0 1 1 1]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	n := 4
+	edges := [][2]int{{0, 1}, {0, 2}, {2, 3}}
+	graph := make([][]int, n)
+	indegree := make([]int, n)
+
+	for _, edge := range edges {
+		from, to := edge[0], edge[1]
+		graph[from] = append(graph[from], to)
+		indegree[to]++
+	}
+
+	fmt.Println(graph)
+	fmt.Println(indegree)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What turns a directed edge insertion into an undirected one?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>Appending the reverse edge too</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Skipping the indegree slice</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Doubling the indegree update</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Sorting each neighbor slice</span>
+      </label>
+      <p class="answer-note" hidden>Undirected graphs append to→from as well; mixing the two changes the problem.</p></fieldset><fieldset><legend>How do weighted graphs adapt this shape?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Store weights in the indegree slice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Keep a second parallel graph for weights</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Weighted graphs cannot use adjacency lists</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Replace int neighbors with a small edge struct or pair</span>
+      </label>
+      <p class="answer-note" hidden>Each neighbor entry grows to carry its weight, e.g. [][]Edge.</p></fieldset><fieldset><legend>When should the indegree slice be updated?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only for undirected graphs</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>While ingesting each edge</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Never — append maintains it automatically</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>After traversal finishes</span>
+      </label>
+      <p class="answer-note" hidden>Indegree is independent state, updated in the same edge loop.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-streetlight-hops.html">Streetlight Signal Hops</a></li><li><a href="../items/ext-go-pond-count.html">Count the Ponds</a></li><li><a href="../items/ext-go-wifi-reach.html">Office Wi-Fi Reach</a></li><li><a href="../items/ext-go-deployment-waves.html">Deployment Waves</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/toposort">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-adjacency-lists" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-adjacency-lists">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-adjacency-lists">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-adjacency-lists">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-adjacency-lists" hidden>
+      <label for="note-go-tiny-adjacency-lists">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-adjacency-lists" rows="4" data-note-input="go-tiny-adjacency-lists" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-heaps-union-find-checkpoint.html">← Heaps &amp; Union-Find checkpoint</a>
+      <a data-next-item href="go-tiny-multi-source-bfs.html">Single-source, level, and multi-source BFS →</a>
+    </nav>
+  </div></main>
+</html>

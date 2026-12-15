@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I/O, exceptions, cleanup, and tiny assertions</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-bits-math-strings.html">Bits, Math &amp; Strings</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-io-exceptions-assertions">Open in Learn</a></nav><h1>I/O, exceptions, cleanup, and tiny assertions</h1>
+          <p>Read tokens, raise and catch a failure, close a resource in finally, and assert output.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-strings-bytes-parsing.html">Strings, bytes, Unicode, and parsing are distinct</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “I/O, exceptions, cleanup, and tiny assertions”.</li><li>Pure helpers keep parsing separate from computation.</li><li>Exceptions make invalid operations explicit.</li></ul></section><p>Small runners often parse a stream and call a pure helper. Exceptions carry failure out of the helper, finally guarantees cleanup, and assertions capture tiny executable expectations.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>stream.read().split()</code></td><td>Read and tokenize whitespace-delimited input.</td></tr><tr><td><code>raise ValueError(message)</code></td><td>Report an invalid operation.</td></tr><tr><td><code>except ValueError as error:</code></td><td>Handle the named failure.</td></tr><tr><td><code>finally: stream.close()</code></td><td>Run cleanup on success or failure.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>I/O, exceptions, cleanup, and tiny assertions · runnable Python</figcaption>
+        <pre><code>from io import StringIO
+
+
+def divide(left: int, right: int) -&gt; int:
+    if right == 0:
+        raise ValueError(&quot;division by zero&quot;)
+    return left // right
+
+
+stream = StringIO(&quot;8 2&quot;)
+try:
+    left, right = map(int, stream.read().split())
+    quotient = divide(left, right)
+finally:
+    stream.close()
+
+assert quotient == 4
+print(quotient, stream.closed)
+
+try:
+    divide(1, 0)
+except ValueError as error:
+    print(error)
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>4 True
+division by zero
+</code></pre></div>
+  </div></div></details>
+        <p>Move parsing into a helper and raise a different ValueError when two tokens are not supplied.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in contest input, file processing, parsers, validation layers, resource handling, and unit tests.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a <code>with</code> statement for resources that implement the context-manager protocol.</li><li>Use unittest or pytest when many named cases need independent reporting.</li><li>Return an optional result instead of raising when absence is expected control flow.</li></ul><aside><strong>Semantic trap</strong><p>Assertions can be disabled with optimized Python execution, so do not use them for user-input validation.</p></aside><section><h2>Key points</h2><ul><li>Pure helpers keep parsing separate from computation.</li><li>Exceptions make invalid operations explicit.</li><li>Finally runs cleanup across both success and failure paths.</li></ul></section><section><h2>RUNNER SHAPE</h2><ul><li>raise ValueError(&quot;division by zero&quot;)</li><li>except ValueError as error:</li><li>finally: stream.close()</li><li>assert quotient == 4</li></ul></section><details><summary>Anatomy of a tiny runner</summary><div><table><tbody><tr><td>stream = StringIO(&quot;8 2&quot;)</td><td>fake file, real API</td></tr><tr><td>left, right = map(int, stream.read().split())</td><td>tokenize, then parse</td></tr><tr><td>raise ValueError(&quot;division by zero&quot;)</td><td>name the failure</td></tr><tr><td>finally:</td><td></td></tr><tr><td>    stream.close()</td><td>runs either way!</td></tr><tr><td>assert quotient == 4</td><td>tiny executable test</td></tr><tr><td>except ValueError as error:</td><td>catch by name</td></tr></tbody></table><p>Parsing feeds a pure helper; exceptions, finally, and assert each guard one seam.</p></div></details><details><summary>What finally wraps</summary><div><ol><li>try:</li><li>parse the tokens</li><li>divide(8, 2)</li><li>finally: stream.close()</li></ol><p>However the inside exits — value or exception — finally runs on the way out.</p></div></details><details><summary>The runner pipeline</summary><div><pre><code>read → parse → compute</code></pre><table><tbody><tr><td>read</td><td>stream.read()</td><td>&quot;8 2&quot;</td></tr><tr><td>parse</td><td>map(int, tokens)</td><td>8 and 2</td></tr><tr><td>divide</td><td>8 // 2</td><td>4</td></tr></tbody></table><pre><code>4 True</code></pre><p>The True is stream.closed — finally shut the stream before the print ever ran.</p></div></details><details><summary>The vanishing bouncer</summary><div><div class="cards"><article><p>My assert bounces bad zeros at the door — free validation!</p><pre><code>assert right != 0, &quot;no zeros!&quot;</code></pre><pre><code>AssertionError: no zeros!</code></pre></article><article><p>Where did my bouncer go?! -O deleted the assert and the zero strolled right in!</p><pre><code>python3 -O runner.py</code></pre><pre><code>ZeroDivisionError: division by zero</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each run opens an input, reads two numbers, and divides. <strong>8 2</strong> takes the <mark>ok</mark> exit with 4; <strong>1 0</strong> hits a zero divisor and takes the <mark>error</mark> exit with “division by zero”.</p><p>The try block starts right after opening, so <strong>both</strong> exits pass through <mark>close</mark>: finally calls stream.close().</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Open the input and enter try at once, so finally covers any work that can fail."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Open the input and enter try at once, so finally covers any work that can fail.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;end&quot;:&quot;purple&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;input&quot;,&quot;items&quot;:[&quot;8 2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;cleanup&quot;,&quot;value&quot;:&quot;in finally&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Open the input and enter try at once, so finally covers any work that can fail.</figcaption>
+      <ul><li>cleanup: in finally</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Read the line &quot;8 2&quot; and parse two numbers: 8 and 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read the line \&quot;8 2\&quot; and parse two numbers: 8 and 2.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;right&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Read the line &quot;8 2&quot; and parse two numbers: 8 and 2.</figcaption>
+      <ul><li>left: 8</li><li>right: 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="The divisor is not 0, so 8 // 2 = 4 leaves through the ok exit."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The divisor is not 0, so 8 // 2 = 4 leaves through the ok exit.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;ok&quot;:&quot;4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;test&quot;,&quot;value&quot;:&quot;expect 4, got 4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>The divisor is not 0, so 8 // 2 = 4 leaves through the ok exit.</figcaption>
+      <ul><li>result: 4</li><li>test: expect 4, got 4</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Leaving the ok exit still runs cleanup: the input is closed."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Leaving the ok exit still runs cleanup: the input is closed.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;done&quot;,&quot;end&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;closed&quot;,&quot;value&quot;:&quot;True&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Leaving the ok exit still runs cleanup: the input is closed.</figcaption>
+      <ul><li>closed: True</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Second run, input &quot;1 0&quot;: the divisor is 0, so divide reports an error."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Second run, input \&quot;1 0\&quot;: the divisor is 0, so divide reports an error.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;err&quot;:&quot;current&quot;,&quot;end&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;err&quot;:&quot;red&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;tags&quot;:{&quot;err&quot;:&quot;÷0&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;input&quot;,&quot;items&quot;:[&quot;1 0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;error&quot;,&quot;value&quot;:&quot;division by zero&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Second run, input &quot;1 0&quot;: the divisor is 0, so divide reports an error.</figcaption>
+      <ul><li>error: division by zero</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="The error skips the normal result, yet cleanup runs on the way out."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The error skips the normal result, yet cleanup runs on the way out.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;err&quot;:&quot;done&quot;,&quot;end&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;err&quot;:&quot;red&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;closed&quot;,&quot;value&quot;:&quot;True&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;caller&quot;,&quot;value&quot;:&quot;handles the error&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>The error skips the normal result, yet cleanup runs on the way out.</figcaption>
+      <ul><li>closed: True</li><li>caller: handles the error</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Both exits meet at cleanup. Success returns 4; failure carries its message out."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;open → read → divide → ok or error → cleanup&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;open&quot;,&quot;x&quot;:8,&quot;y&quot;:50},{&quot;id&quot;:&quot;read&quot;,&quot;x&quot;:28,&quot;y&quot;:50},{&quot;id&quot;:&quot;div&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;ok&quot;,&quot;x&quot;:70,&quot;y&quot;:20},{&quot;id&quot;:&quot;err&quot;,&quot;x&quot;:70,&quot;y&quot;:80},{&quot;id&quot;:&quot;end&quot;,&quot;x&quot;:92,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;open&quot;,&quot;to&quot;:&quot;read&quot;},{&quot;from&quot;:&quot;read&quot;,&quot;to&quot;:&quot;div&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;ok&quot;},{&quot;from&quot;:&quot;div&quot;,&quot;to&quot;:&quot;err&quot;},{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Both exits meet at cleanup. Success returns 4; failure carries its message out.&quot;,&quot;nodes&quot;:{&quot;open&quot;:&quot;done&quot;,&quot;read&quot;:&quot;done&quot;,&quot;div&quot;:&quot;done&quot;,&quot;ok&quot;:&quot;done&quot;,&quot;err&quot;:&quot;done&quot;,&quot;end&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;ok&quot;:&quot;green&quot;,&quot;err&quot;:&quot;red&quot;,&quot;end&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ok&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;err&quot;,&quot;to&quot;:&quot;end&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;8 2&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;1 0&quot;,&quot;value&quot;:&quot;division by zero&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;cleanup&quot;,&quot;value&quot;:&quot;2 of 2 runs&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cleanup does not care how you leave.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Both exits meet at cleanup. Success returns 4; failure carries its message out.</figcaption>
+      <ul><li>8 2: 4</li><li>1 0: division by zero</li><li>cleanup: 2 of 2 runs</li><li>Cleanup does not care how you leave.</li></ul>
+    </figure></div><p>A tiny test checks the success value: expected 4, actual 4.</p></section><section><h2>I/O, exceptions, cleanup, and tiny…</h2><p>Parsing feeds a pure helper; exceptions, finally, and assert each guard one…</p><details><summary>Recognize the pattern</summary><div><p>Read tokens, raise and catch a failure, close a resource in finally, and assert output.</p><div class="cards"><article><strong>Concept</strong><ul><li>RUNNER SHAPE</li></ul></article><article><strong>Examples</strong><ul><li>raise ValueError(&quot;d…</li><li>except ValueError a…</li><li>finally: stream.clo…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>fake file, real API</p><p>tokenize, then parse</p><div class="cards"><article><strong>Line 1</strong><ul><li>stream = StringIO(&quot;…</li><li>fake file, real API</li></ul></article><article><strong>Line 2</strong><ul><li>left, right = map(i…</li><li>tokenize, then parse</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>My assert bounces bad zeros at the door — free validation!</p><p>Where did my bouncer go?! -O deleted the assert and the zero strolled right in!</p><div class="cards"><article><strong>First example</strong><ul><li>assert right != 0,…</li><li>AssertionError: no…</li></ul></article><article><strong>Second example</strong><ul><li>python3 -O runner.py</li><li>ZeroDivisionError:…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Move parsing into a helper and raise a different ValueError when two tokens are not supplied.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>4 True</li><li>division by zero</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from io import StringIO
+
+
+def divide(left: int, right: int) -&gt; int:
+    if right == 0:
+        raise ValueError(&quot;division by zero&quot;)
+    return left // right
+
+
+stream = StringIO(&quot;8 2&quot;)
+try:
+    left, right = map(int, stream.read().split())
+    quotient = divide(left, right)
+finally:
+    stream.close()
+
+assert quotient == 4
+print(quotient, stream.closed)
+
+try:
+    divide(1, 0)
+except ValueError as error:
+    print(error)
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Parsing raises inside the try block. What does finally guarantee?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>stream.close() still runs</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>quotient defaults to 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The read is retried once</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The exception is swallowed</span>
+      </label>
+      <p class="answer-note" hidden>finally runs on success and failure alike — cleanup happens before the exception continues.</p></fieldset><fieldset><legend>divide(1, 0) is caught by except ValueError as error. What does print(error) show?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>ValueError: division by zero</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>ValueError</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>division by zero</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Nothing — printing re-raises</span>
+      </label>
+      <p class="answer-note" hidden>Printing an exception prints its message; the class name only appears in a traceback or repr.</p></fieldset><fieldset><legend>Where does assert belong?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Replacing every except block</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Validating user input in production</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Closing resources after use</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Internal invariants and tiny test expectations</span>
+      </label>
+      <p class="answer-note" hidden>Optimized runs strip asserts, so user-facing validation must raise real exceptions instead.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-hex-checksum.html">Fold the Hex Bytes</a></li><li><a href="../items/ext-python-run-length.html">Compress the Letter Runs</a></li><li><a href="../items/ext-python-meter-log.html">Import the Meter Log</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-io-exceptions-assertions" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-io-exceptions-assertions">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-io-exceptions-assertions">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-io-exceptions-assertions">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-io-exceptions-assertions" hidden>
+      <label for="note-python-micro-io-exceptions-assertions">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-io-exceptions-assertions" rows="4" data-note-input="python-micro-io-exceptions-assertions" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-strings-bytes-parsing.html">← Strings, bytes, Unicode, and parsing are distinct</a>
+      <a data-next-item href="ext-python-hex-checksum.html">Fold the Hex Bytes →</a>
+    </nav>
+  </div></main>
+</html>

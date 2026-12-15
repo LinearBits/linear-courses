@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receivers determine behavior and interfaces</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-structs-pointers.html">Structs &amp; Pointers</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-method-sets-interfaces">Open in Learn</a></nav><h1>Receivers determine behavior and interfaces</h1>
+          <p>Use value receivers for read-only behavior, pointer receivers for mutation, and interfaces for capability.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-trie-map-children.html">Trie nodes descend one character at a time</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Receivers determine behavior and interfaces”.</li><li>Apply this Go rule: Receiver choice controls whether a method observes a copy or can mutate the original value.</li><li>Apply this Go rule: Both <code>Counter</code> and <code>*Counter</code> have the value-receiver <code>Score</code> method, while only <code>*Counter</code> has <code>Add</code> in its method set.</li></ul></section><p>A method attaches behavior to a named type. Value receivers work on a copy, pointer receivers can mutate the original, and an interface is satisfied implicitly when a type has the required method set.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>func (counter Counter) Score() int</code></td><td>Declare a read-only value-receiver method.</td></tr><tr><td><code>func (counter *Counter) Add(delta int)</code></td><td>Declare a mutating pointer-receiver method.</td></tr><tr><td><code>type Scorer interface { Score() int }</code></td><td>Describe a capability without naming implementations.</td></tr><tr><td><code>report(&quot;current&quot;, &amp;counter)</code></td><td>Pass a pointer whose method set satisfies the interface.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Receivers determine behavior and interfaces · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Scorer interface {
+	Score() int
+}
+
+type Adder interface {
+	Add(int)
+}
+
+type Counter struct {
+	value int
+}
+
+func (counter Counter) Score() int {
+	return counter.value
+}
+
+func (counter *Counter) Add(delta int) {
+	counter.value += delta
+}
+
+func report(label string, scorer Scorer) {
+	fmt.Println(label, scorer.Score())
+}
+
+func addBonus(target Adder) {
+	target.Add(3)
+}
+
+func main() {
+	counter := Counter{value: 5}
+	report(&quot;value&quot;, counter)
+
+	counter.Add(2)
+	addBonus(&amp;counter)
+	report(&quot;pointer&quot;, &amp;counter)
+
+	clone := counter
+	clone.Add(1)
+	fmt.Println(counter.Score(), clone.Score())
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>value 5
+pointer 10
+10 11
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>Score</code> to a pointer receiver and identify which <code>report</code> call no longer compiles.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in collection interfaces, formatters, heaps, mocks, strategy objects, domain models, and dependency boundaries.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a value receiver for small immutable value types whose methods should also be callable through pointers.</li><li>Use pointer receivers consistently when a type is large, contains synchronization state, or has any mutating methods.</li><li>Compose narrow interfaces at the consumer so implementations provide only the behavior that function needs.</li></ul><aside><strong>Semantic trap</strong><p>The compiler can take the address for <code>counter.Add(2)</code> because the variable is addressable, but a <code>Counter</code> value does not satisfy an interface that requires the pointer-receiver <code>Add</code> method.</p></aside><section><h2>Key points</h2><ul><li>Receiver choice controls whether a method observes a copy or can mutate the original value.</li><li>Both <code>Counter</code> and <code>*Counter</code> have the value-receiver <code>Score</code> method, while only <code>*Counter</code> has <code>Add</code> in its method set.</li><li>Interfaces are implemented implicitly, so consumers can depend on small capabilities instead of concrete structs.</li></ul></section><section><h2>METHOD SETS</h2><ul><li>func (counter Counter) Score() int</li><li>func (counter *Counter) Add(delta int)</li><li>type Scorer interface { Score() int }</li></ul></section><details><summary>Anatomy of receivers</summary><div><table><tbody><tr><td>func (counter Counter) Score() int {</td><td>value receiver = copy</td></tr><tr><td>  …</td><td></td></tr><tr><td>func (counter *Counter) Add(delta int) {</td><td>pointer receiver mutates!</td></tr><tr><td>  counter.value += delta</td><td>the original changes</td></tr><tr><td>}</td><td></td></tr><tr><td>type Scorer interface { Score() int }</td><td>satisfied implicitly</td></tr><tr><td>addBonus(&amp;counter)</td><td>only *Counter has Add</td></tr></tbody></table><p>The receiver decides what a method can change — and which types satisfy an interface.</p></div></details><details><summary>The method-set trap</summary><div><div class="cards"><article><p>Value variable, pointer method — Go grabbed the address for me!</p><pre><code>counter.Add(2)</code></pre><pre><code>pointer 10</code></pre></article><article><p>Interfaces take no addresses — only *Counter has Add in its set!</p><pre><code>addBonus(counter)</code></pre><pre><code>error: Counter does not implement Adder</code></pre></article></div></div></details><section><h2>Animation</h2><p>An interface names a <mark>behavior</mark> without naming a type. Here the behavior is <strong>score</strong>: any record that can answer it hands back a number.</p><p>Watch one report function accept a Result, a Counter and a Candidate. The types differ, yet each answers the same call. A Note with no score is turned away.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="report needs one thing from its input: a score behavior that returns a number."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;report needs one thing from its input: a score behavior that returns a number.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;current&quot;,&quot;Res&quot;:&quot;dim&quot;,&quot;Cnt&quot;:&quot;dim&quot;,&quot;Cand&quot;:&quot;dim&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;rep&quot;:&quot;purple&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Any type with score may come in.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>report needs one thing from its input: a score behavior that returns a number.</figcaption>
+      <ul><li>contract: score → number</li><li>Any type with score may come in.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="A Result record (Ada, 9) has score, so report accepts it and reads 9."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Result record (Ada, 9) has score, so report accepts it and reads 9.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;current&quot;,&quot;Cnt&quot;:&quot;dim&quot;,&quot;Cand&quot;:&quot;dim&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;Res&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Result&quot;,&quot;value&quot;:&quot;score 9&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>A Result record (Ada, 9) has score, so report accepts it and reads 9.</figcaption>
+      <ul><li>contract: score → number</li><li>Result: score 9</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="A Counter holding 10 has score too. A different type, the same behavior name."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Counter holding 10 has score too. A different type, the same behavior name.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;current&quot;,&quot;Cand&quot;:&quot;dim&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;Cnt&quot;:&quot;teal&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Counter&quot;,&quot;value&quot;:&quot;score 10&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>A Counter holding 10 has score too. A different type, the same behavior name.</figcaption>
+      <ul><li>contract: score → number</li><li>Counter: score 10</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="A Candidate (Lin, 9) answers as well. report never asks which type it was handed."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Candidate (Lin, 9) answers as well. report never asks which type it was handed.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;done&quot;,&quot;Cand&quot;:&quot;current&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;Cand&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;,&quot;Cand&quot;:&quot;9&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Candidate&quot;,&quot;value&quot;:&quot;score 9&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>A Candidate (Lin, 9) answers as well. report never asks which type it was handed.</figcaption>
+      <ul><li>contract: score → number</li><li>Candidate: score 9</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A Note has text but no score behavior, so it cannot be passed to report."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Note has text but no score behavior, so it cannot be passed to report.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;done&quot;,&quot;Cand&quot;:&quot;done&quot;,&quot;Note&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;Note&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;,&quot;Cand&quot;:&quot;9&quot;,&quot;Note&quot;:&quot;no&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Note&quot;,&quot;value&quot;:&quot;no score: rejected&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>A Note has text but no score behavior, so it cannot be passed to report.</figcaption>
+      <ul><li>contract: score → number</li><li>Note: no score: rejected</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Three types, one contract: report depends on the behavior, never on a concrete type."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Three types, one contract: report depends on the behavior, never on a concrete type.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;done&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;done&quot;,&quot;Cand&quot;:&quot;done&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;rep&quot;:&quot;purple&quot;,&quot;Res&quot;:&quot;blue&quot;,&quot;Cnt&quot;:&quot;teal&quot;,&quot;Cand&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;,&quot;Cand&quot;:&quot;9&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;accepted&quot;,&quot;value&quot;:&quot;3 types&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;rejected&quot;,&quot;value&quot;:&quot;1 type&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Ask what it can do, not what it is.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Three types, one contract: report depends on the behavior, never on a concrete type.</figcaption>
+      <ul><li>accepted: 3 types</li><li>rejected: 1 type</li><li>Ask what it can do, not what it is.</li></ul>
+    </figure></div><p>Depend on the smallest behavior you need; new record types then plug in without touching the caller.</p></section><section><h2>Receivers determine behavior and…</h2><p>The receiver decides what a method can change — and which types satisfy an…</p><details><summary>Recognize the pattern</summary><div><p>Use value receivers for read-only behavior, pointer receivers for mutation, and interfaces for capability.</p><div class="cards"><article><strong>Concept</strong><ul><li>METHOD SETS</li></ul></article><article><strong>Examples</strong><ul><li>func (counter Count…</li><li>func (counter *Coun…</li><li>type Scorer interfa…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>value receiver = copy</p><p>pointer receiver mutates!</p><div class="cards"><article><strong>Line 1</strong><ul><li>func (counter Count…</li><li>value receiver =…</li></ul></article><article><strong>Line 2</strong><ul><li>func (counter *Coun…</li><li>pointer receiver…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Value variable, pointer method — Go grabbed the address for me!</p><p>Interfaces take no addresses — only *Counter has Add in its set!</p><div class="cards"><article><strong>First example</strong><ul><li>counter.Add(2)</li><li>pointer 10</li></ul></article><article><strong>Second example</strong><ul><li>addBonus(counter)</li><li>error: Counter does…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Change <code>Score</code> to a pointer receiver and identify which <code>report</code> call no longer compiles.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>value 5</li><li>pointer 10</li><li>10 11</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type Scorer interface {
+	Score() int
+}
+
+type Adder interface {
+	Add(int)
+}
+
+type Counter struct {
+	value int
+}
+
+func (counter Counter) Score() int {
+	return counter.value
+}
+
+func (counter *Counter) Add(delta int) {
+	counter.value += delta
+}
+
+func report(label string, scorer Scorer) {
+	fmt.Println(label, scorer.Score())
+}
+
+func addBonus(target Adder) {
+	target.Add(3)
+}
+
+func main() {
+	counter := Counter{value: 5}
+	report(&quot;value&quot;, counter)
+
+	counter.Add(2)
+	addBonus(&amp;counter)
+	report(&quot;pointer&quot;, &amp;counter)
+
+	clone := counter
+	clone.Add(1)
+	fmt.Println(counter.Score(), clone.Score())
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>clone := counter; clone.Add(1). What happens to counter?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>It also gains 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It panics at runtime</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It resets to zero</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Nothing — clone mutated its own fields</span>
+      </label>
+      <p class="answer-note" hidden>Assignment copies the struct, so Add mutates the copy, not the original.</p></fieldset><fieldset><legend>Which methods are in the method set of a plain Counter value?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Neither</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Score and Add</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Score only</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Add only</span>
+      </label>
+      <p class="answer-note" hidden>Value types get value-receiver methods; only *Counter also has Add.</p></fieldset><fieldset><legend>Why does counter.Add(2) compile when counter is a value?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Value receivers can mutate too</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Go takes the address of the addressable variable</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Add copies its receiver</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Interfaces auto-convert values</span>
+      </label>
+      <p class="answer-note" hidden>The compiler inserts &amp;counter because the variable is addressable.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-cancel-first-stop.html">Cancel the First Stop</a></li><li><a href="../items/ext-go-parking-tariffs.html">Parking Tariff Rules</a></li><li><a href="../items/ext-go-price-tag-tree.html">Price Tag Tree</a></li><li><a href="../items/ext-go-prefix-directory.html">Prefix Directory</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/design-desk">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-method-sets-interfaces" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-method-sets-interfaces">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-method-sets-interfaces">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-method-sets-interfaces">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-method-sets-interfaces" hidden>
+      <label for="note-go-tiny-method-sets-interfaces">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-method-sets-interfaces" rows="4" data-note-input="go-tiny-method-sets-interfaces" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-trie-map-children.html">← Trie nodes descend one character at a time</a>
+      <a data-next-item href="ext-go-cancel-first-stop.html">Cancel the First Stop →</a>
+    </nav>
+  </div></main>
+</html>

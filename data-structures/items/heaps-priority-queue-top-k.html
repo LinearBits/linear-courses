@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top-K with a priority queue</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/heaps.html">Heaps</a><a href="../topics/heaps/heaps--heap-ops.html">Operations</a><a href="https://linearbits.com/learn/studio?item=heaps-priority-queue-top-k">Open in Learn</a></nav><h1>Top-K with a priority queue</h1><p>A size-K heap finds the K largest values in one pass.</p></header><aside><strong>Do first</strong><ul><li><a href="heaps-invariant-sift.html">The heap invariant &amp; sift-up/sift-down</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Keep only the best k candidates in a bounded priority queue.</li></ul></section><p>You rarely hand-roll a heap in an interview — you reach for Go&#39;s <code>container/heap</code>. It gives you the sift logic for free; you only supply ordering and how to add/remove the backing slice.</p><h2>The container/heap adapter</h2><p>Implement <code>sort.Interface</code> (<code>Len</code>, <code>Less</code>, <code>Swap</code>) plus <code>Push</code>/<code>Pop</code> that mutate the slice. <code>Less</code> decides the flavor: <code>&lt;</code> gives a min-heap, <code>&gt;</code> gives a max-heap.</p><figure><figcaption>A reusable min-heap of ints</figcaption>
+        <pre><code>import &quot;container/heap&quot;
+
+// IntHeap is a min-heap of ints implementing heap.Interface.
+type IntHeap []int
+
+func (h IntHeap) Len() int           { return len(h) }
+func (h IntHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+func (h *IntHeap) Push(x any) { *h = append(*h, x.(int)) }
+
+func (h *IntHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	*h = old[:n-1]
+	return x
+}</code></pre>
+        
+        </figure><aside><strong>Call the package, not the method</strong><p>Always use <code>heap.Push(h, x)</code> and <code>heap.Pop(h)</code> — the free functions run the sift. Calling <code>h.Push</code> / <code>h.Pop</code> directly skips it and quietly corrupts the invariant.</p></aside><h2>Top-K with a bounded heap</h2><p>To find the K <em>largest</em> values, keep a <strong>min-heap of size K</strong>. Its top is the smallest of your current champions, so any new value only needs to beat that one number to earn a spot — and evict the loser.</p><figure><figcaption>K largest in one pass — O(n log(k+1)) time, O(k) space</figcaption>
+        <pre><code>// topK returns the k largest values (heap order, not sorted).
+func topK(nums []int, k int) []int {
+	if k &lt;= 0 {
+		return nil
+	}
+	if k &gt; len(nums) {
+		k = len(nums)
+	}
+	h := &amp;IntHeap{}
+	for _, x := range nums {
+		heap.Push(h, x)
+		if h.Len() &gt; k {
+			heap.Pop(h) // drop the current smallest
+		}
+	}
+	return *h
+}</code></pre>
+        
+        </figure><aside><strong>Which heap for which K?</strong><p>K <em>largest</em> → min-heap of size K (evict the smallest). K <em>smallest</em> → max-heap of size K (evict the largest). It feels backwards until you say it out loud: the top is the element on the chopping block.</p></aside><h2>Watch the root get evicted</h2><figure><figcaption>Every eviction pops the root, the weakest value still kept; a newcomer below it is evicted at once.</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;container/heap&quot;
+	&quot;fmt&quot;
+)
+
+// IntHeap is a min-heap of ints implementing heap.Interface.
+type IntHeap []int
+
+func (h IntHeap) Len() int           { return len(h) }
+func (h IntHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+// interface{} is the pre-Go 1.18 spelling of any.
+func (h *IntHeap) Push(x interface{}) { *h = append(*h, x.(int)) }
+
+func (h *IntHeap) Pop() interface{} {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	*h = old[:n-1]
+	return x
+}
+
+// topK returns the k largest values (heap order, not sorted).
+func topK(nums []int, k int) []int {
+	if k &lt;= 0 {
+		return nil
+	}
+	if k &gt; len(nums) {
+		k = len(nums)
+	}
+	h := &amp;IntHeap{}
+	for _, x := range nums {
+		heap.Push(h, x)
+		if h.Len() &gt; k {
+			out := heap.Pop(h).(int) // drop the current smallest
+			fmt.Printf(&quot;push %d, evict %d -&gt; %v\n&quot;, x, out, *h)
+		} else {
+			fmt.Printf(&quot;push %d -&gt; %v\n&quot;, x, *h)
+		}
+	}
+	return *h
+}
+
+func main() {
+	nums, k := []int{4, 1, 9, 3, 7}, 2
+	fmt.Printf(&quot;top %d: %v\n&quot;, k, topK(nums, k))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>push 4 -&gt; [4]
+push 1 -&gt; [1 4]
+push 9, evict 1 -&gt; [4 9]
+push 3, evict 3 -&gt; [4 9]
+push 7, evict 4 -&gt; [7 9]
+top 2: [7 9]
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>k</code> to 3 and predict each eviction before re-running.</p></figure><section><h2>Key points</h2><ul><li><code>container/heap</code> gives you sift-up/down; you supply <code>Less</code> and slice mutation.</li><li>K largest ⇒ min-heap capped at K; the root is the eviction candidate.</li><li>For 1 ≤ k ≤ n, a bounded heap takes O(n log(k+1)) time and O(k) space.</li><li>Sorting is O(n log n); a bounded heap is useful when k is small relative to n.</li></ul></section><aside><a href="heap-operations.html">Heap Operations</a><p>The push/pop you drill here are the exact primitives topK leans on.</p></aside><section><h2>BOUNDED MIN-HEAP</h2><ul><li>heap.Push(h, x)</li><li>if h.Len() &gt; k { heap.Pop(h) }</li><li>(*h)[0] is the weakest champion</li></ul></section><details><summary>Anatomy of a top-k pass</summary><div><table><tbody><tr><td>h := &amp;IntHeap{}</td><td>min-heap of current champions</td></tr><tr><td>for _, x := range nums {</td><td>one pass over the input</td></tr><tr><td>  heap.Push(h, x)</td><td>the package function sifts</td></tr><tr><td>  if h.Len() &gt; k {</td><td>one champion too many?</td></tr><tr><td>    heap.Pop(h)</td><td>evict the smallest</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>The root is the smallest value kept, so it is always the one on the chopping block.</p></div></details><details><summary>The method-call shortcut</summary><div><div class="cards"><article><p>h.Push appends for me — why go through the heap package?</p><pre><code>h.Push(5); h.Push(1); h.Push(3) // methods</code></pre><pre><code>(*h)[0] = 5, but the min is 1</code></pre></article><article><p>The method only appends. heap.Push appends and sifts up, which keeps the minimum at index 0.</p><pre><code>heap.Push(h, 5); heap.Push(h, 1); heap.Push(h, 3)</code></pre><pre><code>(*h)[0] = 1</code></pre></article></div></div></details><section><h2>Animation</h2><p>To keep the <code>k = 2</code> largest of <code>[4, 1, 9, 3, 7]</code>, maintain a <strong>min-heap</strong> capped at size <code>2</code>. After <code>4</code> and <code>1</code>, the heap holds <code>[1, 4]</code> with weakest champion <code>[[orange|1]]</code> exposed at root.</p><p><code>9</code> pushes size to <code>3 &gt; 2</code>, so <code>heap.Pop</code> evicts <code>1</code> (<code>[4, 9]</code>). <code>3</code> enters and is immediately popped (<code>3 &lt; 4</code>), then <code>7</code> evicts <code>4</code> to leave <code>[7, 9]</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Scan 4, 1: heap.Push both -&gt; size 2 &lt;= k, weakest kept is root 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;topK([4, 1, 9, 3, 7], k = 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan 4, 1: heap.Push both -&gt; size 2 &lt;= k, weakest kept is root 1&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;2 / 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;weakest&quot;,&quot;value&quot;:&quot;h[0] = 1&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Min-heap puts the eviction candidate right at [0]&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Scan 4, 1: heap.Push both -&gt; size 2 &lt;= k, weakest kept is root 1</figcaption>
+      <ul><li>len: 2 / 2</li><li>weakest: h[0] = 1</li><li>Min-heap puts the eviction candidate right at [0]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Scan 9: heap.Push(9) makes len 3 &gt; 2 -&gt; heap.Pop() evicts 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;topK([4, 1, 9, 3, 7], k = 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan 9: heap.Push(9) makes len 3 &gt; 2 -&gt; heap.Pop() evicts 1!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;x=9&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;4&quot;,&quot;9&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;evict&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;kept&quot;,&quot;value&quot;:&quot;[4, 9]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;9 beats 1, so 4 becomes the new gatekeeper&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Scan 9: heap.Push(9) makes len 3 &gt; 2 -&gt; heap.Pop() evicts 1!</figcaption>
+      <ul><li>evict: 1</li><li>kept: [4, 9]</li><li>9 beats 1, so 4 becomes the new gatekeeper</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Scan 3: heap.Push(3) puts 3 at [0], then heap.Pop() drops 3 right out"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;topK([4, 1, 9, 3, 7], k = 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan 3: heap.Push(3) puts 3 at [0], then heap.Pop() drops 3 right out&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;x=3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;4&quot;,&quot;9&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;evict&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;kept&quot;,&quot;value&quot;:&quot;[4, 9]&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Challenger &lt; gatekeeper 4 cannot displace anyone&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Scan 3: heap.Push(3) puts 3 at [0], then heap.Pop() drops 3 right out</figcaption>
+      <ul><li>evict: 3</li><li>kept: [4, 9]</li><li>Challenger &lt; gatekeeper 4 cannot displace anyone</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Scan 7: heap.Push(7) then heap.Pop() evicts 4 -&gt; final top-2 [7, 9]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;topK([4, 1, 9, 3, 7], k = 2)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[4,1,9,3,7]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Scan 7: heap.Push(7) then heap.Pop() evicts 4 -&gt; final top-2 [7, 9]!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;x=7&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;7&quot;,&quot;9&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;evict&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[7, 9]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;O(n log k) time and O(k) memory&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Scan 7: heap.Push(7) then heap.Pop() evicts 4 -&gt; final top-2 [7, 9]!</figcaption>
+      <ul><li>evict: 4</li><li>gives: [7, 9]</li><li>O(n log k) time and O(k) memory</li></ul>
+    </figure></div><p>Invariant: after scanning prefix, the min-heap holds its k largest values with the k-th largest at [0].</p></section><section><h2>Top-K With a Priority Queue</h2><p>The root holds the smallest kept champion, ready for O(log k) eviction.</p><details><summary>K largest wants a MIN-heap, not a max-heap</summary><div><p>A max-heap puts the <strong>strongest</strong> item on top, hiding the weakest at the leaves. <strong>BOUNDED MIN-HEAP</strong> keeps the <code>K</code>-th largest at <code>(*h)[0]</code> ready to evict in <code>O(log k)</code>.</p><div class="cards"><article><strong>Full sort</strong><ul><li>sort.Ints(nums)</li><li>O(n log n) time</li><li>Mutates whole input</li></ul></article><article><strong>Size-K min-heap</strong><ul><li>heap.Push(h, x)</li><li>Len() &gt; k -&gt; Pop(h)</li><li>O(n log k), O(k) RAM</li></ul></article></div><p>Flip the rule for K smallest: use a bounded max-heap instead.</p></div></details><details><summary>Anatomy of Go container/heap</summary><div><p>Your type supplies <code>Len</code>, <code>Less</code>, <code>Swap</code>, slice-append <code>Push</code>, and tail-shrink <code>Pop</code>. Always call <strong><code>heap.Push(h, x)</code></strong> and <strong><code>heap.Pop(h)</code></strong> so the package runs sift-up and sift-down!</p><div class="cards"><article><strong>Type methods</strong><ul><li>Less: h[i] &lt; h[j]</li><li>Push: append slice</li><li>Pop: shrink [:n-1]</li></ul></article><article><strong>Caller loop</strong><ul><li>heap.Push(h, x)</li><li>if h.Len() &gt; k {</li><li>  heap.Pop(h) }</li></ul></article></div></div></details><details><summary>Watching heap.Push sift 5, 1, 3 into order</summary><div><p>Push <code>5</code>, <code>1</code>, <code>3</code> via <code>heap.Push(h, x)</code>: <code>1</code> sifts up past <code>5</code> to index <code>0</code>, keeping <code>(*h)[0] == 1</code> ready for <code>heap.Pop(h)</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="heap.Push(h, 5): [5] sits at index 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;heap.Push(h, x) on 5, 1, 3 sifts min to [0]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;*h slice&quot;,&quot;values&quot;:[5,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;heap.Push(h, 5): [5] sits at index 0&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;(*h)[0]&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>heap.Push(h, 5): [5] sits at index 0</figcaption>
+      <ul><li>(*h)[0]: 5</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="heap.Push(h, 1): appends 1 at [1], then sifts 1 up to [0]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;heap.Push(h, x) on 5, 1, 3 sifts min to [0]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;*h slice&quot;,&quot;values&quot;:[5,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;heap.Push(h, 1): appends 1 at [1], then sifts 1 up to [0]!&quot;,&quot;values&quot;:[[1,5,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;hops&quot;:[{&quot;from&quot;:1,&quot;to&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;sift up&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;(*h)[0]&quot;,&quot;value&quot;:&quot;1 (min)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>heap.Push(h, 1): appends 1 at [1], then sifts 1 up to [0]!</figcaption>
+      <ul><li>(*h)[0]: 1 (min)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="heap.Push(h, 3): appends 3 at [2]; parent 1 &lt;= 3 holds -&gt; [1, 5, 3]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;heap.Push(h, x) on 5, 1, 3 sifts min to [0]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;*h slice&quot;,&quot;values&quot;:[5,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;heap.Push(h, 3): appends 3 at [2]; parent 1 &lt;= 3 holds -&gt; [1, 5, 3]&quot;,&quot;values&quot;:[[1,5,3]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;(*h)[0]&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;1 &lt;= 5, 3&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>heap.Push(h, 3): appends 3 at [2]; parent 1 &lt;= 3 holds -&gt; [1, 5, 3]</figcaption>
+      <ul><li>(*h)[0]: 1</li><li>order: 1 &lt;= 5, 3</li></ul>
+    </figure></div></div></details><details><summary>Calling h.Push directly skips sifting!</summary><div><p>Calling the method <code>h.Push(x)</code> instead of <code>heap.Push(h, x)</code> only runs <code>append</code>, leaving <code>[5, 1, 3]</code> unsorted with <code>5</code> stuck at index <code>0</code>!</p><div class="cards"><article><strong>h.Push(x) bug</strong><ul><li>h.Push(5); h.Push(1)</li><li>Only appends: [5,1]</li><li>(*h)[0] = 5 (wrong)</li></ul></article><article><strong>heap.Push(h, x)</strong><ul><li>Appends AND sifts</li><li>Slice is [1, 5, 3]</li><li>(*h)[0] = 1 (min)</li></ul></article></div></div></details><details><summary>IntHeap adapter for container/heap</summary><div><p>Five tiny methods adapt a Go <code>[]int</code> slice for <code>container/heap</code>.</p><pre><code>import &quot;container/heap&quot;
+
+// IntHeap is a min-heap of ints implementing heap.Interface.
+type IntHeap []int
+
+func (h IntHeap) Len() int           { return len(h) }
+func (h IntHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+func (h *IntHeap) Push(x any) { *h = append(*h, x.(int)) }
+
+func (h *IntHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	*h = old[:n-1]
+	return x
+}</code></pre><ul><li>Less(i, j int) bool { return h[i] &lt; h[j] } — &lt; makes IntHeap a min-heap</li><li>func (h *IntHeap) Push(x any) — pointer receiver appends new leaf</li><li>x := old[n-1] — package already swapped min to n-1</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>To keep the k largest values of a stream, which heap and size?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A max-heap holding every value</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>A min-heap capped at k</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>A max-heap capped at k</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A min-heap capped at k + 1</span>
+      </label>
+      <p class="answer-note" hidden>The min-heap root is the weakest kept value — exactly the one a larger arrival should evict.</p></fieldset><fieldset><legend>Why call heap.Push(h, x) instead of h.Push(x)?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>heap.Push skips bounds checks</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>h.Push sorts the whole slice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>h.Push only appends; heap.Push also restores heap order</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>h.Push panics on an empty heap</span>
+      </label>
+      <p class="answer-note" hidden>Your Push and Pop methods only mutate the slice; the package functions run the sift.</p></fieldset><fieldset><legend>What does the bounded heap cost for n values and 1 ≤ k ≤ n?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>O(n) time and O(n) space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>O(n log(k+1)) time and O(k) space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>O(k log n) time and O(1) space</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(n log n) time and O(n) space</span>
+      </label>
+      <p class="answer-note" hidden>Each value costs at most one push and one pop on a heap of at most k + 1 values.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/heap">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="heap-operations.html">Heap Operations</a></li></ul></section><div class="item-study-controls" data-item-controls="heaps-priority-queue-top-k" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="heaps-priority-queue-top-k">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="heaps-priority-queue-top-k">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="heaps-priority-queue-top-k">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="heaps-priority-queue-top-k" hidden>
+      <label for="note-heaps-priority-queue-top-k">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-heaps-priority-queue-top-k" rows="4" data-note-input="heaps-priority-queue-top-k" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="heaps-invariant-sift.html">← The heap invariant &amp; sift-up/sift-down</a>
+      <a data-next-item href="heaps-streaming-median.html">Streaming median with two heaps →</a>
+    </nav>
+  </div></main>
+</html>

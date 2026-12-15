@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cycle detection &amp; topological order</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/graphs.html">Graphs</a><a href="../topics/graphs/graphs--ordering.html">Ordering &amp; cycles</a><a href="https://linearbits.com/learn/studio?item=graphs-cycles-topo">Open in Learn</a></nav><h1>Cycle detection &amp; topological order</h1><p>Order tasks by dependency — and detect the impossible ones.</p></header><section><h2>Learning objectives</h2><ul><li>Detect cycles and construct a valid topological order.</li></ul></section><p>A <strong>directed acyclic graph</strong> (DAG) can be linearized so every edge points forward — a topological order. If no such order exists, the graph has a cycle.</p><h2>Kahn&#39;s algorithm (BFS)</h2><ol><li><strong>Count</strong> Compute the in-degree of every node.</li><li><strong>Seed</strong> Enqueue every node with in-degree 0.</li><li><strong>Peel</strong> Pop a node, append it to the order, and decrement its neighbors’ in-degrees; enqueue any that hit 0.</li><li><strong>Check</strong> If the order holds fewer nodes than the graph, a cycle blocked the rest.</li></ol><figure><figcaption>Kahn’s topological sort and cycle check</figcaption>
+        <pre><code>q := []int{}
+for u := 0; u &lt; n; u++ {
+	if indeg[u] == 0 {
+		q = append(q, u)
+	}
+}
+order := make([]int, 0, n)
+for len(q) &gt; 0 {
+	u := q[0]
+	q = q[1:]
+	order = append(order, u)
+	for _, v := range adj[u] {
+		indeg[v]--
+		if indeg[v] == 0 {
+			q = append(q, v)
+		}
+	}
+}
+hasCycle := len(order) &lt; n</code></pre>
+        
+        </figure><aside><strong>Free cycle check</strong><p>The count of emitted nodes IS your cycle detector — no separate pass needed.</p></aside><aside><strong>Complexity</strong><p>Kahn’s algorithm visits each vertex and directed edge once: O(V+E) time, with O(V) auxiliary space for in-degrees, the queue, and the output order.</p></aside><aside><strong>Watch out</strong><p>An empty queue is not success. Kahn&#39;s algorithm proves an order only when every node came out; if fewer than n did, the rest are waiting on a cycle.</p></aside><h2>Run Kahn&#39;s with and without a cycle</h2><figure><figcaption>One extra edge, 4 -&gt; 3, keeps nodes 3 and 4 above in-degree 0, so only 3 of 5 nodes come out.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// kahn returns the emitted order and the in-degrees left when the queue empties.
+func kahn(n int, edges [][]int) ([]int, []int) {
+	adj := make([][]int, n)
+	indeg := make([]int, n)
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], e[1])
+		indeg[e[1]]++
+	}
+	q := []int{}
+	for u := 0; u &lt; n; u++ {
+		if indeg[u] == 0 {
+			q = append(q, u)
+		}
+	}
+	order := make([]int, 0, n)
+	for len(q) &gt; 0 {
+		u := q[0]
+		q = q[1:]
+		order = append(order, u)
+		for _, v := range adj[u] {
+			indeg[v]--
+			if indeg[v] == 0 {
+				q = append(q, v)
+			}
+		}
+	}
+	return order, indeg
+}
+
+func main() {
+	n := 5
+	dag := [][]int{{0, 2}, {1, 2}, {2, 3}, {3, 4}}
+	cyclic := [][]int{{0, 2}, {1, 2}, {2, 3}, {3, 4}, {4, 3}}
+	for _, edges := range [][][]int{dag, cyclic} {
+		order, indeg := kahn(n, edges)
+		hasCycle := len(order) &lt; n
+		fmt.Println(&quot;edges&quot;, edges)
+		fmt.Printf(&quot;  order %v, in-degree left %v, hasCycle %v\n&quot;, order, indeg, hasCycle)
+	}
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>edges [[0 2] [1 2] [2 3] [3 4]]
+  order [0 1 2 3 4], in-degree left [0 0 0 0 0], hasCycle false
+edges [[0 2] [1 2] [2 3] [3 4] [4 3]]
+  order [0 1 2], in-degree left [0 0 0 1 1], hasCycle true
+</code></pre></div>
+  </div></div></details>
+        <p>Replace <code>{4, 3}</code> with <code>{4, 2}</code> in <code>cyclic</code> and predict the order and leftover in-degrees before re-running.</p></figure><section><h2>Key points</h2><ul><li>Topological order exists iff the directed graph is acyclic.</li><li>Kahn&#39;s: repeatedly remove in-degree-0 nodes.</li><li>Emitted &lt; total ⇒ a cycle.</li></ul></section><aside><a href="topological-sort.html">Topological Sort (DFS Post-Order)</a><p>Build an ordering with DFS post-order, then compare its cycle invariant with Kahn’s algorithm.</p></aside><aside><a href="course-schedule.html">Course Schedule</a><p>Model prerequisites as directed edges, then use Kahn’s emitted count to decide whether every course can be scheduled without a cycle.</p></aside><section><h2>PEEL THE ZEROS</h2><ul><li>indeg[v]++</li><li>order = append(order, u)</li><li>len(order) &lt; n</li></ul></section><details><summary>Anatomy of Kahn’s algorithm</summary><div><table><tbody><tr><td>q := zeroIndegree(indeg)</td><td>seed: nothing must come first</td></tr><tr><td>for len(q) &gt; 0 {</td><td></td></tr><tr><td>  u := q[0]; q = q[1:]</td><td>any ready node may go next</td></tr><tr><td>  order = append(order, u)</td><td>emit u: its prereqs are done</td></tr><tr><td>  for _, v := range adj[u] { indeg[v]--</td><td>u no longer blocks v</td></tr><tr><td>    if indeg[v] == 0 { q = append(q, v) } }</td><td>v just became ready</td></tr><tr><td>}</td><td></td></tr><tr><td>hasCycle := len(order) &lt; n</td><td>leftovers wait on a cycle</td></tr></tbody></table><p>A node leaves once its last prerequisite has; nodes on a cycle never reach in-degree 0, so the count falls short.</p></div></details><details><summary>The early verdict</summary><div><div class="cards"><article><p>Prereqs 0→1, 1→2, 2→1. The queue emptied without an error, so [0] is the plan!</p><pre><code>fmt.Println(order)</code></pre><pre><code>[0]</code></pre></article><article><p>Only 1 of 3 nodes came out: 1 and 2 wait on each other forever. That shortfall is the cycle.</p><pre><code>fmt.Println(len(order) == n)</code></pre><pre><code>false</code></pre></article></div></div></details><section><h2>Animation</h2><p>Kahn’s algorithm tracks each node’s <strong>in-degree</strong> (unmet prerequisites). Only nodes at <mark>in-degree 0</mark> enter the ready queue.</p><p>Watch <code>0 → 2</code>, <code>1 → 2</code>, <code>2 → 3</code>, and mutual cycle <code>3 ⇄ 4</code>: tasks <code>0, 1, 2</code> peel cleanly, then the queue empties at <code>len(order) = 3 &lt; 5</code>, exposing the <mark>cycle</mark>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Count incoming arrows: 0 and 1 have indeg 0; 2 and 3 have 2; 4 has 1."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Peel zero-indegree nodes; cycles stay stuck &gt; 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:26},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:16,&quot;y&quot;:74},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:26},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:80,&quot;y&quot;:74}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Count incoming arrows: 0 and 1 have indeg 0; 2 and 3 have 2; 4 has 1.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;frontier&quot;,&quot;1&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;in:0&quot;,&quot;1&quot;:&quot;in:0&quot;,&quot;2&quot;:&quot;in:2&quot;,&quot;3&quot;:&quot;in:2&quot;,&quot;4&quot;:&quot;in:1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;[]&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;n&quot;,&quot;value&quot;:&quot;5 nodes&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Count incoming arrows: 0 and 1 have indeg 0; 2 and 3 have 2; 4 has 1.</figcaption>
+      <ul><li>order: []</li><li>n: 5 nodes</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Emit 0 and 1: both prerequisites of 2 clear, dropping indeg[2] from 2 to 0!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Peel zero-indegree nodes; cycles stay stuck &gt; 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:26},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:16,&quot;y&quot;:74},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:26},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:80,&quot;y&quot;:74}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Emit 0 and 1: both prerequisites of 2 clear, dropping indeg[2] from 2 to 0!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;in:0&quot;,&quot;3&quot;:&quot;in:2&quot;,&quot;4&quot;:&quot;in:1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;[0, 1]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;unlocked&quot;,&quot;value&quot;:&quot;node 2&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Emit 0 and 1: both prerequisites of 2 clear, dropping indeg[2] from 2 to 0!</figcaption>
+      <ul><li>order: [0, 1]</li><li>unlocked: node 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Emit 2: indeg[3] drops from 2 to 1, but edge 4-&gt;3 still blocks 3!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Peel zero-indegree nodes; cycles stay stuck &gt; 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:26},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:16,&quot;y&quot;:74},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:26},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:80,&quot;y&quot;:74}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Emit 2: indeg[3] drops from 2 to 1, but edge 4-&gt;3 still blocks 3!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;visited&quot;,&quot;4&quot;:&quot;visited&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;orange&quot;,&quot;4&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;in:1&quot;,&quot;4&quot;:&quot;in:1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;[0, 1, 2]&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;queue&quot;,&quot;value&quot;:&quot;empty!&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Emit 2: indeg[3] drops from 2 to 1, but edge 4-&gt;3 still blocks 3!</figcaption>
+      <ul><li>order: [0, 1, 2]</li><li>queue: empty!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Queue is empty with len(order) = 3 &lt; 5: nodes 3 and 4 wait on each other forever."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Peel zero-indegree nodes; cycles stay stuck &gt; 0&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:26},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:16,&quot;y&quot;:74},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:48,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:26},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:80,&quot;y&quot;:74}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Queue is empty with len(order) = 3 &lt; 5: nodes 3 and 4 wait on each other forever.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;current&quot;,&quot;4&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;red&quot;,&quot;4&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;3&quot;:&quot;in:1&quot;,&quot;4&quot;:&quot;in:1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;order&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;3 &lt; 5&quot;,&quot;value&quot;:&quot;hasCycle=true&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;stuck&quot;,&quot;value&quot;:&quot;3 &lt;-&gt; 4&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Shortfall in len(order) proves a cycle!&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Queue is empty with len(order) = 3 &lt; 5: nodes 3 and 4 wait on each other forever.</figcaption>
+      <ul><li>3 &lt; 5: hasCycle=true</li><li>stuck: 3 &lt;-&gt; 4</li><li>Shortfall in len(order) proves a cycle!</li></ul>
+    </figure></div><p>A directed graph has a topological order if and only if Kahn emits all n nodes.</p></section><section><h2>Topological sort &amp; cycle detection</h2><p>Repeatedly peel zero-prerequisite tasks; anything left behind is in a cycle</p><details><summary>Ready tasks have in-degree zero</summary><div><p>Every prerequisite <code>u → v</code> adds <code>1</code> to <code>indeg[v]</code>. A task can run only when <strong>every</strong> arrow into it has been satisfied (<code>indeg[v] == 0</code>).</p><p>Peeling ready nodes builds a valid <mark>topological order</mark> — unless a cycle locks its members above zero.</p><div class="cards"><article><strong>In-degree 0</strong><ul><li>no unmet prereqs</li><li>safe to run right now</li><li>seed into ready queue</li></ul></article><article><strong>Cycle check</strong><ul><li>len(order) &lt; n</li><li>leftovers have indeg&gt;0</li><li>no valid schedule</li></ul></article></div></div></details><details><summary>Decrement and unlock</summary><div><p>When <code>u</code> finishes, <code>indeg[v]--</code> removes <code>u</code>’s block on each dependent <code>v</code>.</p><p>The exact moment <code>indeg[v]</code> hits <code>0</code>, <code>v</code> has <strong>no remaining prerequisites</strong> and joins the queue.</p><div class="cards"><article><strong>Release edge</strong><ul><li>order = append(..., u)</li><li>indeg[v]-- for each v</li><li>if indeg[v]==0: push</li></ul></article><article><strong>Final count</strong><ul><li>hasCycle :=</li><li>  len(order) &lt; n</li><li>catches every loop</li></ul></article></div></div></details><details><summary>A cycle-free diamond emits all 4</summary><div><p>Now watch an acyclic diamond <code>0 → 1</code>, <code>0 → 2</code>, <code>1 → 3</code>, <code>2 → 3</code> (<code>n = 4</code>).</p><p>Node <code>3</code> waits for <strong>both</strong> <code>1</code> and <code>2</code>, hits <code>in:0</code> on the second decrement, and <code>len(order) == 4</code> confirms zero cycles.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Only 0 starts at in:0; 1 and 2 have in:1; sink 3 has in:2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Diamond DAG: all 4 tasks finish cleanly&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Only 0 starts at in:0; 1 and 2 have in:1; sink 3 has in:2.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;in:0&quot;,&quot;1&quot;:&quot;in:1&quot;,&quot;2&quot;:&quot;in:1&quot;,&quot;3&quot;:&quot;in:2&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;[]&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;target&quot;,&quot;value&quot;:&quot;4 nodes&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Only 0 starts at in:0; 1 and 2 have in:1; sink 3 has in:2.</figcaption>
+      <ul><li>order: []</li><li>target: 4 nodes</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Emit 0: both 1 and 2 drop to in:0 and enter the ready queue."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Diamond DAG: all 4 tasks finish cleanly&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Emit 0: both 1 and 2 drop to in:0 and enter the ready queue.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;in:0&quot;,&quot;2&quot;:&quot;in:0&quot;,&quot;3&quot;:&quot;in:2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;[0]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;indeg[3]&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Emit 0: both 1 and 2 drop to in:0 and enter the ready queue.</figcaption>
+      <ul><li>order: [0]</li><li>indeg[3]: 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Emit 1 then 2: indeg[3] drops 2-&gt;1-&gt;0, then 3 emits — len(order) == 4!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Diamond DAG: all 4 tasks finish cleanly&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:50,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:50,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Emit 1 then 2: indeg[3] drops 2-&gt;1-&gt;0, then 3 emits — len(order) == 4!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;order&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;4 == 4&quot;,&quot;value&quot;:&quot;hasCycle=false&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;valid DAG&quot;,&quot;value&quot;:&quot;[0,1,2,3]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Emit 1 then 2: indeg[3] drops 2-&gt;1-&gt;0, then 3 emits — len(order) == 4!</figcaption>
+      <ul><li>4 == 4: hasCycle=false</li><li>valid DAG: [0,1,2,3]</li></ul>
+    </figure></div></div></details><details><summary>Empty queue does not mean success</summary><div><p>Kahn’s loop <strong>always</strong> terminates without throwing an error — even when a cycle freezes half the graph.</p><p>Always compare <code>len(order)</code> against <code>n</code> before trusting <code>order</code> as a complete plan.</p><div class="cards"><article><strong>Skip the check</strong><ul><li>0-&gt;1, 1-&gt;2, 2-&gt;1</li><li>queue empties at [0]</li><li>silently drops 1 &amp; 2</li></ul><p>len = 1</p></article><article><strong>Verify len == n</strong><ul><li>len(order) == 1 &lt; 3</li><li>flags cycle 1 &lt;-&gt; 2</li><li>rejects bad schedule</li></ul><p>cycle!</p></article></div></div></details><details><summary>Kahn’s topological sort in Go</summary><div><p>Seed every zero-indegree vertex, drain the queue, and test <code>len(order) &lt; n</code> in one clean <code>O(V + E)</code> sweep.</p><pre><code>q := []int{}
+for u := 0; u &lt; n; u++ {
+	if indeg[u] == 0 {
+		q = append(q, u)
+	}
+}
+order := make([]int, 0, n)
+for len(q) &gt; 0 {
+	u := q[0]
+	q = q[1:]
+	order = append(order, u)
+	for _, v := range adj[u] {
+		indeg[v]--
+		if indeg[v] == 0 {
+			q = append(q, v)
+		}
+	}
+}
+hasCycle := len(order) &lt; n</code></pre><ul><li>if indeg[u] == 0 — seed ready nodes</li><li>indeg[v]-- — peel u from v prereqs</li><li>hasCycle := len(order) &lt; n — shortfall proves a cycle</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Kahn’s algorithm emits 4 of 6 nodes, then the queue empties. What does that prove?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The queue was seeded in the wrong order</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Two nodes had equal in-degree</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>The graph contains a directed cycle</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The graph is disconnected</span>
+      </label>
+      <p class="answer-note" hidden>Every node on a cycle keeps an incoming edge from another cycle node, so its in-degree never reaches 0 and it is never emitted.</p></fieldset><fieldset><legend>Which nodes seed Kahn’s queue?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Only node 0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Every node with out-degree 0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Every node with in-degree 0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The node with the most outgoing edges</span>
+      </label>
+      <p class="answer-note" hidden>In-degree 0 means no unfinished prerequisite, so these nodes may go first; out-degree 0 nodes are the ones that may go last.</p></fieldset><fieldset><legend>A DAG has only the edges a→b and a→c. How many topological orders exist?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>6</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>3</span>
+      </label>
+      <p class="answer-note" hidden>a must precede b and c, but b and c are unordered relative to each other, so a,b,c and a,c,b are both valid.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/toposort">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="topological-sort.html">Topological Sort (DFS Post-Order)</a></li><li><a href="course-schedule.html">Course Schedule</a></li></ul></section><div class="item-study-controls" data-item-controls="graphs-cycles-topo" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="graphs-cycles-topo">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="graphs-cycles-topo">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="graphs-cycles-topo">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="graphs-cycles-topo" hidden>
+      <label for="note-graphs-cycles-topo">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-graphs-cycles-topo" rows="4" data-note-input="graphs-cycles-topo" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="graphs-bfs-vs-dfs.html">← BFS vs DFS: which to reach for</a>
+      <a data-next-item href="graphs-weighted-paths-and-trees.html">Weighted graphs: paths, trees, and the right greedy move →</a>
+    </nav>
+  </div></main>
+</html>

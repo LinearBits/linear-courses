@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra&#39;s algorithm</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-graph-connectivity.html">Connectivity &amp; shortest paths</a><a href="../topics/patterns-graph-connectivity/algorithm-patterns--patterns-graph-connectivity.html">Connectivity &amp; shortest paths</a><a href="https://linearbits.com/learn/studio?item=pattern-dijkstra">Open in Learn</a></nav><h1>Dijkstra&#39;s algorithm</h1><p>Settle the closest node, relax its edges, repeat — shortest paths without negatives.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-mst.html">Minimum spanning tree</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Dijkstra&#39;s algorithm applies and run its canonical Go version.</li><li>Apply this pattern rule: Pop the smallest tentative distance; that node is settled forever.</li><li>Apply this pattern rule: Relax = check whether the route through u shortens dist[v].</li></ul></section><p>You need the shortest distance from one source to every node of a weighted graph whose edges are <strong>non-negative</strong> — map routing, network latency, game paths. Dijkstra settles nodes greedily: pop the closest unsettled node (its distance can never improve again), then <em>relax</em> its outgoing edges to shrink its neighbors&#39; tentative distances.</p><aside><strong>The invariant</strong><p>When a node is popped with <code>d == dist[u]</code>, that distance is <strong>final</strong> — with non-negative weights, no path through nodes still in the frontier can ever come back shorter.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>dist[src]=0</code>, rest <code>inf</code></td><td>every distance starts unknown except the source</td></tr><tr><td><code>d, u := popMin()</code></td><td>the frontier always yields the closest unsettled node</td></tr><tr><td><code>d &gt; dist[u]</code></td><td>stale entry — a shorter route already won; skip it</td></tr><tr><td><code>for _, e := range adj[u]</code></td><td>u just settled, so relax each outgoing edge once</td></tr><tr><td><code>d+w &lt; dist[v]</code></td><td>relax: the route through u beats the best known route to v</td></tr><tr><td><code>push (dist[v], v)</code></td><td>no decrease-key — push a duplicate, skip the stale twin later</td></tr><tr><td><code>O((V+E) log(V+E))</code></td><td>lazy heap entries may grow to O(V+E)</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Dijkstra&#39;s algorithm · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+  &quot;container/heap&quot;
+  &quot;fmt&quot;
+)
+
+type entry struct{ dist, node int }
+type frontier []entry
+
+func (h frontier) Len() int { return len(h) }
+func (h frontier) Less(i, j int) bool {
+  if h[i].dist != h[j].dist { return h[i].dist &lt; h[j].dist }
+  return h[i].node &lt; h[j].node
+}
+func (h frontier) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *frontier) Push(x interface{}) { *h = append(*h, x.(entry)) }
+func (h *frontier) Pop() interface{} {
+  old := *h
+  last := len(old) - 1
+  x := old[last]
+  *h = old[:last]
+  return x
+}
+
+func main() {
+  const inf = 1 &lt;&lt; 30
+  adj := [][][2]int{
+    {{1, 4}, {2, 1}},
+    {{3, 1}},
+    {{1, 2}, {3, 5}},
+    {},
+  }
+  dist := []int{0, inf, inf, inf}
+  pq := &amp;frontier{{0, 0}}
+  heap.Init(pq)
+  for pq.Len() &gt; 0 {
+    current := heap.Pop(pq).(entry)
+    d, u := current.dist, current.node
+    if d &gt; dist[u] {
+      fmt.Printf(&quot;skip stale (%d, node %d)\n&quot;, d, u)
+      continue
+    }
+    fmt.Printf(&quot;settle node %d at dist %d\n&quot;, u, d)
+    for _, e := range adj[u] {
+      v, w := e[0], e[1]
+      if d+w &lt; dist[v] {
+        dist[v] = d + w
+        heap.Push(pq, entry{dist[v], v})
+        fmt.Printf(&quot;  relax %d -&gt; %d: dist %d\n&quot;, u, v, dist[v])
+      }
+    }
+  }
+  fmt.Println(&quot;final dist:&quot;, dist)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>settle node 0 at dist 0
+  relax 0 -&gt; 1: dist 4
+  relax 0 -&gt; 2: dist 1
+settle node 2 at dist 1
+  relax 2 -&gt; 1: dist 3
+  relax 2 -&gt; 3: dist 6
+settle node 1 at dist 3
+  relax 1 -&gt; 3: dist 4
+skip stale (4, node 1)
+settle node 3 at dist 4
+skip stale (6, node 3)
+final dist: [0 3 1 4]
+</code></pre></div>
+  </div></div></details>
+        <p>Record prev[v] during each relaxation and print the actual shortest path from node 0 to node 3.</p></figure><aside><strong>Where this appears</strong><p>GPS map routing, OSPF network latency routing, and game pathfinding — A* is Dijkstra plus a heuristic that pulls the search toward the goal.</p></aside><h2>Variations you will meet</h2><ul><li>A* — add an admissible goal-distance heuristic to the priority; Dijkstra is A* with heuristic 0.</li><li>0-1 BFS — with only weights 0 and 1, a deque replaces the heap for O(V+E).</li><li>Bellman-Ford — slower, but survives negative edges and detects negative cycles.</li><li>State-space Dijkstra — run on (node, extra state) pairs, e.g. cheapest flight within k stops.</li><li>Multi-source — seed the frontier with several dist-0 nodes for nearest-source distances.</li></ul><aside><strong>Watch out</strong><p>A negative edge breaks the settle proof: a popped node may improve later, and this lazy-heap code can revisit it. A negative cycle can keep producing lower distances indefinitely. Without the <code>d &gt; dist[u]</code> guard, stale entries also re-relax settled nodes.</p></aside><aside><strong>Say it in the interview</strong><p>Say the invariant out loud — &quot;once a node leaves the heap its distance is final, because weights are non-negative&quot; — and name Bellman-Ford as the fallback when negatives appear.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: <strong>Weighted graphs: paths, trees, and the right greedy move</strong>.</p></aside><section><h2>Key points</h2><ul><li>Pop the smallest tentative distance; that node is settled forever.</li><li>Relax = check whether the route through u shortens dist[v].</li><li>Push duplicates instead of decrease-key; skip stale pops with d &gt; dist[u].</li><li>Non-negative weights are the contract — otherwise switch to Bellman-Ford.</li></ul></section><aside><a href="imp-5-swim-in-rising-water.html">Swim in Rising Water</a><p>Dijkstra where a path costs its highest cell, not its sum: always expand the lowest max-so-far.</p></aside><section><h2>SETTLE AND RELAX</h2><ul><li>dist[src] = 0</li><li>if d &gt; dist[u] { continue }</li><li>dist[v] = d + w</li></ul></section><details><summary>Anatomy of Dijkstra&#39;s loop</summary><div><table><tbody><tr><td>for pq.Len() &gt; 0 {</td><td>until the frontier empties</td></tr><tr><td>  d, u := pq.PopMin()</td><td>closest unsettled node</td></tr><tr><td>  if d &gt; dist[u] { continue }</td><td>stale entry — skip it!</td></tr><tr><td>  for _, e := range adj[u] {</td><td>u is settled; relax edges</td></tr><tr><td>    if d+e.w &lt; dist[e.to] {</td><td>shorter route via u?</td></tr><tr><td>      dist[e.to] = d + e.w</td><td></td></tr><tr><td>      pq.Push(dist[e.to], e.to)</td><td>push a dup, not decrease-key</td></tr></tbody></table><p>Pop the closest node, trust it forever, relax outward — non-negative weights only.</p></div></details><details><summary>The negative edge</summary><div><div class="cards"><article><p>Four is final — no later route can improve a popped node!</p><pre><code>0→3 (4), 0→2 (6)</code></pre><pre><code>pop 3 at distance 4</code></pre></article><article><p>The negative edge breaks that proof. A settle-once version misses this; use Bellman-Ford!</p><pre><code>2→3 (-7)</code></pre><pre><code>path 0→2→3 costs -1</code></pre></article></div></div></details><section><h2>Animation</h2><p>From <code>0</code>, direct <code>0-&gt;1</code> costs <code>4</code> while <code>0-&gt;2</code> costs <code>1</code>. Popping closest <code>2@1</code> <strong>settles <code>2</code> forever</strong> and relaxes <code>2-&gt;1</code> to <code>1 + 2 = 3 &lt; 4</code>, pushing <code>1@3</code> ahead of old <code>1@4</code>!</p><p>Next <code>1@3</code> settles <code>1</code> and relaxes <code>1-&gt;3</code> to <code>3 + 1 = 4 &lt; 6</code>. Stale heap entries <code>1@4</code> and <code>3@6</code> fail <mark>d &gt; dist[u</mark>] and get skipped in <code>O(1)</code>, finishing at <mark>[0, 3, 1, 4</mark>].</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Pop 0@0 (settled): relax 0-&gt;1 (4) and 0-&gt;2 (1). Min-heap puts 2@1 on top."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Lazy Dijkstra on 4-node non-negative digraph&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:52,&quot;y&quot;:16},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:52,&quot;y&quot;:84},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:88,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 0@0 (settled): relax 0-&gt;1 (4) and 0-&gt;2 (1). Min-heap puts 2@1 on top.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=4&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;∞&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;2@1&quot;,&quot;1@4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;settled&quot;,&quot;value&quot;:&quot;0 (d=0)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Pop 0@0 (settled): relax 0-&gt;1 (4) and 0-&gt;2 (1). Min-heap puts 2@1 on top.</figcaption>
+      <ul><li>settled: 0 (d=0)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop 2@1 (settled!): 2-&gt;1 improves dist[1] from 4 to 3; 2-&gt;3 sets dist[3] = 6."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Lazy Dijkstra on 4-node non-negative digraph&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:52,&quot;y&quot;:16},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:52,&quot;y&quot;:84},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:88,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 2@1 (settled!): 2-&gt;1 improves dist[1] from 4 to 3; 2-&gt;3 sets dist[3] = 6.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=3!&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=6&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;1@3&quot;,&quot;1@4&quot;,&quot;3@6&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;relax 2-&gt;1&quot;,&quot;value&quot;:&quot;4 -&gt; 3&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop 2@1 (settled!): 2-&gt;1 improves dist[1] from 4 to 3; 2-&gt;3 sets dist[3] = 6.</figcaption>
+      <ul><li>relax 2-&gt;1: 4 -&gt; 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop 1@3 (settled!): 1-&gt;3 improves dist[3] from 6 down to 3 + 1 = 4!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Lazy Dijkstra on 4-node non-negative digraph&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:52,&quot;y&quot;:16},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:52,&quot;y&quot;:84},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:88,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 1@3 (settled!): 1-&gt;3 improves dist[3] from 6 down to 3 + 1 = 4!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=3&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=4!&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[&quot;1@4&quot;,&quot;3@4&quot;,&quot;3@6&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;relax 1-&gt;3&quot;,&quot;value&quot;:&quot;6 -&gt; 4&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop 1@3 (settled!): 1-&gt;3 improves dist[3] from 6 down to 3 + 1 = 4!</figcaption>
+      <ul><li>relax 1-&gt;3: 6 -&gt; 4</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop 1@4: 4 &gt; dist[1] (3) -&gt; stale entry skipped! Next 3@4 settles node 3."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Lazy Dijkstra on 4-node non-negative digraph&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:52,&quot;y&quot;:16},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:52,&quot;y&quot;:84},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:88,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:1},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;weight&quot;:2},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:5},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:1}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 1@4: 4 &gt; dist[1] (3) -&gt; stale entry skipped! Next 3@4 settles node 3.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=3&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;heap&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;skipped&quot;,&quot;value&quot;:&quot;1@4, 3@6 stale&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;final&quot;,&quot;value&quot;:&quot;[0, 3, 1, 4]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;3-hop detour 0-&gt;2-&gt;1-&gt;3 (4) beat 2-hop 0-&gt;2-&gt;3 (6)!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pop 1@4: 4 &gt; dist[1] (3) -&gt; stale entry skipped! Next 3@4 settles node 3.</figcaption>
+      <ul><li>skipped: 1@4, 3@6 stale</li><li>final: [0, 3, 1, 4]</li><li>3-hop detour 0-&gt;2-&gt;1-&gt;3 (4) beat 2-hop 0-&gt;2-&gt;3 (6)!</li></ul>
+    </figure></div><p>Cue: weighted shortest paths from a source with ALL weights &gt;= 0. Invariant: when <code>d == dist[u]</code> pops from the min-heap, <code>dist[u]</code> is final.</p></section><section><h2>How lazy Dijkstra settles shortest paths</h2><p>Min-heap pops earliest arrival, pushes duplicates, skips stale d &gt; dist[u]</p><details><summary>Expand by tentative cost, not hop count</summary><div><p><strong>SETTLE AND RELAX</strong> replaces BFS’s FIFO queue with a <strong>min-heap</strong> ordered by cumulative weight <code>d</code>, guaranteeing the closest unsettled vertex cannot be improved by any non-negative detour.</p><div class="cards"><article><strong>Settle closest</strong><ul><li>pop min (d, u)</li><li>if d &gt; dist[u]: skip</li><li>u is final forever</li></ul></article><article><strong>Relax outward</strong><ul><li>if d + w &lt; dist[v]</li><li>  dist[v] = d + w</li><li>  heap.Push(d+w, v)</li></ul></article></div></div></details><details><summary>Lazy duplicates avoid custom decrease-key</summary><div><p>Go’s <code>container/heap</code> needs no index map for <code>decrease-key</code>: just push the better <code>entry{dist[v], v}</code> and discard older pairs in one line with <code>if d &gt; dist[u] { continue }</code>!</p><div class="cards"><article><strong>Stale guard</strong><ul><li>if d &gt; dist[u] {</li><li>  continue }</li><li>drops superseded pop</li></ul></article><article><strong>Strict relax</strong><ul><li>if d+w &lt; dist[v]</li><li>strict &lt; blocks ties</li><li>at most E pushes</li></ul></article></div></div></details><details><summary>Why negative edge -7 breaks settle-once</summary><div><p>Watch <code>0-&gt;3 (4)</code>, <code>0-&gt;2 (6)</code>, <code>2-&gt;3 (-7)</code>: settle-once pops <code>3@4</code> before <code>2@6</code>, falsely locking <code>dist[3] = 4</code> when <code>0 -&gt; 2 -&gt; 3</code> actually costs <code>6 + (-7) = -1</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="From 0: push 3@4 and 2@6. Min-heap pops 3@4 first!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Negative weight breaks the non-negative proof&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:64,&quot;y&quot;:82}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;From 0: push 3@4 and 2@6. Min-heap pops 3@4 first!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;2&quot;:&quot;d=6&quot;,&quot;3&quot;:&quot;d=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;popped 1st&quot;,&quot;value&quot;:&quot;node 3 at d=4&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>From 0: push 3@4 and 2@6. Min-heap pops 3@4 first!</figcaption>
+      <ul><li>popped 1st: node 3 at d=4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Settle-once assumes 2@6 can only add &gt;= 0, locking 3 at 4 too early."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Negative weight breaks the non-negative proof&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:64,&quot;y&quot;:82}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Settle-once assumes 2@6 can only add &gt;= 0, locking 3 at 4 too early.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;d=6&quot;,&quot;3&quot;:&quot;lock4&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;assumption&quot;,&quot;value&quot;:&quot;w &gt;= 0 (broken!)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Settle-once assumes 2@6 can only add &gt;= 0, locking 3 at 4 too early.</figcaption>
+      <ul><li>assumption: w &gt;= 0 (broken!)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Edge 2-&gt;3 (-7) gives 6 + (-7) = -1 &lt; 4! Switch to Bellman-Ford for negatives."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Negative weight breaks the non-negative proof&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:14,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:64,&quot;y&quot;:82}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:4},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;weight&quot;:6},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;weight&quot;:-7}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Edge 2-&gt;3 (-7) gives 6 + (-7) = -1 &lt; 4! Switch to Bellman-Ford for negatives.&quot;,&quot;tones&quot;:{&quot;2&quot;:&quot;purple&quot;,&quot;3&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;d=6&quot;,&quot;3&quot;:&quot;-1&lt;4!&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;true best&quot;,&quot;value&quot;:&quot;0-&gt;2-&gt;3 = -1&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Edge 2-&gt;3 (-7) gives 6 + (-7) = -1 &lt; 4! Switch to Bellman-Ford for negatives.</figcaption>
+      <ul><li>true best: 0-&gt;2-&gt;3 = -1</li></ul>
+    </figure></div></div></details><details><summary>Match edge weights to the right algorithm</summary><div><p>Non-negative weights are Dijkstra’s <strong>precondition</strong>, not a style tip: use BFS for unweighted (<code>1</code>), 0-1 BFS for <code>{0, 1}</code>, Dijkstra for <code>&gt;= 0</code>, and Bellman-Ford when negatives exist.</p><div class="cards"><article><strong>Dijkstra on &lt; 0</strong><ul><li>settles 3 at d = 4</li><li>misses 6 - 7 = -1</li><li>wrong or exp re-pushes</li></ul></article><article><strong>Weight dispatch</strong><ul><li>w &gt;= 0: Dijkstra heap</li><li>w &lt; 0: Bellman-Ford</li><li>w == 1: plain BFS</li></ul></article></div></div></details><details><summary>Runnable lazy Dijkstra with container/heap</summary><div><p>At most <code>E</code> relaxations push to <code>pq</code>, so heap size is <code>O(E)</code> and <code>log E = O(log V)</code> on simple graphs.</p><pre><code>package main
+
+import (
+  &quot;container/heap&quot;
+  &quot;fmt&quot;
+)
+
+type entry struct{ dist, node int }
+type frontier []entry
+
+func (h frontier) Len() int { return len(h) }
+func (h frontier) Less(i, j int) bool {
+  if h[i].dist != h[j].dist { return h[i].dist &lt; h[j].dist }
+  return h[i].node &lt; h[j].node
+}
+func (h frontier) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *frontier) Push(x interface{}) { *h = append(*h, x.(entry)) }
+func (h *frontier) Pop() interface{} {
+  old := *h
+  last := len(old) - 1
+  x := old[last]
+  *h = old[:last]
+  return x
+}
+
+func main() {
+  const inf = 1 &lt;&lt; 30
+  adj := [][][2]int{
+    {{1, 4}, {2, 1}},
+    {{3, 1}},
+    {{1, 2}, {3, 5}},
+    {},
+  }
+  dist := []int{0, inf, inf, inf}
+  pq := &amp;frontier{{0, 0}}
+  heap.Init(pq)
+  for pq.Len() &gt; 0 {
+    current := heap.Pop(pq).(entry)
+    d, u := current.dist, current.node
+    if d &gt; dist[u] {
+      fmt.Printf(&quot;skip stale (%d, node %d)\n&quot;, d, u)
+      continue
+    }
+    fmt.Printf(&quot;settle node %d at dist %d\n&quot;, u, d)
+    for _, e := range adj[u] {
+      v, w := e[0], e[1]
+      if d+w &lt; dist[v] {
+        dist[v] = d + w
+        heap.Push(pq, entry{dist[v], v})
+        fmt.Printf(&quot;  relax %d -&gt; %d: dist %d\n&quot;, u, v, dist[v])
+      }
+    }
+  }
+  fmt.Println(&quot;final dist:&quot;, dist)
+}
+</code></pre><ul><li>if d &gt; dist[u] { — skip stale heap entries in O(1)</li><li>if d+w &lt; dist[v] { — relax edge when route through u is cheaper</li><li>heap.Push(pq, entry{dist[v], v}) — push fresh entry instead of decrease-key</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Edges: 0-1 w4, 0-2 w1, 2-1 w2. From source 0, settle order?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>2, 0, 1 — cheapest edge first</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>0, 2, 1 — always the smallest tentative distance</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>0, 1, 2 and 0, 2, 1 are both possible</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>0, 1, 2 — by node index</span>
+      </label>
+      <p class="answer-note" hidden>The heap yields 0 at dist 0, then 2 at dist 1, then 1 at dist 3 via node 2.</p></fieldset><fieldset><legend>What does the d &gt; dist[u] guard protect against?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Stale heap entries left by earlier, longer routes</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Negative edge weights sneaking in</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Overflow when adding edge weights</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Disconnected graphs looping forever</span>
+      </label>
+      <p class="answer-note" hidden>Pushing duplicates instead of decrease-key leaves outdated pairs to skip on pop.</p></fieldset><fieldset><legend>Why does one negative edge break Dijkstra?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The settle-once proof fails: a popped distance may improve</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>dist[] would underflow below zero</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The heap cannot compare negative keys</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The edge sort becomes unstable</span>
+      </label>
+      <p class="answer-note" hidden>Nonnegative weights make a pop final. With negatives, this lazy-heap code may revisit a node, but its Dijkstra guarantee is gone.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/dijkstra">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="dijkstra.html">Find Shortest Path With Dijkstra&#39;s</a></li><li><a href="imp-5-swim-in-rising-water.html">Swim in Rising Water</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-dijkstra" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-dijkstra">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-dijkstra">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-dijkstra">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-dijkstra" hidden>
+      <label for="note-pattern-dijkstra">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-dijkstra" rows="4" data-note-input="pattern-dijkstra" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-mst.html">← Minimum spanning tree</a>
+      <a data-next-item href="pattern-greedy.html">Greedy choice →</a>
+    </nav>
+  </div></main>
+</html>

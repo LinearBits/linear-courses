@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interfaces expose behavior; comparators choose order</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-classes-references.html">Classes &amp; References</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-interfaces-comparators">Open in Learn</a></nav><h1>Interfaces expose behavior; comparators choose order</h1>
+          <p>Implement a small capability interface and compose an overflow-safe ordering for objects.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-trie-map-children.html">A trie descends through character-to-node maps</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Interfaces expose behavior; comparators choose order”.</li><li>Interfaces let consumers depend on behavior rather than construction details.</li><li>Comparators keep ordering policy separate from stored data.</li></ul></section><p>An interface names behavior callers need without fixing the implementing class. A comparator is a focused ordering strategy; compose comparisons instead of subtracting values that could overflow.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>class Candidate implements Scored</code></td><td>Promise the interface behavior.</td></tr><tr><td><code>int score()</code></td><td>Implement the required method.</td></tr><tr><td><code>Comparator.comparingInt(Candidate::score)</code></td><td>Order through a numeric accessor.</td></tr><tr><td><code>.reversed().thenComparing(...)</code></td><td>Reverse priority and break ties.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Interfaces expose behavior; comparators choose order · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+
+public class Main {
+    interface Scored {
+        int score();
+    }
+
+    static final class Candidate implements Scored {
+        final String name;
+        final int score;
+
+        Candidate(String name, int score) {
+            this.name = name;
+            this.score = score;
+        }
+
+        public int score() { return score; }
+        public String toString() { return name + &quot;:&quot; + score; }
+    }
+
+    public static void main(String[] args) {
+        List&lt;Candidate&gt; candidates = new ArrayList&lt;&gt;(Arrays.asList(
+            new Candidate(&quot;Ada&quot;, 7),
+            new Candidate(&quot;Lin&quot;, 9),
+            new Candidate(&quot;Bo&quot;, 7)
+        ));
+        candidates.sort(
+            Comparator.comparingInt(Candidate::score)
+                .reversed()
+                .thenComparing(candidate -&gt; candidate.name)
+        );
+        System.out.println(candidates);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[Lin:9, Ada:7, Bo:7]
+</code></pre></div>
+  </div></div></details>
+        <p>Add a second implementation of <code>Scored</code> and write a method that accepts either implementation.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in priority queues, custom sorting, strategy objects, callbacks, mocks, and domain boundaries.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>Comparable</code> when a type has one natural ordering.</li><li>Use separate comparators when callers need several valid orderings.</li><li>Compose <code>nullsFirst</code> or <code>nullsLast</code> only when null is part of the data contract.</li></ul><aside><strong>Semantic trap</strong><p>Comparator subtraction can overflow and violate ordering; use <code>Integer.compare</code> or comparator factories.</p></aside><section><h2>Key points</h2><ul><li>Interfaces let consumers depend on behavior rather than construction details.</li><li>Comparators keep ordering policy separate from stored data.</li><li>Tie-breakers make output deterministic when primary priorities match.</li></ul></section><section><h2>BEHAVIOR CONTRACT</h2><ul><li>interface Scored { int score(); }</li><li>class Candidate implements Scored</li><li>Comparator.comparingInt(Candidate::score)</li></ul></section><details><summary>Anatomy of an ordered contract</summary><div><table><tbody><tr><td>interface Scored { int score(); }</td><td>names the needed behavior</td></tr><tr><td>final class Candidate implements Scored {</td><td>promises to deliver it</td></tr><tr><td>public int score() { return score; }</td><td>the promise, kept</td></tr><tr><td>Comparator.comparingInt(Candidate::score)</td><td>overflow-safe ordering!</td></tr><tr><td>  .reversed().thenComparing(c -&gt; c.name)</td><td>big first, ties by name</td></tr><tr><td>System.out.println(candidates);</td><td></td></tr></tbody></table><p>The interface names the behavior; the comparator owns the ordering.</p></div></details><details><summary>One sort, three ordering decisions</summary><div><pre><code>comparingInt(score).reversed().thenComparing(name)</code></pre><table><tbody><tr><td>comparingInt</td><td>Ada:7, Lin:9, Bo:7</td><td>compares 7, 9, 7 safely</td></tr><tr><td>.reversed()</td><td>highest score wins</td><td>Lin:9 to the front</td></tr><tr><td>.thenComparing</td><td>Ada:7 ties Bo:7</td><td>&quot;Ada&quot; before &quot;Bo&quot;</td></tr></tbody></table><pre><code>[Lin:9, Ada:7, Bo:7]</code></pre><p>Ties fall through to the next rule, so equal scores still sort deterministically.</p></div></details><details><summary>The subtraction trap</summary><div><div class="cards"><article><p>Subtract! Negative means smaller — my whole comparator in one line!</p><pre><code>(a, b) -&gt; a.score - b.score</code></pre><pre><code>[Ada:7, Bo:7, Lin:9]</code></pre></article><article><p>My minus wrapped POSITIVE — Integer.compare would have said -1!</p><pre><code>a.score - b.score  // -2e9 vs +2e9</code></pre><pre><code>294967296  (claims a &gt; b!)</code></pre></article></div></div></details><section><h2>Animation</h2><p>An interface names a <mark>behaviour</mark> without naming a type. Here the behaviour is <strong>score</strong>: any record that can answer it hands back a number.</p><p>Watch one report function accept a Result, a Counter and a Candidate. The types differ, yet each answers the same call. A Note with no score is turned away.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="report needs one thing from its input: a score behaviour that returns a number."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;report needs one thing from its input: a score behaviour that returns a number.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;current&quot;,&quot;Res&quot;:&quot;dim&quot;,&quot;Cnt&quot;:&quot;dim&quot;,&quot;Cand&quot;:&quot;dim&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;rep&quot;:&quot;purple&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Any type with score may come in.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>report needs one thing from its input: a score behaviour that returns a number.</figcaption>
+      <ul><li>contract: score → number</li><li>Any type with score may come in.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="A Result record (Ada, 9) has score, so report accepts it and reads 9."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Result record (Ada, 9) has score, so report accepts it and reads 9.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;current&quot;,&quot;Cnt&quot;:&quot;dim&quot;,&quot;Cand&quot;:&quot;dim&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;Res&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Result&quot;,&quot;value&quot;:&quot;score 9&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>A Result record (Ada, 9) has score, so report accepts it and reads 9.</figcaption>
+      <ul><li>contract: score → number</li><li>Result: score 9</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="A Counter holding 10 has score too. A different type, the same behaviour name."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Counter holding 10 has score too. A different type, the same behaviour name.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;current&quot;,&quot;Cand&quot;:&quot;dim&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;Cnt&quot;:&quot;teal&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Counter&quot;,&quot;value&quot;:&quot;score 10&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>A Counter holding 10 has score too. A different type, the same behaviour name.</figcaption>
+      <ul><li>contract: score → number</li><li>Counter: score 10</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="A Candidate (Lin, 9) answers as well. report never asks which type it was handed."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Candidate (Lin, 9) answers as well. report never asks which type it was handed.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;done&quot;,&quot;Cand&quot;:&quot;current&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;Cand&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;,&quot;Cand&quot;:&quot;9&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Candidate&quot;,&quot;value&quot;:&quot;score 9&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>A Candidate (Lin, 9) answers as well. report never asks which type it was handed.</figcaption>
+      <ul><li>contract: score → number</li><li>Candidate: score 9</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A Note has text but no score behaviour, so it cannot be passed to report."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A Note has text but no score behaviour, so it cannot be passed to report.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;visited&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;done&quot;,&quot;Cand&quot;:&quot;done&quot;,&quot;Note&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;Note&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;,&quot;Cand&quot;:&quot;9&quot;,&quot;Note&quot;:&quot;no&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;contract&quot;,&quot;value&quot;:&quot;score → number&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;Note&quot;,&quot;value&quot;:&quot;no score: rejected&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>A Note has text but no score behaviour, so it cannot be passed to report.</figcaption>
+      <ul><li>contract: score → number</li><li>Note: no score: rejected</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Three types, one contract: report depends on the behaviour, never on a concrete type."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;report asks only for score&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rep&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;Res&quot;,&quot;x&quot;:14,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cnt&quot;,&quot;x&quot;:38,&quot;y&quot;:78},{&quot;id&quot;:&quot;Cand&quot;,&quot;x&quot;:62,&quot;y&quot;:78},{&quot;id&quot;:&quot;Note&quot;,&quot;x&quot;:86,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Note&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Three types, one contract: report depends on the behaviour, never on a concrete type.&quot;,&quot;nodes&quot;:{&quot;rep&quot;:&quot;done&quot;,&quot;Res&quot;:&quot;done&quot;,&quot;Cnt&quot;:&quot;done&quot;,&quot;Cand&quot;:&quot;done&quot;,&quot;Note&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;rep&quot;:&quot;purple&quot;,&quot;Res&quot;:&quot;blue&quot;,&quot;Cnt&quot;:&quot;teal&quot;,&quot;Cand&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;Res&quot;:&quot;9&quot;,&quot;Cnt&quot;:&quot;10&quot;,&quot;Cand&quot;:&quot;9&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Res&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cnt&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;rep&quot;,&quot;to&quot;:&quot;Cand&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;accepted&quot;,&quot;value&quot;:&quot;3 types&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;rejected&quot;,&quot;value&quot;:&quot;1 type&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Ask what it can do, not what it is.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Three types, one contract: report depends on the behaviour, never on a concrete type.</figcaption>
+      <ul><li>accepted: 3 types</li><li>rejected: 1 type</li><li>Ask what it can do, not what it is.</li></ul>
+    </figure></div><p>Depend on the smallest behaviour you need; new record types then plug in without touching the caller.</p></section><section><h2>Interfaces expose behavior…</h2><p>The interface names the behavior; the comparator owns the ordering.</p><details><summary>Recognize the pattern</summary><div><p>Implement a small capability interface and compose an overflow-safe ordering for objects.</p><div class="cards"><article><strong>Concept</strong><ul><li>BEHAVIOR CONTRACT</li></ul></article><article><strong>Examples</strong><ul><li>interface Scored {…</li><li>class Candidate imp…</li><li>Comparator.comparin…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>names the needed behavior</p><p>promises to deliver it</p><div class="cards"><article><strong>Line 1</strong><ul><li>interface Scored {…</li><li>names the needed…</li></ul></article><article><strong>Line 2</strong><ul><li>final class Candida…</li><li>promises to deliver…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Subtract! Negative means smaller — my whole comparator in one line!</p><p>My minus wrapped POSITIVE — Integer.compare would have said -1!</p><div class="cards"><article><strong>First example</strong><ul><li>(a, b) -&gt; a.score -…</li><li>[Ada:7, Bo:7, Lin:9]</li></ul></article><article><strong>Second example</strong><ul><li>a.score - b.score /…</li><li>294967296 (claims a…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Add a second implementation of <code>Scored</code> and write a method that accepts either implementation.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[Lin:9, Ada:7, Bo:7]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+
+public class Main {
+    interface Scored {
+        int score();
+    }
+
+    static final class Candidate implements Scored {
+        final String name;
+        final int score;
+
+        Candidate(String name, int score) {
+            this.name = name;
+            this.score = score;
+        }
+
+        public int score() { return score; }
+        public String toString() { return name + &quot;:&quot; + score; }
+    }
+
+    public static void main(String[] args) {
+        List&lt;Candidate&gt; candidates = new ArrayList&lt;&gt;(Arrays.asList(
+            new Candidate(&quot;Ada&quot;, 7),
+            new Candidate(&quot;Lin&quot;, 9),
+            new Candidate(&quot;Bo&quot;, 7)
+        ));
+        candidates.sort(
+            Comparator.comparingInt(Candidate::score)
+                .reversed()
+                .thenComparing(candidate -&gt; candidate.name)
+        );
+        System.out.println(candidates);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Sorting Ada:7, Lin:9, Bo:7 by score descending, then by name, prints…</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[Lin:9, Bo:7, Ada:7]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[Bo:7, Ada:7, Lin:9]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>[Lin:9, Ada:7, Bo:7]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[Ada:7, Bo:7, Lin:9]</span>
+      </label>
+      <p class="answer-note" hidden>Lin wins on score; the Ada/Bo tie breaks alphabetically by name.</p></fieldset><fieldset><legend>What makes (a, b) -&gt; a.score - b.score a risky comparator?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>The subtraction can overflow int and flip the comparison sign</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Lambdas cannot implement Comparator</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It allocates a new object on every call</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It silently ignores reversed()</span>
+      </label>
+      <p class="answer-note" hidden>Distant values overflow the int result; Integer.compare and comparingInt never do.</p></fieldset><fieldset><legend>A method receives a parameter typed Scored s. What may it rely on?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>s was built by a constructor it knows</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>s has a public name field</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>s is a Candidate instance</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Only that s.score() exists and returns an int</span>
+      </label>
+      <p class="answer-note" hidden>An interface exposes behavior; construction details stay hidden from the caller.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-odometer-snapshot.html">Odometer Snapshot</a></li><li><a href="../items/ext-java-prefix-counter.html">Prefix Counter</a></li><li><a href="../items/ext-java-archive-drawers.html">Archive Drawer Tree</a></li><li><a href="../items/ext-java-rail-yard.html">Rail Yard Turnaround</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/design-desk">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-interfaces-comparators" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-interfaces-comparators">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-interfaces-comparators">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-interfaces-comparators">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-interfaces-comparators" hidden>
+      <label for="note-java-micro-interfaces-comparators">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-interfaces-comparators" rows="4" data-note-input="java-micro-interfaces-comparators" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-trie-map-children.html">← A trie descends through character-to-node maps</a>
+      <a data-next-item href="ext-java-odometer-snapshot.html">Odometer Snapshot →</a>
+    </nav>
+  </div></main>
+</html>

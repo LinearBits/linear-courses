@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dummy heads, reversed links, and fast/slow pointers</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-structs-pointers.html">Structs &amp; Pointers</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-linked-list-surgery">Open in Learn</a></nav><h1>Dummy heads, reversed links, and fast/slow pointers</h1>
+          <p>Reuse four pointer moves that power merging, reversal, and linked-list cycle detection.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-bare-binary-tree.html">Tree: the bare-bone node</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Dummy heads, reversed links, and fast/slow pointers”.</li><li>Apply this Go rule: A dummy head turns the first append into the same operation as every later append.</li><li>Apply this Go rule: In-place reversal requires save, rewire, and advance in that order.</li></ul></section><p>Most linked-list solutions are combinations of a few pointer moves. A dummy head removes the empty-output special case, reversal saves the next link before rewiring it, and fast/slow pointers detect a cycle without extra memory.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>dummy := &amp;Node{}</code></td><td>Create a throwaway head before building a result list.</td></tr><tr><td><code>tail = tail.Next</code></td><td>Advance the result tail after attaching a node.</td></tr><tr><td><code>next := current.Next</code></td><td>Save the unreversed remainder before changing a link.</td></tr><tr><td><code>current.Next = previous</code></td><td>Point the current node backward.</td></tr><tr><td><code>slow, fast = slow.Next, fast.Next.Next</code></td><td>Advance two pointers at different speeds.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Dummy heads, reversed links, and fast/slow pointers · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Node struct {
+	Value int
+	Next  *Node
+}
+
+func mergeSorted(left, right *Node) *Node {
+	dummy := &amp;Node{}
+	tail := dummy
+	for left != nil &amp;&amp; right != nil {
+		if left.Value &lt;= right.Value {
+			tail.Next, left = left, left.Next
+		} else {
+			tail.Next, right = right, right.Next
+		}
+		tail = tail.Next
+	}
+	if left != nil {
+		tail.Next = left
+	} else {
+		tail.Next = right
+	}
+	return dummy.Next
+}
+
+func reverse(head *Node) *Node {
+	var previous *Node
+	for current := head; current != nil; {
+		next := current.Next
+		current.Next = previous
+		previous, current = current, next
+	}
+	return previous
+}
+
+func hasCycle(head *Node) bool {
+	slow, fast := head, head
+	for fast != nil &amp;&amp; fast.Next != nil {
+		slow, fast = slow.Next, fast.Next.Next
+		if slow == fast {
+			return true
+		}
+	}
+	return false
+}
+
+func values(head *Node) []int {
+	result := make([]int, 0)
+	for node := head; node != nil; node = node.Next {
+		result = append(result, node.Value)
+	}
+	return result
+}
+
+func main() {
+	left := &amp;Node{Value: 1, Next: &amp;Node{Value: 3}}
+	right := &amp;Node{Value: 2, Next: &amp;Node{Value: 4}}
+	merged := mergeSorted(left, right)
+	fmt.Println(values(merged))
+	fmt.Println(values(reverse(merged)))
+
+	cycle := &amp;Node{Value: 7}
+	cycle.Next = &amp;Node{Value: 8, Next: cycle}
+	fmt.Println(hasCycle(cycle), hasCycle(nil))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[1 2 3 4]
+[4 3 2 1]
+true false
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>hasCycle</code> to return the node where the cycle begins after fast and slow first meet.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in merge-two-lists, reverse-list, reverse-k-group, linked-list-cycle, copy-random-list, and dummy-headed list construction.</p></aside><h2>Variations in the solution bank</h2><ul><li>Keep a <code>previous</code> pointer during traversal when deleting the current node.</li><li>Use a dummy head for partitioning, carry-based addition, and any result assembled one node at a time.</li><li>Fast/slow pointers also find a midpoint; stop conditions decide which middle is returned for even lengths.</li></ul><aside><strong>Semantic trap</strong><p>Rewiring destroys the old forward links. Save <code>next</code> first, and never read <code>Next</code> through a nil pointer while advancing fast twice.</p></aside><section><h2>Key points</h2><ul><li>A dummy head turns the first append into the same operation as every later append.</li><li>In-place reversal requires save, rewire, and advance in that order.</li><li>If a cycle exists, fast eventually laps slow; nil termination proves an acyclic list.</li></ul></section><section><h2>LIST SURGERY</h2><ul><li>dummy := &amp;Node{}</li><li>next := current.Next</li><li>slow, fast = slow.Next, fast.Next.Next</li></ul></section><details><summary>Anatomy of in-place reversal</summary><div><table><tbody><tr><td>var previous *Node</td><td>reversed part starts empty</td></tr><tr><td>for current := head; current != nil; {</td><td>walk the original</td></tr><tr><td>  next := current.Next</td><td>save BEFORE rewiring!</td></tr><tr><td>  current.Next = previous</td><td>flip the arrow</td></tr><tr><td>  previous, current = current, next</td><td>advance both cursors</td></tr><tr><td>}</td><td></td></tr><tr><td>return previous</td><td>the new head!</td></tr></tbody></table><p>Save, rewire, advance — in that exact order, every single loop.</p></div></details><details><summary>The lost-link trap</summary><div><div class="cards"><article><p>Flip every arrow backward — reversal is one assignment!</p><pre><code>current.Next = previous</code></pre><pre><code>[4 3 2 1]</code></pre></article><article><p>I rewired before saving next — the flipped arrow ends my walk and drops the rest!</p><pre><code>current = current.Next</code></pre><pre><code>[1]  (rest of list lost)</code></pre></article></div></div></details><section><h2>Animation</h2><p>Three names walk the list 1 → 2 → 3: <mark>prev</mark> (the reversed part, empty at first), <mark>cur</mark> (the node being fixed) and <mark>next</mark> (the saved rest).</p><p>Each step: <strong>save</strong> next, <strong>flip</strong> cur to point at prev, <strong>advance</strong> both. Save first, or the rest of the list is lost.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start: prev is empty, cur is the head, 1. Links run 1 → 2 → 3 → end."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start: prev is empty, cur is the head, 1. Links run 1 → 2 → 3 → end.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;nl&quot;:&quot;dim&quot;,&quot;nr&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;,&quot;nr&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;cur&quot;,&quot;nl&quot;:&quot;prev&quot;},&quot;tones&quot;:{&quot;1&quot;:&quot;blue&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;tone&quot;:&quot;ink&quot;}]}]}"></canvas>
+      <figcaption>Start: prev is empty, cur is the head, 1. Links run 1 → 2 → 3 → end.</figcaption>
+      
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Save: next = cur.next, which is 2. The rest of the list is now safe."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Save: next = cur.next, which is 2. The rest of the list is now safe.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;nl&quot;:&quot;dim&quot;,&quot;nr&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;,&quot;nr&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;cur&quot;,&quot;2&quot;:&quot;next&quot;,&quot;nl&quot;:&quot;prev&quot;},&quot;tones&quot;:{&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;tone&quot;:&quot;ink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Save before you cut.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Save: next = cur.next, which is 2. The rest of the list is now safe.</figcaption>
+      <ul><li>Save before you cut.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Flip: cur.next = prev. Node 1 now points at empty; its old link to 2 is gone."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Flip: cur.next = prev. Node 1 now points at empty; its old link to 2 is gone.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;current&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;nl&quot;:&quot;visited&quot;,&quot;nr&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;,&quot;nr&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;cur&quot;,&quot;2&quot;:&quot;next&quot;,&quot;nl&quot;:&quot;prev&quot;},&quot;tones&quot;:{&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;tone&quot;:&quot;ink&quot;}]}]}"></canvas>
+      <figcaption>Flip: cur.next = prev. Node 1 now points at empty; its old link to 2 is gone.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Advance: prev = 1, cur = 2. The reversed part is just 1 → empty."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Advance: prev = 1, cur = 2. The reversed part is just 1 → empty.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;current&quot;,&quot;nl&quot;:&quot;dim&quot;,&quot;nr&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;,&quot;nr&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;prev&quot;,&quot;2&quot;:&quot;cur&quot;},&quot;tones&quot;:{&quot;1&quot;:&quot;purple&quot;,&quot;2&quot;:&quot;blue&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;tone&quot;:&quot;ink&quot;}]}]}"></canvas>
+      <figcaption>Advance: prev = 1, cur = 2. The reversed part is just 1 → empty.</figcaption>
+      
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Same three moves at 2: save 3, point 2 back at 1, then prev = 2, cur = 3."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Same three moves at 2: save 3, point 2 back at 1, then prev = 2, cur = 3.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;current&quot;,&quot;nl&quot;:&quot;dim&quot;,&quot;nr&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;,&quot;nr&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;2&quot;:&quot;prev&quot;,&quot;3&quot;:&quot;cur&quot;},&quot;tones&quot;:{&quot;2&quot;:&quot;purple&quot;,&quot;3&quot;:&quot;blue&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;tone&quot;:&quot;ink&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reversed&quot;,&quot;value&quot;:&quot;2 → 1&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Same three moves at 2: save 3, point 2 back at 1, then prev = 2, cur = 3.</figcaption>
+      <ul><li>reversed: 2 → 1</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="At 3: save empty, point 3 back at 2, then prev = 3 and cur runs off the end."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;At 3: save empty, point 3 back at 2, then prev = 3 and cur runs off the end.&quot;,&quot;nodes&quot;:{&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;nl&quot;:&quot;dim&quot;,&quot;nr&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;,&quot;nr&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;3&quot;:&quot;prev&quot;,&quot;nr&quot;:&quot;cur&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;purple&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reversed&quot;,&quot;value&quot;:&quot;3 → 2 → 1&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>At 3: save empty, point 3 back at 2, then prev = 3 and cur runs off the end.</figcaption>
+      <ul><li>reversed: 3 → 2 → 1</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="cur is empty, so the loop stops. prev, node 3, is the new head."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;reverse 1 → 2 → 3&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;nl&quot;,&quot;x&quot;:6,&quot;y&quot;:55},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:30,&quot;y&quot;:55},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:54,&quot;y&quot;:55},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:78,&quot;y&quot;:55},{&quot;id&quot;:&quot;nr&quot;,&quot;x&quot;:96,&quot;y&quot;:55}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;nr&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;cur is empty, so the loop stops. prev, node 3, is the new head.&quot;,&quot;hide&quot;:[&quot;nr&quot;],&quot;nodes&quot;:{&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;current&quot;,&quot;nl&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;nl&quot;:&quot;∅&quot;},&quot;tags&quot;:{&quot;3&quot;:&quot;head&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;nl&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;read&quot;,&quot;items&quot;:[&quot;3&quot;,&quot;2&quot;,&quot;1&quot;]},&quot;say&quot;:{&quot;text&quot;:&quot;Every node visited once; every link flipped once.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>cur is empty, so the loop stops. prev, node 3, is the new head.</figcaption>
+      <ul><li>Every node visited once; every link flipped once.</li></ul>
+    </figure></div><p>When cur runs off the end, prev is the new head: 3 → 2 → 1.</p></section><section><h2>Dummy heads, reversed links, and…</h2><p>Save, rewire, advance — in that exact order, every single loop.</p><details><summary>Recognize the pattern</summary><div><p>Reuse four pointer moves that power merging, reversal, and linked-list cycle detection.</p><div class="cards"><article><strong>Concept</strong><ul><li>LIST SURGERY</li></ul></article><article><strong>Examples</strong><ul><li>dummy := &amp;Node{}</li><li>next := current.Next</li><li>slow, fast = slow.N…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>reversed part starts empty</p><p>walk the original</p><div class="cards"><article><strong>Line 1</strong><ul><li>var previous *Node</li><li>reversed part…</li></ul></article><article><strong>Line 2</strong><ul><li>for current := head…</li><li>walk the original</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Flip every arrow backward — reversal is one assignment!</p><p>I rewired before saving next — the flipped arrow ends my walk and drops the rest!</p><div class="cards"><article><strong>First example</strong><ul><li>current.Next = prev…</li><li>[4 3 2 1]</li></ul></article><article><strong>Second example</strong><ul><li>current = current.N…</li><li>[1] (rest of list l…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Change <code>hasCycle</code> to return the node where the cycle begins after fast and slow first meet.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[1 2 3 4]</li><li>[4 3 2 1]</li><li>true false</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type Node struct {
+	Value int
+	Next  *Node
+}
+
+func mergeSorted(left, right *Node) *Node {
+	dummy := &amp;Node{}
+	tail := dummy
+	for left != nil &amp;&amp; right != nil {
+		if left.Value &lt;= right.Value {
+			tail.Next, left = left, left.Next
+		} else {
+			tail.Next, right = right, right.Next
+		}
+		tail = tail.Next
+	}
+	if left != nil {
+		tail.Next = left
+	} else {
+		tail.Next = right
+	}
+	return dummy.Next
+}
+
+func reverse(head *Node) *Node {
+	var previous *Node
+	for current := head; current != nil; {
+		next := current.Next
+		current.Next = previous
+		previous, current = current, next
+	}
+	return previous
+}
+
+func hasCycle(head *Node) bool {
+	slow, fast := head, head
+	for fast != nil &amp;&amp; fast.Next != nil {
+		slow, fast = slow.Next, fast.Next.Next
+		if slow == fast {
+			return true
+		}
+	}
+	return false
+}
+
+func values(head *Node) []int {
+	result := make([]int, 0)
+	for node := head; node != nil; node = node.Next {
+		result = append(result, node.Value)
+	}
+	return result
+}
+
+func main() {
+	left := &amp;Node{Value: 1, Next: &amp;Node{Value: 3}}
+	right := &amp;Node{Value: 2, Next: &amp;Node{Value: 4}}
+	merged := mergeSorted(left, right)
+	fmt.Println(values(merged))
+	fmt.Println(values(reverse(merged)))
+
+	cycle := &amp;Node{Value: 7}
+	cycle.Next = &amp;Node{Value: 8, Next: cycle}
+	fmt.Println(hasCycle(cycle), hasCycle(nil))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does a dummy head buy you when building a result list?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Automatic cycle detection</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The first append works like every later append</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Faster node allocation</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A sorted result</span>
+      </label>
+      <p class="answer-note" hidden>With a throwaway head there is no empty-output special case to handle.</p></fieldset><fieldset><legend>During reversal, what must happen before current.Next = previous?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Save next := current.Next</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Attach the dummy head</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Advance fast twice</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Return previous</span>
+      </label>
+      <p class="answer-note" hidden>Rewiring destroys the old forward link, so save the remainder first.</p></fieldset><fieldset><legend>In fast/slow cycle detection, what does fast reaching nil prove?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The list has a cycle</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The list is acyclic</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The list is empty</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>slow already lapped fast</span>
+      </label>
+      <p class="answer-note" hidden>Nil termination proves no cycle; in a cycle, fast eventually laps slow.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-cancel-first-stop.html">Cancel the First Stop</a></li><li><a href="../items/ext-go-parking-tariffs.html">Parking Tariff Rules</a></li><li><a href="../items/ext-go-price-tag-tree.html">Price Tag Tree</a></li><li><a href="../items/ext-go-prefix-directory.html">Prefix Directory</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/linked-list">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-linked-list-surgery" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-linked-list-surgery">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-linked-list-surgery">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-linked-list-surgery">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-linked-list-surgery" hidden>
+      <label for="note-go-tiny-linked-list-surgery">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-linked-list-surgery" rows="4" data-note-input="go-tiny-linked-list-surgery" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-bare-binary-tree.html">← Tree: the bare-bone node</a>
+      <a data-next-item href="go-tiny-trie-map-children.html">Trie nodes descend one character at a time →</a>
+    </nav>
+  </div></main>
+</html>

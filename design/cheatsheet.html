@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design · cheatsheet</title>
+<link rel="stylesheet" href="assets/course.css">
+
+<script src="assets/course-data.js" defer></script>
+<script src="assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="index.html" class="suite-link">Syllabus</a><a href="roadmap.html" class="suite-link">Roadmap</a><a href="flashcards.html" class="suite-link">Flashcards (119)</a><a href="exam.html" class="suite-link">Mock Exam (99)</a><a href="cheatsheet.html" aria-current="page" class="suite-link active">Cheat Sheet</a><a href="glossary.html" class="suite-link">Glossary (39)</a><a href="bugs.html" class="suite-link">Bug Clinic (25)</a><a href="labs.html" class="suite-link">Code Labs (13)</a><a href="workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div>
+      <h1>Design · Master Cheat Sheet</h1>
+      <p>Print-ready quick reference covering definitions, invariants, and domain rules across every chapter.</p>
+      <div class="item-study-row no-print">
+        <button type="button" class="suite-btn primary" data-print-page>Print / Save PDF</button>
+        <button type="button" class="suite-btn" data-download-md="design-cheatsheet.md">Download Markdown (.md)</button>
+      </div>
+      <textarea hidden data-md-payload># Design — Master Cheat Sheet
+
+&gt; System design and object-oriented data structure APIs.
+
+Topics: 1 | Lessons: 25 | Practice: 30 | Flashcards: 119 | Glossary: 39
+
+## System Design
+
+Design data structures and APIs for real-world systems.
+
+### Core Definitions
+- **MAP PLUS LIST**: Pair direct lookup with explicit recency order and keep both structures synchronized. (e.g., `e, ok := byKey[key]`, `order.MoveToFront(e)`, `delete(byKey, old.key)`)
+- **UPDATE ON WRITE**: Update a small aggregate on every write so each read is a lookup instead of a scan. (e.g., `rows[r] += d`, `if abs(rows[r]) == n`, `slots[t]--`)
+- **SWAP WITH LAST**: Keep values dense in an array, map each value to its slot, and delete by moving the last value into the hole. (e.g., `i := pos[v]`, `vals[i] = last; pos[last] = i`, `vals = vals[:len(vals)-1]`)
+- **COOLDOWN STAMP**: Store only the time facts the rule needs, change them only on accepted calls, and match the window to the contract. (e.g., `t0, ok := last[msg]`, `if ok &amp;&amp; t &lt; t0+10`, `last[msg] = t`)
+- **LAST AT OR BEFORE**: Record per-key histories in version order and answer past reads with a binary search for the last version at or before the query. (e.g., `h := hist[i]`, `return h[k].snap &gt; s`, `return h[j-1].val`)
+- **CURSOR IN FIELDS**: Keep the cursor and any buffered leftovers in fields so each call continues exactly where the last one stopped. (e.g., `it.idx += 2`, `it.enc[it.idx] -= n`, `r.n4 = read4(r.buf4)`)
+- **HALF-OPEN OVERLAP**: Use half-open intervals, a strict overlap test, and a sorted disjoint list so bookings, coverage, and painting follow one rule. (e.g., `s1 &lt; e2 &amp;&amp; s2 &lt; e1`, `[10, 20) then [20, 30)`, `if b.start &lt;= r { merge }`)
+- **ONE WALK PER PATH**: Model path-shaped data as a trie and nested or postfix work as a stack so each operation touches only its own path. (e.g., `for _, part := range parts`, `node = node.kids[part]`, `stack = stack[:len(stack)-1]`)
+- **RELEASE THEN ASSIGN**: Rotate a cursor for round robin, release finished servers by end time, and choose the next free server by rule. (e.g., `busy[0].end &lt;= t`, `idx = (idx + 1) % len(s)`, `heap.Push(busy, job{end, id})`)
+- **CHECKABLE INVARIANT**: State the contract, write the invariant every method restores, and test call sequences that cross every boundary. (e.g., `toLong[toShort[u]] == u`, `check() // after every call`, `put(1,1); put(2,2); get(1)`)
+- **ONE LOCK PER INVARIANT**: Guard each check-then-act sequence with one lock so concurrent calls never see or break a half-restored invariant. (e.g., `mu.Lock(); defer mu.Unlock()`, `if slots[t] == 0 { return false }`, `atomic.AddInt64(&amp;hits, 1)`)
+- **ESTIMATE THE PEAK**: Turn users and actions into requests per second, storage, and cache size, then let those numbers choose the design. (e.g., `qps := dau * perUser / 86400`, `peak := 3 * qps`, `bytes := perDay * recSize * days`)
+- **DELETE AFTER COMMIT**: Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through. (e.g., `v, ok := cache.Get(key)`, `db.Write(key, v); cache.Delete(key)`, `cache.Set(key, v, ttl)`)
+- **NEXT POINT CLOCKWISE**: Place servers and keys on one hash ring so each key belongs to the next server clockwise and a pool change moves only nearby keys. (e.g., `i, _ := slices.BinarySearch(points, h)`, `if i == len(points) { i = 0 }`, `return owner[points[i]]`)
+- **OVERLAPPING QUORUMS**: Stamp every write with a version, make write and read quorums overlap, and return the newest version a read quorum sees. (e.g., `ok := w+r &gt; n`, `if rep.Version &gt; best.Version { best = rep }`, `go repair(stale, best)`)
+- **SAME KEY, SAME RESULT**: Expect messages to arrive at least once, claim each idempotency key before the effect, and acknowledge only after its result is recorded. (e.g., `claimed := db.Claim(key) // unique insert`, `r := processor.Charge(cents, key)`, `db.Complete(key, r); msg.Ack()`)
+- **REFILL ON READ**: Refill tokens from elapsed time, cap the bucket at its burst size, and spend each token with one atomic check. (e.g., `b.tokens = min(cap, b.tokens+dt*rate)`, `if b.tokens &lt; 1 { return false }`, `b.tokens--`)
+- **WATCH THE TAIL**: Count good and total events, read latency from percentiles instead of the mean, and spend an error budget instead of chasing 100%. (e.g., `sli := float64(good) / float64(total)`, `budget := (1 - 0.999) * float64(total)`, `p99 := percentile(hist, 0.99)`)
+- **ACK AFTER THE WORK**: Put a queue between producers and workers so each runs at its own rate, lease each message until it is acknowledged, and push back before a backlog grows without bound. (e.g., `m := q.Receive(now) // leased, not deleted`, `process(m); q.Ack(m)`, `if m.Receives == max { q.DeadLetter(m) }`)
+- **ONE KEY, ONE SHARD**: Split rows across shards by key range or by hash, choose the shard key from the queries you must serve, and know what hot keys, secondary indexes, and resharding cost. (e.g., `shard := sort.SearchInts(splits, id+1)`, `shard := owner[hash(key)%numSlots]`, `for _, s := range shards { s.Query(q) } // no key: ask all`)
+- **CONSISTENT OR AVAILABLE**: Name the guarantee a read gets, from linearizable down to eventual, and state CAP precisely: during a network partition, a replicated system chooses consistency or availability. (e.g., `if !reachMajority() { return ErrUnavailable } // CP`, `return local.Get(key) // AP: maybe stale`, `if v &gt; s.Seen { s.Seen = v } // monotonic`)
+- **HIGHEST TERM WINS**: Elect one leader per term with majority votes, commit log entries once a majority stores them, and fence off a deposed leader with tokens that only grow. (e.g., `if term &lt; n.Term { return false } // stale candidate`, `if votes &gt;= len(nodes)/2+1 { lead(term) }`, `if token &lt; s.highest { return ErrFenced }`)
+- **APPEND, FLUSH, COMPACT**: Rewrite pages in place with a B-tree or append and merge with an LSM tree, and pick the engine whose write, read, and space costs the workload can afford. (e.g., `wal.Append(rec); wal.Sync()`, `mem[key] = val`, `tables = append(tables, sst)`)
+- **NEW BYTES, NEW KEY**: Keep large files in object storage and their metadata in a database, hand clients presigned URLs, and let a CDN cache bytes that never change under their key. (e.g., `key := &quot;photos/&quot; + newID()`, `presign(&quot;PUT&quot;, key, 15*min)`, `Cache-Control: max-age=31536000`)
+- **NUMBERS PICK THE PARTS**: Walk one design interview end to end: requirements, numbers, API, data model, read and write paths, partitioning, failures, and monitoring, with each part justified by a number. (e.g., `reads := 1e9 / 86400`, `shards := ceil(9.1e12 / 1e12)`, `code := base62(nextID())`)
+
+### Key Invariants &amp; Rules of Thumb
+- One data structure rarely satisfies every operation in a design problem.
+- Map lookup plus doubly linked list updates gives O(1) get and put.
+- Every mutation must preserve one-to-one membership across both structures.
+- Decide what each read returns, then store only the aggregate that determines it.
+- Update counters on the write that changes them; reads must not rescan history.
+- A signed total tracks two players on one line, and only a single-owner line reaches n or -n.
+- Keep counts, not sets, when duplicates change the answer.
+- A dense array gives O(1) uniform random access; a value-to-slot map gives O(1) lookup.
+- Delete by moving the last value into the hole and popping the tail, never by shifting.
+- Update the moved value&#39;s slot before deleting the removed key.
+- Without an index, reservoir sampling picks uniformly in one pass and O(1) space.
+- Store only what the rule needs: a cooldown keeps one timestamp per key.
+- Refused calls must not change state.
+- Fixed windows are cheap but allow 2N across a boundary; sliding logs are exact; token buckets allow controlled bursts.
+- State whether the boundary is inclusive, then test that exact timestamp.
+- Store changes, not copies: one sorted history per key.
+- A read takes the last version at or before the query, found by binary search.
+- Overwrite within the current version so each history stays strictly increasing.
+
+## Latency Numbers, Capacity Math &amp; Data-Structure Invariants
+
+Core hardware/network latency orders of magnitude, QPS-to-storage formulas, composite availability math, quorum equations, and O(1)/O(log N) state invariants.
+
+### Latency Numbers Every Designer Should Know — Orders of Magnitude
+`L1 ~1ns · RAM ~100ns · NVMe ~25us · Intra-AZ ~0.5ms · Cross-Region ~75ms`
+- CPU L1/L2 cache: 1–4 ns; Main RAM reference: ~100 ns (100x slower than L1).
+- Random NVMe SSD read: 15–50 us; Sequential SSD throughput: 3–7 GB/s.
+- Same-AZ TCP round trip: ~0.3–0.5 ms; Cross-AZ (same region): 1–2 ms.
+- US East &lt;-&gt; US West RTT: ~65–75 ms; US &lt;-&gt; Europe/Asia RTT: 80–180 ms.
+- **Gotcha:** 50 serial cross-AZ SQL queries add 50–100 ms of pure wire RTT before a single CPU instruction runs.
+
+### QPS, Bandwidth &amp; Storage Back-of-the-Envelope Rules — 10^5 sec/day shortcut
+`Avg QPS = (DAU * opsPerDay) / 86,400 · Peak QPS ≈ 3 * Avg QPS`
+- 1M requests/day ≈ 12 QPS average (~36 QPS peak); 100M requests/day ≈ 1,160 QPS average.
+- Daily storage = Writes/day * PayloadBytes; Annual = Daily * 365 (plus 1.3x–2x index &amp; replication overhead).
+- Cache sizing: 20% of active daily read dataset in RAM typically serves 80%+ of read traffic (Pareto working set).
+- **Gotcha:** Always distinguish bits per second (network NIC Gbps) from Bytes (storage TB/GB): 1 Byte = 8 bits.
+
+### Availability Nines &amp; Serial vs. Parallel SLA Math — Error Budget
+`Serial: A_total = prod(A_i) · Active-Active: A_pair = 1 - (1 - A)^2`
+- 99.9% (3 nines) = 8.76 hr/yr (43.8 min/mo); 99.95% = 4.38 hr/yr; 99.99% (4 nines) = 52.6 min/yr.
+- Five serial synchronous services each at 99.9% drop composite availability to 99.9%^5 ≈ 99.50% (43.8 hr/yr downtime).
+- Remove non-essential dependencies from the synchronous path or serve cached stale-while-revalidate fallbacks.
+- **Gotcha:** Two replicas sharing one database primary, config push, or availability zone fail together — errors are correlated, not independent.
+
+### Quorum Overlap (W + R &gt; N) &amp; PACELC Theorem — 1 Quorum RTT
+`Strict Quorum: W + R &gt; N and W &gt; N/2 · Common N=3, W=2, R=2`
+- When W + R &gt; N, the read replica set and latest write replica set intersect in at least one node.
+- PACELC: If Partition (P) trade off Availability vs Consistency; Else (E, normal ops) trade off Latency vs Consistency.
+- Leaderless W+R&gt;N with sloppy quorum / LWW is still NOT linearizable without read-repair / consensus CAS (Paxos/Raft).
+- **Gotcha:** Wall-clock Last-Write-Wins (LWW) silently drops concurrent writes when NTP clocks skew by even a few milliseconds.
+
+### LRU Cache Dual-Structure Invariant — O(1) get · O(1) put
+`Map&lt;K, Node&lt;K,V&gt;&gt; + Sentinel DoublyLinkedList (head &lt;-&gt; MRU ... LRU &lt;-&gt; tail)`
+- Dummy head and tail sentinels eliminate null-pointer branches on unlink(node) and insertAfterHead(node).
+- Every live key exists in both Map and List; every Node stores its own key so tail.prev eviction deletes from Map in O(1).
+- Updating an existing key overwrites node.value and promotes to MRU without changing size or evicting.
+- **Gotcha:** A get(key) miss must return -1 without mutating size or recency order.
+
+### Consistent Hashing Ring &amp; Virtual Node Balance — O(log(N*V)) lookup
+`ring = sorted[(hash(`${nodeId}#${v}`), nodeId)] · ceilingSearch(hash(key))`
+- Adding or removing 1 node in an N-node ring remaps only ~K/N keys instead of ~(N-1)/N under hash(k) % N.
+- 100–200 virtual nodes per physical host reduce key-count standard deviation to &lt;5–10% and allow weighted hardware tiers.
+- Consistent Hashing with Bounded Loads caps each host at (1 + epsilon) * avgLoad to prevent clockwise cascade.
+- **Gotcha:** With only 1 token per physical host (no virtual nodes), hash spacing variance leaves some hosts with 3x–5x average load.
+
+### MVCC Snapshot History &amp; Binary-Search Time Travel — O(1) set · O(log V) get
+`history[key] = [(v0, val0), (v3, val3), ...] · rightmost ver &lt;= querySnap`
+- Record a new pair only when set(key, val) mutates a key; multiple writes within the same snapshot overwrite history.at(-1).
+- Historical get(key, snapId) binary-searches for upper_bound(snapId) - 1 in that key&#39;s monotonically sorted version list.
+- Coalescing unchanged keys reduces memory from O(S * N) full-array copies to O(total writes).
+- **Gotcha:** Querying a snapId earlier than a key&#39;s first write returns the default initial value (e.g., 0 or null), not history[0].
+
+## API Contracts, Rate Limiting, Sharding &amp; Observability (RED / USE)
+
+Production checklists for idempotency headers, rate-limiter algorithms, outbox delivery, partition key invariants, cursor pagination, and RED/USE telemetry.
+
+### API Idempotency Headers &amp; Atomic State Recovery — O(1) indexed lookup
+`Idempotency-Key: &lt;client-uuid&gt; · UNIQUE (tenant_id, idempotency_key)`
+- Scope idempotency keys per authenticated tenant so two tenants cannot collide or probe each other&#39;s keys.
+- Hash the canonical request payload; return 422 Unprocessable Entity if a client reuses the same key with different parameters.
+- Store serialized status + response body with a 24h–72h TTL so retried network drops replay the exact original result.
+- **Gotcha:** Only cache terminal outcomes or clean retryable failures; release or advance keys cleanly if a transient pre-effect error occurs.
+
+### Rate-Limiting Algorithms &amp; HTTP Quota Headers — O(1) Token / Window
+`429 Too Many Requests · Retry-After · RateLimit-Remaining · RateLimit-Reset`
+- Token Bucket: O(1) state, permits bursts up to bucket capacity while enforcing long-run refill rate.
+- Sliding-Window Counter: blends prevWindow * (1 - elapsedRatio) + currWindow in O(1) space without fixed-window boundary 2x spikes.
+- Always return Retry-After with jitter guidance so throttled SDKs back off instead of hammering the gateway.
+- **Gotcha:** Refused requests must never deduct tokens, append timestamps, or extend per-key cooldown deadlines.
+
+### Transactional Outbox &amp; Idempotent Consumer Contract — At-Least-Once + Idempotent
+`Producer: ACID(State + Outbox) · Consumer: Dedupe(event_id) + Process`
+- Tail the outbox table via WAL/binlog CDC (Debezium) or SKIP LOCKED polling batches ordered by sequence.
+- Include event_id, aggregate_id (partition key), schema_version, and occurred_at on every envelope.
+- Consumers must tolerate duplicate delivery and out-of-partition reorderings using event_id + entity version checks.
+- **Gotcha:** Publishing to Kafka inside an uncommitted DB transaction leaks phantom events whenever the DB transaction rolls back.
+
+### Sharding Key Selection &amp; Hot-Partition Mitigation — O(1) single-shard route
+`ShardKey = highCardinality(tenant_id, bucket) · Avoid monotonic timestamp-only keys`
+- Choose a shard key that co-locates the 95% common query pattern on a single shard to avoid scatter-gather fan-out.
+- Never range-shard purely by current timestamp — 100% of live writes will slam the newest range tablet.
+- Mitigate celebrity/jumbo-tenant skew with salted composite keys (key#0..S-1) or dedicated isolated tenant cells.
+- **Gotcha:** Cross-shard secondary indexes either slow every write (global sync index) or require scatter-gather across all shards (local index).
+
+### Keyset Cursor Pagination &amp; Half-Open [start, end) Intervals — O(log N) seek
+`Cursor: base64(last_sort_val, last_id) · Overlap: a.start &lt; b.end &amp;&amp; b.start &lt; a.end`
+- Always include a unique tie-breaker column (e.g., id) in keyset cursors so identical timestamps never drop rows across pages.
+- Represent time/byte spans as half-open [start, end): length is end - start, and adjacent [10, 20) + [20, 30) touch cleanly without overlap.
+- Keep merged interval sets sorted and disjoint so coverage and conflict checks run in O(log N) binary search.
+- **Gotcha:** Using &lt;= instead of strict &lt; on half-open intervals falsely flags back-to-back [10, 20) and [20, 30) bookings as conflicting.
+
+### RED Metrics for Request-Driven Microservices — Service-Level Telemetry
+`Rate (req/s) · Errors (5xx / failed req/s) · Duration (p50, p95, p99, p99.9)`
+- Track latency with HDR histograms / native exponential buckets — never average pre-computed p99s across pods!
+- Alert on multi-window SLO error-budget burn rate (e.g., 2% budget burned in 1 hour) rather than noisy raw CPU spikes.
+- Propagate W3C traceparent context + remaining deadline budget across every RPC and async outbox header.
+- **Gotcha:** Averages hide tail pain: if 99% of calls take 5ms and 1% time out at 10,000ms, the mean looks fine (~105ms) while 1 in 20 multi-RPC pages fail.
+
+### USE Metrics for Compute, Storage &amp; Queue Resources — Resource Bottleneck Check
+`Utilization (% busy) · Saturation (queue depth / wait) · Errors (drops / ECC / resets)`
+- Inspect every hardware and pool resource (CPU runqueue, DB connection pool, disk I/O queue, NIC ring buffer, GC pause) for U, S, and E.
+- By Kingman&#39;s queueing formula, tail wait time explodes non-linearly ~(rho / (1 - rho)) once utilization rho exceeds 75%–80%.
+- Pair resource saturation alerts with adaptive concurrency limits (Little&#39;s Law: L = lambda * W) to shed excess load before queues blow up.
+- **Gotcha:** 5-minute average CPU utilization of 40% can conceal 100% micro-burst saturation and dropped packets on a single hot thread.
+</textarea>
+    </header>
+    <section class="cheat-section">
+      <h2>Latency Numbers, Capacity Math &amp; Data-Structure Invariants</h2>
+      <p>Core hardware/network latency orders of magnitude, QPS-to-storage formulas, composite availability math, quorum equations, and O(1)/O(log N) state invariants.</p>
+      <div class="cards"><article>
+          <strong>Latency Numbers Every Designer Should Know</strong>
+           <small class="badge">Orders of Magnitude</small>
+          <pre><code>L1 ~1ns · RAM ~100ns · NVMe ~25us · Intra-AZ ~0.5ms · Cross-Region ~75ms</code></pre>
+          <ul><li>CPU L1/L2 cache: 1–4 ns; Main RAM reference: ~100 ns (100x slower than L1).</li><li>Random NVMe SSD read: 15–50 us; Sequential SSD throughput: 3–7 GB/s.</li><li>Same-AZ TCP round trip: ~0.3–0.5 ms; Cross-AZ (same region): 1–2 ms.</li><li>US East &lt;-&gt; US West RTT: ~65–75 ms; US &lt;-&gt; Europe/Asia RTT: 80–180 ms.</li></ul>
+          <p><small><strong>Gotcha:</strong> 50 serial cross-AZ SQL queries add 50–100 ms of pure wire RTT before a single CPU instruction runs.</small></p>
+        </article><article>
+          <strong>QPS, Bandwidth &amp; Storage Back-of-the-Envelope Rules</strong>
+           <small class="badge">10^5 sec/day shortcut</small>
+          <pre><code>Avg QPS = (DAU * opsPerDay) / 86,400 · Peak QPS ≈ 3 * Avg QPS</code></pre>
+          <ul><li>1M requests/day ≈ 12 QPS average (~36 QPS peak); 100M requests/day ≈ 1,160 QPS average.</li><li>Daily storage = Writes/day * PayloadBytes; Annual = Daily * 365 (plus 1.3x–2x index &amp; replication overhead).</li><li>Cache sizing: 20% of active daily read dataset in RAM typically serves 80%+ of read traffic (Pareto working set).</li></ul>
+          <p><small><strong>Gotcha:</strong> Always distinguish bits per second (network NIC Gbps) from Bytes (storage TB/GB): 1 Byte = 8 bits.</small></p>
+        </article><article>
+          <strong>Availability Nines &amp; Serial vs. Parallel SLA Math</strong>
+           <small class="badge">Error Budget</small>
+          <pre><code>Serial: A_total = prod(A_i) · Active-Active: A_pair = 1 - (1 - A)^2</code></pre>
+          <ul><li>99.9% (3 nines) = 8.76 hr/yr (43.8 min/mo); 99.95% = 4.38 hr/yr; 99.99% (4 nines) = 52.6 min/yr.</li><li>Five serial synchronous services each at 99.9% drop composite availability to 99.9%^5 ≈ 99.50% (43.8 hr/yr downtime).</li><li>Remove non-essential dependencies from the synchronous path or serve cached stale-while-revalidate fallbacks.</li></ul>
+          <p><small><strong>Gotcha:</strong> Two replicas sharing one database primary, config push, or availability zone fail together — errors are correlated, not independent.</small></p>
+        </article><article>
+          <strong>Quorum Overlap (W + R &gt; N) &amp; PACELC Theorem</strong>
+           <small class="badge">1 Quorum RTT</small>
+          <pre><code>Strict Quorum: W + R &gt; N and W &gt; N/2 · Common N=3, W=2, R=2</code></pre>
+          <ul><li>When W + R &gt; N, the read replica set and latest write replica set intersect in at least one node.</li><li>PACELC: If Partition (P) trade off Availability vs Consistency; Else (E, normal ops) trade off Latency vs Consistency.</li><li>Leaderless W+R&gt;N with sloppy quorum / LWW is still NOT linearizable without read-repair / consensus CAS (Paxos/Raft).</li></ul>
+          <p><small><strong>Gotcha:</strong> Wall-clock Last-Write-Wins (LWW) silently drops concurrent writes when NTP clocks skew by even a few milliseconds.</small></p>
+        </article><article>
+          <strong>LRU Cache Dual-Structure Invariant</strong>
+           <small class="badge">O(1) get · O(1) put</small>
+          <pre><code>Map&lt;K, Node&lt;K,V&gt;&gt; + Sentinel DoublyLinkedList (head &lt;-&gt; MRU ... LRU &lt;-&gt; tail)</code></pre>
+          <ul><li>Dummy head and tail sentinels eliminate null-pointer branches on unlink(node) and insertAfterHead(node).</li><li>Every live key exists in both Map and List; every Node stores its own key so tail.prev eviction deletes from Map in O(1).</li><li>Updating an existing key overwrites node.value and promotes to MRU without changing size or evicting.</li></ul>
+          <p><small><strong>Gotcha:</strong> A get(key) miss must return -1 without mutating size or recency order.</small></p>
+        </article><article>
+          <strong>Consistent Hashing Ring &amp; Virtual Node Balance</strong>
+           <small class="badge">O(log(N*V)) lookup</small>
+          <pre><code>ring = sorted[(hash(`${nodeId}#${v}`), nodeId)] · ceilingSearch(hash(key))</code></pre>
+          <ul><li>Adding or removing 1 node in an N-node ring remaps only ~K/N keys instead of ~(N-1)/N under hash(k) % N.</li><li>100–200 virtual nodes per physical host reduce key-count standard deviation to &lt;5–10% and allow weighted hardware tiers.</li><li>Consistent Hashing with Bounded Loads caps each host at (1 + epsilon) * avgLoad to prevent clockwise cascade.</li></ul>
+          <p><small><strong>Gotcha:</strong> With only 1 token per physical host (no virtual nodes), hash spacing variance leaves some hosts with 3x–5x average load.</small></p>
+        </article><article>
+          <strong>MVCC Snapshot History &amp; Binary-Search Time Travel</strong>
+           <small class="badge">O(1) set · O(log V) get</small>
+          <pre><code>history[key] = [(v0, val0), (v3, val3), ...] · rightmost ver &lt;= querySnap</code></pre>
+          <ul><li>Record a new pair only when set(key, val) mutates a key; multiple writes within the same snapshot overwrite history.at(-1).</li><li>Historical get(key, snapId) binary-searches for upper_bound(snapId) - 1 in that key&#39;s monotonically sorted version list.</li><li>Coalescing unchanged keys reduces memory from O(S * N) full-array copies to O(total writes).</li></ul>
+          <p><small><strong>Gotcha:</strong> Querying a snapId earlier than a key&#39;s first write returns the default initial value (e.g., 0 or null), not history[0].</small></p>
+        </article></div>
+    </section><section class="cheat-section">
+      <h2>API Contracts, Rate Limiting, Sharding &amp; Observability (RED / USE)</h2>
+      <p>Production checklists for idempotency headers, rate-limiter algorithms, outbox delivery, partition key invariants, cursor pagination, and RED/USE telemetry.</p>
+      <div class="cards"><article>
+          <strong>API Idempotency Headers &amp; Atomic State Recovery</strong>
+           <small class="badge">O(1) indexed lookup</small>
+          <pre><code>Idempotency-Key: &lt;client-uuid&gt; · UNIQUE (tenant_id, idempotency_key)</code></pre>
+          <ul><li>Scope idempotency keys per authenticated tenant so two tenants cannot collide or probe each other&#39;s keys.</li><li>Hash the canonical request payload; return 422 Unprocessable Entity if a client reuses the same key with different parameters.</li><li>Store serialized status + response body with a 24h–72h TTL so retried network drops replay the exact original result.</li></ul>
+          <p><small><strong>Gotcha:</strong> Only cache terminal outcomes or clean retryable failures; release or advance keys cleanly if a transient pre-effect error occurs.</small></p>
+        </article><article>
+          <strong>Rate-Limiting Algorithms &amp; HTTP Quota Headers</strong>
+           <small class="badge">O(1) Token / Window</small>
+          <pre><code>429 Too Many Requests · Retry-After · RateLimit-Remaining · RateLimit-Reset</code></pre>
+          <ul><li>Token Bucket: O(1) state, permits bursts up to bucket capacity while enforcing long-run refill rate.</li><li>Sliding-Window Counter: blends prevWindow * (1 - elapsedRatio) + currWindow in O(1) space without fixed-window boundary 2x spikes.</li><li>Always return Retry-After with jitter guidance so throttled SDKs back off instead of hammering the gateway.</li></ul>
+          <p><small><strong>Gotcha:</strong> Refused requests must never deduct tokens, append timestamps, or extend per-key cooldown deadlines.</small></p>
+        </article><article>
+          <strong>Transactional Outbox &amp; Idempotent Consumer Contract</strong>
+           <small class="badge">At-Least-Once + Idempotent</small>
+          <pre><code>Producer: ACID(State + Outbox) · Consumer: Dedupe(event_id) + Process</code></pre>
+          <ul><li>Tail the outbox table via WAL/binlog CDC (Debezium) or SKIP LOCKED polling batches ordered by sequence.</li><li>Include event<em>id, aggregate</em>id (partition key), schema<em>version, and occurred</em>at on every envelope.</li><li>Consumers must tolerate duplicate delivery and out-of-partition reorderings using event_id + entity version checks.</li></ul>
+          <p><small><strong>Gotcha:</strong> Publishing to Kafka inside an uncommitted DB transaction leaks phantom events whenever the DB transaction rolls back.</small></p>
+        </article><article>
+          <strong>Sharding Key Selection &amp; Hot-Partition Mitigation</strong>
+           <small class="badge">O(1) single-shard route</small>
+          <pre><code>ShardKey = highCardinality(tenant_id, bucket) · Avoid monotonic timestamp-only keys</code></pre>
+          <ul><li>Choose a shard key that co-locates the 95% common query pattern on a single shard to avoid scatter-gather fan-out.</li><li>Never range-shard purely by current timestamp — 100% of live writes will slam the newest range tablet.</li><li>Mitigate celebrity/jumbo-tenant skew with salted composite keys (key#0..S-1) or dedicated isolated tenant cells.</li></ul>
+          <p><small><strong>Gotcha:</strong> Cross-shard secondary indexes either slow every write (global sync index) or require scatter-gather across all shards (local index).</small></p>
+        </article><article>
+          <strong>Keyset Cursor Pagination &amp; Half-Open [start, end) Intervals</strong>
+           <small class="badge">O(log N) seek</small>
+          <pre><code>Cursor: base64(last_sort_val, last_id) · Overlap: a.start &lt; b.end &amp;&amp; b.start &lt; a.end</code></pre>
+          <ul><li>Always include a unique tie-breaker column (e.g., id) in keyset cursors so identical timestamps never drop rows across pages.</li><li>Represent time/byte spans as half-open [start, end): length is end - start, and adjacent [10, 20) + [20, 30) touch cleanly without overlap.</li><li>Keep merged interval sets sorted and disjoint so coverage and conflict checks run in O(log N) binary search.</li></ul>
+          <p><small><strong>Gotcha:</strong> Using &lt;= instead of strict &lt; on half-open intervals falsely flags back-to-back [10, 20) and [20, 30) bookings as conflicting.</small></p>
+        </article><article>
+          <strong>RED Metrics for Request-Driven Microservices</strong>
+           <small class="badge">Service-Level Telemetry</small>
+          <pre><code>Rate (req/s) · Errors (5xx / failed req/s) · Duration (p50, p95, p99, p99.9)</code></pre>
+          <ul><li>Track latency with HDR histograms / native exponential buckets — never average pre-computed p99s across pods!</li><li>Alert on multi-window SLO error-budget burn rate (e.g., 2% budget burned in 1 hour) rather than noisy raw CPU spikes.</li><li>Propagate W3C traceparent context + remaining deadline budget across every RPC and async outbox header.</li></ul>
+          <p><small><strong>Gotcha:</strong> Averages hide tail pain: if 99% of calls take 5ms and 1% time out at 10,000ms, the mean looks fine (~105ms) while 1 in 20 multi-RPC pages fail.</small></p>
+        </article><article>
+          <strong>USE Metrics for Compute, Storage &amp; Queue Resources</strong>
+           <small class="badge">Resource Bottleneck Check</small>
+          <pre><code>Utilization (% busy) · Saturation (queue depth / wait) · Errors (drops / ECC / resets)</code></pre>
+          <ul><li>Inspect every hardware and pool resource (CPU runqueue, DB connection pool, disk I/O queue, NIC ring buffer, GC pause) for U, S, and E.</li><li>By Kingman&#39;s queueing formula, tail wait time explodes non-linearly ~(rho / (1 - rho)) once utilization rho exceeds 75%–80%.</li><li>Pair resource saturation alerts with adaptive concurrency limits (Little&#39;s Law: L = lambda * W) to shed excess load before queues blow up.</li></ul>
+          <p><small><strong>Gotcha:</strong> 5-minute average CPU utilization of 40% can conceal 100% micro-burst saturation and dropped packets on a single hot thread.</small></p>
+        </article></div>
+    </section>
+    <section class="cheat-section">
+      <h2><a href="topics/design.html">System Design</a></h2>
+      <p>Design data structures and APIs for real-world systems.</p>
+      <div class="cards"><article>
+              <strong><a href="items/design-constant-time-state.html">MAP PLUS LIST</a></strong>
+              <p>Pair direct lookup with explicit recency order and keep both structures synchronized.</p>
+              <p><small><code>e, ok := byKey[key]</code> · <code>order.MoveToFront(e)</code> · <code>delete(byKey, old.key)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-running-counters.html">UPDATE ON WRITE</a></strong>
+              <p>Update a small aggregate on every write so each read is a lookup instead of a scan.</p>
+              <p><small><code>rows[r] += d</code> · <code>if abs(rows[r]) == n</code> · <code>slots[t]--</code></small></p>
+            </article><article>
+              <strong><a href="items/design-array-index-map.html">SWAP WITH LAST</a></strong>
+              <p>Keep values dense in an array, map each value to its slot, and delete by moving the last value into the hole.</p>
+              <p><small><code>i := pos[v]</code> · <code>vals[i] = last; pos[last] = i</code> · <code>vals = vals[:len(vals)-1]</code></small></p>
+            </article><article>
+              <strong><a href="items/design-rate-limiters.html">COOLDOWN STAMP</a></strong>
+              <p>Store only the time facts the rule needs, change them only on accepted calls, and match the window to the contract.</p>
+              <p><small><code>t0, ok := last[msg]</code> · <code>if ok &amp;&amp; t &lt; t0+10</code> · <code>last[msg] = t</code></small></p>
+            </article><article>
+              <strong><a href="items/design-versioned-state.html">LAST AT OR BEFORE</a></strong>
+              <p>Record per-key histories in version order and answer past reads with a binary search for the last version at or before the query.</p>
+              <p><small><code>h := hist[i]</code> · <code>return h[k].snap &gt; s</code> · <code>return h[j-1].val</code></small></p>
+            </article><article>
+              <strong><a href="items/design-resumable-iterators.html">CURSOR IN FIELDS</a></strong>
+              <p>Keep the cursor and any buffered leftovers in fields so each call continues exactly where the last one stopped.</p>
+              <p><small><code>it.idx += 2</code> · <code>it.enc[it.idx] -= n</code> · <code>r.n4 = read4(r.buf4)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-interval-sets.html">HALF-OPEN OVERLAP</a></strong>
+              <p>Use half-open intervals, a strict overlap test, and a sorted disjoint list so bookings, coverage, and painting follow one rule.</p>
+              <p><small><code>s1 &lt; e2 &amp;&amp; s2 &lt; e1</code> · <code>[10, 20) then [20, 30)</code> · <code>if b.start &lt;= r { merge }</code></small></p>
+            </article><article>
+              <strong><a href="items/design-tries-and-stacks.html">ONE WALK PER PATH</a></strong>
+              <p>Model path-shaped data as a trie and nested or postfix work as a stack so each operation touches only its own path.</p>
+              <p><small><code>for _, part := range parts</code> · <code>node = node.kids[part]</code> · <code>stack = stack[:len(stack)-1]</code></small></p>
+            </article><article>
+              <strong><a href="items/design-load-balancing.html">RELEASE THEN ASSIGN</a></strong>
+              <p>Rotate a cursor for round robin, release finished servers by end time, and choose the next free server by rule.</p>
+              <p><small><code>busy[0].end &lt;= t</code> · <code>idx = (idx + 1) % len(s)</code> · <code>heap.Push(busy, job{end, id})</code></small></p>
+            </article><article>
+              <strong><a href="items/design-invariants-and-tests.html">CHECKABLE INVARIANT</a></strong>
+              <p>State the contract, write the invariant every method restores, and test call sequences that cross every boundary.</p>
+              <p><small><code>toLong[toShort[u]] == u</code> · <code>check() // after every call</code> · <code>put(1,1); put(2,2); get(1)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-thread-safety.html">ONE LOCK PER INVARIANT</a></strong>
+              <p>Guard each check-then-act sequence with one lock so concurrent calls never see or break a half-restored invariant.</p>
+              <p><small><code>mu.Lock(); defer mu.Unlock()</code> · <code>if slots[t] == 0 { return false }</code> · <code>atomic.AddInt64(&amp;hits, 1)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-capacity-estimates.html">ESTIMATE THE PEAK</a></strong>
+              <p>Turn users and actions into requests per second, storage, and cache size, then let those numbers choose the design.</p>
+              <p><small><code>qps := dau * perUser / 86400</code> · <code>peak := 3 * qps</code> · <code>bytes := perDay * recSize * days</code></small></p>
+            </article><article>
+              <strong><a href="items/design-cache-invalidation.html">DELETE AFTER COMMIT</a></strong>
+              <p>Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.</p>
+              <p><small><code>v, ok := cache.Get(key)</code> · <code>db.Write(key, v); cache.Delete(key)</code> · <code>cache.Set(key, v, ttl)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-consistent-hashing.html">NEXT POINT CLOCKWISE</a></strong>
+              <p>Place servers and keys on one hash ring so each key belongs to the next server clockwise and a pool change moves only nearby keys.</p>
+              <p><small><code>i, _ := slices.BinarySearch(points, h)</code> · <code>if i == len(points) { i = 0 }</code> · <code>return owner[points[i]]</code></small></p>
+            </article><article>
+              <strong><a href="items/design-replication-quorums.html">OVERLAPPING QUORUMS</a></strong>
+              <p>Stamp every write with a version, make write and read quorums overlap, and return the newest version a read quorum sees.</p>
+              <p><small><code>ok := w+r &gt; n</code> · <code>if rep.Version &gt; best.Version { best = rep }</code> · <code>go repair(stale, best)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-idempotent-retries.html">SAME KEY, SAME RESULT</a></strong>
+              <p>Expect messages to arrive at least once, claim each idempotency key before the effect, and acknowledge only after its result is recorded.</p>
+              <p><small><code>claimed := db.Claim(key) // unique insert</code> · <code>r := processor.Charge(cents, key)</code> · <code>db.Complete(key, r); msg.Ack()</code></small></p>
+            </article><article>
+              <strong><a href="items/design-token-buckets.html">REFILL ON READ</a></strong>
+              <p>Refill tokens from elapsed time, cap the bucket at its burst size, and spend each token with one atomic check.</p>
+              <p><small><code>b.tokens = min(cap, b.tokens+dt*rate)</code> · <code>if b.tokens &lt; 1 { return false }</code> · <code>b.tokens--</code></small></p>
+            </article><article>
+              <strong><a href="items/design-slos-and-percentiles.html">WATCH THE TAIL</a></strong>
+              <p>Count good and total events, read latency from percentiles instead of the mean, and spend an error budget instead of chasing 100%.</p>
+              <p><small><code>sli := float64(good) / float64(total)</code> · <code>budget := (1 - 0.999) * float64(total)</code> · <code>p99 := percentile(hist, 0.99)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-queues-async-work.html">ACK AFTER THE WORK</a></strong>
+              <p>Put a queue between producers and workers so each runs at its own rate, lease each message until it is acknowledged, and push back before a backlog grows without bound.</p>
+              <p><small><code>m := q.Receive(now) // leased, not deleted</code> · <code>process(m); q.Ack(m)</code> · <code>if m.Receives == max { q.DeadLetter(m) }</code></small></p>
+            </article><article>
+              <strong><a href="items/design-sharding-partitioning.html">ONE KEY, ONE SHARD</a></strong>
+              <p>Split rows across shards by key range or by hash, choose the shard key from the queries you must serve, and know what hot keys, secondary indexes, and resharding cost.</p>
+              <p><small><code>shard := sort.SearchInts(splits, id+1)</code> · <code>shard := owner[hash(key)%numSlots]</code> · <code>for _, s := range shards { s.Query(q) } // no key: ask all</code></small></p>
+            </article><article>
+              <strong><a href="items/design-consistency-cap.html">CONSISTENT OR AVAILABLE</a></strong>
+              <p>Name the guarantee a read gets, from linearizable down to eventual, and state CAP precisely: during a network partition, a replicated system chooses consistency or availability.</p>
+              <p><small><code>if !reachMajority() { return ErrUnavailable } // CP</code> · <code>return local.Get(key) // AP: maybe stale</code> · <code>if v &gt; s.Seen { s.Seen = v } // monotonic</code></small></p>
+            </article><article>
+              <strong><a href="items/design-consensus-leader-election.html">HIGHEST TERM WINS</a></strong>
+              <p>Elect one leader per term with majority votes, commit log entries once a majority stores them, and fence off a deposed leader with tokens that only grow.</p>
+              <p><small><code>if term &lt; n.Term { return false } // stale candidate</code> · <code>if votes &gt;= len(nodes)/2+1 { lead(term) }</code> · <code>if token &lt; s.highest { return ErrFenced }</code></small></p>
+            </article><article>
+              <strong><a href="items/design-storage-engines.html">APPEND, FLUSH, COMPACT</a></strong>
+              <p>Rewrite pages in place with a B-tree or append and merge with an LSM tree, and pick the engine whose write, read, and space costs the workload can afford.</p>
+              <p><small><code>wal.Append(rec); wal.Sync()</code> · <code>mem[key] = val</code> · <code>tables = append(tables, sst)</code></small></p>
+            </article><article>
+              <strong><a href="items/design-cdn-blob-storage.html">NEW BYTES, NEW KEY</a></strong>
+              <p>Keep large files in object storage and their metadata in a database, hand clients presigned URLs, and let a CDN cache bytes that never change under their key.</p>
+              <p><small><code>key := &quot;photos/&quot; + newID()</code> · <code>presign(&quot;PUT&quot;, key, 15*min)</code> · <code>Cache-Control: max-age=31536000</code></small></p>
+            </article><article>
+              <strong><a href="items/design-end-to-end-walkthrough.html">NUMBERS PICK THE PARTS</a></strong>
+              <p>Walk one design interview end to end: requirements, numbers, API, data model, read and write paths, partitioning, failures, and monitoring, with each part justified by a number.</p>
+              <p><small><code>reads := 1e9 / 86400</code> · <code>shards := ceil(9.1e12 / 1e12)</code> · <code>code := base62(nextID())</code></small></p>
+            </article></div>
+      <h3>Key Invariants</h3><ul><li>One data structure rarely satisfies every operation in a design problem. <small>(<a href="items/design-constant-time-state.html">Designing an O(1) LRU cache</a>)</small></li><li>Map lookup plus doubly linked list updates gives O(1) get and put. <small>(<a href="items/design-constant-time-state.html">Designing an O(1) LRU cache</a>)</small></li><li>Every mutation must preserve one-to-one membership across both structures. <small>(<a href="items/design-constant-time-state.html">Designing an O(1) LRU cache</a>)</small></li><li>Decide what each read returns, then store only the aggregate that determines it. <small>(<a href="items/design-running-counters.html">Answer queries from running counters</a>)</small></li><li>Update counters on the write that changes them; reads must not rescan history. <small>(<a href="items/design-running-counters.html">Answer queries from running counters</a>)</small></li><li>A signed total tracks two players on one line, and only a single-owner line reaches n or -n. <small>(<a href="items/design-running-counters.html">Answer queries from running counters</a>)</small></li><li>Keep counts, not sets, when duplicates change the answer. <small>(<a href="items/design-running-counters.html">Answer queries from running counters</a>)</small></li><li>A dense array gives O(1) uniform random access; a value-to-slot map gives O(1) lookup. <small>(<a href="items/design-array-index-map.html">O(1) insert, delete, and getRandom</a>)</small></li><li>Delete by moving the last value into the hole and popping the tail, never by shifting. <small>(<a href="items/design-array-index-map.html">O(1) insert, delete, and getRandom</a>)</small></li><li>Update the moved value&#39;s slot before deleting the removed key. <small>(<a href="items/design-array-index-map.html">O(1) insert, delete, and getRandom</a>)</small></li><li>Without an index, reservoir sampling picks uniformly in one pass and O(1) space. <small>(<a href="items/design-array-index-map.html">O(1) insert, delete, and getRandom</a>)</small></li><li>Store only what the rule needs: a cooldown keeps one timestamp per key. <small>(<a href="items/design-rate-limiters.html">Rate limiting with per-key timestamps</a>)</small></li><li>Refused calls must not change state. <small>(<a href="items/design-rate-limiters.html">Rate limiting with per-key timestamps</a>)</small></li><li>Fixed windows are cheap but allow 2N across a boundary; sliding logs are exact; token buckets allow controlled bursts. <small>(<a href="items/design-rate-limiters.html">Rate limiting with per-key timestamps</a>)</small></li><li>State whether the boundary is inclusive, then test that exact timestamp. <small>(<a href="items/design-rate-limiters.html">Rate limiting with per-key timestamps</a>)</small></li><li>Store changes, not copies: one sorted history per key. <small>(<a href="items/design-versioned-state.html">Versioned state and time-travel reads</a>)</small></li><li>A read takes the last version at or before the query, found by binary search. <small>(<a href="items/design-versioned-state.html">Versioned state and time-travel reads</a>)</small></li><li>Overwrite within the current version so each history stays strictly increasing. <small>(<a href="items/design-versioned-state.html">Versioned state and time-travel reads</a>)</small></li></ul>
+    </section></main>
+</html>

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual environments and pyproject.toml package a project</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-async-typing-packaging.html">Async, Typing &amp; Packaging</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-packaging-venv">Open in Learn</a></nav><h1>Virtual environments and pyproject.toml package a project</h1>
+          <p>Isolate dependencies in a venv, install with pip, and read the project table that names a package.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-typing-generics.html">Type hints and TypeVar generics describe reusable contracts</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Virtual environments and pyproject.toml package a project”.</li><li>A venv isolates one project&#39;s interpreter and installed packages.</li><li>pyproject.toml declares how to build the project and what it needs.</li></ul></section><p>A virtual environment is a folder with its own Python launcher and <code>site-packages</code>, so each project installs its own dependency versions without touching the system Python. <code>pyproject.toml</code> describes the project: the <code>[build-system]</code> table names the tool that builds it, and the <code>[project]</code> table holds its name, version, supported Python versions, dependencies and command-line entry points. Linear Pad cannot create environments or install packages, so the lab reads a pyproject file with the standard-library <code>tomllib</code> parser instead.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>python3 -m venv .venv</code></td><td>Create an environment in the .venv folder.</td></tr><tr><td><code>source .venv/bin/activate</code></td><td>Use it in this shell (<code>.venv\Scripts\activate</code> on Windows).</td></tr><tr><td><code>python -m pip install -e .</code></td><td>Install the project in editable mode with its dependencies.</td></tr><tr><td><code>python -m pip freeze &gt; requirements.txt</code></td><td>Record the exact installed versions.</td></tr><tr><td><code>dependencies = [&quot;rich&quot;]</code></td><td>Runtime requirements in the [project] table.</td></tr><tr><td><code>[project.scripts]</code></td><td>Map a command name to a <code>module:function</code> entry point.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Virtual environments and pyproject.toml package a project · runnable Python</figcaption>
+        <pre><code>import tomllib
+
+PYPROJECT = &quot;&quot;&quot;
+[build-system]
+requires = [&quot;setuptools&gt;=68&quot;]
+build-backend = &quot;setuptools.build_meta&quot;
+
+[project]
+name = &quot;grid-tools&quot;
+version = &quot;0.3.1&quot;
+requires-python = &quot;&gt;=3.12&quot;
+dependencies = [&quot;requests&gt;=2.31&quot;, &quot;rich&quot;]
+
+[project.optional-dependencies]
+test = [&quot;pytest&gt;=8&quot;]
+
+[project.scripts]
+grid-tools = &quot;grid_tools.cli:main&quot;
+&quot;&quot;&quot;
+
+config = tomllib.loads(PYPROJECT)
+project = config[&quot;project&quot;]
+print(project[&quot;name&quot;], project[&quot;version&quot;], project[&quot;requires-python&quot;])
+print(len(project[&quot;dependencies&quot;]), project[&quot;dependencies&quot;][0])
+print(sorted(project[&quot;optional-dependencies&quot;]))
+
+module, function = project[&quot;scripts&quot;][&quot;grid-tools&quot;].split(&quot;:&quot;)
+print(module, function)
+print(config[&quot;build-system&quot;][&quot;build-backend&quot;])
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>grid-tools 0.3.1 &gt;=3.12
+2 requests&gt;=2.31
+[&#39;test&#39;]
+grid_tools.cli main
+setuptools.build_meta
+</code></pre></div>
+  </div></div></details>
+        <p>Add a <code>dev = [&quot;mypy&quot;]</code> optional group and print the sorted group names again.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in every installable library and CLI tool, CI pipelines, Docker images, and reproducible research environments.</p></aside><h2>Variations in the solution bank</h2><ul><li>Run tools as <code>python -m pip</code> and <code>python -m pytest</code> so they belong to the active interpreter.</li><li>Pin exact versions in a lock or requirements file for deployments; keep ranges such as <code>&gt;=2.31</code> in pyproject.toml.</li><li>Use a <code>src/</code> layout so tests import the installed package rather than the folder they happen to run from.</li><li>Check <code>sys.prefix != sys.base_prefix</code> to tell whether code is running inside a virtual environment.</li></ul><aside><strong>Semantic trap</strong><p>Running <code>pip install</code> without an active environment can modify the system or Homebrew Python, which newer distributions refuse as an externally managed environment. Create and activate a venv first.</p></aside><section><h2>Key points</h2><ul><li>A venv isolates one project&#39;s interpreter and installed packages.</li><li>pyproject.toml declares how to build the project and what it needs.</li><li>tomllib (3.11+) parses TOML into ordinary dictionaries and lists.</li></ul></section><section><h2>VIRTUAL ENVIRONMENT</h2><ul><li>python3 -m venv .venv</li><li>source .venv/bin/activate</li><li>python -m pip install -e .</li><li>tomllib.loads(text)</li></ul></section><details><summary>Anatomy of pyproject.toml</summary><div><table><tbody><tr><td>[build-system]</td><td>how to build it</td></tr><tr><td>build-backend = &quot;setuptools.build_meta&quot;</td><td></td></tr><tr><td>[project]</td><td>what it is</td></tr><tr><td>requires-python = &quot;&gt;=3.12&quot;</td><td>supported versions</td></tr><tr><td>dependencies = [&quot;requests&gt;=2.31&quot;, &quot;rich&quot;]</td><td>installed with it</td></tr><tr><td>grid-tools = &quot;grid_tools.cli:main&quot;</td><td>command → module:function</td></tr></tbody></table><p>One file names the project, its build tool, its dependencies and its commands.</p></div></details><details><summary>The shared site-packages</summary><div><div class="cards"><article><p>Old project fixed. Global installs are so convenient!</p><pre><code>pip install requests==2.20</code></pre><pre><code>Successfully installed requests-2.20.0</code></pre></article><article><p>Both projects share one site-packages. Give each its own python3 -m venv .venv!</p><pre><code>python new_app.py</code></pre><pre><code>ImportError: requires requests&gt;=2.31</code></pre></article></div></div></details><section><h2>Animation</h2><p>Two projects need different versions of <strong>requests</strong>. In one shared site-packages, the <mark>last install wins</mark> and the other project breaks.</p><p><code>python3 -m venv .venv</code> gives each project its own interpreter and site-packages, and <code>pip install -e .</code> reads that project&#39;s <mark>pyproject.toml</mark> dependencies.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Without venvs both projects share one site-packages, so both see requests 2.20."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;requests version each project sees&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;old app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]},{&quot;label&quot;:&quot;new app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Without venvs both projects share one site-packages, so both see requests 2.20.&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;new app&quot;,&quot;value&quot;:&quot;ImportError&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Without venvs both projects share one site-packages, so both see requests 2.20.</figcaption>
+      <ul><li>new app: ImportError</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="python3 -m venv .venv in each project creates a separate interpreter folder."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;requests version each project sees&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;old app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]},{&quot;label&quot;:&quot;new app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;python3 -m venv .venv in each project creates a separate interpreter folder.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}]}]}"></canvas>
+      <figcaption>python3 -m venv .venv in each project creates a separate interpreter folder.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="pip install -e . inside each venv installs that project&#39;s own dependency range."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;requests version each project sees&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;old app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]},{&quot;label&quot;:&quot;new app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;pip install -e . inside each venv installs that project&#39;s own dependency range.&quot;,&quot;values&quot;:[[&quot;req&quot;,&quot;2.20&quot;],[&quot;req&quot;,&quot;2.31&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>pip install -e . inside each venv installs that project&#39;s own dependency range.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="tomllib.loads reads the [project] table into a dict: name, version, dependencies."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;requests version each project sees&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;old app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]},{&quot;label&quot;:&quot;new app&quot;,&quot;values&quot;:[&quot;req&quot;,&quot;2.20&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;tomllib.loads reads the [project] table into a dict: name, version, dependencies.&quot;,&quot;values&quot;:[[&quot;req&quot;,&quot;2.20&quot;],[&quot;req&quot;,&quot;2.31&quot;]],&quot;board&quot;:[{&quot;label&quot;:&quot;name&quot;,&quot;value&quot;:&quot;grid-tools&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;pyproject.toml is the single source of truth.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>tomllib.loads reads the [project] table into a dict: name, version, dependencies.</figcaption>
+      <ul><li>name: grid-tools</li><li>pyproject.toml is the single source of truth.</li></ul>
+    </figure></div><p>Record exact versions with python -m pip freeze for a reproducible deploy.</p></section><section><h2>Virtual environments and…</h2><p>One file names the project, its build tool, its dependencies and its commands.</p><details><summary>Recognize the pattern</summary><div><p>Isolate dependencies in a venv, install with pip, and read the project table that names a package.</p><div class="cards"><article><strong>Concept</strong><ul><li>VIRTUAL ENVIRONMENT</li></ul></article><article><strong>Examples</strong><ul><li>python3 -m venv .ve…</li><li>source .venv/bin/ac…</li><li>python -m pip insta…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>how to build it</p><p>what it is</p><div class="cards"><article><strong>Line 1</strong><ul><li>[build-system]</li><li>how to build it</li></ul></article><article><strong>Line 2</strong><ul><li>[project]</li><li>what it is</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Old project fixed. Global installs are so convenient!</p><p>Both projects share one site-packages. Give each its own python3 -m venv .venv!</p><div class="cards"><article><strong>First example</strong><ul><li>pip install request…</li><li>Successfully instal…</li></ul></article><article><strong>Second example</strong><ul><li>python new_app.py</li><li>ImportError: requir…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Add a <code>dev = [&quot;mypy&quot;]</code> optional group and print the sorted group names again.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>grid-tools 0.3.1 &gt;=…</li><li>2 requests&gt;=2.31</li><li>[&#39;test&#39;]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import tomllib
+
+PYPROJECT = &quot;&quot;&quot;
+[build-system]
+requires = [&quot;setuptools&gt;=68&quot;]
+build-backend = &quot;setuptools.build_meta&quot;
+
+[project]
+name = &quot;grid-tools&quot;
+version = &quot;0.3.1&quot;
+requires-python = &quot;&gt;=3.12&quot;
+dependencies = [&quot;requests&gt;=2.31&quot;, &quot;rich&quot;]
+
+[project.optional-dependencies]
+test = [&quot;pytest&gt;=8&quot;]
+
+[project.scripts]
+grid-tools = &quot;grid_tools.cli:main&quot;
+&quot;&quot;&quot;
+
+config = tomllib.loads(PYPROJECT)
+project = config[&quot;project&quot;]
+print(project[&quot;name&quot;], project[&quot;version&quot;], project[&quot;requires-python&quot;])
+print(len(project[&quot;dependencies&quot;]), project[&quot;dependencies&quot;][0])
+print(sorted(project[&quot;optional-dependencies&quot;]))
+
+module, function = project[&quot;scripts&quot;][&quot;grid-tools&quot;].split(&quot;:&quot;)
+print(module, function)
+print(config[&quot;build-system&quot;][&quot;build-backend&quot;])
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Which command creates a virtual environment in the .venv folder?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>python3 -m pip freeze .venv</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>source .venv</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>python3 -m venv .venv</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>pip install venv .venv</span>
+      </label>
+      <p class="answer-note" hidden>The standard-library venv module creates the environment; activate it before installing.</p></fieldset><fieldset><legend>Where does a pyproject.toml list the packages a project needs at run time?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A [scripts] table</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>requires in [build-system]</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>requirements in setup.cfg only</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>dependencies in the [project] table</span>
+      </label>
+      <p class="answer-note" hidden>build-system requires names build tools; project dependencies are installed with the package.</p></fieldset><fieldset><legend>What does tomllib.loads(text) return for a pyproject file?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>A virtual environment</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>An installed package</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>A list of lines</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>A dict of tables and values</span>
+      </label>
+      <p class="answer-note" hidden>TOML tables become nested dictionaries, arrays become lists, and strings stay strings.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-cooperative-downloads.html">Interleave the Downloads</a></li><li><a href="../items/ext-python-typed-min-stacks.html">Two Typed Min-Stacks</a></li><li><a href="../items/ext-python-install-order.html">Order the Package Installs</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/read-write">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-packaging-venv" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-packaging-venv">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-packaging-venv">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-packaging-venv">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-packaging-venv" hidden>
+      <label for="note-python-micro-packaging-venv">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-packaging-venv" rows="4" data-note-input="python-micro-packaging-venv" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-typing-generics.html">← Type hints and TypeVar generics describe reusable contracts</a>
+      <a data-next-item href="ext-python-cooperative-downloads.html">Interleave the Downloads →</a>
+    </nav>
+  </div></main>
+</html>

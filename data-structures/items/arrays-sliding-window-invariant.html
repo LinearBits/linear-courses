@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sliding windows: grow, shrink, hold the invariant</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/arrays.html">Arrays</a><a href="../topics/arrays/arrays--sliding-window.html">Sliding window</a><a href="https://linearbits.com/learn/studio?item=arrays-sliding-window-invariant">Open in Learn</a></nav><h1>Sliding windows: grow, shrink, hold the invariant</h1><p>Keep the window valid by expanding on the right and contracting on the left.</p></header><aside><strong>Do first</strong><ul><li><a href="arrays-fixed-window.html">Fixed-size windows: slide the running total</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Grow and shrink a variable window while preserving its validity invariant.</li></ul></section><p>A sliding window is a contiguous range <code>[left, right]</code> that slides across the array. The whole technique is a single discipline: define a property the window must satisfy, then move the ends so it always does.</p><h2>The invariant</h2><p>Pick the property <em>P</em> your window must hold — &quot;at most k zeros&quot;, &quot;no repeated character&quot;, &quot;sum below the limit&quot;. <em>P</em> is the <strong>invariant</strong>. Every iteration you restore it before recording an answer, so the window is never in an illegal state when you measure it.</p><ol><li><strong>Expand</strong> Advance right by one, pulling the new element into the window.</li><li><strong>Restore</strong> While the invariant is broken, advance left, dropping elements until P holds again.</li><li><strong>Record</strong> The window is now valid — update your answer from its current bounds.</li></ol><figure><figcaption>Longest subarray with at most k zeros</figcaption>
+        <pre><code>func longestOnes(nums []int, k int) int {
+	best, left, zeros := 0, 0, 0
+	for right, x := range nums {
+		if x == 0 {
+			zeros++
+		}
+		for zeros &gt; k { // invariant broken: too many zeros inside
+			if nums[left] == 0 {
+				zeros--
+			}
+			left++
+		}
+		if right-left+1 &gt; best {
+			best = right - left + 1
+		}
+	}
+	return best
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;nums&quot;:[1,1,0,0,1,1,1,0],&quot;k&quot;:2}</code></pre></div>
+    <div><h3>Output</h3><pre><code>7</code></pre></div>
+  </div></div></details>
+        <p>Drop <code>k</code> to 1 and predict where the window has to shrink before re-running.</p></figure><aside><strong>Which direction do you shrink?</strong><p>For longest windows with an at-most constraint, shrink while invalid and measure after restoring. For shortest windows meeting an at-least constraint, measure and shrink while valid. These rules need a monotone constraint; negative-number sums can break the usual proof.</p></aside><h2>The two shapes</h2><ul><li><strong>Longest / largest</strong> — grow greedily, shrink only when <em>P</em> breaks, measure after restoring.</li><li><strong>Shortest / smallest</strong> — for a monotone lower-bound condition, grow until it holds, then measure and shrink while it still holds.</li></ul><section><h2>Key points</h2><ul><li>A window is a range <code>[left, right]</code> plus an invariant it must satisfy.</li><li>right and left only advance; each index enters and leaves at most once, giving <em>O(n)</em> when window updates cost O(1).</li><li>For monotone constraints: shrink while invalid for longest at-most windows; measure then shrink while valid for shortest at-least windows.</li></ul></section><aside><a href="longest-substring.html">Longest Substring Without Repeating Characters</a><p>Maintain a window with no repeated characters, shrinking only when the invariant breaks.</p></aside><section><h2>VALID WINDOW</h2><ul><li>right advances every step</li><li>for zeros &gt; k { left++ }</li><li>measure after restoring</li></ul></section><details><summary>Anatomy of a grow-and-shrink window</summary><div><table><tbody><tr><td>for right, x := range nums {</td><td>right always advances</td></tr><tr><td>  if x == 0 { zeros++ }</td><td>pull x into the window</td></tr><tr><td>  for zeros &gt; k {</td><td>invariant broken?</td></tr><tr><td>    if nums[left] == 0 { zeros-- }</td><td>drop the leaving element</td></tr><tr><td>    left++</td><td></td></tr><tr><td>  }</td><td></td></tr><tr><td>  best = max(best, right-left+1)</td><td>measure only a valid window</td></tr></tbody></table><p>Both ends only move forward, so each index enters and leaves the window at most once: O(n).</p></div></details><details><summary>Measuring a broken window</summary><div><div class="cards"><article><p>Record the length as soon as right moves — the shrink loop tidies up right after!</p><pre><code>best = max(best, right-left+1) // before shrinking</code></pre><pre><code>longestOnes([0,0,0], 1) = 2</code></pre></article><article><p>A window with two zeros was never legal. Restore the invariant first, then measure.</p><pre><code>for zeros &gt; k { ... }; best = max(best, right-left+1)</code></pre><pre><code>longestOnes([0,0,0], 1) = 1</code></pre></article></div></div></details><section><h2>Animation</h2><p>Tracking the longest subarray with at most <code>k = 1</code> zero on <code>[1, 1, 0, 0, 1, 1]</code>, <code>right</code> pulls one element in per step. Through index <code>2</code>, <code>[1, 1, 0]</code> has <code>zeros = 1 &lt;= 1</code> (<code>best = 3</code>).</p><p>At <code>right = 3</code>, a second <code>0</code> enters (<code>[[orange|zeros = 2 &gt; 1]]</code>). The inner loop advances <code>left</code> to <code>3</code> until <code>zeros == 1</code> holds again, and <strong>only then</strong> measures through <code>right = 5</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="right = 2: window [0..2] = [1, 1, 0] has zeros = 1 &lt;= 1 -&gt; best = 3"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [1, 1, 0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,1,0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;right = 2: window [0..2] = [1, 1, 0] has zeros = 1 &lt;= 1 -&gt; best = 3&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;zeros&quot;,&quot;value&quot;:&quot;1 &lt;= 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Valid window [0..2] recorded at length 3&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>right = 2: window [0..2] = [1, 1, 0] has zeros = 1 &lt;= 1 -&gt; best = 3</figcaption>
+      <ul><li>zeros: 1 &lt;= 1</li><li>best: 3</li><li>Valid window [0..2] recorded at length 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="right = 3 pulls in a second 0: zeros = 2 &gt; 1 breaks the invariant!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [1, 1, 0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,1,0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;right = 3 pulls in a second 0: zeros = 2 &gt; 1 breaks the invariant!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;zeros&quot;,&quot;value&quot;:&quot;2 &gt; 1!&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;status&quot;,&quot;value&quot;:&quot;must shrink&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Never measure while zeros &gt; k&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>right = 3 pulls in a second 0: zeros = 2 &gt; 1 breaks the invariant!</figcaption>
+      <ul><li>zeros: 2 &gt; 1!</li><li>status: must shrink</li><li>Never measure while zeros &gt; k</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Advance left 0 -&gt; 3 (dropping nums[2] == 0): zeros returns to 1 &lt;= 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [1, 1, 0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,1,0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Advance left 0 -&gt; 3 (dropping nums[2] == 0): zeros returns to 1 &lt;= 1&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;l=r&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;value&quot;:&quot;0 -&gt; 3&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;zeros&quot;,&quot;value&quot;:&quot;1 &lt;= 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Invariant restored at [3..3]&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Advance left 0 -&gt; 3 (dropping nums[2] == 0): zeros returns to 1 &lt;= 1</figcaption>
+      <ul><li>left: 0 -&gt; 3</li><li>zeros: 1 &lt;= 1</li><li>Invariant restored at [3..3]</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="right expands through 4 and 5: [3..5] = [0, 1, 1] stays valid (len 3)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [1, 1, 0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,1,0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;right expands through 4 and 5: [3..5] = [0, 1, 1] stays valid (len 3)&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:5,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;to&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;zeros&quot;,&quot;value&quot;:&quot;1 &lt;= 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each index entered once and left at most once: O(n)&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>right expands through 4 and 5: [3..5] = [0, 1, 1] stays valid (len 3)</figcaption>
+      <ul><li>zeros: 1 &lt;= 1</li><li>best: 3</li><li>Each index entered once and left at most once: O(n)</li></ul>
+    </figure></div><p>Invariant at measurement: window [left..right] contains at most k zeros.</p></section><section><h2>Sliding Windows &amp; Invariants</h2><p>Both ends only advance, so every index enters and leaves at most once: O(n).</p><details><summary>Expand right, repair left, then measure</summary><div><p>A dynamic window maintains a <strong>VALID WINDOW</strong> <code>[left, right]</code>. Even with a nested <code>for</code> loop inside, <code>left</code> never moves backward, so total work across the whole pass is linear.</p><div class="cards"><article><strong>Expand &amp; repair</strong><ul><li>right++ every turn</li><li>if x == 0: zeros++</li><li>for zeros &gt; k: left++</li></ul></article><article><strong>Measure legal</strong><ul><li>zeros &lt;= k holds</li><li>len = right-left+1</li><li>best = max(best, len)</li></ul></article></div><p>Amortized O(1): n right moves + at most n left moves &lt;= 2n steps.</p></div></details><details><summary>Anatomy of a grow-and-shrink window</summary><div><p>Use <code>for zeros &gt; k</code> (a loop, not <code>if</code>) so <code>left</code> keeps advancing past <code>1</code>s until an exiting <code>0</code> actually restores <code>zeros &lt;= k</code>.</p><div class="cards"><article><strong>Pull right in</strong><ul><li>for right, x := range</li><li>if x == 0 { zeros++ }</li><li>May break zeros &lt;= k</li></ul></article><article><strong>Drop from left</strong><ul><li>for zeros &gt; k {</li><li>  if a[left]==0: z--</li><li>  left++ }</li></ul></article></div></div></details><details><summary>Immediate shrink on [0, 0, 1, 1], k = 1</summary><div><p>Watch <code>[0, 0, 1, 1]</code> with <code>k = 1</code>: <code>right = 1</code> hits two zeros right away, <code>left</code> advances to <code>1</code>, and the window then grows cleanly to <code>[0, 1, 1]</code> (<code>len 3</code>).</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="right = 0: [0] has zeros = 1 &lt;= 1 -&gt; best = 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;[0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;right = 0: [0] has zeros = 1 &lt;= 1 -&gt; best = 1&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;l=r&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;zeros&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>right = 0: [0] has zeros = 1 &lt;= 1 -&gt; best = 1</figcaption>
+      <ul><li>zeros: 1</li><li>best: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="right = 1: zeros = 2 &gt; 1 -&gt; drop nums[0]==0, left becomes 1, len = 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;[0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;right = 1: zeros = 2 &gt; 1 -&gt; drop nums[0]==0, left becomes 1, len = 1&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;l=r&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;left&quot;,&quot;value&quot;:&quot;0 -&gt; 1&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;stays 1&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>right = 1: zeros = 2 &gt; 1 -&gt; drop nums[0]==0, left becomes 1, len = 1</figcaption>
+      <ul><li>left: 0 -&gt; 1</li><li>best: stays 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="right = 2, 3: two 1s enter without adding zeros -&gt; [1..3] gives best = 3!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;[0, 0, 1, 1], k = 1&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[0,0,1,1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;right = 2, 3: two 1s enter without adding zeros -&gt; [1..3] gives best = 3!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;left&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;right&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;window&quot;,&quot;value&quot;:&quot;[0, 1, 1]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>right = 2, 3: two 1s enter without adding zeros -&gt; [1..3] gives best = 3!</figcaption>
+      <ul><li>window: [0, 1, 1]</li><li>best: 3</li></ul>
+    </figure></div></div></details><details><summary>Restore the invariant before measuring</summary><div><p>Updating <code>best</code> <strong>before</strong> the <code>for zeros &gt; k</code> loop counts <code>[0, 0]</code> as length <code>2</code> on <code>longestOnes([0,0,0], 1)</code>, even though two zeros were never allowed.</p><div class="cards"><article><strong>Measure first</strong><ul><li>best = max(...) early</li><li>Counts illegal [0,0]</li><li>[0,0,0], k=1 -&gt; 2!</li></ul></article><article><strong>Shrink first</strong><ul><li>for zeros &gt; k { ... }</li><li>Then update best</li><li>[0,0,0], k=1 -&gt; 1</li></ul></article></div></div></details><details><summary>Longest subarray with &lt;= k zeros</summary><div><p>Both pointers only advance, yielding <code>O(n)</code> time and <code>O(1)</code> extra space.</p><pre><code>func longestOnes(nums []int, k int) int {
+	best, left, zeros := 0, 0, 0
+	for right, x := range nums {
+		if x == 0 {
+			zeros++
+		}
+		for zeros &gt; k { // invariant broken: too many zeros inside
+			if nums[left] == 0 {
+				zeros--
+			}
+			left++
+		}
+		if right-left+1 &gt; best {
+			best = right - left + 1
+		}
+	}
+	return best
+}</code></pre><ul><li>for zeros &gt; k { — shrink left until window is legal again</li><li>left++ — each element exits at most once</li><li>best = right - left + 1 — measure only after invariant holds</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>In the longest-ones window, when does left move?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>When the window reaches length k</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Only when nums[right] is 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Only while the window holds more than k zeros</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Every time right moves</span>
+      </label>
+      <p class="answer-note" hidden>left advances only to restore the invariant; a valid window is never shrunk.</p></fieldset><fieldset><legend>Why is the nested shrink loop still O(n) overall?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The inner loop runs at most once for each step of right</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Each shrink step halves the window, so shrinking is logarithmic</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The inner loop runs at most k times, which is a constant</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>left only moves forward, so it advances at most n times in total</span>
+      </label>
+      <p class="answer-note" hidden>Both pointers move forward only, so together they make at most 2n moves.</p></fieldset><fieldset><legend>Which constraint breaks the shrink-while-invalid rule?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Sum at most S when values can be negative</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>At most k distinct characters</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>At most k zeros</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>No repeated characters</span>
+      </label>
+      <p class="answer-note" hidden>Dropping a negative value raises the sum, so shrinking no longer reliably restores validity.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/sliding-window">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="longest-substring.html">Longest Substring Without Repeating Characters</a></li></ul></section><div class="item-study-controls" data-item-controls="arrays-sliding-window-invariant" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="arrays-sliding-window-invariant">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="arrays-sliding-window-invariant">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="arrays-sliding-window-invariant">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="arrays-sliding-window-invariant" hidden>
+      <label for="note-arrays-sliding-window-invariant">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-arrays-sliding-window-invariant" rows="4" data-note-input="arrays-sliding-window-invariant" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="arrays-fixed-window.html">← Fixed-size windows: slide the running total</a>
+      <a data-next-item href="two-sum-sorted.html">Two Sum II - Input Array Is Sorted →</a>
+    </nav>
+  </div></main>
+</html>

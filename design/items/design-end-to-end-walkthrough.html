@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A URL shortener from requirements to monitoring</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-end-to-end-walkthrough">Open in Learn</a></nav><h1>A URL shortener from requirements to monitoring</h1><p>Walk one design interview end to end: requirements, numbers, API, data model, read and write paths, partitioning, failures, and monitoring, with each part justified by a number.</p></header><aside><strong>Do first</strong><ul><li><a href="design-cdn-blob-storage.html">Blob storage, CDNs, and versioned URLs</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Run a design interview in order: requirements and non-goals, numbers, API and data model, then the paths.</li><li>Let a capacity estimate decide caching and partitioning, and justify each component by a number.</li><li>List failure modes with their user-visible effect, the mitigation, and the metric that catches each.</li></ul></section><p>A design interview rewards an order more than a diagram: requirements, numbers, API and data model, the write and read paths, then scaling, failures, and monitoring. This lesson walks a URL shortener through that order at 10 million new links a day, ten times the load in Back-of-the-envelope capacity estimates, and names the earlier lesson that supplies each mechanism.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Every component answers a stated requirement or number. If you cannot point to the line that needs a cache, a shard, or a replica, leave it out, and say which number would bring it back.</p></aside><ol><li><strong>Requirements</strong> List what the system does and what it will not do, with targets for latency, availability, and durability.</li><li><strong>Numbers</strong> Turn traffic and retention into requests per second, storage, and cache size, and say what each number forces.</li><li><strong>API and data</strong> Write the calls and the rows, including the key that every read and write uses.</li><li><strong>Paths</strong> Trace one write and one read through every component, adding caching and partitioning where the numbers demand them.</li><li><strong>Failures</strong> Break each component in turn, say what users see, and name the metric that catches it.</li></ol><h2>Requirements and API</h2><p>The system creates a short code for a long URL and redirects the code to that URL. An issued link never changes, and a retried create returns the code it already issued. Editing links, custom aliases, and click analytics are non-goals, since each adds a write path. The targets are redirects at 99.99 percent availability with a server-side p99 under 50 ms, creates at 99.9 percent, and no issued link ever lost or pointed elsewhere.</p><figure><figcaption>Two calls and one table. Every read and write is keyed by the code, so the code is also the partition key.</figcaption>
+        <pre><code>POST /links                          Idempotency-Key: 9b1e4c
+  {&quot;longUrl&quot;: &quot;https://example.com/some/long/path&quot;}
+  201 {&quot;code&quot;: &quot;aZ3x9Q&quot;, &quot;shortUrl&quot;: &quot;https://sho.rt/aZ3x9Q&quot;}
+  429 when the caller&#39;s token bucket is empty
+
+GET /aZ3x9Q
+  302 Location: https://example.com/some/long/path
+  404 when the code was never issued
+
+links(code PRIMARY KEY, long_url, owner_id, created_at)
+  -- about 500 bytes a row, partitioned by hash(code)</code></pre>
+        
+        </figure><h2>Numbers first</h2><p>The calculator states every assumption as a constant, so changing one line re-derives the design. The assumptions are 10 million links a day, 100 redirects per link, 500 bytes per link, five years of retention, a peak of 3 times the average, a cache that answers 90 percent of redirects, and at most 1 TB per shard.</p><figure><figcaption>Capacity estimate for 10 million new links a day · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;math&quot;
+)
+
+func main() {
+	// Stated assumptions for the URL shortener.
+	const (
+		linksPerDay  = 10e6  // new links a day
+		readsPerLink = 100   // redirects per new link
+		bytesPerLink = 500   // code, long URL, owner, timestamps
+		years        = 5     // retention
+		peakFactor   = 3     // busiest hour vs the daily average
+		hotShare     = 0.2   // share of a day&#39;s reads worth caching
+		hitRate      = 0.9   // redirects answered by the cache
+		shardBytes   = 1e12  // keep each shard at or below 1 TB
+		day          = 86400 // seconds
+	)
+
+	writes := linksPerDay / day
+	reads := linksPerDay * readsPerLink / day
+	links := linksPerDay * 365 * years
+	storage := links * bytesPerLink
+	fmt.Printf(&quot;writes/s  avg %.0f, peak %.0f\n&quot;, writes, writes*peakFactor)
+	fmt.Printf(&quot;reads/s   avg %.0f, peak %.0f\n&quot;, reads, reads*peakFactor)
+	fmt.Printf(&quot;links     %.2g in %d years\n&quot;, links, years)
+
+	k := 1
+	for math.Pow(62, float64(k)) &lt; links {
+		k++
+	}
+	fmt.Printf(&quot;code      %d base-62 chars (62^%d = %.2g)\n&quot;, k, k, math.Pow(62, float64(k)))
+
+	fmt.Printf(&quot;storage   %.1f TB\n&quot;, storage/1e12)
+	fmt.Printf(&quot;cache     %.0f GB\n&quot;, hotShare*linksPerDay*readsPerLink*bytesPerLink/1e9)
+	fmt.Printf(&quot;db reads  %.0f/s at peak after the cache\n&quot;, reads*peakFactor*(1-hitRate))
+	fmt.Printf(&quot;shards    %.0f (x3 replicas)\n&quot;, math.Ceil(storage/shardBytes))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>writes/s  avg 116, peak 347
+reads/s   avg 11574, peak 34722
+links     1.8e+10 in 5 years
+code      6 base-62 chars (62^6 = 5.7e+10)
+storage   9.1 TB
+cache     100 GB
+db reads  3472/s at peak after the cache
+shards    10 (x3 replicas)
+</code></pre></div>
+  </div></div></details>
+        <p>Set linksPerDay to 1e6 and predict the code length, storage, and shard count before re-running; compare with Back-of-the-envelope capacity estimates.</p></figure><p>Read the output as decisions. Creates peak near 350 a second, an easy load for one database. Redirects peak near 35,000 a second, so a cache answers 90 percent and the databases see about 3,500. Six base-62 characters cover 1.8e10 links about three times over. Storage is what forces partitioning: 9.1 TB before replication, at 1 TB per shard, is 10 shards, each kept on 3 replicas.</p><h2>Write and read paths</h2><figure><figcaption>Rate limits and idempotency guard the create, a quorum finds fresh links, and the cache never needs invalidating.</figcaption>
+        <pre><code>create(longUrl, idemKey, caller):
+  if not bucket[caller].take(): return 429
+  if idem[idemKey] exists: return 201, idem[idemKey]   // a retried create
+  code = base62(nextIdFromLeasedBlock())
+  replicasFor(code).write(code, longUrl, W = 2)        // of N = 3
+  idem[idemKey] = code
+  return 201, code
+
+redirect(code):
+  url = cache.get(code)
+  if url is missing:
+    url = replicasFor(code).read(code, R = 2)          // W + R &gt; N
+    if url is missing: return 404
+    cache.set(code, url)                               // never changes: no TTL
+  return 302, url</code></pre>
+        
+        </figure><p>Two details are specific to this system. Each app server leases a block of 1,000 ids from a counter and encodes them in base 62, as Tiny URL does, so a create needs no uniqueness check and a crash only skips the rest of a block. And because each code is written once, the three replicas never hold conflicting versions: a redirect that misses the cache reads two of them, which overlaps the two that acknowledged the create, so even a link created a second ago is found.</p><table><tbody><tr><th>Part</th><th>Choice in this design</th><th>Lesson</th></tr><tr><td>Estimate</td><td>10 shards, a 100 GB cache, 6-character codes</td><td>Back-of-the-envelope capacity estimates</td></tr><tr><td>Redirect cache</td><td>cache-aside with no invalidation, since links never change</td><td>Caching reads and invalidating on writes</td></tr><tr><td>Partitioning</td><td>shards and cache nodes chosen by hashing the code</td><td>Partitioning keys with consistent hashing</td></tr><tr><td>Replication</td><td>3 replicas per shard, W = 2 on create, R = 2 on a cache miss</td><td>Replicas, versions, and quorum reads</td></tr><tr><td>Retried creates</td><td>the idempotency key returns the first code</td><td>Retries, queues, and idempotency keys</td></tr><tr><td>Abuse</td><td>a token bucket per caller on create</td><td>Token buckets and distributed rate limits</td></tr><tr><td>Storage engine</td><td>a read-mostly point-lookup load, a good fit for a B-tree</td><td>B-trees, LSM trees, and the write-ahead log</td></tr><tr><td>Edge</td><td>cache hot redirects at the CDN with a max-age</td><td>Blob storage, CDNs, and versioned URLs</td></tr><tr><td>Monitoring</td><td>a redirect SLO, with p99 read from merged histograms</td><td>Metrics, percentiles, and error budgets</td></tr></tbody></table><h2>Failures and monitoring</h2><table><tbody><tr><th>Failure</th><th>What users see</th><th>Mitigation</th><th>Watch</th></tr><tr><td>A cache node dies</td><td>slower redirects while its codes miss</td><td>consistent hashing moves only its keys; one load per hot code</td><td>hit rate, database reads per second</td></tr><tr><td>A database replica dies</td><td>nothing: 2 of 3 replicas still answer</td><td>replace it and copy the shard back</td><td>replica health, quorum timeouts</td></tr><tr><td>An app server crashes</td><td>nothing: its unused ids are skipped</td><td>codes need not be contiguous</td><td>id blocks leased per hour</td></tr><tr><td>A client retries a create</td><td>the same code, not a second link</td><td>store the idempotency key with the code</td><td>replayed keys per minute</td></tr><tr><td>Bots scan random codes</td><td>404s flood the databases</td><td>cache 404s briefly and rate-limit per caller</td><td>404 and 429 rates</td></tr></tbody></table><p>Monitoring counts redirects by status and keeps latency histograms on every server, merges the histograms, and alerts when the 99.99 percent redirect SLO burns its budget of about 4 minutes a month too fast. Also watch the inputs the estimate rested on: the cache hit rate, database reads per second, and bytes per shard. When one drifts from the plan, the calculator says which part to grow.</p><aside><strong>Interview edge</strong><p>Say the trade-offs you take, not just the boxes. A 302 keeps every click coming back to you, while a browser may cache a 301 indefinitely; counter-based codes are short but guessable; and caching redirects at the edge hides clicks you might later want to count.</p></aside><aside><strong>Watch out</strong><p>Drawing shards, queues, and replicas before any numbers designs a system you cannot justify. At 1 million links a day one database and one cache node carry the load; at 10 million, storage alone forces about 10 shards. State the numbers first, then let each one add a part.</p></aside><section><h2>Key points</h2><ul><li>Start with requirements, non-goals, and latency, availability, and durability targets.</li><li>Let the numbers pick the parts: here reads call for a cache and storage calls for 10 shards.</li><li>Create: rate limit, idempotency key, leased id, base-62 code, quorum write.</li><li>Redirect: cache-aside with no invalidation, and a quorum read on a miss.</li><li>For each component, name the failure, what users see, and the metric that catches it.</li></ul></section><aside><a href="prep-design-tiny-url.html">Tiny URL</a><p>The core of this design: a counter, base-62 codes, and the two maps behind encode and decode.</p></aside><aside><a href="lru-cache-core.html">LRU Cache</a><p>The redirect cache: a bounded map that keeps recently requested codes and evicts the coldest.</p></aside><aside><a href="prep-design-log-analyzer.html">Log Analyzer</a><p>Counting every request by status as it arrives is the counter behind the error-rate and 404-rate panels.</p></aside><section><h2>NUMBERS PICK THE PARTS</h2><ul><li>reads := 1e9 / 86400</li><li>shards := ceil(9.1e12 / 1e12)</li><li>code := base62(nextID())</li></ul></section><details><summary>Anatomy of a redirect</summary><div><table><tbody><tr><td>url, ok := cache.Get(code)</td><td>hit: most redirects end here</td></tr><tr><td>if !ok {</td><td></td></tr><tr><td>  url, ok = shardFor(code).Read(code)</td><td>hashing the code picks the shard</td></tr><tr><td>  if !ok { return notFound }</td><td>never issued</td></tr><tr><td>  cache.Set(code, url)</td><td>no TTL: links never change</td></tr><tr><td>}</td><td></td></tr><tr><td>return redirect(302, url)</td><td>302 keeps clicks coming back</td></tr></tbody></table><p>Every line on the read path traces back to a number: the 90 percent hit rate, the 10 shards, and the 99.99 percent target.</p></div></details><details><summary>Boxes before numbers</summary><div><div class="cards"><article><p>Sharded from day one. Scale is never a problem if you start big!</p><pre><code>shards := 64 // to be safe</code></pre><pre><code>64 shards x 3 replicas = 192 nodes</code></pre></article><article><p>The numbers say 9.1 TB. Ten shards carry it, and each one is justified!</p><pre><code>shards := math.Ceil(9.1e12 / 1e12)</code></pre><pre><code>10 shards x 3 replicas = 30 nodes</code></pre></article></div></div></details><section><h2>Animation</h2><p>At peak the shortener serves about <strong>34,722 redirects a second</strong>. Each bar is one stage of the read path: every redirect, the share the cache answers, what reaches the databases, and one shard&#39;s part.</p><p>The cache absorbs <mark>90 percent</mark>. The remaining 3,472 a second spread over 10 shards by hashing the code, about 347 each, an easy load for a shard of three replicas.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="1e9 redirects a day over 86,400 seconds, times a peak factor of 3"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Peak redirects per second at each stage&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[34722,31250,3472,347]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;1e9 redirects a day over 86,400 seconds, times a peak factor of 3&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;all&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;peak&quot;,&quot;value&quot;:&quot;34,722/s&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Start from the stated numbers&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>1e9 redirects a day over 86,400 seconds, times a peak factor of 3</figcaption>
+      <ul><li>peak: 34,722/s</li><li>Start from the stated numbers</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="The cache answers 90 percent: about 31,250 a second never touch a database"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Peak redirects per second at each stage&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[34722,31250,3472,347]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The cache answers 90 percent: about 31,250 a second never touch a database&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;cache&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;hit rate&quot;,&quot;value&quot;:&quot;90%&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cache-aside, no invalidation&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>The cache answers 90 percent: about 31,250 a second never touch a database</figcaption>
+      <ul><li>hit rate: 90%</li><li>Cache-aside, no invalidation</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="The other 10 percent, about 3,472 a second, read the databases"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Peak redirects per second at each stage&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[34722,31250,3472,347]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The other 10 percent, about 3,472 a second, read the databases&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;db&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;db reads&quot;,&quot;value&quot;:&quot;3,472/s&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Misses decide the database load&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>The other 10 percent, about 3,472 a second, read the databases</figcaption>
+      <ul><li>db reads: 3,472/s</li><li>Misses decide the database load</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Hashing the code spreads them over 10 shards: about 347 a second each"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Peak redirects per second at each stage&quot;,&quot;display&quot;:&quot;bars&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;reads/s&quot;,&quot;values&quot;:[34722,31250,3472,347]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Hashing the code spreads them over 10 shards: about 347 a second each&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;shard&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;shards&quot;,&quot;value&quot;:&quot;10 x 3 replicas&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;per shard&quot;,&quot;value&quot;:&quot;about 347/s&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each part sized by one number&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Hashing the code spreads them over 10 shards: about 347 a second each</figcaption>
+      <ul><li>shards: 10 x 3 replicas</li><li>per shard: about 347/s</li><li>Each part sized by one number</li></ul>
+    </figure></div><p>Every component on this path is there because one of these numbers asked for it.</p></section><section><h2>A URL Shortener, End to End</h2><p>Requirements, numbers, API, paths, failures: in that order.</p><details><summary>Each part answers a stated number</summary><div><p><strong>NUMBERS PICK THE PARTS</strong>: write the requirements and non-goals, estimate the load, and add a cache, a shard, or a replica only when a number asks for it.</p><div class="cards"><article><strong>Requirements</strong><ul><li>create and redirect</li><li>no edits or analytics</li><li>p99 under 50 ms</li></ul></article><article><strong>Numbers</strong><ul><li>35k redirects/s peak</li><li>9.1 TB in 5 years</li><li>100 GB hot set</li></ul></article><article><strong>Parts</strong><ul><li>a cache for reads</li><li>10 shards for storage</li><li>3 replicas each</li></ul></article></div><p>At 1 million links a day, one database and one cache node are enough.</p></div></details><details><summary>One create and one redirect, traced</summary><div><p>A create passes a token bucket and an idempotency check, takes an id from a leased block, and writes to 2 of 3 replicas. A redirect tries the cache, then reads 2 of 3 replicas on a miss.</p><div class="cards"><article><strong>Create</strong><ul><li>token bucket</li><li>idempotency key</li><li>leased id, base 62</li><li>write W = 2 of 3</li></ul></article><article><strong>Redirect</strong><ul><li>cache.get(code)</li><li>miss: read R = 2 of 3</li><li>fill the cache, 302</li></ul></article></div></div></details><details><summary>Ids from blocks: no collisions, few calls</summary><div><p>Each app server leases a block of <code>1,000</code> ids and encodes them in base 62, so creates need no uniqueness check and the counter sees one call per thousand links. A crash only <mark>skips</mark> the rest of a block.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="The counter leases one block of 1,000 ids to each app server: one call each"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Three app servers drawing ids from leased blocks&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next id&quot;,&quot;values&quot;:[0,1000,2000],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;block end&quot;,&quot;values&quot;:[1000,2000,3000],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The counter leases one block of 1,000 ids to each app server: one call each&quot;,&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;counter&quot;,&quot;value&quot;:&quot;next block 3000&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One counter call per 1,000 links&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>The counter leases one block of 1,000 ids to each app server: one call each</figcaption>
+      <ul><li>counter: next block 3000</li><li>One counter call per 1,000 links</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Creates draw ids locally: A reaches 417, B 1211, C 2089, with no coordination"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Three app servers drawing ids from leased blocks&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next id&quot;,&quot;values&quot;:[0,1000,2000],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;block end&quot;,&quot;values&quot;:[1000,2000,3000],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Creates draw ids locally: A reaches 417, B 1211, C 2089, with no coordination&quot;,&quot;values&quot;:[[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],[417,1211,2089],[1000,2000,3000]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;code&quot;,&quot;value&quot;:&quot;base62(id)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;No uniqueness check needed&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Creates draw ids locally: A reaches 417, B 1211, C 2089, with no coordination</figcaption>
+      <ul><li>code: base62(id)</li><li>No uniqueness check needed</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="A crashes: ids 417 to 999 are never issued, and nothing breaks"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Three app servers drawing ids from leased blocks&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next id&quot;,&quot;values&quot;:[0,1000,2000],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;block end&quot;,&quot;values&quot;:[1000,2000,3000],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A crashes: ids 417 to 999 are never issued, and nothing breaks&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;skipped&quot;,&quot;value&quot;:&quot;583 ids&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Codes need not be contiguous&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>A crashes: ids 417 to 999 are never issued, and nothing breaks</figcaption>
+      <ul><li>skipped: 583 ids</li><li>Codes need not be contiguous</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="The restarted A leases the next free block, 3000 up to 4000"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Three app servers drawing ids from leased blocks&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;server&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;next id&quot;,&quot;values&quot;:[0,1000,2000],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;block end&quot;,&quot;values&quot;:[1000,2000,3000],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The restarted A leases the next free block, 3000 up to 4000&quot;,&quot;values&quot;:[[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],[3000,1211,2089],[4000,2000,3000]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;counter&quot;,&quot;value&quot;:&quot;next block 4000&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The counter only moves forward&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>The restarted A leases the next free block, 3000 up to 4000</figcaption>
+      <ul><li>counter: next block 4000</li><li>The counter only moves forward</li></ul>
+    </figure></div></div></details><details><summary>Boxes before numbers cannot be defended</summary><div><p>Drawing 64 shards and a queue before estimating builds for a scale you do not have. At <code>10</code> million links a day, <code>9.1</code> TB calls for about 10 shards; at <code>1</code> million, one database fits.</p><div class="cards"><article><strong>Boxes first</strong><ul><li>64 shards, just in case</li><li>192 nodes to run</li><li>no number behind it</li></ul></article><article><strong>Numbers first</strong><ul><li>9.1 TB, 1 TB per shard</li><li>10 shards x 3 replicas</li><li>each part justified</li></ul></article></div></div></details><details><summary>Create and redirect paths</summary><div><p><code>create</code> rate-limits, returns the first code for a retried request, and writes to a quorum; <code>redirect</code> is cache-aside with a quorum read on a miss and no invalidation, since links never change.</p><pre><code>create(longUrl, idemKey, caller):
+  if not bucket[caller].take(): return 429
+  if idem[idemKey] exists: return 201, idem[idemKey]   // a retried create
+  code = base62(nextIdFromLeasedBlock())
+  replicasFor(code).write(code, longUrl, W = 2)        // of N = 3
+  idem[idemKey] = code
+  return 201, code
+
+redirect(code):
+  url = cache.get(code)
+  if url is missing:
+    url = replicasFor(code).read(code, R = 2)          // W + R &gt; N
+    if url is missing: return 404
+    cache.set(code, url)                               // never changes: no TTL
+  return 302, url</code></pre><ul><li>if not bucket[caller].take(): return 429 — abuse limit per caller</li><li>if idem[idemKey] exists: return 201, idem[idemKey] — a retry gets the same code</li><li>code = base62(nextIdFromLeasedBlock()) — unique without a lookup</li><li>replicasFor(code).write(code, longUrl, W = 2) — durable on 2 of 3</li><li>replicasFor(code).read(code, R = 2) — overlaps the write quorum</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>In the 10-million-links-a-day estimate, which number forces partitioning the database?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Write rate: 350 creates a second at peak</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Storage: 9.1 TB before replication</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Cache size: 100 GB of hot links</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Code length: 6 base-62 characters</span>
+      </label>
+      <p class="answer-note" hidden>One database absorbs a few hundred inserts a second; 9.1 TB at 1 TB per shard is what calls for about 10 shards.</p></fieldset><fieldset><legend>Why can the redirect cache skip invalidation entirely?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Every cache node holds a full copy of the database</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Each write deletes the cached code right after it commits</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>An issued link never changes, and editing is a non-goal</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Its TTL is short enough that staleness never matters</span>
+      </label>
+      <p class="answer-note" hidden>Invalidation removes values that changed; a code&#39;s long URL is fixed once issued, so a cached copy can never be wrong.</p></fieldset><fieldset><legend>A redirect misses the cache one second after its link was created. How does the read still find the row?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>It reads 2 of 3 replicas, overlapping the 2 that took the write</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It reads any single replica, since issued links never change</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It waits until the create has filled the cache for it</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It asks the counter service which shard issued the code</span>
+      </label>
+      <p class="answer-note" hidden>With W = 2 and R = 2 of N = 3, every read set shares a replica with the write set; a single replica may not have the row yet.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/design-lab">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-tiny-url.html">Tiny URL</a></li><li><a href="lru-cache-core.html">LRU Cache</a></li><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li></ul></section><div class="item-study-controls" data-item-controls="design-end-to-end-walkthrough" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-end-to-end-walkthrough">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-end-to-end-walkthrough">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-end-to-end-walkthrough">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-end-to-end-walkthrough" hidden>
+      <label for="note-design-end-to-end-walkthrough">Saved locally in this browser for Design</label>
+      <textarea id="note-design-end-to-end-walkthrough" rows="4" data-note-input="design-end-to-end-walkthrough" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-cdn-blob-storage.html">← Blob storage, CDNs, and versioned URLs</a>
+      <a data-next-item href="lru-cache-core.html">LRU Cache →</a>
+    </nav>
+  </div></main>
+</html>

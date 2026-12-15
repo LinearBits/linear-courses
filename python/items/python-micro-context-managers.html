@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context managers pair setup with guaranteed cleanup</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-iterators-resources.html">Iterators, Context Managers &amp; Decorators</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-context-managers">Open in Learn</a></nav><h1>Context managers pair setup with guaranteed cleanup</h1>
+          <p>Use with to run _<em>enter</em><em> and </em><em>exit</em>_ around a block, even when the block raises.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/python-micro-generators-iterators.html">Generators hand out values one next() at a time</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Context managers pair setup with guaranteed cleanup”.</li><li>with always calls _<em>exit</em>_, on success and on failure.</li><li>_<em>exit</em>_ swallows the exception only when it returns a true value.</li></ul></section><p>A <code>with</code> statement calls the manager&#39;s <code>__enter__</code> before the block and its <code>__exit__</code> after it, whether the block finishes, returns, or raises. <code>__exit__</code> receives the exception, if any, and returning a true value swallows it. <code>contextlib.contextmanager</code> turns a generator with one <code>yield</code> into a manager: code before the yield is setup, code after it is cleanup.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>with manager as value:</code></td><td>Bind what <code>__enter__</code> returns, run the block, then call <code>__exit__</code>.</td></tr><tr><td><code>def __exit__(self, exc_type, exc, tb)</code></td><td>Receive the exception type, value and traceback, or three Nones.</td></tr><tr><td><code>return False</code> from <code>__exit__</code></td><td>Let any exception continue after cleanup.</td></tr><tr><td><code>@contextmanager</code> + <code>yield</code></td><td>Setup before the yield, cleanup after it.</td></tr><tr><td><code>try: yield ... finally: cleanup</code></td><td>Run the cleanup even when the block raises.</td></tr><tr><td><code>with suppress(ZeroDivisionError):</code></td><td>Ignore one named exception type on purpose.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Context managers pair setup with guaranteed cleanup · runnable Python</figcaption>
+        <pre><code>from contextlib import contextmanager, suppress
+
+
+class Tracker:
+    def __init__(self, name: str) -&gt; None:
+        self.name = name
+        self.open = False
+
+    def __enter__(self) -&gt; &quot;Tracker&quot;:
+        self.open = True
+        print(&quot;open&quot;, self.name)
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -&gt; bool:
+        self.open = False
+        print(&quot;close&quot;, self.name, exc_type.__name__ if exc_type else None)
+        return False
+
+
+@contextmanager
+def section(log: list[str], label: str):
+    log.append(f&quot;&gt; {label}&quot;)
+    try:
+        yield len(log)
+    finally:
+        log.append(f&quot;&lt; {label}&quot;)
+
+
+with Tracker(&quot;a&quot;) as tracker:
+    print(&quot;inside&quot;, tracker.open)
+print(&quot;after&quot;, tracker.open)
+
+try:
+    with Tracker(&quot;b&quot;):
+        raise ValueError(&quot;bad row&quot;)
+except ValueError as error:
+    print(&quot;caught&quot;, error)
+
+log: list[str] = []
+with section(log, &quot;outer&quot;) as depth:
+    with section(log, &quot;inner&quot;):
+        log.append(f&quot;work at {depth}&quot;)
+print(log)
+
+with suppress(ZeroDivisionError):
+    print(1 / 0)
+print(&quot;suppressed&quot;)
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>open a
+inside True
+close a None
+after False
+open b
+close b ValueError
+caught bad row
+[&#39;&gt; outer&#39;, &#39;&gt; inner&#39;, &#39;work at 1&#39;, &#39;&lt; inner&#39;, &#39;&lt; outer&#39;]
+suppressed
+</code></pre></div>
+  </div></div></details>
+        <p>Make <code>Tracker.__exit__</code> return True, run the &quot;b&quot; block again without the try, and predict which lines print.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in files and sockets, locks, database transactions, temporary settings, timers, and test fixtures.</p></aside><h2>Variations in the solution bank</h2><ul><li>Open files with <code>with open(path) as handle:</code> so the file closes even when parsing fails.</li><li>Stack several managers in one statement: <code>with lock, open(path) as handle:</code> exits them in reverse order.</li><li>Use <code>contextlib.ExitStack</code> when the number of resources is only known at run time.</li><li>Restore temporary state in the cleanup, such as a saved setting or a snapshot of a dictionary.</li></ul><aside><strong>Semantic trap</strong><p>In a @contextmanager generator, cleanup written after a bare <code>yield</code> is skipped when the block raises. Put it in <code>finally</code>, as <code>section</code> does.</p></aside><section><h2>Key points</h2><ul><li>with always calls _<em>exit</em>_, on success and on failure.</li><li>_<em>exit</em>_ swallows the exception only when it returns a true value.</li><li>A @contextmanager generator needs try/finally around its yield to clean up after errors.</li></ul></section><section><h2>CONTEXT MANAGER</h2><ul><li>with Tracker(&quot;a&quot;) as tracker:</li><li>def _<em>exit</em><em>(self, exc</em>type, exc, tb)</li><li>@contextmanager</li><li>with suppress(ZeroDivisionError):</li></ul></section><details><summary>Anatomy of a with statement</summary><div><table><tbody><tr><td>with Tracker(&quot;a&quot;) as tracker:</td><td>_<em>enter</em>_ runs first</td></tr><tr><td>    print(&quot;inside&quot;, tracker.open)</td><td>the guarded block</td></tr><tr><td># leaving the block</td><td>_<em>exit</em>_ runs on every exit</td></tr><tr><td>@contextmanager</td><td></td></tr><tr><td>def section(log, label):</td><td>one yield = one block</td></tr><tr><td>    try: yield len(log)</td><td>value bound by as</td></tr><tr><td>    finally: log.append(...)</td><td>cleanup even on errors</td></tr></tbody></table><p>Setup happens on the way in and cleanup on the way out, however the block ends.</p></div></details><details><summary>Who closes first</summary><div><ol><li>with section(log, &quot;outer&quot;)</li><li>with section(log, &quot;inner&quot;)</li><li>log.append(&quot;work at 1&quot;)</li><li>exits run inside-out</li></ol><p>The inner manager closes before the outer one: &lt; inner, then &lt; outer.</p></div></details><details><summary>The skipped cleanup</summary><div><div class="cards"><article><p>Setup above the yield, cleanup below it. Easy!</p><pre><code>@contextmanager
+def opened(log):
+    log.append(&quot;open&quot;)
+    yield
+    log.append(&quot;close&quot;)</code></pre><pre><code>[&#39;open&#39;, &#39;close&#39;]</code></pre></article><article><p>The error jumped straight past the cleanup! It belongs in a finally around the yield.</p><pre><code>with opened(log):
+    raise ValueError(&quot;bad row&quot;)</code></pre><pre><code>[&#39;open&#39;]  ValueError: bad row</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each <strong>section</strong> manager logs <code>&gt; label</code> on the way in and, in its <code>finally</code>, <code>&lt; label</code> on the way out. The <mark>outer</mark> manager opens first.</p><p>Leaving the block unwinds the managers in reverse, like closing brackets: <mark>inner</mark> closes before outer, even when the block raises.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Enter outer: setup appends &gt; outer and yields depth 1 to the as target."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The shared log, one entry per step&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Enter outer: setup appends &gt; outer and yields depth 1 to the as target.&quot;,&quot;values&quot;:[[&quot;&gt;o&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;depth&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Enter outer: setup appends &gt; outer and yields depth 1 to the as target.</figcaption>
+      <ul><li>depth: 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Enter inner inside the outer block: &gt; inner joins the log."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The shared log, one entry per step&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Enter inner inside the outer block: &gt; inner joins the log.&quot;,&quot;values&quot;:[[&quot;&gt;o&quot;,&quot;&gt;i&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Enter inner inside the outer block: &gt; inner joins the log.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="The body runs with both managers open and logs its work at depth 1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The shared log, one entry per step&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The body runs with both managers open and logs its work at depth 1.&quot;,&quot;values&quot;:[[&quot;&gt;o&quot;,&quot;&gt;i&quot;,&quot;work&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>The body runs with both managers open and logs its work at depth 1.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Leaving runs each finally inside-out: &lt; inner first, then &lt; outer."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;The shared log, one entry per step&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Leaving runs each finally inside-out: &lt; inner first, then &lt; outer.&quot;,&quot;values&quot;:[[&quot;&gt;o&quot;,&quot;&gt;i&quot;,&quot;work&quot;,&quot;&lt;i&quot;,&quot;&lt;o&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:0,&quot;from&quot;:4,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;exits&quot;,&quot;value&quot;:&quot;inner, then outer&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Exits run on success and on errors alike.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Leaving runs each finally inside-out: &lt; inner first, then &lt; outer.</figcaption>
+      <ul><li>exits: inner, then outer</li><li>Exits run on success and on errors alike.</li></ul>
+    </figure></div><p>Cleanup that must survive an exception belongs in finally around the yield.</p></section><section><h2>Context managers pair setup with…</h2><p>Setup happens on the way in and cleanup on the way out, however the block ends.</p><details><summary>Recognize the pattern</summary><div><p>Use with to run _<em>enter</em><em> and </em><em>exit</em>_ around a block, even when the block raises.</p><div class="cards"><article><strong>Concept</strong><ul><li>CONTEXT MANAGER</li></ul></article><article><strong>Examples</strong><ul><li>with Tracker(&quot;a&quot;) a…</li><li>def _<em>exit</em>_(self,…</li><li>@contextmanager</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>_<em>enter</em>_ runs first</p><p>the guarded block</p><div class="cards"><article><strong>Line 1</strong><ul><li>with Tracker(&quot;a&quot;) a…</li><li>_<em>enter</em>_ runs first</li></ul></article><article><strong>Line 2</strong><ul><li>print(&quot;inside&quot;, tra…</li><li>the guarded block</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Setup above the yield, cleanup below it. Easy!</p><p>The error jumped straight past the cleanup! It belongs in a finally around the yield.</p><div class="cards"><article><strong>First example</strong><ul><li>@contextmanager def…</li><li>[&#39;open&#39;, &#39;close&#39;]</li></ul></article><article><strong>Second example</strong><ul><li>with opened(log): r…</li><li>[&#39;open&#39;] ValueError…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Make <code>Tracker.__exit__</code> return True, run the &quot;b&quot; block again without the try, and predict which lines print.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>open a</li><li>inside True</li><li>close a None</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>from contextlib import contextmanager, suppress
+
+
+class Tracker:
+    def __init__(self, name: str) -&gt; None:
+        self.name = name
+        self.open = False
+
+    def __enter__(self) -&gt; &quot;Tracker&quot;:
+        self.open = True
+        print(&quot;open&quot;, self.name)
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -&gt; bool:
+        self.open = False
+        print(&quot;close&quot;, self.name, exc_type.__name__ if exc_type else None)
+        return False
+
+
+@contextmanager
+def section(log: list[str], label: str):
+    log.append(f&quot;&gt; {label}&quot;)
+    try:
+        yield len(log)
+    finally:
+        log.append(f&quot;&lt; {label}&quot;)
+
+
+with Tracker(&quot;a&quot;) as tracker:
+    print(&quot;inside&quot;, tracker.open)
+print(&quot;after&quot;, tracker.open)
+
+try:
+    with Tracker(&quot;b&quot;):
+        raise ValueError(&quot;bad row&quot;)
+except ValueError as error:
+    print(&quot;caught&quot;, error)
+
+log: list[str] = []
+with section(log, &quot;outer&quot;) as depth:
+    with section(log, &quot;inner&quot;):
+        log.append(f&quot;work at {depth}&quot;)
+print(log)
+
+with suppress(ZeroDivisionError):
+    print(1 / 0)
+print(&quot;suppressed&quot;)
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>The block inside with Tracker(&quot;b&quot;) raises ValueError and <code>__exit__</code> returns False. What happens?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The ValueError is swallowed</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>_<em>exit</em>_ is skipped</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The block runs again</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>close b prints, then the ValueError continues</span>
+      </label>
+      <p class="answer-note" hidden>_<em>exit</em>_ always runs; returning a false value lets the exception keep propagating.</p></fieldset><fieldset><legend>How does <code>__exit__</code> swallow the exception from its block?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>By raising StopIteration</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>By calling exc.clear()</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>By returning a true value</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>By printing it</span>
+      </label>
+      <p class="answer-note" hidden>A true return value from _<em>exit</em>_ tells Python the exception was handled.</p></fieldset><fieldset><legend>In with section(log, &quot;outer&quot;) as depth, what is bound to depth?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Always None</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The section function</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>The value the generator yields</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The log list</span>
+      </label>
+      <p class="answer-note" hidden>For a @contextmanager generator, as binds the value of its single yield.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-sensor-batches.html">Batch the Sensor Stream</a></li><li><a href="../items/ext-python-nested-rollback.html">Roll Back Nested Transactions</a></li><li><a href="../items/ext-python-traced-power.html">Trace the Fast Power Calls</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/brackets">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-context-managers" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-context-managers">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-context-managers">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-context-managers">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-context-managers" hidden>
+      <label for="note-python-micro-context-managers">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-context-managers" rows="4" data-note-input="python-micro-context-managers" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-micro-generators-iterators.html">← Generators hand out values one next() at a time</a>
+      <a data-next-item href="python-micro-decorators.html">Decorators wrap a function and return its replacement →</a>
+    </nav>
+  </div></main>
+</html>

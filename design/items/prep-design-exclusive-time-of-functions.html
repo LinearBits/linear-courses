@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exclusive Time of Functions</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-exclusive-time-of-functions">Open in Learn</a></nav><h1>Exclusive Time of Functions</h1><p>Use a call stack and timestamps to compute each function&#39;s exclusive execution time from nested logs.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-exclusive-time-of-functions">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-exclusive-time-of-functions&amp;anim=prep-design-exclusive-time-of-functions">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A call stack tracks the running function; result array accumulates exclusive time.</p><div class="cards"><article><strong>logs: &#39;id:start|end:ts&#39;</strong></article><article><strong>stack</strong><ul><li>top = active fn</li></ul></article><article><strong>res[n]</strong><ul><li>exclusive time/fn</li></ul></article><article><strong>prevTime</strong><ul><li>first uncredited tick</li></ul></article></div><ul><li>logs: &#39;id:start|end:ts&#39; → stack · push/pop</li><li>stack → res[n] · Δt</li><li>stack → prevTime</li></ul></div></details><details><summary>Operations</summary><div><p>On start: charge Δt to the caller, push. On end: charge Δt+1 to self, pop.</p><div class="cards"><article><strong>next log event</strong></article><article><strong>start or end?</strong></article><article><strong>start</strong><ul><li>if stack: res[top] += ts-prev</li><li>push id; prev=ts</li></ul></article><article><strong>end</strong><ul><li>res[top] += ts-prev+1</li><li>pop; prev=ts+1</li></ul></article></div><ul><li>next log event → start or end?</li><li>start or end? → start · start</li><li>start or end? → end · end</li></ul></div></details><details><summary>Complexity</summary><div><p>Each log line is processed once — linear in the log size.</p><div class="cards"><article><strong>Time</strong><ul><li>O(m) for m log lines</li></ul></article><article><strong>Space</strong><ul><li>O(n fns + depth)</li><li>stack depth = call depth</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A call stack tracks the running function while res[n] accumulates exclusive time, gated by one prev timestamp.</p><pre><code>classDiagram
+  class ExclusiveTime {
+    -stack List~int~
+    -res List~int~
+    -prev int
+    +exclusiveTime(n, logs) List~int~
+  }
+  class Stack {
+    &lt;&lt;state&gt;&gt;
+    top is the running fn id
+    LIFO nesting of active calls
+  }
+  class Res {
+    &lt;&lt;state&gt;&gt;
+    exclusive ticks per fn
+  }
+  ExclusiveTime *-- Stack : owns
+  ExclusiveTime *-- Res : owns
+  note for Stack &quot;start pushes, end pops — prev holds the first tick not yet credited&quot;</code></pre></div></details><details><summary>Process log</summary><div><p>Each log either pauses the parent and pushes, or credits self inclusively and pops.</p><pre><code>flowchart TD
+  ev([&quot;next log id:kind:ts&quot;]) --&gt; typ{&quot;kind == start ?&quot;}
+  typ -- start --&gt; ne{&quot;stack non-empty ?&quot;}
+  ne -- yes --&gt; cr[&quot;res[top] += ts - prev&quot;]
+  ne -- no --&gt; psh[&quot;push id&quot;]
+  cr --&gt; psh
+  psh --&gt; sp[&quot;prev = ts&quot;]
+  typ -- end --&gt; ce[&quot;res[top] += ts - prev + 1&quot;]
+  ce --&gt; pop[&quot;pop stack&quot;]
+  pop --&gt; ep[&quot;prev = ts + 1&quot;]</code></pre></div></details><details><summary>Example trace</summary><div><p>n=2, logs 0:start:0, 1:start:2, 1:end:5, 0:end:6 — f0 gets 3 ticks, f1 gets 4.</p><pre><code>sequenceDiagram
+  autonumber
+  participant L as Log
+  participant E as ExclusiveTime
+  L-&gt;&gt;E: 0:start:0
+  E--&gt;&gt;L: push 0, prev=0
+  L-&gt;&gt;E: 1:start:2
+  E--&gt;&gt;L: res[0] += 2, push 1, prev=2
+  L-&gt;&gt;E: 1:end:5
+  E--&gt;&gt;L: res[1] += 4, pop, prev=6
+  L-&gt;&gt;E: 0:end:6
+  E--&gt;&gt;L: res[0] += 1, pop — res is 3 and 4</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the logs that forces it.</p><details><summary>Logs are start and end events, and a function only ends after every call it made has ended</summary><div><p>Track active functions on a call stack</p><p>Perfectly nested start/end is LIFO — the stack top is always the one function currently running.</p></div></details><details><summary>A start log arrives while an outer function is still running</summary><div><p>Credit ts minus prev to the stack top before pushing</p><p>The incoming call pauses whoever runs now, so settle the parent elapsed time first, then push and reset prev to ts.</p></div></details><details><summary>Function ids are 0 to n-1 and the answer is one exclusive time per function</summary><div><p>The id indexes straight into res[n]</p><p>res[id] += delta lands each credit in O(1) — the id is the array offset, no lookup needed.</p></div></details><details><summary>An end at ts means that tick belongs to the function, so end credits ts minus prev plus 1</summary><div><p>Set prev to ts + 1 after popping</p><p>The end tick is inclusive, so the next interval must start at ts+1 or the boundary tick gets counted twice.</p></div></details><details><summary>Sort log entries into intervals and merge overlaps</summary><div><p>Logs already arrive in timestamp order and nest perfectly — sorting and merging solves an overlap problem this input never has.</p></div></details><details><summary>HashMap of id to its start timestamp, subtract on end</summary><div><p>That gives total span, not exclusive time — it ignores the ticks a child stole from the parent, which the stack plus prev already handle.</p></div></details><details><summary>Solution insight</summary><div><p>You are not measuring intervals — you are running a call stack over an event log.</p><pre><code>on start: if stack: res[top] += ts - prev
+  then push id; prev = ts
+on end: res[top] += ts - prev + 1
+  then pop; prev = ts + 1</code></pre><p>process log · O(L) time · O(n + L) space</p></div></details></section><section><h2>Memory card</h2><p>Given n functions and a time-ordered log of id:start:t / id:end:t entries from a single-threaded CPU (an end includes tick t), return each function&#39;s exclusive running time. Properly nested calls signal a call stack.</p><p><strong>The top frame owns the gap; ends are inclusive, starts are not.</strong></p><p>Every tick before prev that ran while the stack was non-empty has been credited to exactly one function, the call on top during that tick; idle ticks, spent with an empty stack, are credited to none.</p><ul><li>On id:start:t, if the stack is non-empty, credit t − prev to the function on top; then push id and set prev = t.</li><li>On id:end:t, credit t − prev + 1 to the function on top (tick t is work), pop it, and set prev = t + 1.</li><li>After the last log, return the totals; a paused caller simply owns the ticks again once its child is popped.</li></ul><p>Reading an end as a boundary (credit t − prev, then prev = t): on 0:start:0, 1:start:2, 1:end:5, 0:end:6 function 1 gets 3 ticks, and the answer is [3, 3] instead of [3, 4].</p><ul><li>A recursive call pushes the same id again: function 0 calling itself over ticks 0–7 totals [8].</li><li>Idle ticks between top-level calls go to nobody: 0:start:0, 0:end:1, 1:start:4, 1:end:4 → [2, 1].</li><li>A start and end on the same tick is one tick of work: 0:start:3, 0:end:3 → [1].</li></ul><p>O(m) time for m logs · O(n + m) space</p><p>One CPU clock and a stack of paused calls: at each log the call on top is paid for the ticks since the last log, and a call that ends also keeps the tick its end names.</p></section><section><h2>Memory Room</h2><p>Dex lifts a finished chore card from a kitchen stack; only the top card received the clock’s beads while it was active.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-exclusive-time-of-functions&amp;memroom=prep-design-exclusive-time-of-functions">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>The logs are 0:start:0, 1:start:2, 1:end:5, 0:end:6. What are the exclusive times?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[4, 4]. After function 1 ends, prev stays 5 and tick 5 is credited again</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[3, 3]. The end tick 5 is left out of function 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>[3, 4]. Function 0 runs ticks 0, 1, and 6. Function 1 runs 2 through 5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[7, 4]. Function 0 is credited for every tick from 0 through 6</span>
+      </label>
+      <p class="answer-note" hidden>The start of 1 pauses 0 after two ticks. The end of 1 includes tick 5 and moves prev to 6. Function 0 then gets only tick 6.</p></fieldset><fieldset><legend>Function 1 is on top and prev is 2. What do the two end logs credit?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Function 0 gets the 4 ticks. The caller receives the child interval</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The end log pops function 0. It closes the oldest call</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Function 1 gets 3 ticks. The end timestamp is exclusive</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>1:end:5 adds 4 ticks to fn 1 (prev=6); 0:end:6 adds 1 tick to fn 0</span>
+      </label>
+      <p class="answer-note" hidden>An end credits time minus prev plus 1, pops that frame, and sets prev to the next tick.</p></fieldset><fieldset><legend>After 1:start:2 and before 1:end:5, what is on the stack?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Only function 1. Function 0 was popped when it paused</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>0 under 1. prev is 2, and function 0 already holds 2 ticks</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The result is already [3, 4]. Both ends are known</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>0 under 1, but prev is still 0</span>
+      </label>
+      <p class="answer-note" hidden>A start pauses the caller by leaving it on the stack. prev moves to the new start.</p></fieldset><fieldset><legend>The logs are 0:start:0, 0:start:2, 0:end:5, 0:start:6, 0:end:6, 0:end:7, and start times are stored by id. What is missed?</legend><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Nothing. One id can have only one start time, so [2] is correct</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>The answer is [8, 0]. The inner call is a second function</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The answer is [6]. The last end at 7 is not counted</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>Returns [8]; a map by id overwrites outer start 0 and undercounts [2]</span>
+      </label>
+      <p class="answer-note" hidden>Function 0 calls itself. Ticks 0 through 7 all belong to it. The stack keeps the outer frame when the inner one is pushed.</p></fieldset><fieldset><legend>Each log is read once. The result has one slot per function, and the stack holds the open calls. What is the cost?</legend><label>
+        <input type="radio" required name="question-4" value="0" data-correct="true">
+        <span>O(logs) time and O(n + logs) space</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="1" data-correct="false">
+        <span>O(maxTimestamp) time and O(n) space — step through every clock tick</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="2" data-correct="false">
+        <span>O(logs) time and O(1) space — only the current id is stored</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="3" data-correct="false">
+        <span>O(n · logs) time and O(n) space — each function rereads the log</span>
+      </label>
+      <p class="answer-note" hidden>One pass charges every log. The result array is sized by the function count, and the stack holds the nested calls.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-design-an-expression-tree-with-evaluate-function.html">Design an Expression Tree With Evaluate Function</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-stacks-queues-simplify-path">Simplify Path</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-math-basic-calculator-ii">Basic Calculator II</a></li><li><a href="https://linearbits.com/learn/studio?item=imp-69-longest-valid-parentheses">Longest Valid Parentheses</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-exclusive-time-of-functions" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-exclusive-time-of-functions">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-exclusive-time-of-functions">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-exclusive-time-of-functions">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-exclusive-time-of-functions" hidden>
+      <label for="note-prep-design-exclusive-time-of-functions">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-exclusive-time-of-functions" rows="4" data-note-input="prep-design-exclusive-time-of-functions" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-dot-product-of-two-sparse-vectors.html">← Dot Product of Two Sparse Vectors</a>
+      <a data-next-item href="prep-design-find-servers-that-handled-most-number-of-requests.html">Find Servers That Handled Most Number of Requests →</a>
+    </nav>
+  </div></main>
+</html>

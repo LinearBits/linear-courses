@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconstructing the answer from a 2-D table</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/dynamic-programming.html">Dynamic Programming</a><a href="../topics/dynamic-programming/dynamic-programming--two-dimensional.html">2-D tables</a><a href="https://linearbits.com/learn/studio?item=dp-2d-reconstruction">Open in Learn</a></nav><h1>Reconstructing the answer from a 2-D table</h1><p>Two indices of state, and how to recover the actual solution.</p></header><section><h2>Learning objectives</h2><ul><li>Fill a two-dimensional table and reconstruct one optimal solution.</li></ul></section><p>When a subproblem is described by <strong>two</strong> moving parts — two string positions, an index and a capacity — you fill a 2-D grid. Each cell depends on a small set of neighbors (usually up, left, and up-left).</p><figure><figcaption>Edit distance recurrence</figcaption>
+        <pre><code>if a[i-1] == b[j-1] {
+	dp[i][j] = dp[i-1][j-1] // characters match
+} else {
+	dp[i][j] = 1 + min3(
+		dp[i-1][j],   // delete
+		dp[i][j-1],   // insert
+		dp[i-1][j-1], // replace
+	)
+}</code></pre>
+        
+        </figure><h2>Recovering the choices</h2><p>The table gives the optimal <strong>value</strong>. To recover the optimal <strong>decisions</strong>, walk backward from the answer cell, at each step moving to the neighbor the recurrence chose.</p><aside><strong>Watch the offsets</strong><p>A 2-D DP over strings of length m and n uses an (m+1)×(n+1) grid; row 0 / column 0 are the empty-prefix base cases. Off-by-one here is the most common bug.</p></aside><aside><strong>Complexity</strong><p>Filling all (m+1)×(n+1) cells takes O(mn) time and O(mn) space. Reconstruction walks at most m+n cells; if only the optimal value is needed, rolling rows can reduce space to O(min(m, n)).</p></aside><h2>Run it: fill the grid, then walk it back</h2><figure><figcaption>Edit distance from &quot;horse&quot; to &quot;ros&quot;: fill the (m+1)×(n+1) grid with the recurrence above, then walk back from dp[m][n]. Ties go keep, replace, delete, insert; any neighbor that explains a cell gives an optimal script.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func min3(a, b, c int) int {
+	if b &lt; a {
+		a = b
+	}
+	if c &lt; a {
+		a = c
+	}
+	return a
+}
+
+func main() {
+	a, b := &quot;horse&quot;, &quot;ros&quot;
+	m, n := len(a), len(b)
+
+	dp := make([][]int, m+1)
+	for i := range dp {
+		dp[i] = make([]int, n+1)
+		dp[i][0] = i // delete all i letters of a
+	}
+	for j := 0; j &lt;= n; j++ {
+		dp[0][j] = j // insert all j letters of b
+	}
+	for i := 1; i &lt;= m; i++ {
+		for j := 1; j &lt;= n; j++ {
+			if a[i-1] == b[j-1] {
+				dp[i][j] = dp[i-1][j-1] // characters match
+			} else {
+				dp[i][j] = 1 + min3(
+					dp[i-1][j],   // delete
+					dp[i][j-1],   // insert
+					dp[i-1][j-1], // replace
+				)
+			}
+		}
+	}
+	for i, row := range dp {
+		label := `&quot;&quot;`
+		if i &gt; 0 {
+			label = string(a[i-1])
+		}
+		fmt.Println(label, row)
+	}
+
+	// Walk back from (m, n), stepping to the neighbor that produced each cell.
+	var script []string
+	i, j := m, n
+	for i &gt; 0 || j &gt; 0 {
+		switch {
+		case i &gt; 0 &amp;&amp; j &gt; 0 &amp;&amp; a[i-1] == b[j-1]: // a match copied the diagonal
+			script = append(script, &quot;keep &quot;+string(a[i-1]))
+			i, j = i-1, j-1
+		case i &gt; 0 &amp;&amp; j &gt; 0 &amp;&amp; dp[i][j] == dp[i-1][j-1]+1:
+			script = append(script, &quot;replace &quot;+string(a[i-1])+&quot; -&gt; &quot;+string(b[j-1]))
+			i, j = i-1, j-1
+		case i &gt; 0 &amp;&amp; dp[i][j] == dp[i-1][j]+1:
+			script = append(script, &quot;delete &quot;+string(a[i-1]))
+			i--
+		default:
+			script = append(script, &quot;insert &quot;+string(b[j-1]))
+			j--
+		}
+	}
+	for k := len(script) - 1; k &gt;= 0; k-- {
+		fmt.Println(script[k])
+	}
+	fmt.Println(&quot;distance:&quot;, dp[m][n])
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>&quot;&quot; [0 1 2 3]
+h [1 1 2 3]
+o [2 2 1 2]
+r [3 2 2 2]
+s [4 3 3 2]
+e [5 4 4 3]
+replace h -&gt; r
+keep o
+delete r
+keep s
+delete e
+distance: 3
+</code></pre></div>
+  </div></div></details>
+        <p>Swap the words to <code>a, b := &quot;ros&quot;, &quot;horse&quot;</code> and predict the script before re-running: which operations turn into inserts?</p></figure><section><h2>Key points</h2><ul><li>Two moving parts ⇒ a 2-D table.</li><li>Each cell reads a fixed set of neighbors.</li><li>Backtrack through the table to reconstruct the solution itself.</li></ul></section><aside><a href="edit-distance.html">Edit Distance</a><p>A classic 2-D DP — trace the grid as you solve it.</p></aside><section><h2>TWO MOVING PARTS</h2><ul><li>dp := make([][]int, m+1)</li><li>dp[i][0] = i // delete all</li><li>return dp[m][n]</li></ul></section><details><summary>Anatomy of edit distance</summary><div><table><tbody><tr><td>dp[i][0] = i</td><td>delete all i letters of a</td></tr><tr><td>dp[0][j] = j</td><td>insert all j letters of b</td></tr><tr><td>if a[i-1] == b[j-1] {</td><td>cell i holds letter a[i-1]</td></tr><tr><td>  dp[i][j] = dp[i-1][j-1]</td><td>a match costs nothing</td></tr><tr><td>} else {</td><td></td></tr><tr><td>  dp[i][j] = 1 + min(dp[i-1][j],</td><td></td></tr><tr><td>    dp[i][j-1], dp[i-1][j-1])</td><td>delete, insert, replace</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>The value sits in dp[m][n]; walk back to whichever neighbor produced each cell to recover the edits.</p></div></details><details><summary>The missing border</summary><div><div class="cards"><article><p>Go zero-fills new slices, so row 0 and column 0 are already set. horse → ros!</p><pre><code>dp[i] = make([]int, n+1) // zeros</code></pre><pre><code>dist = 2</code></pre></article><article><p>Zero claims “ho” → “” is free, but it costs 2 deletes. Seed the borders: 3 edits.</p><pre><code>for i := range dp { dp[i][0] = i }
+for j := range dp[0] { dp[0][j] = j }</code></pre><pre><code>dist = 3</code></pre></article></div></div></details><section><h2>Animation</h2><p>Transforming <code>&quot;horse&quot;</code> into <code>&quot;ros&quot;</code> tracks <strong>two indices</strong> <code>(i, j)</code>. After seeding deletion/insertion borders, each cell reads <code>↑</code> (delete), <code>←</code> (insert), or <code>↖</code> (match/replace).</p><p>Bottom-right <code>dp[5][3] = 3</code> gives the cost, and walking <strong>backward along winning neighbors</strong> from <code>[5,3]</code> to <code>[0,0]</code> recovers the exact 3 edits!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed borders first: row 0 inserts &quot;ros&quot; (0..3); col 0 deletes &quot;horse&quot; (0..5)."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;horse\&quot; -&gt; \&quot;ros\&quot;: fill forward, trace edits back&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;h&quot;,&quot;o&quot;,&quot;r&quot;,&quot;s&quot;,&quot;e&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;r&quot;,&quot;o&quot;,&quot;s&quot;],&quot;cells&quot;:[[0,1,2,3],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;,&quot;&quot;],[3,&quot;&quot;,&quot;&quot;,&quot;&quot;],[4,&quot;&quot;,&quot;&quot;,&quot;&quot;],[5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed borders first: row 0 inserts \&quot;ros\&quot; (0..3); col 0 deletes \&quot;horse\&quot; (0..5).&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:0,&quot;c2&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:5,&quot;c2&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;row 0&quot;,&quot;value&quot;:&quot;0..3 inserts&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;col 0&quot;,&quot;value&quot;:&quot;0..5 deletes&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>Seed borders first: row 0 inserts &quot;ros&quot; (0..3); col 0 deletes &quot;horse&quot; (0..5).</figcaption>
+      <ul><li>row 0: 0..3 inserts</li><li>col 0: 0..5 deletes</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Fill rows h, o, r: at (o, o) characters match, copying diagonal dp[1][1] = 1 for free!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;horse\&quot; -&gt; \&quot;ros\&quot;: fill forward, trace edits back&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;h&quot;,&quot;o&quot;,&quot;r&quot;,&quot;s&quot;,&quot;e&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;r&quot;,&quot;o&quot;,&quot;s&quot;],&quot;cells&quot;:[[0,1,2,3],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;,&quot;&quot;],[3,&quot;&quot;,&quot;&quot;,&quot;&quot;],[4,&quot;&quot;,&quot;&quot;,&quot;&quot;],[5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Fill rows h, o, r: at (o, o) characters match, copying diagonal dp[1][1] = 1 for free!&quot;,&quot;values&quot;:[[0,1,2,3],[1,1,2,3],[2,2,1,2],[3,2,2,2],[4,&quot;&quot;,&quot;&quot;,&quot;&quot;],[5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[1,1],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;match +0&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;o == o&quot;,&quot;value&quot;:&quot;dp[2][2] = 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;r == r&quot;,&quot;value&quot;:&quot;dp[3][1] = 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Fill rows h, o, r: at (o, o) characters match, copying diagonal dp[1][1] = 1 for free!</figcaption>
+      <ul><li>o == o: dp[2][2] = 1</li><li>r == r: dp[3][1] = 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Finish rows s and e: (s, s) copies 2, then (e, s) takes 1 + dp[4][3] = 3 edits."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;horse\&quot; -&gt; \&quot;ros\&quot;: fill forward, trace edits back&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;h&quot;,&quot;o&quot;,&quot;r&quot;,&quot;s&quot;,&quot;e&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;r&quot;,&quot;o&quot;,&quot;s&quot;],&quot;cells&quot;:[[0,1,2,3],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;,&quot;&quot;],[3,&quot;&quot;,&quot;&quot;,&quot;&quot;],[4,&quot;&quot;,&quot;&quot;,&quot;&quot;],[5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Finish rows s and e: (s, s) copies 2, then (e, s) takes 1 + dp[4][3] = 3 edits.&quot;,&quot;values&quot;:[[0,1,2,3],[1,1,2,3],[2,2,1,2],[3,2,2,2],[4,3,3,2],[5,4,4,3]],&quot;marks&quot;:[{&quot;r&quot;:5,&quot;c&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[4,3],&quot;to&quot;:[5,3],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;+1 del e&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[5][3]&quot;,&quot;value&quot;:&quot;3 edits&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;states&quot;,&quot;value&quot;:&quot;6 x 4 = 24&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Finish rows s and e: (s, s) copies 2, then (e, s) takes 1 + dp[4][3] = 3 edits.</figcaption>
+      <ul><li>dp[5][3]: 3 edits</li><li>states: 6 x 4 = 24</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Backtrack [5,3] -&gt; [0,0]: del e, keep s, del r, keep o, replace h-&gt;r!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;horse\&quot; -&gt; \&quot;ros\&quot;: fill forward, trace edits back&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;h&quot;,&quot;o&quot;,&quot;r&quot;,&quot;s&quot;,&quot;e&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;r&quot;,&quot;o&quot;,&quot;s&quot;],&quot;cells&quot;:[[0,1,2,3],[1,&quot;&quot;,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;,&quot;&quot;],[3,&quot;&quot;,&quot;&quot;,&quot;&quot;],[4,&quot;&quot;,&quot;&quot;,&quot;&quot;],[5,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Backtrack [5,3] -&gt; [0,0]: del e, keep s, del r, keep o, replace h-&gt;r!&quot;,&quot;values&quot;:[[0,1,2,3],[1,1,2,3],[2,2,1,2],[3,2,2,2],[4,3,3,2],[5,4,4,3]],&quot;marks&quot;:[{&quot;r&quot;:5,&quot;c&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[5,3],&quot;to&quot;:[4,3],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;del e&quot;},{&quot;from&quot;:[4,3],&quot;to&quot;:[3,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;keep s&quot;},{&quot;from&quot;:[3,2],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;del r&quot;},{&quot;from&quot;:[2,2],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;keep o&quot;},{&quot;from&quot;:[1,1],&quot;to&quot;:[0,0],&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;h-&gt;r&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;edits&quot;,&quot;value&quot;:&quot;h-&gt;r, -r, -e&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;\&quot;ros\&quot; (3)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Walk winning neighbors back to [0,0]!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Backtrack [5,3] -&gt; [0,0]: del e, keep s, del r, keep o, replace h-&gt;r!</figcaption>
+      <ul><li>edits: h-&gt;r, -r, -e</li><li>result: &quot;ros&quot; (3)</li><li>Walk winning neighbors back to [0,0]!</li></ul>
+    </figure></div><p>To reconstruct a DP solution, follow each cell back to the neighbor that produced its value.</p></section><section><h2>2-D tables &amp; answer reconstruction</h2><p>Two moving prefixes build a grid; backward arrows recover the chosen moves</p><details><summary>Prefix i against prefix j</summary><div><p>When two inputs advance independently (two strings <code>a[:i]</code> and <code>b[:j]</code>, or item <code>i</code> and capacity <code>w</code>), state takes a <strong>2-D grid</strong>.</p><p>You rarely need extra parent pointers: re-checking which neighbor gave <code>dp[i][j]</code> reconstructs the path in <strong>O(m + n)</strong> steps.</p><div class="cards"><article><strong>Forward fill</strong><ul><li>dp := make([][]int, m+1)</li><li>seed row 0 &amp; col 0</li><li>dp[m][n] = min cost</li></ul></article><article><strong>Walk backward</strong><ul><li>start at (m, n)</li><li>step to winning pred</li><li>emit edits to (0, 0)</li></ul></article></div></div></details><details><summary>Three neighbors, three edit moves</summary><div><p>Matching characters (<code>a[i-1] == b[j-1]</code>) copy <code>dp[i-1][j-1]</code> at <strong>zero cost</strong>.</p><p>Mismatches pay <code>1</code> plus the minimum of <strong>delete</strong> <code>(i-1, j)</code>, <strong>insert</strong> <code>(i, j-1)</code>, or <strong>replace</strong> <code>(i-1, j-1)</code>.</p><div class="cards"><article><strong>Match: +0</strong><ul><li>a[i-1] == b[j-1]</li><li>dp[i][j] = dp[i-1][j-1]</li><li>diagonal step, free</li></ul></article><article><strong>Edit: 1 + min3</strong><ul><li>up: delete a[i-1]</li><li>left: insert b[j-1]</li><li>diag: replace letter</li></ul></article></div></div></details><details><summary>Trace &quot;ab&quot; -&gt; &quot;cb&quot; in 1 replace</summary><div><p>Watch <code>&quot;ab&quot; → &quot;cb&quot;</code> on a <code>3 × 3</code> table: <code>(a, c)</code> pays <code>1</code> to replace, then <code>(b, b)</code> rides the free diagonal.</p><p>Backtracking <code>[2,2] → [1,1] → [0,0]</code> reads off: keep <code>b</code>, replace <code>a → c</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Borders seeded: row 0 = [0,1,2] and col 0 = [0,1,2]."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;ab\&quot; -&gt; \&quot;cb\&quot; on a 3x3 grid&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;a&quot;,&quot;b&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;c&quot;,&quot;b&quot;],&quot;cells&quot;:[[0,1,2],[1,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Borders seeded: row 0 = [0,1,2] and col 0 = [0,1,2].&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:0,&quot;c2&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:2,&quot;c2&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;borders&quot;,&quot;value&quot;:&quot;0, 1, 2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Borders seeded: row 0 = [0,1,2] and col 0 = [0,1,2].</figcaption>
+      <ul><li>borders: 0, 1, 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Fill inner cells: a!=c gives 1; then b==b copies dp[1][1] = 1!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;ab\&quot; -&gt; \&quot;cb\&quot; on a 3x3 grid&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;a&quot;,&quot;b&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;c&quot;,&quot;b&quot;],&quot;cells&quot;:[[0,1,2],[1,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Fill inner cells: a!=c gives 1; then b==b copies dp[1][1] = 1!&quot;,&quot;values&quot;:[[0,1,2],[1,1,2],[2,2,1]],&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[1,1],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;b==b&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dp[2][2]&quot;,&quot;value&quot;:&quot;1 edit&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Fill inner cells: a!=c gives 1; then b==b copies dp[1][1] = 1!</figcaption>
+      <ul><li>dp[2][2]: 1 edit</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Backtrack [2,2]-&gt;[1,1] (keep b) and [1,1]-&gt;[0,0] (replace a-&gt;c)."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;\&quot;ab\&quot; -&gt; \&quot;cb\&quot; on a 3x3 grid&quot;,&quot;rowLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;a&quot;,&quot;b&quot;],&quot;colLabels&quot;:[&quot;\&quot;\&quot;&quot;,&quot;c&quot;,&quot;b&quot;],&quot;cells&quot;:[[0,1,2],[1,&quot;&quot;,&quot;&quot;],[2,&quot;&quot;,&quot;&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Backtrack [2,2]-&gt;[1,1] (keep b) and [1,1]-&gt;[0,0] (replace a-&gt;c).&quot;,&quot;values&quot;:[[0,1,2],[1,1,2],[2,2,1]],&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[2,2],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;keep b&quot;},{&quot;from&quot;:[1,1],&quot;to&quot;:[0,0],&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;a-&gt;c&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;script&quot;,&quot;value&quot;:&quot;a-&gt;c, keep b&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Backtrack [2,2]-&gt;[1,1] (keep b) and [1,1]-&gt;[0,0] (replace a-&gt;c).</figcaption>
+      <ul><li>script: a-&gt;c, keep b</li></ul>
+    </figure></div></div></details><details><summary>The missing border</summary><div><p>Leaving Go’s default <code>0</code> in row 0 and col 0 pretends deleting <code>&quot;ho&quot;</code> to <code>&quot;&quot;</code> is free!</p><p>Always seed <code>dp[i][0] = i</code> and <code>dp[0][j] = j</code> before filling <code>(1..m, 1..n)</code>.</p><div class="cards"><article><strong>All-zero border</strong><ul><li>dp[i][0] left as 0</li><li>claims deletes cost 0</li><li>horse-&gt;ros gives 2</li></ul><p>dist = 2</p></article><article><strong>Seeded border</strong><ul><li>dp[i][0]=i, dp[0][j]=j</li><li>counts empty-str edits</li><li>horse-&gt;ros gives 3</li></ul><p>dist = 3</p></article></div></div></details><details><summary>Edit distance cell recurrence</summary><div><p>Note <code>a[i-1]</code> and <code>b[j-1]</code> index the 0-based strings while <code>dp[i][j]</code> uses 1-based prefix lengths.</p><pre><code>if a[i-1] == b[j-1] {
+	dp[i][j] = dp[i-1][j-1] // characters match
+} else {
+	dp[i][j] = 1 + min3(
+		dp[i-1][j],   // delete
+		dp[i][j-1],   // insert
+		dp[i-1][j-1], // replace
+	)
+}</code></pre><ul><li>if a[i-1] == b[j-1] — 1-based cell -&gt; 0-based char</li><li>dp[i][j] = dp[i-1][j-1] — match copies diagonal free</li><li>dp[i][j] = 1 + min3( — best of del, ins, replace</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Edit distance between strings of lengths m and n uses which grid?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>(m+1) × (n+1)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>(m-1) × (n-1)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>max(m,n) × max(m,n)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>m × n</span>
+      </label>
+      <p class="answer-note" hidden>Row 0 and column 0 stand for empty prefixes, so cell (i, j) compares the first i and j characters: a[i-1] and b[j-1].</p></fieldset><fieldset><legend>How do you recover the actual edits after filling the table?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Re-run the fill in reverse order</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Read the smallest value in each row</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Sort the cells by value and replay them</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>Walk back from dp[m][n] to the neighbor each cell chose</span>
+      </label>
+      <p class="answer-note" hidden>Each cell came from one neighbor (diagonal for match or replace, up for delete, left for insert), so retracing yields the edits.</p></fieldset><fieldset><legend>Only the distance is needed, not the edits. What can shrink?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Nothing: the full grid is always required</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Space, to two rows: O(min(m, n))</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Time, to O(m + n)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The base cases can be dropped</span>
+      </label>
+      <p class="answer-note" hidden>Each row reads only the previous row, so rolling rows keep the value in O(min(m, n)) space; reconstruction needs the full grid.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/grid-dp">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="edit-distance.html">Edit Distance</a></li></ul></section><div class="item-study-controls" data-item-controls="dp-2d-reconstruction" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="dp-2d-reconstruction">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="dp-2d-reconstruction">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="dp-2d-reconstruction">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="dp-2d-reconstruction" hidden>
+      <label for="note-dp-2d-reconstruction">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-dp-2d-reconstruction" rows="4" data-note-input="dp-2d-reconstruction" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="dp-longest-increasing-subsequence.html">← Longest increasing subsequence</a>
+      <a data-next-item href="dp-knapsack-0-1.html">0/1 knapsack: take or skip each item once →</a>
+    </nav>
+  </div></main>
+</html>

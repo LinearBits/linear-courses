@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Servers That Handled Most Number of Requests</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-find-servers-that-handled-most-number-of-requests">Open in Learn</a></nav><h1>Find Servers That Handled Most Number of Requests</h1><p>A busy-time min-heap releases finished servers into a Fenwick tree of available ids; request i selects the first id at or after i mod k, wrapping around.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-find-servers-that-handled-most-number-of-requests">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-find-servers-that-handled-most-number-of-requests&amp;anim=prep-design-find-servers-that-handled-most-number-of-requests">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A sorted free-set picks the next server; a min-heap frees busy ones by end time.</p><div class="cards"><article><strong>free: sorted set</strong><ul><li>server ids available</li></ul></article><article><strong>busy: min-heap</strong><ul><li>(endTime, serverId)</li></ul></article><article><strong>handled[k]</strong><ul><li>requests per server</li></ul></article></div><ul><li>busy: min-heap → free: sorted set · release on end</li></ul></div></details><details><summary>Operations</summary><div><p>Release servers with end ≤ arrival, then assign the first free id at or after i mod k (wrap around).</p><div class="cards"><article><strong>request(i, arrival, load)</strong></article><article><strong>release expired</strong><ul><li>pop busy where end≤arrival</li></ul></article><article><strong>pick server</strong><ul><li>first free ≥ i%k</li><li>or wrap to smallest</li></ul></article><article><strong>push to busy</strong><ul><li>(arrival+load, id)</li><li>handled[id]++</li></ul></article></div><ul><li>request(i, arrival, load) → release expired</li><li>release expired → pick server</li><li>pick server → push to busy</li></ul></div></details><details><summary>Complexity</summary><div><p>Each request costs O(log k) heap and free-set work, with k servers.</p><div class="cards"><article><strong>Per request</strong><ul><li>O(log k) — heap + free set</li></ul></article><article><strong>Space</strong><ul><li>O(k) — k servers</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A sorted free-set picks the next server by id; a min-heap frees busy ones by end time; a count array tallies the load.</p><pre><code>classDiagram
+  direction LR
+  class ServerScheduler {
+    -free sorted set of server ids
+    -busy min-heap keyed by freeTime
+    -cnt one integer per server
+    +busiestServers(k, arrival, load) List
+  }
+  class SortedFreeSet {
+    &lt;&lt;state&gt;&gt;
+    +ceiling(target) id
+    +removeSmallest() id
+    +add(id)
+  }
+  class BusyHeap {
+    &lt;&lt;state&gt;&gt;
+    +peek() endTimeId
+    +pop() endTimeId
+    +push(freeTime, id)
+  }
+  ServerScheduler *-- SortedFreeSet : free ids
+  ServerScheduler *-- BusyHeap : busy by freeTime
+  note for SortedFreeSet &quot;request i prefers ceiling of i mod k — wrap to smallest&quot;</code></pre></div></details><details><summary>Assign flow</summary><div><p>Release every server whose freeTime passed, then assign the first free id at or after i mod k and push it back as busy.</p><pre><code>flowchart TD
+  in([&quot;request i at arrival t&quot;]) --&gt; rel{&quot;busy.top.freeTime &lt;= t ?&quot;}
+  rel -- yes --&gt; pop[&quot;free.add(busy.pop().id)&quot;]
+  pop --&gt; rel
+  rel -- no --&gt; chk{&quot;free empty ?&quot;}
+  chk -- yes --&gt; skip([&quot;skip request&quot;])
+  chk -- no --&gt; pick[&quot;s = free.ceiling(i mod k) or free.min&quot;]
+  pick --&gt; take[&quot;free.remove(s); cnt[s]++&quot;]
+  take --&gt; push[&quot;busy.push(t + load[i], s)&quot;]
+  push --&gt; done([&quot;next request&quot;])</code></pre></div></details><details><summary>Example trace</summary><div><p>k=3, arrival 1..5, load 5,1,4,3,2 — server1 handles two requests and wins; the last request finds all servers busy.</p><pre><code>sequenceDiagram
+  autonumber
+  participant R as Requests
+  participant S as Scheduler
+  R-&gt;&gt;S: req0 arrives t1 load5
+  S--&gt;&gt;R: server0 busy until t6 — cnt0 is 1
+  R-&gt;&gt;S: req1 arrives t2 load1
+  S--&gt;&gt;R: server1 busy until t3 — cnt1 is 1
+  R-&gt;&gt;S: req2 arrives t3 load4
+  S--&gt;&gt;R: server1 frees then server2 busy until t7
+  R-&gt;&gt;S: req3 arrives t4 load3
+  S--&gt;&gt;R: server1 busy until t7 — cnt1 is 2
+  R-&gt;&gt;S: req4 arrives t5
+  S--&gt;&gt;R: all servers busy so skip
+  Note over S: busiest is server1 with 2 requests</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the statement that forces it.</p><details><summary>Request i prefers server i mod k, then the next free id going up, wrapping to the smallest</summary><div><p>Keep the free servers in a sorted set searched by id</p><p>Only an ordered set lets you find the first free id at or above i mod k and wrap to the minimum — a plain bag cannot answer that.</p></div></details><details><summary>A server stays busy until arrival plus load, and several can come free before the next request</summary><div><p>A min-heap of busy servers keyed by freeTime</p><p>The earliest-ending server sits on top, so you pop every server whose freeTime is at or below the arrival in one lazy sweep.</p></div></details><details><summary>The output is the server ids that handled the most requests</summary><div><p>One integer count per server, cnt of length k</p><p>Nobody asks which requests a server took, so a per-server tally is the only state the answer ever reads.</p></div></details><details><summary>Arrival times are given in strictly increasing order</summary><div><p>Process requests in a single forward pass, releasing servers lazily</p><p>Time only moves forward, so you never revisit a request and free busy servers just-in-time at each arrival.</p></div></details><details><summary>Interval tree of server booking windows</summary><div><p>You never query overlaps — a request just takes the next free id, and the min-heap of end times already releases everyone whose window closed.</p></div></details><details><summary>HashMap from server id to its list of handled request indices</summary><div><p>The result ranks servers by count alone, so recording which requests each server took is state no query ever reads.</p></div></details><details><summary>Solution insight</summary><div><p>You are not scheduling intervals — you are matching each request to the next free id and tallying counts.</p><pre><code>for i, t in enumerate(arrival):
+  while busy and busy.top.free &lt;= t: free.add(busy.pop().id)
+  if free is empty: continue
+  s = free.ceiling(i mod k) or free.min   # wrap
+  free.remove(s); cnt[s] += 1
+  busy.push(t + load[i], s)</code></pre><p>assign · O(m log k) time · O(k) space</p></div></details></section><section><h2>Memory card</h2><p>Given k servers and timed requests (arrival, load), request i takes the first free server at or after i mod k, wrapping, or is dropped; return every busiest server. Expiring jobs plus a next-free-id search signal a busy heap and a ranked free set.</p><p><strong>Start at i mod k, walk forward, wrap once; nothing free, nothing counted.</strong></p><p>Before request i is placed, every server whose end time is ≤ its arrival is back in the free set, and the Fenwick tree counts exactly the free ids, so one rank query finds the first free id at or after i mod k.</p><ul><li>Pop every busy server whose end time ≤ arrival[i] off the min-heap and mark its id free in the Fenwick tree.</li><li>before = free ids below i mod k; take free id #(before+1), or #1 when before equals the free total; skip the request if none is free.</li><li>Mark that server busy until arrival + load and bump handled[id]; at the end return every id whose count equals the maximum.</li></ul><p>Releasing only servers with end &lt; arrival: for k = 3, arrivals 1–6 and loads 4,4,3,1,2,1, server 0 ends at 5 as request 4 arrives, so it is dropped and the answer is [0], not [0,2].</p><ul><li>An end time equal to the arrival frees the server: busy until 5 can take a request arriving at 5.</li><li>All k servers busy → the request is dropped and no count changes (request 4 at t=5 in the first sample).</li><li>Wrap: target 1 with only server 0 free → server 0 takes the request.</li></ul><p>O(k + n log k) time · O(k) space</p><p>A turntable of k hooks points at hook i mod k; the clerk first rehangs every job tag whose clock ran out, then turns forward to the first empty hook, wrapping past the end, and adds a tally mark.</p></section><section><h2>Memory Room</h2><p>Bruno opens a booth as its work ends, sends the next visitor around the counter, and counts only visitors actually served.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-find-servers-that-handled-most-number-of-requests&amp;memroom=prep-design-find-servers-that-handled-most-number-of-requests">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>For k=3, arrival=[1,2,3,4,5], and load=[5,1,4,3,2], which server is busiest?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Server 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Server 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>All three servers tie</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Server 0</span>
+      </label>
+      <p class="answer-note" hidden>The handled-request counts are [1,2,1], so server 1 is the only maximum.</p></fieldset><fieldset><legend>How are an available server and the next preferred server found efficiently?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Pop finished jobs from the min-heap, then pick the next ID &gt;= i mod k</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Sort all requests by duration before assigning them</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Keep every server busy until the last request arrives</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Always choose the server with the fewest completed requests</span>
+      </label>
+      <p class="answer-note" hidden>The preferred ID is request index modulo k; availability and completion time determine assignment.</p></fieldset><fieldset><legend>A server finishes at the exact arrival time of a request. Is it available for that request?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only if its ID equals the request index</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Only if it has handled the fewest requests</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>No; it becomes free one time unit later</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Yes; release servers with free time at or before arrival</span>
+      </label>
+      <p class="answer-note" hidden>A job ending at time t does not occupy the server for a request arriving at t.</p></fieldset><fieldset><legend>All k servers are still busy when a request arrives. What happens?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>Preempt the job on server 0</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>Count it against every busy server</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Queue it for the first server to finish</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>Drop that request without increasing any handled count</span>
+      </label>
+      <p class="answer-note" hidden>The assignment rule does not wait or preempt when no server is available.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-find-median-from-data-stream.html">Find Median From Data Stream</a></li><li><a href="https://linearbits.com/learn/studio?item=imp-6-find-shortest-path-with-dijkstra-s">Find Shortest Path With Dijkstra&#39;s</a></li><li><a href="prep-design-meeting-rooms-iii.html">Meeting Rooms III</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-find-servers-that-handled-most-number-of-requests" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-find-servers-that-handled-most-number-of-requests">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-find-servers-that-handled-most-number-of-requests">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-find-servers-that-handled-most-number-of-requests">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-find-servers-that-handled-most-number-of-requests" hidden>
+      <label for="note-prep-design-find-servers-that-handled-most-number-of-requests">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-find-servers-that-handled-most-number-of-requests" rows="4" data-note-input="prep-design-find-servers-that-handled-most-number-of-requests" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-exclusive-time-of-functions.html">← Exclusive Time of Functions</a>
+      <a data-next-item href="prep-design-guess-the-word.html">Guess the Word →</a>
+    </nav>
+  </div></main>
+</html>

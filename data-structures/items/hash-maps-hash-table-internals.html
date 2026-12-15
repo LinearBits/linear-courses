@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a hash table</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/hash-maps.html">Hash Maps</a><a href="../topics/hash-maps/hash-maps--hash-maps-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=hash-maps-hash-table-internals">Open in Learn</a></nav><h1>Inside a hash table</h1><p>A hash picks a bucket, colliding keys share it, and resizing past a load factor keeps lookups expected O(1).</p></header><section><h2>Learning objectives</h2><ul><li>Trace how a key becomes a bucket index and how chaining or linear probing resolves collisions.</li><li>Explain load factor and resizing with a full rehash, and why inserts stay amortized O(1) with an O(n) worst case.</li><li>Choose comparable Go map keys and never depend on map iteration order.</li></ul></section><p>A hash table stores keys in an array of <strong>buckets</strong>. A hash function turns a key into a large integer, and <code>hash(key) % len(buckets)</code> picks its bucket. A lookup recomputes the same index and searches only that bucket, so its cost depends on how many keys share the bucket, not on how many keys the table holds. Two different keys in the same bucket are a <strong>collision</strong>; once there are more keys than buckets, collisions are certain.</p><h2>Two ways to resolve collisions</h2><table><tbody><tr><th>Aspect</th><th>Separate chaining</th><th>Open addressing (linear probing)</th></tr><tr><td>Where a key lives</td><td>In a list hanging off its bucket</td><td>In the array itself: its home slot or the next free slot after it</td></tr><tr><td>Lookup</td><td>Hash, then walk one chain</td><td>Hash, then step right until the key or an empty slot</td></tr><tr><td>Delete</td><td>Unlink the node</td><td>Leave a tombstone so later probes keep walking</td></tr><tr><td>Load factor</td><td>Can exceed 1; chains just get longer</td><td>Must stay below 1; probe runs grow sharply as the array fills</td></tr></tbody></table><aside><strong>Keep this true</strong><p>Chaining: every key sits in the chain of bucket <code>hash(key) % len(buckets)</code>. Linear probing: no slot between a key’s home slot and the slot holding it is empty. Emptying a slot on delete would cut that path and hide the keys after it, so delete marks the slot with a tombstone instead: lookups step over it and inserts may reuse it.</p></aside><h2>Load factor and resizing</h2><p>The <strong>load factor</strong> is <code>count / len(buckets)</code>. With a hash that spreads keys evenly, a chain holds about load-factor keys on average, so keeping it under a constant such as 0.75 keeps lookups expected <em>O(1)</em>. When an insert pushes the load past the limit, the table doubles its buckets and <strong>rehashes</strong> every key, because <code>hash % len(buckets)</code> changes with the length. That insert costs <em>O(n)</em>, but doubling makes resizes rare enough that n inserts do <em>O(n)</em> work in total: amortized <em>O(1)</em>, by the same argument as a doubling dynamic array. A single lookup is still <em>O(n)</em> in the worst case, when a weak hash or adversarial keys pile many keys into one bucket.</p><ol><li><strong>Hash</strong> Compute <code>hash(key)</code> and reduce it to a bucket index with <code>% len(buckets)</code>.</li><li><strong>Search one bucket</strong> Walk the chain comparing keys with <code>==</code>; equal bucket indexes do not mean equal keys.</li><li><strong>Insert or update</strong> Update the value if the key is present; otherwise add it and increase the count.</li><li><strong>Resize past the limit</strong> If <code>count / len(buckets)</code> exceeds 0.75, allocate twice the buckets and reinsert every key.</li></ol><figure><figcaption>FNV-1a is deterministic, so the bucket indexes and chain lengths are the same on every run. Watch keys change buckets when the count doubles.</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;hash/fnv&quot;
+)
+
+type entry struct {
+	key   string
+	value int
+	next  *entry
+}
+
+// table is a separate-chaining hash table: each bucket holds a linked chain.
+type table struct {
+	buckets []*entry
+	count   int
+}
+
+func bucketOf(key string, n int) int {
+	h := fnv.New32a()
+	h.Write([]byte(key))
+	return int(h.Sum32() % uint32(n))
+}
+
+func (t *table) load() float64 { return float64(t.count) / float64(len(t.buckets)) }
+
+func (t *table) chains() []int {
+	sizes := make([]int, len(t.buckets))
+	for i, e := range t.buckets {
+		for ; e != nil; e = e.next {
+			sizes[i]++
+		}
+	}
+	return sizes
+}
+
+func (t *table) get(key string) (int, bool) {
+	for e := t.buckets[bucketOf(key, len(t.buckets))]; e != nil; e = e.next {
+		if e.key == key {
+			return e.value, true
+		}
+	}
+	return 0, false
+}
+
+func (t *table) put(key string, value int) {
+	i := bucketOf(key, len(t.buckets))
+	for e := t.buckets[i]; e != nil; e = e.next {
+		if e.key == key {
+			e.value = value // existing key: update in place
+			return
+		}
+	}
+	t.buckets[i] = &amp;entry{key: key, value: value, next: t.buckets[i]}
+	t.count++
+	if t.load() &gt; 0.75 {
+		fmt.Printf(&quot;before: %2d buckets, load %.2f, chains %v\n&quot;, len(t.buckets), t.load(), t.chains())
+		t.resize(2 * len(t.buckets))
+		fmt.Printf(&quot;after:  %2d buckets, load %.2f, chains %v\n&quot;, len(t.buckets), t.load(), t.chains())
+	}
+}
+
+// resize rehashes every entry: a key&#39;s bucket depends on the bucket count.
+func (t *table) resize(n int) {
+	old := t.buckets
+	t.buckets = make([]*entry, n)
+	for _, e := range old {
+		for e != nil {
+			next := e.next
+			i := bucketOf(e.key, n)
+			e.next = t.buckets[i]
+			t.buckets[i] = e
+			e = next
+		}
+	}
+}
+
+func main() {
+	t := &amp;table{buckets: make([]*entry, 4)}
+	for i, key := range []string{&quot;ant&quot;, &quot;bee&quot;, &quot;cat&quot;, &quot;dog&quot;, &quot;eel&quot;, &quot;fox&quot;, &quot;gnu&quot;} {
+		fmt.Printf(&quot;put %s -&gt; bucket %d of %d\n&quot;, key, bucketOf(key, len(t.buckets)), len(t.buckets))
+		t.put(key, i)
+	}
+	v, ok := t.get(&quot;eel&quot;)
+	fmt.Println(&quot;get eel:&quot;, v, ok)
+	v, ok = t.get(&quot;yak&quot;)
+	fmt.Println(&quot;get yak:&quot;, v, ok)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>put ant -&gt; bucket 2 of 4
+put bee -&gt; bucket 3 of 4
+put cat -&gt; bucket 3 of 4
+put dog -&gt; bucket 1 of 4
+before:  4 buckets, load 1.00, chains [0 1 1 2]
+after:   8 buckets, load 0.50, chains [0 1 0 0 0 0 1 2]
+put eel -&gt; bucket 1 of 8
+put fox -&gt; bucket 6 of 8
+put gnu -&gt; bucket 7 of 8
+before:  8 buckets, load 0.88, chains [0 2 0 0 0 0 2 3]
+after:  16 buckets, load 0.44, chains [0 0 0 0 0 0 1 2 0 2 0 0 0 0 1 1]
+get eel: 4 true
+get yak: 0 false
+</code></pre></div>
+  </div></div></details>
+        <p>Change the limit from 0.75 to 1.5 and predict after which put the first resize happens before re-running.</p></figure><h2>What Go’s map gives you</h2><p>Go’s built-in map is a hash table with expected <em>O(1)</em> operations. Its key type must be <strong>comparable</strong> with <code>==</code>: strings, numbers, booleans, pointers, arrays and structs of comparable fields all work, while slices, maps and functions do not compile as keys. To key by several values, use a struct such as <code>struct{ id int; name string }</code>, a fixed-size array, or a string joined with a separator that cannot appear in the parts.</p><aside><strong>Interview edge</strong><p>Go deliberately randomizes map iteration order, so two loops over the same map can visit keys in different orders. Never let output or logic depend on it: collect the keys, sort them, then iterate. The runtime’s bucket layout and growth rule are internal and have changed between Go releases; only the contract stays fixed.</p></aside><aside><strong>Watch out</strong><p>A key’s bucket depends on the bucket count, so a resize must rehash every key; moving each chain to the same index of the bigger array strands keys where lookups no longer look. With linear probing, delete with a tombstone, never by emptying the slot.</p></aside><section><h2>Key points</h2><ul><li><code>hash(key) % len(buckets)</code> picks a bucket; keys that share one are collisions, told apart with <code>==</code>.</li><li>Chaining hangs a list off each bucket; linear probing steps to the next slot and needs tombstones on delete.</li><li>A load factor kept under a constant plus doubling with a full rehash gives expected, amortized <em>O(1)</em> operations; one crowded bucket still makes a lookup <em>O(n)</em>.</li><li>Go map keys must be comparable (no slices, maps or functions), and iteration order is random.</li></ul></section><aside><a href="prep-hash-maps-object-as-key.html">Object as Key</a><p>Identity spans two fields, so key the map by the whole struct; Go compares every field with ==.</p></aside><section><h2>LOAD FACTOR</h2><ul><li>i := hash(key) % len(buckets)</li><li>load := count / len(buckets)</li><li>load &gt; 0.75: double, rehash</li></ul></section><details><summary>Anatomy of put</summary><div><table><tbody><tr><td>i := bucketOf(key, len(t.buckets))</td><td>the hash picks one bucket</td></tr><tr><td>for e := t.buckets[i]; e != nil; e = e.next {</td><td>walk only that chain</td></tr><tr><td>  if e.key == key { e.value = value; return }</td><td>same key: update in place</td></tr><tr><td>}</td><td></td></tr><tr><td>t.buckets[i] = &amp;entry{key, value, t.buckets[i]}</td><td>new key: push onto the chain</td></tr><tr><td>t.count++</td><td></td></tr><tr><td>if t.load() &gt; 0.75 { t.resize(2 * len(t.buckets)) }</td><td>double and rehash everything</td></tr></tbody></table><p>Each operation searches one bucket, and resizing keeps chains about load-factor long.</p></div></details><details><summary>The resize that forgot to rehash</summary><div><div class="cards"><article><p>Resizing is just more buckets. Every chain can keep its old index!</p><pre><code>newBuckets[i] = oldBuckets[i] // same index, bigger array</code></pre><pre><code>get eel: 0 false</code></pre></article><article><p>eel’s hash % 8 is 1 but hash % 16 is 9. The bucket depends on the count, so every key must be rehashed.</p><pre><code>i := bucketOf(e.key, n) // rehash with the new count</code></pre><pre><code>get eel: 4 true</code></pre></article></div></div></details><section><h2>Animation</h2><p>The lab’s table starts with 4 buckets. <code>ant</code>, <code>bee</code>, <code>cat</code> land in buckets 2, 3, 3: <code>bee</code> and <code>cat</code> collide and share a chain. Load <code>3/4 = 0.75</code> is still allowed.</p><p><code>dog</code> pushes the load to <code>[[red|1.00]]</code>, so the table doubles to 8 buckets and recomputes <code>hash % 8</code> for every key: <code>ant</code> moves 2 -&gt; 6, <code>bee</code> and <code>cat</code> 3 -&gt; 7, <code>dog</code> stays at 1.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="put ant, bee: hash % 4 sends them to buckets 2 and 3"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Chain lengths per bucket, 4 then 8 buckets&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;4 buckets&quot;,&quot;values&quot;:[0,0,0,0]},{&quot;label&quot;:&quot;8 buckets&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put ant, bee: hash % 4 sends them to buckets 2 and 3&quot;,&quot;values&quot;:[[0,0,1,1],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;load&quot;,&quot;value&quot;:&quot;2/4 = 0.50&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>put ant, bee: hash % 4 sends them to buckets 2 and 3</figcaption>
+      <ul><li>keys: 2</li><li>load: 2/4 = 0.50</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="put cat: bucket 3 again, a collision, so its chain grows to 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Chain lengths per bucket, 4 then 8 buckets&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;4 buckets&quot;,&quot;values&quot;:[0,0,0,0]},{&quot;label&quot;:&quot;8 buckets&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put cat: bucket 3 again, a collision, so its chain grows to 2&quot;,&quot;values&quot;:[[0,0,1,2],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;cat&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;load&quot;,&quot;value&quot;:&quot;3/4 = 0.75&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;0.75 is the limit, not over it: no resize yet&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>put cat: bucket 3 again, a collision, so its chain grows to 2</figcaption>
+      <ul><li>keys: 3</li><li>load: 3/4 = 0.75</li><li>0.75 is the limit, not over it: no resize yet</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="put dog: bucket 1, and load 4/4 = 1.00 is over 0.75, so resize"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Chain lengths per bucket, 4 then 8 buckets&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;4 buckets&quot;,&quot;values&quot;:[0,0,0,0]},{&quot;label&quot;:&quot;8 buckets&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put dog: bucket 1, and load 4/4 = 1.00 is over 0.75, so resize&quot;,&quot;values&quot;:[[0,1,1,2],[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;dog&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;keys&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;load&quot;,&quot;value&quot;:&quot;4/4 = 1.00&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>put dog: bucket 1, and load 4/4 = 1.00 is over 0.75, so resize</figcaption>
+      <ul><li>keys: 4</li><li>load: 4/4 = 1.00</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Rehash with hash % 8: ant 2 -&gt; 6, bee and cat 3 -&gt; 7, dog stays at 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Chain lengths per bucket, 4 then 8 buckets&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;4 buckets&quot;,&quot;values&quot;:[0,0,0,0]},{&quot;label&quot;:&quot;8 buckets&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Rehash with hash % 8: ant 2 -&gt; 6, bee and cat 3 -&gt; 7, dog stays at 1&quot;,&quot;values&quot;:[[0,1,1,2],[0,1,0,0,0,0,1,2]],&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;dog&quot;},{&quot;from&quot;:[0,2],&quot;to&quot;:[1,6],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;ant&quot;},{&quot;from&quot;:[0,3],&quot;to&quot;:[1,7],&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;bee, cat&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;buckets&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;load&quot;,&quot;value&quot;:&quot;4/8 = 0.50&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every key is reinserted: O(n) now, rare later&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Rehash with hash % 8: ant 2 -&gt; 6, bee and cat 3 -&gt; 7, dog stays at 1</figcaption>
+      <ul><li>buckets: 8</li><li>load: 4/8 = 0.50</li><li>Every key is reinserted: O(n) now, rare later</li></ul>
+    </figure></div><p>Invariant: every key sits in the chain of bucket hash(key) % len(buckets).</p></section><section><h2>Inside a Hash Table</h2><p>Hash to one bucket, resolve collisions, and resize before chains grow long.</p><details><summary>Search one bucket, not every key</summary><div><p>Scanning a list for a key costs <code>O(n)</code>. A hash table computes <code>hash(key) % len(buckets)</code> and searches only that bucket, so with a bounded <strong>load factor</strong> a lookup is expected <code>O(1)</code>.</p><div class="cards"><article><strong>Scan a list</strong><ul><li>Compare every key</li><li>O(n) per lookup</li></ul></article><article><strong>Hash table</strong><ul><li>hash % buckets</li><li>Search one bucket</li><li>O(1) expected</li></ul></article></div></div></details><details><summary>Two ways to share a bucket</summary><div><p>Chaining hangs a list off each bucket, so collisions just lengthen it. Linear probing stores keys in the array itself and steps right to the next free slot, so it must keep the load well below 1.</p><div class="cards"><article><strong>Chaining</strong><ul><li>A list per bucket</li><li>Delete: unlink</li><li>Load may pass 1</li></ul></article><article><strong>Linear probing</strong><ul><li>Step to next slot</li><li>Delete: tombstone</li><li>Load must stay &lt; 1</li></ul></article></div></div></details><details><summary>Why probing deletes with a tombstone</summary><div><p>Suppose <code>A</code>, <code>B</code> and <code>C</code> all hash to slot 2. Probing places them at 2, 3 and 4. Deleting <code>B</code> by emptying slot 3 would make <code>get(C)</code> stop early, so the slot gets a <strong>tombstone</strong> instead.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="A takes home slot 2; B probes to 3; C probes to 4"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Linear probing, A, B and C all hash to 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A takes home slot 2; B probes to 3; C probes to 4&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;home&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;hops&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;},{&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;probe of C&quot;,&quot;value&quot;:&quot;2, 3, 4&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>A takes home slot 2; B probes to 3; C probes to 4</figcaption>
+      <ul><li>probe of C: 2, 3, 4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Delete B by emptying slot 3: get(C) now stops at the gap"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Linear probing, A, B and C all hash to 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Delete B by emptying slot 3: get(C) now stops at the gap&quot;,&quot;values&quot;:[[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;stop&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;get(C)&quot;,&quot;value&quot;:&quot;not found (wrong)&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;An empty slot ends every probe through it&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Delete B by emptying slot 3: get(C) now stops at the gap</figcaption>
+      <ul><li>get(C): not found (wrong)</li><li>An empty slot ends every probe through it</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Delete B with a tombstone instead: the slot is free but not empty"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Linear probing, A, B and C all hash to 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Delete B with a tombstone instead: the slot is free but not empty&quot;,&quot;values&quot;:[[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;tomb&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;slot 3&quot;,&quot;value&quot;:&quot;tombstone&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Delete B with a tombstone instead: the slot is free but not empty</figcaption>
+      <ul><li>slot 3: tombstone</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="get(C): start at 2, pass A and the tombstone, and find C at 4"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Linear probing, A, B and C all hash to 2&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(C): start at 2, pass A and the tombstone, and find C at 4&quot;,&quot;values&quot;:[[&quot;&quot;,&quot;&quot;,&quot;A&quot;,&quot;tomb&quot;,&quot;C&quot;,&quot;&quot;,&quot;&quot;,&quot;&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;found&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;hops&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;get(C)&quot;,&quot;value&quot;:&quot;found at 4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>get(C): start at 2, pass A and the tombstone, and find C at 4</figcaption>
+      <ul><li>get(C): found at 4</li></ul>
+    </figure></div><p>Tombstones count toward the load; a resize clears them.</p></div></details><details><summary>A bigger table needs every key rehashed</summary><div><p>A key’s bucket is <code>hash % len(buckets)</code>, so it changes when the count doubles. In the lab, <code>eel</code> lives in bucket 1 of 8 but belongs in bucket 9 of 16; keeping old indexes makes <code>get</code> miss it.</p><div class="cards"><article><strong>Keep the index</strong><ul><li>eel stays in 1</li><li>get looks in 9</li><li>get eel: 0 false</li></ul></article><article><strong>Rehash all</strong><ul><li>eel moves to 9</li><li>O(n) per resize</li><li>O(1) amortized</li></ul></article></div></div></details><details><summary>A chained table that resizes at 0.75</summary><div><p><code>put</code> searches one chain, pushes new keys onto it, and doubles the buckets once the load passes <code>0.75</code>.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;hash/fnv&quot;
+)
+
+type entry struct {
+	key   string
+	value int
+	next  *entry
+}
+
+// table is a separate-chaining hash table: each bucket holds a linked chain.
+type table struct {
+	buckets []*entry
+	count   int
+}
+
+func bucketOf(key string, n int) int {
+	h := fnv.New32a()
+	h.Write([]byte(key))
+	return int(h.Sum32() % uint32(n))
+}
+
+func (t *table) load() float64 { return float64(t.count) / float64(len(t.buckets)) }
+
+func (t *table) chains() []int {
+	sizes := make([]int, len(t.buckets))
+	for i, e := range t.buckets {
+		for ; e != nil; e = e.next {
+			sizes[i]++
+		}
+	}
+	return sizes
+}
+
+func (t *table) get(key string) (int, bool) {
+	for e := t.buckets[bucketOf(key, len(t.buckets))]; e != nil; e = e.next {
+		if e.key == key {
+			return e.value, true
+		}
+	}
+	return 0, false
+}
+
+func (t *table) put(key string, value int) {
+	i := bucketOf(key, len(t.buckets))
+	for e := t.buckets[i]; e != nil; e = e.next {
+		if e.key == key {
+			e.value = value // existing key: update in place
+			return
+		}
+	}
+	t.buckets[i] = &amp;entry{key: key, value: value, next: t.buckets[i]}
+	t.count++
+	if t.load() &gt; 0.75 {
+		fmt.Printf(&quot;before: %2d buckets, load %.2f, chains %v\n&quot;, len(t.buckets), t.load(), t.chains())
+		t.resize(2 * len(t.buckets))
+		fmt.Printf(&quot;after:  %2d buckets, load %.2f, chains %v\n&quot;, len(t.buckets), t.load(), t.chains())
+	}
+}
+
+// resize rehashes every entry: a key&#39;s bucket depends on the bucket count.
+func (t *table) resize(n int) {
+	old := t.buckets
+	t.buckets = make([]*entry, n)
+	for _, e := range old {
+		for e != nil {
+			next := e.next
+			i := bucketOf(e.key, n)
+			e.next = t.buckets[i]
+			t.buckets[i] = e
+			e = next
+		}
+	}
+}
+
+func main() {
+	t := &amp;table{buckets: make([]*entry, 4)}
+	for i, key := range []string{&quot;ant&quot;, &quot;bee&quot;, &quot;cat&quot;, &quot;dog&quot;, &quot;eel&quot;, &quot;fox&quot;, &quot;gnu&quot;} {
+		fmt.Printf(&quot;put %s -&gt; bucket %d of %d\n&quot;, key, bucketOf(key, len(t.buckets)), len(t.buckets))
+		t.put(key, i)
+	}
+	v, ok := t.get(&quot;eel&quot;)
+	fmt.Println(&quot;get eel:&quot;, v, ok)
+	v, ok = t.get(&quot;yak&quot;)
+	fmt.Println(&quot;get yak:&quot;, v, ok)
+}</code></pre><ul><li>return int(h.Sum32() % uint32(n)) — hash, then reduce to a bucket index</li><li>e.value = value // existing key: update in place — same key: update, count unchanged</li><li>t.buckets[i] = &amp;entry{key: key, value: value, next: t.buckets[i]} — new key: push onto its chain</li><li>if t.load() &gt; 0.75 { — over the limit: grow</li><li>i := bucketOf(e.key, n) — rehash with the new bucket count</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A chained table has 16 buckets, 12 keys and a resize limit of 0.75. A 13th distinct key is inserted. What happens?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>Resize to 32 buckets, rehash every key</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Resize to 17 buckets, rehash every key</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Add the key; 13/16 is under the limit</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Resize to 32, keep each chain’s index</span>
+      </label>
+      <p class="answer-note" hidden>13/16 ≈ 0.81 exceeds 0.75, so the table doubles and recomputes every key’s bucket for the new count.</p></fieldset><fieldset><legend>Why does linear probing mark a deleted slot with a tombstone instead of emptying it?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Emptying it changes the hash of nearby keys</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A tombstone stops the load factor from rising</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Only tombstones can be reused by an insert</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>An empty slot ends probes for keys past it</span>
+      </label>
+      <p class="answer-note" hidden>Lookups stop at the first empty slot, so emptying one would hide every key whose probe path runs through it.</p></fieldset><fieldset><legend>Which of these is not a valid Go map key type?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>struct{ a, b int }</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>[2]int</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>[]int</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>string</span>
+      </label>
+      <p class="answer-note" hidden>Map keys must be comparable with ==; slices are not, while arrays and structs of comparable fields are.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/hash-map">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-hash-maps-object-as-key.html">Object as Key</a></li></ul></section><div class="item-study-controls" data-item-controls="hash-maps-hash-table-internals" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="hash-maps-hash-table-internals">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="hash-maps-hash-table-internals">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="hash-maps-hash-table-internals">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="hash-maps-hash-table-internals" hidden>
+      <label for="note-hash-maps-hash-table-internals">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-hash-maps-hash-table-internals" rows="4" data-note-input="hash-maps-hash-table-internals" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="strings-pattern-quest.html">← Strings Pattern Quest</a>
+      <a data-next-item href="hash-maps-frequency-table.html">Frequency tables and one-pass lookup →</a>
+    </nav>
+  </div></main>
+</html>

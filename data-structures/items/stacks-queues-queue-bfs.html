@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queue-driven breadth-first search</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/stacks-queues.html">Stacks &amp; Queues</a><a href="../topics/stacks-queues/stacks-queues--stacks-queues-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=stacks-queues-queue-bfs">Open in Learn</a></nav><h1>Queue-driven breadth-first search</h1><p>A FIFO queue explores in rings of increasing distance, so the first time BFS reaches a node it has found a shortest path.</p></header><aside><strong>Do first</strong><ul><li><a href="stacks-queues-monotonic-stack.html">Monotonic stacks for next-greater questions</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Explain why FIFO order discovers nodes in nondecreasing distance.</li><li>Record a node’s distance when it is enqueued so it enters the queue once.</li><li>Compute unweighted shortest distances in O(V + E) time.</li></ul></section><p>A queue serves work in arrival order. In breadth-first search that order becomes a distance guarantee: the source enters first, its neighbors next, and their unseen neighbors after that. Every node at distance <code>d</code> leaves the queue before any node at distance <code>d + 1</code>, so the first time BFS discovers a node, it has reached it along a path with the fewest possible edges.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>The queue holds discovered nodes that have not been expanded yet. Their distances never decrease from front to back and differ by at most one, and a node’s distance is final from the moment it is enqueued.</p></aside><ol><li><strong>Seed</strong> Give the source distance 0 and enqueue it.</li><li><strong>Take the oldest</strong> Expand the node at the front of the queue.</li><li><strong>Discover once</strong> Give each undiscovered neighbor its distance + 1 and enqueue it immediately.</li></ol><figure><figcaption>Node 5 has no incoming edge, so it stays at −1: unreachable.</figcaption>
+        <pre><code>func bfsDistances(adj [][]int, src int) []int {
+	dist := make([]int, len(adj))
+	for i := range dist {
+		dist[i] = -1 // not discovered yet
+	}
+	dist[src] = 0
+	queue := []int{src}
+	for head := 0; head &lt; len(queue); head++ { // queue[head] is the oldest waiting node
+		u := queue[head]
+		for _, v := range adj[u] {
+			if dist[v] == -1 {
+				dist[v] = dist[u] + 1 // record on enqueue, not on dequeue
+				queue = append(queue, v)
+			}
+		}
+	}
+	return dist
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;adj&quot;:[[1,2],[3],[4],[],[3],[]],&quot;src&quot;:0}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[0,1,1,2,2,-1]</code></pre></div>
+  </div></div></details>
+        <p>Add an edge from node 3 to node 5 and predict node 5’s distance before re-running.</p></figure><aside><strong>Interview edge</strong><p>Taking the newest node instead of the oldest turns the queue into a stack: in the sample, node 3 would first be reached through 2 and 4 and recorded at distance 3 instead of 2. Recording distance on dequeue instead of enqueue keeps the answers right but lets a node enter the queue once per incoming edge. Recording on enqueue gives O(V + E) time and O(V) space.</p></aside><aside><strong>Watch out</strong><p>BFS needs first-in, first-out order. Taking the newest node turns the queue into a stack, and distances stop being the fewest edges.</p></aside><section><h2>Key points</h2><ul><li>FIFO order expands every distance-d node before any distance-(d + 1) node.</li><li>Record a node’s distance when it is enqueued so it enters the queue exactly once.</li><li>BFS over V nodes and E edges takes O(V + E) time and O(V) space.</li></ul></section><aside><a href="prep-trees-level-order.html">Binary Tree Level Order Traversal</a><p>Drain the queue one level at a time to group nodes by depth.</p></aside><section><h2>OLDEST FIRST</h2><ul><li>queue := []int{src}</li><li>u := queue[head] // the oldest</li><li>dist[v] = dist[u] + 1 on enqueue</li></ul></section><details><summary>Anatomy of a BFS pass</summary><div><table><tbody><tr><td>dist[src] = 0</td><td>the source is ring 0</td></tr><tr><td>queue := []int{src}</td><td></td></tr><tr><td>for head := 0; head &lt; len(queue); head++ {</td><td>front = oldest waiting node</td></tr><tr><td>  u := queue[head]</td><td></td></tr><tr><td>  for _, v := range adj[u] {</td><td>every edge out of u</td></tr><tr><td>    if dist[v] == -1 {</td><td>not discovered yet?</td></tr><tr><td>      dist[v] = dist[u] + 1</td><td>final the moment it is queued</td></tr><tr><td>      queue = append(queue, v)</td><td>joins the back</td></tr></tbody></table><p>Distances in the queue never decrease from front to back, so the first discovery is a shortest path.</p></div></details><details><summary>The stack in disguise</summary><div><div class="cards"><article><p>Front or back, every node gets processed — order cannot matter!</p><pre><code>u := queue[len(queue)-1] // take the newest</code></pre><pre><code>dist[3] = 3</code></pre></article><article><p>Order is the whole point. Newest-first reached 3 through 2 and 4 before node 1 ever ran.</p><pre><code>u := queue[head] // take the oldest</code></pre><pre><code>dist[3] = 2</code></pre></article></div></div></details><section><h2>Animation</h2><p>Running BFS from <code>src = 0</code> on edges <code>0-&gt;1,2</code>, <code>1-&gt;3</code>, <code>2-&gt;4</code>, <code>4-&gt;3</code> initializes <code>dist = [0, -1, -1, -1, -1, -1]</code> and <code>queue = [0]</code>. <code>queue[head]</code> always serves the <strong>oldest</strong> waiting node.</p><p>Node <code>0</code> enqueues <code>1, 2</code> at <code>[[blue|dist = 1]]</code>. Next <code>1</code> stamps <code>dist[3] = 2</code> and <code>2</code> stamps <code>dist[4] = 2</code> <strong>before</strong> <code>4</code> can offer <code>3</code> a longer distance-3 path! Unreachable <code>5</code> stays <code>-1</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed ring 0: dist[0] = 0, queue = [0]; nodes 1..5 start at -1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;bfsDistances(adj, 0) -&gt; [0, 1, 1, 2, 2, -1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;dist 0..5&quot;,&quot;values&quot;:[0,-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed ring 0: dist[0] = 0, queue = [0]; nodes 1..5 start at -1&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;src&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;head&quot;,&quot;value&quot;:&quot;u = 0&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;-1 marks undiscovered nodes without a separate bool map&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Seed ring 0: dist[0] = 0, queue = [0]; nodes 1..5 start at -1</figcaption>
+      <ul><li>ring: 0</li><li>head: u = 0</li><li>-1 marks undiscovered nodes without a separate bool map</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Dequeue u = 0: stamp dist[1] = 1 and dist[2] = 1 right on enqueue!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;bfsDistances(adj, 0) -&gt; [0, 1, 1, 2, 2, -1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;dist 0..5&quot;,&quot;values&quot;:[0,-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Dequeue u = 0: stamp dist[1] = 1 and dist[2] = 1 right on enqueue!&quot;,&quot;values&quot;:[[0,1,1,-1,-1,-1]],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring 1&quot;,&quot;value&quot;:&quot;nodes 1, 2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;dist&quot;,&quot;value&quot;:&quot;1 edge&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Stamping on enqueue prevents duplicate queue entries&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Dequeue u = 0: stamp dist[1] = 1 and dist[2] = 1 right on enqueue!</figcaption>
+      <ul><li>ring 1: nodes 1, 2</li><li>dist: 1 edge</li><li>Stamping on enqueue prevents duplicate queue entries</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Dequeue ring 1 (u = 1, then u = 2): stamp dist[3] = 2 and dist[4] = 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;bfsDistances(adj, 0) -&gt; [0, 1, 1, 2, 2, -1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;dist 0..5&quot;,&quot;values&quot;:[0,-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Dequeue ring 1 (u = 1, then u = 2): stamp dist[3] = 2 and dist[4] = 2&quot;,&quot;values&quot;:[[0,1,1,2,2,-1]],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;to&quot;:4,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;3&quot;,&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring 2&quot;,&quot;value&quot;:&quot;nodes 3, 4&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;dist[3]&quot;,&quot;value&quot;:&quot;2 (via 1)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Node 1 settled dist[3] = 2 before ring 2 even started&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Dequeue ring 1 (u = 1, then u = 2): stamp dist[3] = 2 and dist[4] = 2</figcaption>
+      <ul><li>ring 2: nodes 3, 4</li><li>dist[3]: 2 (via 1)</li><li>Node 1 settled dist[3] = 2 before ring 2 even started</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Dequeue 3 and 4: 4-&gt;3 sees dist[3]==2 != -1 (skip!); node 5 stays -1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;bfsDistances(adj, 0) -&gt; [0, 1, 1, 2, 2, -1]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;dist 0..5&quot;,&quot;values&quot;:[0,-1,-1,-1,-1,-1]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Dequeue 3 and 4: 4-&gt;3 sees dist[3]==2 != -1 (skip!); node 5 stays -1&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:5,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;node 5&quot;,&quot;value&quot;:&quot;-1 (unreach)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[0,1,1,2,2,-1]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Queue exhausted in O(V + E) time&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Dequeue 3 and 4: 4-&gt;3 sees dist[3]==2 != -1 (skip!); node 5 stays -1</figcaption>
+      <ul><li>node 5: -1 (unreach)</li><li>gives: [0,1,1,2,2,-1]</li><li>Queue exhausted in O(V + E) time</li></ul>
+    </figure></div><p>Invariant: queue distances are non-decreasing (d, ..., d, d+1, ..., d+1), and dist[v] != -1 iff queued.</p></section><section><h2>Queue-Driven Breadth-First Search</h2><p>Queue distances never decrease, so the first sighting is a shortest path.</p><details><summary>FIFO expands graphs in distance rings</summary><div><p>Because <strong>OLDEST FIRST</strong> finishes every node at distance <code>d</code> before popping any node at <code>d + 1</code>, the first edge to reach <code>v</code> is guaranteed to be a shortest path!</p><div class="cards"><article><strong>FIFO queue</strong><ul><li>u := queue[head]</li><li>Expands ring d first</li><li>Shortest unweighted</li></ul></article><article><strong>Enqueue stamp</strong><ul><li>if dist[v] == -1</li><li>dist[v] = dist[u]+1</li><li>Queued once only</li></ul></article></div><p>Advancing head++ over a slice avoids reallocating while keeping queue[head] O(1).</p></div></details><details><summary>Anatomy of a BFS pass</summary><div><p>Always assign <code>dist[v] = dist[u] + 1</code> <strong>when enqueuing</strong>, not when dequeuing — otherwise multiple ring-<code>d</code> neighbors can push the same node <code>v</code> into the queue repeatedly!</p><div class="cards"><article><strong>Pop front</strong><ul><li>for head := 0..len-1</li><li>  u := queue[head]</li><li>Oldest waiting node</li></ul></article><article><strong>Push unseen</strong><ul><li>if dist[v] == -1 {</li><li>  dist[v] = dist[u]+1</li><li>  queue += v }</li></ul></article></div></div></details><details><summary>Why FIFO beats the 0 -&gt; 2 -&gt; 4 -&gt; 3 detour</summary><div><p>Look at the two routes to node <code>3</code>: <code>0 -&gt; 1 -&gt; 3</code> (<code>2</code> edges) vs <code>0 -&gt; 2 -&gt; 4 -&gt; 3</code> (<code>3</code> edges). FIFO runs <code>1</code> (ring 1) before <code>4</code> (ring 2), locking <code>dist[3] = 2</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="u = 0 enqueues ring 1: nodes 1 and 2 at dist = 1"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Routes to 3: 0-&gt;1-&gt;3 (2) vs 0-&gt;2-&gt;4-&gt;3 (3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:42,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:34}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;u = 0 enqueues ring 1: nodes 1 and 2 at dist = 1&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;0&quot;:&quot;pink&quot;,&quot;1&quot;:&quot;blue&quot;,&quot;2&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring 1&quot;,&quot;value&quot;:&quot;1, 2 queued&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>u = 0 enqueues ring 1: nodes 1 and 2 at dist = 1</figcaption>
+      <ul><li>ring 1: 1, 2 queued</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="u = 1 runs BEFORE 2 or 4 -&gt; discovers 3 at shortest dist = 2!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Routes to 3: 0-&gt;1-&gt;3 (2) vs 0-&gt;2-&gt;4-&gt;3 (3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:42,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:34}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;u = 1 runs BEFORE 2 or 4 -&gt; discovers 3 at shortest dist = 2!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tones&quot;:{&quot;1&quot;:&quot;green&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;dist[3]&quot;,&quot;value&quot;:&quot;2 (locked!)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>u = 1 runs BEFORE 2 or 4 -&gt; discovers 3 at shortest dist = 2!</figcaption>
+      <ul><li>dist[3]: 2 (locked!)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Later u = 4 tries 4 -&gt; 3, sees dist[3] != -1, and ignores the 3-edge detour"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Routes to 3: 0-&gt;1-&gt;3 (2) vs 0-&gt;2-&gt;4-&gt;3 (3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:16,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:46,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:42,&quot;y&quot;:80},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:68,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:84,&quot;y&quot;:34}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Later u = 4 tries 4 -&gt; 3, sees dist[3] != -1, and ignores the 3-edge detour&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;3&quot;:&quot;green&quot;,&quot;4&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;d=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;4 -&gt; 3&quot;,&quot;value&quot;:&quot;skipped&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Later u = 4 tries 4 -&gt; 3, sees dist[3] != -1, and ignores the 3-edge detour</figcaption>
+      <ul><li>4 -&gt; 3: skipped</li></ul>
+    </figure></div></div></details><details><summary>Popping from the back turns BFS into DFS</summary><div><p>Taking <code>queue[len(queue)-1]</code> pops <code>2</code> before <code>1</code>, then <code>4</code> before <code>1</code>, reaching <code>3</code> via <code>0 -&gt; 2 -&gt; 4 -&gt; 3</code> and recording false <code>dist[3] = 3</code> instead of <code>2</code>!</p><div class="cards"><article><strong>Pop newest</strong><ul><li>u := queue[len-1]</li><li>Chases 0-&gt;2-&gt;4-&gt;3</li><li>dist[3] = 3 (wrong)!</li></ul></article><article><strong>Pop oldest</strong><ul><li>u := queue[head]</li><li>Finishes 1 before 4</li><li>dist[3] = 2 (min)</li></ul></article></div></div></details><details><summary>Queue-driven shortest distances in Go</summary><div><p>Seed <code>-1</code>, set <code>dist[src] = 0</code>, and advance <code>head</code> across the FIFO slice in <code>O(V + E)</code> time.</p><pre><code>func bfsDistances(adj [][]int, src int) []int {
+	dist := make([]int, len(adj))
+	for i := range dist {
+		dist[i] = -1 // not discovered yet
+	}
+	dist[src] = 0
+	queue := []int{src}
+	for head := 0; head &lt; len(queue); head++ { // queue[head] is the oldest waiting node
+		u := queue[head]
+		for _, v := range adj[u] {
+			if dist[v] == -1 {
+				dist[v] = dist[u] + 1 // record on enqueue, not on dequeue
+				queue = append(queue, v)
+			}
+		}
+	}
+	return dist
+}</code></pre><ul><li>for head := 0; head &lt; len(queue); head++ — FIFO: serve oldest waiting node first</li><li>if dist[v] == -1 — first sighting is guaranteed shortest</li><li>dist[v] = dist[u] + 1 — stamp on enqueue so v queues once</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When BFS first discovers a node, what is true of its recorded distance?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>It may shrink when a later path arrives</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It equals the node’s position in the queue</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It is the longest simple path</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>It is the fewest edges from the source</span>
+      </label>
+      <p class="answer-note" hidden>FIFO order finishes every distance-d node before any distance-(d + 1) node is expanded.</p></fieldset><fieldset><legend>What goes wrong if distances are recorded only when nodes are dequeued?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>A node can be enqueued once per incoming edge</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>BFS stops before reaching every node</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The source is never expanded</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The distances come out wrong</span>
+      </label>
+      <p class="answer-note" hidden>The answers stay correct, but nothing stops repeat enqueues until the node is expanded.</p></fieldset><fieldset><legend>What does BFS cost on a graph with V nodes and E edges?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(E log V) time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>O(V·E) time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>O(V²) time for every graph</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>O(V + E) time and O(V) space</span>
+      </label>
+      <p class="answer-note" hidden>Each node is enqueued once and each adjacency list is scanned once.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bfs-flood">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-trees-level-order.html">Binary Tree Level Order Traversal</a></li><li><a href="prep-trees-binary-tree-right-side-view.html">Binary Tree Right Side View</a></li><li><a href="prep-matrices-max-region.html">Max Region</a></li><li><a href="prep-stacks-queues-find-moving-average-in-sliding.html">Find Moving Average in Sliding Window</a></li></ul></section><div class="item-study-controls" data-item-controls="stacks-queues-queue-bfs" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="stacks-queues-queue-bfs">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="stacks-queues-queue-bfs">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="stacks-queues-queue-bfs">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="stacks-queues-queue-bfs" hidden>
+      <label for="note-stacks-queues-queue-bfs">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-stacks-queues-queue-bfs" rows="4" data-note-input="stacks-queues-queue-bfs" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="stacks-queues-monotonic-stack.html">← Monotonic stacks for next-greater questions</a>
+      <a data-next-item href="validate-parentheses-core.html">Valid Parentheses →</a>
+    </nav>
+  </div></main>
+</html>

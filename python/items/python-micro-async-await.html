@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>async and await switch tasks at every await</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-async-typing-packaging.html">Async, Typing &amp; Packaging</a>
+          <a href="https://linearbits.com/learn/studio?item=python-micro-async-await">Open in Learn</a></nav><h1>async and await switch tasks at every await</h1>
+          <p>Run coroutines with asyncio.run, interleave them with gather, and bound a wait with a timeout.</p></header><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “async and await switch tasks at every await”.</li><li>Calling an async function builds a coroutine; only await or a task runs it.</li><li>Tasks switch only at await points, on a single thread.</li></ul></section><p>Calling an <code>async def</code> function runs none of its body: it returns a coroutine object. The asyncio event loop drives coroutines on a single thread, and a task gives up control only at an <code>await</code>. <code>asyncio.gather</code> runs several coroutines as tasks and returns their results in argument order, so waiting on many slow operations overlaps them instead of adding them up.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Python shape</th><th>Meaning</th></tr><tr><td><code>async def fetch(): ...</code></td><td>Define a coroutine function.</td></tr><tr><td><code>asyncio.run(main())</code></td><td>Start an event loop, run main to completion, then close the loop.</td></tr><tr><td><code>await asyncio.sleep(0)</code></td><td>Pause this task and let every ready task take a turn.</td></tr><tr><td><code>await asyncio.gather(a(), b())</code></td><td>Run both concurrently; results come back in argument order.</td></tr><tr><td><code>asyncio.create_task(coro)</code></td><td>Schedule a coroutine now and await its result later.</td></tr><tr><td><code>await asyncio.wait_for(coro, timeout=0.5)</code></td><td>Cancel the coroutine and raise TimeoutError when time runs out.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>async and await switch tasks at every await · runnable Python</figcaption>
+        <pre><code>import asyncio
+
+
+async def worker(name: str, steps: int, log: list[str]) -&gt; int:
+    for step in range(steps):
+        log.append(f&quot;{name}{step}&quot;)
+        await asyncio.sleep(0)
+    return steps * 10
+
+
+async def main() -&gt; None:
+    log: list[str] = []
+    results = await asyncio.gather(worker(&quot;a&quot;, 3, log), worker(&quot;b&quot;, 2, log))
+    print(results)
+    print(&quot; &quot;.join(log))
+
+    pending = worker(&quot;c&quot;, 1, log)
+    print(type(pending).__name__)
+    print(await pending)
+
+    task = asyncio.create_task(worker(&quot;d&quot;, 2, log))
+    print(task.done())
+    print(await task, task.done())
+
+    try:
+        await asyncio.wait_for(asyncio.sleep(5), timeout=0.01)
+    except TimeoutError:
+        print(&quot;timed out&quot;)
+
+
+asyncio.run(main())
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[30, 20]
+a0 b0 a1 b1 a2
+coroutine
+10
+False
+20 True
+timed out
+</code></pre></div>
+  </div></div></details>
+        <p>Give worker &quot;b&quot; four steps instead of two and predict the new log line before you run it.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in concurrent network calls, web servers and crawlers, chat and websocket handlers, and rate-limited API clients.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use <code>async with</code> and <code>async for</code> for resources and streams whose setup or next value must be awaited.</li><li>Use <code>asyncio.Queue</code> to hand work from producer tasks to consumer tasks.</li><li>Run blocking or CPU-heavy work with <code>await asyncio.to_thread(func, *args)</code> so the loop keeps serving other tasks.</li><li>Prefer <code>asyncio.timeout(seconds)</code> (Python 3.11+) as an <code>async with</code> block when several awaits share one deadline.</li></ul><aside><strong>Semantic trap</strong><p>A coroutine that calls a blocking function such as <code>time.sleep</code> or a synchronous HTTP request freezes the whole event loop: no other task runs until it returns. Await an async version or move the call to a thread.</p></aside><section><h2>Key points</h2><ul><li>Calling an async function builds a coroutine; only await or a task runs it.</li><li>Tasks switch only at await points, on a single thread.</li><li>gather returns results in argument order, whatever order the tasks finish in.</li></ul></section><section><h2>COROUTINE</h2><ul><li>async def worker(...) -&gt; int:</li><li>await asyncio.sleep(0)</li><li>await asyncio.gather(a(), b())</li><li>asyncio.run(main())</li></ul></section><details><summary>Anatomy of cooperative tasks</summary><div><table><tbody><tr><td>async def worker(name, steps, log):</td><td>a coroutine function</td></tr><tr><td>    log.append(f&quot;{name}{step}&quot;)</td><td>runs until the await</td></tr><tr><td>    await asyncio.sleep(0)</td><td>give every other task a turn</td></tr><tr><td>await asyncio.gather(worker(&quot;a&quot;, 3, log), ...)</td><td>results in argument order</td></tr><tr><td>asyncio.run(main())</td><td>one loop, one thread</td></tr></tbody></table><p>Tasks share one thread and switch only where they await.</p></div></details><details><summary>The sleepy task</summary><div><div class="cards"><article><p>It is async def, so it must be running in the background!</p><pre><code>async def poll():
+    time.sleep(1)
+    return &quot;ready&quot;</code></pre><pre><code>ready</code></pre></article><article><p>time.sleep blocks the only thread, so nothing overlaps. Await asyncio.sleep instead!</p><pre><code>await asyncio.gather(poll(), poll(), poll())</code></pre><pre><code>took 3 seconds</code></pre></article></div></div></details><section><h2>Animation</h2><p>gather turns <strong>worker a</strong> and <strong>worker b</strong> into tasks and queues them in argument order. The loop runs the task at the <mark>front of the ready queue</mark>.</p><p>A task runs until <code>await asyncio.sleep(0)</code>, then rejoins the back of the queue. The log interleaves, but the <mark>results</mark> keep argument order.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="gather wraps a and b as tasks and queues them in argument order."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ready queue and shared log&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ready&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;gather wraps a and b as tasks and queues them in argument order.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}]}]}"></canvas>
+      <figcaption>gather wraps a and b as tasks and queues them in argument order.</figcaption>
+      
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="a runs until its await: it logs a0, then rejoins the back of the queue."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ready queue and shared log&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ready&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;a runs until its await: it logs a0, then rejoins the back of the queue.&quot;,&quot;values&quot;:[[&quot;b&quot;,&quot;a&quot;],[&quot;a0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>a runs until its await: it logs a0, then rejoins the back of the queue.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="b takes its turn: it logs b0 and yields back to the loop."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ready queue and shared log&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ready&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;b takes its turn: it logs b0 and yields back to the loop.&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;b&quot;],[&quot;a0&quot;,&quot;b0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>b takes its turn: it logs b0 and yields back to the loop.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Turns keep alternating: a1, b1, a2. b ends after two steps and returns 20."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ready queue and shared log&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ready&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turns keep alternating: a1, b1, a2. b ends after two steps and returns 20.&quot;,&quot;values&quot;:[[&quot;a&quot;,&quot;-&quot;],[&quot;a0&quot;,&quot;b0&quot;,&quot;a1&quot;,&quot;b1&quot;,&quot;a2&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;to&quot;:4,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Turns keep alternating: a1, b1, a2. b ends after two steps and returns 20.</figcaption>
+      
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="a returns 30. gather reports results in argument order: [30, 20]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Ready queue and shared log&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;ready&quot;,&quot;values&quot;:[&quot;a&quot;,&quot;b&quot;]},{&quot;label&quot;:&quot;log&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;a returns 30. gather reports results in argument order: [30, 20].&quot;,&quot;values&quot;:[[&quot;-&quot;,&quot;-&quot;],[&quot;a0&quot;,&quot;b0&quot;,&quot;a1&quot;,&quot;b1&quot;,&quot;a2&quot;]],&quot;board&quot;:[{&quot;label&quot;:&quot;results&quot;,&quot;value&quot;:&quot;[30, 20]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Finish order can differ; result order never does.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>a returns 30. gather reports results in argument order: [30, 20].</figcaption>
+      <ul><li>results: [30, 20]</li><li>Finish order can differ; result order never does.</li></ul>
+    </figure></div><p>Nothing switches between awaits: a blocking call stalls every task.</p></section><section><h2>async and await switch tasks at every…</h2><p>Tasks share one thread and switch only where they await.</p><details><summary>Recognize the pattern</summary><div><p>Run coroutines with asyncio.run, interleave them with gather, and bound a wait with a timeout.</p><div class="cards"><article><strong>Concept</strong><ul><li>COROUTINE</li></ul></article><article><strong>Examples</strong><ul><li>async def worker(..…</li><li>await asyncio.sleep…</li><li>await asyncio.gathe…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>a coroutine function</p><p>runs until the await</p><div class="cards"><article><strong>Line 1</strong><ul><li>async def worker(na…</li><li>a coroutine function</li></ul></article><article><strong>Line 2</strong><ul><li>log.append(f&quot;{name}…</li><li>runs until the await</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>It is async def, so it must be running in the background!</p><p>time.sleep blocks the only thread, so nothing overlaps. Await asyncio.sleep instead!</p><div class="cards"><article><strong>First example</strong><ul><li>async def poll(): t…</li><li>ready</li></ul></article><article><strong>Second example</strong><ul><li>await asyncio.gathe…</li><li>took 3 seconds</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Give worker &quot;b&quot; four steps instead of two and predict the new log line before you run it.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[30, 20]</li><li>a0 b0 a1 b1 a2</li><li>coroutine</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import asyncio
+
+
+async def worker(name: str, steps: int, log: list[str]) -&gt; int:
+    for step in range(steps):
+        log.append(f&quot;{name}{step}&quot;)
+        await asyncio.sleep(0)
+    return steps * 10
+
+
+async def main() -&gt; None:
+    log: list[str] = []
+    results = await asyncio.gather(worker(&quot;a&quot;, 3, log), worker(&quot;b&quot;, 2, log))
+    print(results)
+    print(&quot; &quot;.join(log))
+
+    pending = worker(&quot;c&quot;, 1, log)
+    print(type(pending).__name__)
+    print(await pending)
+
+    task = asyncio.create_task(worker(&quot;d&quot;, 2, log))
+    print(task.done())
+    print(await task, task.done())
+
+    try:
+        await asyncio.wait_for(asyncio.sleep(5), timeout=0.01)
+    except TimeoutError:
+        print(&quot;timed out&quot;)
+
+
+asyncio.run(main())
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>pending = worker(&quot;c&quot;, 1, log). What has run so far?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The first append only</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Nothing: pending is a coroutine object</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The whole worker</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A new thread</span>
+      </label>
+      <p class="answer-note" hidden>Calling an async function only builds a coroutine; awaiting it or wrapping it in a task runs it.</p></fieldset><fieldset><legend>Worker &quot;a&quot; takes 3 steps and &quot;b&quot; takes 2. In what order does gather return their results?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>[30, 20]: argument order</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Only the result of a</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>[20, 30]: b finishes first</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>A random order</span>
+      </label>
+      <p class="answer-note" hidden>gather keeps results in the order the awaitables were passed, whatever order they finish.</p></fieldset><fieldset><legend>Why does the log read a0 b0 a1 b1 a2?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>asyncio sorts the log by step</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Each await sleep(0) hands the turn to the other ready task</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The tasks run on two threads</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>append is atomic in CPython</span>
+      </label>
+      <p class="answer-note" hidden>A task runs until its next await, then the loop resumes the next ready task in turn.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-python-cooperative-downloads.html">Interleave the Downloads</a></li><li><a href="../items/ext-python-typed-min-stacks.html">Two Typed Min-Stacks</a></li><li><a href="../items/ext-python-install-order.html">Order the Package Installs</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/deque">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="python-micro-async-await" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="python-micro-async-await">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="python-micro-async-await">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="python-micro-async-await">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="python-micro-async-await" hidden>
+      <label for="note-python-micro-async-await">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-python-micro-async-await" rows="4" data-note-input="python-micro-async-await" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="python-iterators-resources-checkpoint.html">← Iterators, Context Managers &amp; Decorators checkpoint</a>
+      <a data-next-item href="python-micro-typing-generics.html">Type hints and TypeVar generics describe reusable contracts →</a>
+    </nav>
+  </div></main>
+</html>

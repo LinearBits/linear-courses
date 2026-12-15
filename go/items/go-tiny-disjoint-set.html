@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Union-Find with path compression</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-heaps-union-find.html">Heaps &amp; Union-Find</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-disjoint-set">Open in Learn</a></nav><h1>Union-Find with path compression</h1>
+          <p>Represent components with parent links and merge smaller trees into larger ones.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-max-heap.html">Max heap: largest value first</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Union-Find with path compression”.</li><li>Apply this Go rule: Path compression rewrites parent links during Find.</li><li>Apply this Go rule: Union-by-size prevents a tall tree from forming.</li></ul></section><p>A disjoint-set union structure is a small struct with two integer slices. <code>Find</code> compresses paths; <code>Union</code> attaches the smaller component to the larger root.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>parent[i] = i</code></td><td>Every node begins as its own root.</td></tr><tr><td><code>parent[x] = Find(parent[x])</code></td><td>Compress a path during lookup.</td></tr><tr><td><code>size[rootA] &lt; size[rootB]</code></td><td>Swap roots before union-by-size.</td></tr><tr><td><code>Find(a) == Find(b)</code></td><td>Test whether two nodes share a component.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Union-Find with path compression · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type DSU struct {
+	parent []int
+	size   []int
+}
+
+func NewDSU(n int) *DSU {
+	parent := make([]int, n)
+	size := make([]int, n)
+	for i := 0; i &lt; n; i++ {
+		parent[i] = i
+		size[i] = 1
+	}
+	return &amp;DSU{parent: parent, size: size}
+}
+
+func (d *DSU) Find(x int) int {
+	if d.parent[x] != x {
+		d.parent[x] = d.Find(d.parent[x])
+	}
+	return d.parent[x]
+}
+
+func (d *DSU) Union(a, b int) {
+	rootA, rootB := d.Find(a), d.Find(b)
+	if rootA == rootB {
+		return
+	}
+	if d.size[rootA] &lt; d.size[rootB] {
+		rootA, rootB = rootB, rootA
+	}
+	d.parent[rootB] = rootA
+	d.size[rootA] += d.size[rootB]
+}
+
+func main() {
+	dsu := NewDSU(5)
+	dsu.Union(0, 1)
+	dsu.Union(1, 2)
+	dsu.Union(3, 4)
+	fmt.Println(dsu.Find(0) == dsu.Find(2))
+	fmt.Println(dsu.Find(0) == dsu.Find(4))
+	fmt.Println(dsu.size[dsu.Find(0)], dsu.size[dsu.Find(3)])
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>true
+false
+3 2
+</code></pre></div>
+  </div></div></details>
+        <p>Union nodes 2 and 4, then predict both component sizes.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in connected components, Kruskal minimum spanning trees, redundant edges, and dynamic connectivity.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use rank instead of size; both keep tree height small.</li><li>Count successful unions to track the current number of components.</li><li>Map arbitrary labels to dense integer IDs before constructing the slices.</li></ul><aside><strong>Semantic trap</strong><p>Only roots have meaningful size values. Always call <code>Find</code> before reading the component size.</p></aside><section><h2>Key points</h2><ul><li>Path compression rewrites parent links during Find.</li><li>Union-by-size prevents a tall tree from forming.</li><li>The structure answers connectivity, not the actual path between nodes.</li></ul></section><section><h2>UNION-FIND</h2><ul><li>parent[i] = i</li><li>parent[x] = Find(parent[x])</li><li>Find(a) == Find(b)</li></ul></section><details><summary>Anatomy of a disjoint set</summary><div><table><tbody><tr><td>parent[i] = i</td><td>every node starts a root</td></tr><tr><td>d.parent[x] = d.Find(d.parent[x])</td><td>path compression!</td></tr><tr><td>  …</td><td></td></tr><tr><td>if d.size[rootA] &lt; d.size[rootB] {</td><td></td></tr><tr><td>  rootA, rootB = rootB, rootA</td><td>smaller joins larger</td></tr><tr><td>d.parent[rootB] = rootA</td><td>one link merges components</td></tr><tr><td>d.size[rootA] += d.size[rootB]</td><td>only roots carry size!</td></tr></tbody></table><p>Two slices and two tricks — compression and union-by-size keep every tree flat.</p></div></details><details><summary>Where a node lives</summary><div><ol><li>DSU forest</li><li>component root</li><li>child nodes</li><li>size[] (roots only)</li></ol><p>Each node hangs under a root; only the root&#39;s size entry means anything.</p></div></details><details><summary>The stale-size trap</summary><div><div class="cards"><article><p>Find the root first, then read size. Three nodes — correct!</p><pre><code>dsu.size[dsu.Find(0)]</code></pre><pre><code>3</code></pre></article><article><p>Node 2 lives in that component of 3… why does it claim 1?!</p><pre><code>dsu.size[2]</code></pre><pre><code>1</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each node stores a parent; a node that is its own parent is a <mark>root</mark> that names its component. Union joins two roots, hanging the <mark>smaller</mark> component under the larger (a tie keeps the left root).</p><p>Find climbs parent links to the root. On the way it <mark>compresses</mark> the path, re-pointing nodes nearer the root, so later finds take fewer hops.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Four nodes, each its own root with size 1: four separate components."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Four nodes, each its own root with size 1: four separate components.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;frontier&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;n=1&quot;,&quot;1&quot;:&quot;n=1&quot;,&quot;2&quot;:&quot;n=1&quot;,&quot;3&quot;:&quot;n=1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Four nodes, each its own root with size 1: four separate components.</figcaption>
+      <ul><li>components: 4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="union(0, 1): roots 0 and 1 tie at size 1, so 1 hangs under 0. size[0] = 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(0, 1): roots 0 and 1 tie at size 1, so 1 hangs under 0. size[0] = 2.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;,&quot;1&quot;:&quot;visited&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;n=2&quot;,&quot;2&quot;:&quot;n=1&quot;,&quot;3&quot;:&quot;n=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;0&quot;,&quot;2&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>union(0, 1): roots 0 and 1 tie at size 1, so 1 hangs under 0. size[0] = 2.</figcaption>
+      <ul><li>components: 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="union(2, 3): sizes tie again, so 3 hangs under 2. size[2] = 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(2, 3): sizes tie again, so 3 hangs under 2. size[2] = 2.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;frontier&quot;,&quot;1&quot;:&quot;visited&quot;,&quot;2&quot;:&quot;current&quot;,&quot;3&quot;:&quot;visited&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;n=2&quot;,&quot;2&quot;:&quot;n=2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;0&quot;,&quot;2&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>union(2, 3): sizes tie again, so 3 hangs under 2. size[2] = 2.</figcaption>
+      <ul><li>components: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="union(1, 2): find(1) climbs to root 0, and 2 is a root. Sizes 2 and 2: 2 goes under 0."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;union(1, 2): find(1) climbs to root 0, and 2 is a root. Sizes 2 and 2: 2 goes under 0.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;,&quot;1&quot;:&quot;visited&quot;,&quot;2&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;visited&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;n=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;0&quot;,&quot;0&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;components&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;size[0]&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Unequal sizes? The smaller root always goes below.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>union(1, 2): find(1) climbs to root 0, and 2 is a root. Sizes 2 and 2: 2 goes under 0.</figcaption>
+      <ul><li>components: 1</li><li>size[0]: 4</li><li>Unequal sizes? The smaller root always goes below.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="find(3) climbs 3 → 2 → 0: two hops to reach the root."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;find(3) climbs 3 → 2 → 0: two hops to reach the root.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;dim&quot;,&quot;2&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;root&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;faint&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;0&quot;,&quot;0&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;hops&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>find(3) climbs 3 → 2 → 0: two hops to reach the root.</figcaption>
+      <ul><li>hops: 2</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Path compression: on the way, 3 is re-pointed straight at root 0. parent[3] = 0."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Path compression: on the way, 3 is re-pointed straight at root 0. parent[3] = 0.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;dim&quot;,&quot;2&quot;:&quot;visited&quot;,&quot;3&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;root&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;faint&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;ink&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;0&quot;,&quot;0&quot;,&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;parent[3]&quot;,&quot;value&quot;:&quot;2 → 0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Path compression: on the way, 3 is re-pointed straight at root 0. parent[3] = 0.</figcaption>
+      <ul><li>parent[3]: 2 → 0</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="find(0) == find(3): both reach root 0, so they share a component of size 4."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;union(0,1), union(2,3), union(1,2), find(3)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:50,&quot;y&quot;:12},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:20,&quot;y&quot;:50},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:80,&quot;y&quot;:50},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:80,&quot;y&quot;:88}],&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;2&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;hidden&quot;:true}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;find(0) == find(3): both reach root 0, so they share a component of size 4.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;n=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;parent&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;0&quot;,&quot;0&quot;,&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;same root&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;size[0]&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>find(0) == find(3): both reach root 0, so they share a component of size 4.</figcaption>
+      <ul><li>same root: true</li><li>size[0]: 4</li></ul>
+    </figure></div><p>Only a root holds a meaningful size. Always find the root before reading a component size.</p></section><section><h2>Union-Find with path compression</h2><p>Two slices and two tricks — compression and union-by-size keep every tree flat.</p><details><summary>Recognize the pattern</summary><div><p>Represent components with parent links and merge smaller trees into larger ones.</p><div class="cards"><article><strong>Concept</strong><ul><li>UNION-FIND</li></ul></article><article><strong>Examples</strong><ul><li>parent[i] = i</li><li>parent[x] = Find(pa…</li><li>Find(a) == Find(b)</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>every node starts a root</p><p>path compression!</p><div class="cards"><article><strong>Line 1</strong><ul><li>parent[i] = i</li><li>every node starts…</li></ul></article><article><strong>Line 2</strong><ul><li>d.parent[x] = d.Fin…</li><li>path compression!</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Find the root first, then read size. Three nodes — correct!</p><p>Node 2 lives in that component of 3… why does it claim 1?!</p><div class="cards"><article><strong>First example</strong><ul><li>dsu.size[dsu.Find(0…</li><li>3</li></ul></article><article><strong>Second example</strong><ul><li>dsu.size[2]</li><li>1</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Union nodes 2 and 4, then predict both component sizes.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>true</li><li>false</li><li>3 2</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type DSU struct {
+	parent []int
+	size   []int
+}
+
+func NewDSU(n int) *DSU {
+	parent := make([]int, n)
+	size := make([]int, n)
+	for i := 0; i &lt; n; i++ {
+		parent[i] = i
+		size[i] = 1
+	}
+	return &amp;DSU{parent: parent, size: size}
+}
+
+func (d *DSU) Find(x int) int {
+	if d.parent[x] != x {
+		d.parent[x] = d.Find(d.parent[x])
+	}
+	return d.parent[x]
+}
+
+func (d *DSU) Union(a, b int) {
+	rootA, rootB := d.Find(a), d.Find(b)
+	if rootA == rootB {
+		return
+	}
+	if d.size[rootA] &lt; d.size[rootB] {
+		rootA, rootB = rootB, rootA
+	}
+	d.parent[rootB] = rootA
+	d.size[rootA] += d.size[rootB]
+}
+
+func main() {
+	dsu := NewDSU(5)
+	dsu.Union(0, 1)
+	dsu.Union(1, 2)
+	dsu.Union(3, 4)
+	fmt.Println(dsu.Find(0) == dsu.Find(2))
+	fmt.Println(dsu.Find(0) == dsu.Find(4))
+	fmt.Println(dsu.size[dsu.Find(0)], dsu.size[dsu.Find(3)])
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What does path compression do during Find?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Deletes visited nodes</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Rewrites parent links to point nearer the root</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Sorts the parent slice</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Merges two components</span>
+      </label>
+      <p class="answer-note" hidden>Each Find flattens the walked path so later lookups are near-instant.</p></fieldset><fieldset><legend>Which size entries are meaningful after some unions?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Every node&#39;s entry</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Only leaf entries</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Only root entries — call Find first</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>None once a union has run</span>
+      </label>
+      <p class="answer-note" hidden>Non-root entries go stale; always read size at Find(x).</p></fieldset><fieldset><legend>What question can a DSU answer?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The order edges were added</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The exact path between two nodes</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The shortest path between two nodes</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Whether two nodes share a component</span>
+      </label>
+      <p class="answer-note" hidden>It answers connectivity only — never the route between nodes.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-paint-batches.html">Mix the Paint Batches</a></li><li><a href="../items/ext-go-urgent-dispatch.html">Dispatch the Urgent Call</a></li><li><a href="../items/ext-go-ferry-network.html">Ferry Networks</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/union-find">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-disjoint-set" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-disjoint-set">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-disjoint-set">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-disjoint-set">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-disjoint-set" hidden>
+      <label for="note-go-tiny-disjoint-set">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-disjoint-set" rows="4" data-note-input="go-tiny-disjoint-set" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-max-heap.html">← Max heap: largest value first</a>
+      <a data-next-item href="ext-go-paint-batches.html">Mix the Paint Batches →</a>
+    </nav>
+  </div></main>
+</html>

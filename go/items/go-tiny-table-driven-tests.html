@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table-driven tests with the testing package</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-table-driven-tests">Open in Learn</a></nav><h1>Table-driven tests with the testing package</h1>
+          <p>List cases as rows of a struct slice, run each with t.Run, report failures with t.Errorf, and read go test output.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-context-cancellation.html">context tells goroutines when to stop</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Table-driven tests with the testing package”.</li><li>Apply this Go rule: A table-driven test is a slice of named cases plus one loop that checks each of them.</li><li>Apply this Go rule: <code>t.Run</code> makes each row a subtest that <code>go test</code> reports by name and <code>-run</code> can select.</li></ul></section><p>The <code>testing</code> package runs every function named <code>TestXxx(t *testing.T)</code> in a <code>_test.go</code> file. A table-driven test lists its cases as rows of a slice of structs and checks them in one loop; <code>t.Run</code> turns each row into a named subtest, so a failure says exactly which case broke and <code>go test -run</code> can rerun just that one. Linear Pad runs a <code>main</code> program, so this lab hands the test to <code>testing.Main</code>, the entry point <code>go test</code> generates for you, and prints each subtest name so you can watch the table run.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>func TestClamp(t *testing.T)</code></td><td><code>go test</code> runs every <code>TestXxx</code> in <code>_test.go</code> files.</td></tr><tr><td><code>tests := []struct{ name string; value, low, high, want int }{...}</code></td><td>One row per case: a name, the inputs and the wanted result.</td></tr><tr><td><code>t.Run(tc.name, func(t *testing.T) { ... })</code></td><td>Run one row as a named subtest.</td></tr><tr><td><code>t.Errorf(&quot;clamp(...) = %d; want %d&quot;, got, tc.want)</code></td><td>Record a failure and keep checking.</td></tr><tr><td><code>t.Fatalf(...)</code></td><td>Record a failure and stop this test or subtest now.</td></tr><tr><td><code>go test -run TestClamp/above -v</code></td><td>Rerun matching subtests and print each name.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Table-driven tests with the testing package · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;testing&quot;
+)
+
+func clamp(value, low, high int) int {
+	if value &lt; low {
+		return low
+	}
+	if value &gt; high {
+		return high
+	}
+	return value
+}
+
+func TestClamp(t *testing.T) {
+	tests := []struct {
+		name             string
+		value, low, high int
+		want             int
+	}{
+		{&quot;below range&quot;, -5, 0, 10, 0},
+		{&quot;inside range&quot;, 7, 0, 10, 7},
+		{&quot;above range&quot;, 42, 0, 10, 10},
+		{&quot;on the edge&quot;, 10, 0, 10, 10},
+	}
+	for _, tc := range tests {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			got := clamp(tc.value, tc.low, tc.high)
+			if got != tc.want {
+				t.Errorf(&quot;clamp(%d, %d, %d) = %d; want %d&quot;, tc.value, tc.low, tc.high, got, tc.want)
+			}
+			fmt.Println(t.Name(), &quot;-&gt;&quot;, got)
+		})
+	}
+}
+
+func main() {
+	matchAll := func(pattern, name string) (bool, error) { return true, nil }
+	testing.Main(matchAll, []testing.InternalTest{{Name: &quot;TestClamp&quot;, F: TestClamp}}, nil, nil)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>TestClamp/below_range -&gt; 0
+TestClamp/inside_range -&gt; 7
+TestClamp/above_range -&gt; 10
+TestClamp/on_the_edge -&gt; 10
+PASS
+</code></pre></div>
+  </div></div></details>
+        <p>Change the want of &quot;above range&quot; to 42 and predict the output: which name follows --- FAIL, and what replaces PASS?</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in standard-library tests, parsers and validators, algorithm edge cases, HTTP handler tests, and regression suites.</p></aside><h2>Variations in the solution bank</h2><ul><li>Name every row after the case it covers; <code>t.Run</code> turns spaces into underscores, so &quot;above range&quot; runs as <code>TestClamp/above_range</code>.</li><li>Call <code>t.Helper()</code> first in an assertion helper so a failure points at the caller’s line.</li><li>Use <code>t.Fatalf</code> when the rest of a test cannot run, such as after a setup error; use <code>t.Errorf</code> to report every wrong row.</li><li>Example functions with an <code>// Output:</code> comment are tests too: <code>go test</code> compares what they print.</li></ul><figure><figcaption>The same table in <code>clamp_test.go</code>, run with <code>go test -v</code></figcaption>
+        <pre><code>package clamp
+
+import &quot;testing&quot;
+
+func TestClamp(t *testing.T) {
+	tests := []struct {
+		name             string
+		value, low, high int
+		want             int
+	}{
+		{&quot;below range&quot;, -5, 0, 10, 0},
+		{&quot;inside range&quot;, 7, 0, 10, 7},
+		{&quot;above range&quot;, 42, 0, 10, 10},
+	}
+	for _, tc := range tests {
+		tc := tc // Go 1.21 and earlier share one loop variable
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := Clamp(tc.value, tc.low, tc.high); got != tc.want {
+				t.Errorf(&quot;Clamp(%d, %d, %d) = %d; want %d&quot;, tc.value, tc.low, tc.high, got, tc.want)
+			}
+		})
+	}
+}
+</code></pre>
+        
+        </figure><aside><strong>Semantic trap</strong><p>Through Go 1.21, <code>for _, tc := range tests</code> reuses one variable, so subtests that call <code>t.Parallel()</code> can all see the last row; copy it with <code>tc := tc</code> first, which the Go 1.16 runner needs. Compare floating-point results within a tolerance, never with ==.</p></aside><section><h2>Key points</h2><ul><li>A table-driven test is a slice of named cases plus one loop that checks each of them.</li><li><code>t.Run</code> makes each row a subtest that <code>go test</code> reports by name and <code>-run</code> can select.</li><li><code>t.Errorf</code> records a failure and continues; <code>t.Fatalf</code> records it and stops the current test.</li></ul></section><section><h2>TABLE-DRIVEN TEST</h2><ul><li>tests := []struct{ name string; want int }</li><li>t.Run(tc.name, func(t *testing.T) {</li><li>t.Errorf(&quot;got %d; want %d&quot;, got, want)</li></ul></section><details><summary>Anatomy of a table-driven test</summary><div><table><tbody><tr><td>func TestClamp(t *testing.T) {</td><td>TestXxx in a _test.go file</td></tr><tr><td>  tests := []struct{ name string; value, low, high, want int }{</td><td>one row per case</td></tr><tr><td>    {&quot;above range&quot;, 42, 0, 10, 10}, …</td><td></td></tr><tr><td>  for _, tc := range tests {</td><td></td></tr><tr><td>    t.Run(tc.name, func(t *testing.T) {</td><td>a named subtest per row</td></tr><tr><td>      got := clamp(tc.value, tc.low, tc.high)</td><td></td></tr><tr><td>      if got != tc.want {</td><td></td></tr><tr><td>        t.Errorf(&quot;got %d; want %d&quot;, got, tc.want)</td><td>fail and keep going</td></tr></tbody></table><p>A new case is one new row; the loop and the failure message stay the same.</p></div></details><details><summary>The loop variable that moved on</summary><div><div class="cards"><article><p>Parallel subtests: my whole table runs in a flash!</p><pre><code>for _, tc := range tests {
+  t.Run(tc.name, func(t *testing.T) {
+    t.Parallel(); check(t, tc)
+  })
+}</code></pre><pre><code>PASS</code></pre></article><article><p>Paused subtests resume after the loop, all sharing one tc. Copy it first: tc := tc.</p><pre><code>// Go 1.21 and earlier
+check(t, tc) // every subtest sees the last row</code></pre><pre><code>only the last row was checked</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each column is one row of the test table: an input value, with low 0 and high 10, and the <mark>want</mark> it should clamp to.</p><p><code>t.Run</code> checks the rows one by one. Every <mark>got</mark> matches its want, so no <code>t.Errorf</code> runs and the test reports PASS.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Four rows: below range, inside range, above range and on the edge."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;clamp(value, 0, 10) for each row&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[-5,7,42,10]},{&quot;label&quot;:&quot;want&quot;,&quot;values&quot;:[0,7,10,10]},{&quot;label&quot;:&quot;got&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Four rows: below range, inside range, above range and on the edge.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;failures&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Four rows: below range, inside range, above range and on the edge.</figcaption>
+      <ul><li>failures: 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Subtest below_range clamps -5 up to 0, which matches want."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;clamp(value, 0, 10) for each row&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[-5,7,42,10]},{&quot;label&quot;:&quot;want&quot;,&quot;values&quot;:[0,7,10,10]},{&quot;label&quot;:&quot;got&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Subtest below_range clamps -5 up to 0, which matches want.&quot;,&quot;values&quot;:[[-5,7,42,10],[0,7,10,10],[0,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Subtest below_range clamps -5 up to 0, which matches want.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="inside_range keeps 7, and above_range clamps 42 down to 10."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;clamp(value, 0, 10) for each row&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[-5,7,42,10]},{&quot;label&quot;:&quot;want&quot;,&quot;values&quot;:[0,7,10,10]},{&quot;label&quot;:&quot;got&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;inside_range keeps 7, and above_range clamps 42 down to 10.&quot;,&quot;values&quot;:[[-5,7,42,10],[0,7,10,10],[0,7,10,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>inside<em>range keeps 7, and above</em>range clamps 42 down to 10.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="on_the_edge: 10 is inside the closed range, so it stays 10. Every row passed."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;clamp(value, 0, 10) for each row&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[-5,7,42,10]},{&quot;label&quot;:&quot;want&quot;,&quot;values&quot;:[0,7,10,10]},{&quot;label&quot;:&quot;got&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;on_the_edge: 10 is inside the closed range, so it stays 10. Every row passed.&quot;,&quot;values&quot;:[[-5,7,42,10],[0,7,10,10],[0,7,10,10]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;failures&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;PASS&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;No t.Errorf ran, so the test prints PASS.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>on<em>the</em>edge: 10 is inside the closed range, so it stays 10. Every row passed.</figcaption>
+      <ul><li>failures: 0</li><li>result: PASS</li><li>No t.Errorf ran, so the test prints PASS.</li></ul>
+    </figure></div><p>A new case is one new row; the loop stays the same.</p></section><section><h2>Table-driven tests with the testing…</h2><p>A new case is one new row; the loop and the failure message stay the same.</p><details><summary>Recognize the pattern</summary><div><p>List cases as rows of a struct slice, run each with t.Run, report failures with t.Errorf, and read go test output.</p><div class="cards"><article><strong>Concept</strong><ul><li>TABLE-DRIVEN TEST</li></ul></article><article><strong>Examples</strong><ul><li>tests := []struct{…</li><li>t.Run(tc.name, func…</li><li>t.Errorf(&quot;got %d; w…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>TestXxx in a _test.go file</p><p>one row per case</p><div class="cards"><article><strong>Line 1</strong><ul><li>func TestClamp(t *t…</li><li>TestXxx in a…</li></ul></article><article><strong>Line 2</strong><ul><li>tests := []struct{…</li><li>one row per case</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Parallel subtests: my whole table runs in a flash!</p><p>Paused subtests resume after the loop, all sharing one tc. Copy it first: tc := tc.</p><div class="cards"><article><strong>First example</strong><ul><li>for _, tc := range…</li><li>PASS</li></ul></article><article><strong>Second example</strong><ul><li>// Go 1.21 and earl…</li><li>only the last row w…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Change the want of &quot;above range&quot; to 42 and predict the output: which name follows --- FAIL, and what replaces PASS?</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>TestClamp/below_ran…</li><li>TestClamp/inside_ra…</li><li>TestClamp/above_ran…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;testing&quot;
+)
+
+func clamp(value, low, high int) int {
+	if value &lt; low {
+		return low
+	}
+	if value &gt; high {
+		return high
+	}
+	return value
+}
+
+func TestClamp(t *testing.T) {
+	tests := []struct {
+		name             string
+		value, low, high int
+		want             int
+	}{
+		{&quot;below range&quot;, -5, 0, 10, 0},
+		{&quot;inside range&quot;, 7, 0, 10, 7},
+		{&quot;above range&quot;, 42, 0, 10, 10},
+		{&quot;on the edge&quot;, 10, 0, 10, 10},
+	}
+	for _, tc := range tests {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			got := clamp(tc.value, tc.low, tc.high)
+			if got != tc.want {
+				t.Errorf(&quot;clamp(%d, %d, %d) = %d; want %d&quot;, tc.value, tc.low, tc.high, got, tc.want)
+			}
+			fmt.Println(t.Name(), &quot;-&gt;&quot;, got)
+		})
+	}
+}
+
+func main() {
+	matchAll := func(pattern, name string) (bool, error) { return true, nil }
+	testing.Main(matchAll, []testing.InternalTest{{Name: &quot;TestClamp&quot;, F: TestClamp}}, nil, nil)
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Inside TestClamp, which full name does t.Run(&quot;above range&quot;, ...) get?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>TestClamp-above-range</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>above_range/TestClamp</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>TestClamp/above_range</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>TestClamp.above range</span>
+      </label>
+      <p class="answer-note" hidden>Subtest names join with a slash, and t.Run turns each space into an underscore.</p></fieldset><fieldset><legend>Which call records a failure but lets the test keep checking rows?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>t.Errorf</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>t.Skip</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>t.Fatalf</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>t.Helper</span>
+      </label>
+      <p class="answer-note" hidden>Errorf marks the test failed and continues; Fatalf also stops the current test.</p></fieldset><fieldset><legend>Which command reruns only the subtests whose names contain &quot;above&quot;?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>go test -bench .</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>go vet ./...</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>go run clamp_test.go</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>go test -run TestClamp/above</span>
+      </label>
+      <p class="answer-note" hidden>-run takes one pattern per name level, split at the slash, and matches each level.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-bounded-mailbox.html">Bounded Mailbox</a></li><li><a href="../items/ext-go-word-tally-workers.html">Word Tally Workers</a></li><li><a href="../items/ext-go-cancel-cascade.html">Cancel Cascade</a></li><li><a href="../items/ext-go-subtest-names.html">Subtest Names</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/running-scan">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-table-driven-tests" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-table-driven-tests">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-table-driven-tests">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-table-driven-tests">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-table-driven-tests" hidden>
+      <label for="note-go-tiny-table-driven-tests">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-table-driven-tests" rows="4" data-note-input="go-tiny-table-driven-tests" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-context-cancellation.html">← context tells goroutines when to stop</a>
+      <a data-next-item href="ext-go-bounded-mailbox.html">Bounded Mailbox →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer queries from running counters</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-running-counters">Open in Learn</a></nav><h1>Answer queries from running counters</h1><p>Update a small aggregate on every write so each read is a lookup instead of a scan.</p></header><aside><strong>Do first</strong><ul><li><a href="design-constant-time-state.html">Designing an O(1) LRU cache</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Identify the aggregate each query needs before choosing any data structure.</li><li>Update counters in O(1) on every write so reads never rescan history.</li><li>Use signed totals and frequency counts when players or duplicates change the answer.</li></ul></section><p>Many design problems ask a question about everything written so far: is a parking size full, did this move complete a line, how many lines had each level, how many squares does a point close. Rescanning the stored history gives the right answer but costs time proportional to every write ever made. Instead, decide which aggregate each read needs and adjust it in O(1) on the write that changes it.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Between calls, every counter equals one exact fact about the full history: free spaces of one size, the signed mark total on one line, lines seen per level, or copies of one point. Writes adjust only the counters they touch, and reads never rebuild them.</p></aside><ol><li><strong>Name the read</strong> Write down what each query returns and which facts decide it.</li><li><strong>Pick the aggregate</strong> Choose the smallest counter set that determines the answer: per-size slots, per-line totals, or a frequency map.</li><li><strong>Update on write</strong> Every mutating call adjusts each affected counter once before it returns.</li><li><strong>Read in O(1)</strong> Queries combine counters and never revisit the history.</li></ol><figure><figcaption>Tic-Tac-Toe keeps one signed total per line, so a win check reads four counters instead of the board.</figcaption>
+        <pre><code>move(row, col, player):
+  d = +1 if player == 1 else -1
+  rows[row] += d
+  cols[col] += d
+  if row == col: diag += d
+  if row + col == n - 1: anti += d
+  if n in {|rows[row]|, |cols[col]|, |diag|, |anti|}:
+    return player
+  return 0</code></pre>
+        
+        </figure><table><tbody><tr><th>Problem</th><th>Counter</th><th>Read</th></tr><tr><td>Parking System</td><td><code>slots[t]</code> free spaces per size</td><td><code>addCar(t)</code> succeeds only while <code>slots[t] &gt; 0</code></td></tr><tr><td>Tic-Tac-Toe</td><td>signed total per row, column, and diagonal</td><td>a line is won when its total reaches <code>n</code> or <code>-n</code></td></tr><tr><td>Log Analyzer</td><td><code>total</code> plus <code>byLevel[level]</code></td><td><code>report()</code> copies the counts</td></tr><tr><td>Detect Squares</td><td><code>cnt[(x, y)]</code> copies of each point</td><td>multiply three corner counts per diagonal corner</td></tr></tbody></table><aside><strong>Interview edge</strong><p>Multiplicity is part of the state. Detect Squares stores a count per point, not a set, because two copies of one corner close two different squares; a set would silently undercount.</p></aside><aside><strong>Watch out</strong><p>Guard the exact boundary. Parking System must refuse when <code>slots[t]</code> is 0; a <code>slots[t] &gt;= 0</code> test admits one car too many and leaves the counter at -1.</p></aside><section><h2>Key points</h2><ul><li>Decide what each read returns, then store only the aggregate that determines it.</li><li>Update counters on the write that changes them; reads must not rescan history.</li><li>A signed total tracks two players on one line, and only a single-owner line reaches n or -n.</li><li>Keep counts, not sets, when duplicates change the answer.</li></ul></section><aside><a href="prep-design-design-parking-system.html">Design Parking System</a><p>Index one counter by car type and refuse at zero.</p></aside><aside><a href="prep-design-design-tic-tac-toe.html">Design Tic-Tac-Toe</a><p>Track row, column, diagonal, and anti-diagonal totals; the anti-diagonal is row + col = n - 1.</p></aside><aside><a href="prep-design-log-analyzer.html">Log Analyzer</a><p>Normalize the level key before counting, and count a blank line only in the total.</p></aside><aside><a href="prep-design-detect-squares.html">Detect Squares</a><p>Multiply three corner counts for every diagonal corner with a positive side length.</p></aside><section><h2>UPDATE ON WRITE</h2><ul><li>rows[r] += d</li><li>if abs(rows[r]) == n</li><li>slots[t]--</li></ul></section><details><summary>Anatomy of a Tic-Tac-Toe move</summary><div><table><tbody><tr><td>d := 1; if p == 2 { d = -1 }</td><td>one signed counter, two players</td></tr><tr><td>rows[r] += d; cols[c] += d</td><td>every move touches its lines</td></tr><tr><td>if r == c { diag += d }</td><td>main diagonal</td></tr><tr><td>if r+c == n-1 { anti += d }</td><td>anti-diagonal: n-1, not n</td></tr><tr><td>for _, v := range []int{rows[r], cols[c], diag, anti} {</td><td>four counters, no board scan</td></tr><tr><td>  if abs(v) == n { return p }</td><td>only one owner reaches ±n</td></tr><tr><td>}</td><td></td></tr><tr><td>return 0</td><td>no completed line yet</td></tr></tbody></table><p>Four counters summarize the board, so a move never rescans the grid.</p></div></details><details><summary>The negative space</summary><div><div class="cards"><article><p>Zero is still non-negative, so the small car fits. The math checks out!</p><pre><code>if slots[t] &gt;= 0 { slots[t]--; return true }</code></pre><pre><code>addCar(3) = true, slots[3] = -1</code></pre></article><article><p>No small spaces were left! Refuse at zero, or the counter goes negative and lies.</p><pre><code>if slots[t] == 0 { return false }</code></pre><pre><code>addCar(3) = false, slots[3] = 0</code></pre></article></div></div></details><section><h2>Animation</h2><p>On a <code>3x3</code> Tic-Tac-Toe board, Player 1 adds <code>[[green|+1]]</code> and Player 2 adds <code>[[pink|-1]]</code> to <code>rows[r]</code>, <code>cols[c]</code>, and any touched diagonal (<code>r == c</code> or <code>r + c == 2</code>).</p><p>Mixed lines cancel toward <code>0</code>, so a counter reaches <code>+3</code> or <code>-3</code> <strong>if and only if</strong> one player owns all 3 cells. Every move checks 4 integers in <code>O(1)</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="move(0, 0, P1): d = +1 updates rows[0], cols[0], and main diag"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;3x3 Tic-Tac-Toe: rows, cols, [diag, anti]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;rows&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;cols&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;diag/anti&quot;,&quot;values&quot;:[1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;move(0, 0, P1): d = +1 updates rows[0], cols[0], and main diag&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;move(0,0,1)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;d&quot;,&quot;value&quot;:&quot;+1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;r == c == 0 touches main diagonal&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>move(0, 0, P1): d = +1 updates rows[0], cols[0], and main diag</figcaption>
+      <ul><li>call: move(0,0,1)</li><li>d: +1</li><li>gives: 0</li><li>r <mark> c </mark> 0 touches main diagonal</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="move(0, 2, P2): d = -1 cancels rows[0] back to 0 and marks anti-diag"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;3x3 Tic-Tac-Toe: rows, cols, [diag, anti]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;rows&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;cols&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;diag/anti&quot;,&quot;values&quot;:[1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;move(0, 2, P2): d = -1 cancels rows[0] back to 0 and marks anti-diag&quot;,&quot;values&quot;:[[0,0,0],[1,0,-1],[1,-1]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;move(0,2,2)&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;rows[0]&quot;,&quot;value&quot;:&quot;0 (mixed)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A mixed row can never reach +3 or -3&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>move(0, 2, P2): d = -1 cancels rows[0] back to 0 and marks anti-diag</figcaption>
+      <ul><li>call: move(0,2,2)</li><li>rows[0]: 0 (mixed)</li><li>gives: 0</li><li>A mixed row can never reach +3 or -3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="move(1, 1, P1): center cell (1,1) increments BOTH diag and anti-diag"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;3x3 Tic-Tac-Toe: rows, cols, [diag, anti]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;rows&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;cols&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;diag/anti&quot;,&quot;values&quot;:[1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;move(1, 1, P1): center cell (1,1) increments BOTH diag and anti-diag&quot;,&quot;values&quot;:[[0,1,0],[1,1,-1],[2,0]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:2,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;move(1,1,1)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;diag&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Center touches r==c and r+c==2&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>move(1, 1, P1): center cell (1,1) increments BOTH diag and anti-diag</figcaption>
+      <ul><li>call: move(1,1,1)</li><li>diag: 2</li><li>gives: 0</li><li>Center touches r<mark>c and r+c</mark>2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="move(2, 2, P1): diag hits 3 == n -&gt; Player 1 wins in O(1)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;3x3 Tic-Tac-Toe: rows, cols, [diag, anti]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;rows&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;cols&quot;,&quot;values&quot;:[1,0,0]},{&quot;label&quot;:&quot;diag/anti&quot;,&quot;values&quot;:[1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;move(2, 2, P1): diag hits 3 == n -&gt; Player 1 wins in O(1)!&quot;,&quot;values&quot;:[[0,1,1],[1,1,0],[3,0]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;move(2,2,1)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;|diag|&quot;,&quot;value&quot;:&quot;3 == n&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;1 (wins)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Win detected from 4 numbers, zero grid scans&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>move(2, 2, P1): diag hits 3 == n -&gt; Player 1 wins in O(1)!</figcaption>
+      <ul><li>call: move(2,2,1)</li><li>|diag|: 3 == n</li><li>gives: 1 (wins)</li><li>Win detected from 4 numbers, zero grid scans</li></ul>
+    </figure></div><p>Invariant: each line counter equals (#P1 marks - #P2 marks) on that line.</p></section><section><h2>Queries From Running Counters</h2><p>Four counters summarize the board, so a move never rescans the grid.</p><details><summary>Maintain the exact aggregate on write</summary><div><p>When reads only ask for a summary, <strong>UPDATE ON WRITE</strong> maintains that summary incrementally so queries read <mark>precomputed counters</mark> instead of rescanning history.</p><div class="cards"><article><strong>Rescan board</strong><ul><li>Walk n cells x 4</li><li>O(n) work per move</li><li>Re-reads old marks</li></ul></article><article><strong>Line counters</strong><ul><li>rows[r] += d</li><li>if abs(rows[r]) == n</li><li>O(1) check of 4 ints</li></ul></article></div><p>Design from the read backward: store the smallest state that decides the answer.</p></div></details><details><summary>Anatomy of a Tic-Tac-Toe move</summary><div><p>Every <code>(row, col)</code> belongs to one row, one column, and at most two diagonals (<code>row == col</code> and <code>row + col == n - 1</code>). Checking <code>|v| == n</code> catches either player.</p><div class="cards"><article><strong>Touch lines</strong><ul><li>d := +1 or -1</li><li>rows[r]+=d; cols[c]+=d</li><li>r+c == n-1 -&gt; anti+=d</li></ul></article><article><strong>Judge winner</strong><ul><li>Inspect 4 counters</li><li>if abs(v) == n</li><li>return player else 0</li></ul></article></div></div></details><details><summary>Guarding counters at zero</summary><div><p>In a parking lot with <code>slots = [1, 1, 0]</code> (big, medium, small), <code>addCar(t)</code> decrements <strong>only</strong> when <code>slots[t] &gt; 0</code> so a full lot never drifts negative.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Initial counts: 1 big, 1 medium, 0 small spaces left"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Parking slots [big, med, small]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots 1..3&quot;,&quot;values&quot;:[1,1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Initial counts: 1 big, 1 medium, 0 small spaces left&quot;,&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;big&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;med&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;small&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Initial counts: 1 big, 1 medium, 0 small spaces left</figcaption>
+      <ul><li>big: 1</li><li>med: 1</li><li>small: 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="addCar(1): big &gt; 0, so decrement big to 0 and return true"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Parking slots [big, med, small]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots 1..3&quot;,&quot;values&quot;:[1,1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;addCar(1): big &gt; 0, so decrement big to 0 and return true&quot;,&quot;values&quot;:[[0,1,0]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;big&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;addCar(1)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>addCar(1): big &gt; 0, so decrement big to 0 and return true</figcaption>
+      <ul><li>call: addCar(1)</li><li>gives: true</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="addCar(3): small == 0 -&gt; refuse immediately and leave counter at 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Parking slots [big, med, small]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots 1..3&quot;,&quot;values&quot;:[1,1,0],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;addCar(3): small == 0 -&gt; refuse immediately and leave counter at 0&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;0!&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;addCar(3)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;small&quot;,&quot;value&quot;:&quot;stays 0&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>addCar(3): small == 0 -&gt; refuse immediately and leave counter at 0</figcaption>
+      <ul><li>call: addCar(3)</li><li>gives: false</li><li>small: stays 0</li></ul>
+    </figure></div></div></details><details><summary>Zero is empty, not available</summary><div><p>Testing <code>slots[t] &gt;= 0</code> treats <code>0</code> remaining spaces as open, parks a car into <mark>slot -1</mark>, and corrupts the counter.</p><div class="cards"><article><strong>&gt;= 0 check</strong><ul><li>if slots[t] &gt;= 0</li><li>slots[3] becomes -1</li><li>addCar(3) = true!</li></ul></article><article><strong>Refuse at 0</strong><ul><li>if slots[t] == 0</li><li>return false early</li><li>slots[3] stays 0</li></ul></article></div></div></details><details><summary>O(1) Tic-Tac-Toe move counter</summary><div><p>Update at most four counters per move, then test whether any of their magnitudes reached <code>n</code>.</p><pre><code>move(row, col, player):
+  d = +1 if player == 1 else -1
+  rows[row] += d
+  cols[col] += d
+  if row == col: diag += d
+  if row + col == n - 1: anti += d
+  if n in {|rows[row]|, |cols[col]|, |diag|, |anti|}:
+    return player
+  return 0</code></pre><ul><li>d = +1 if player == 1 — signed step separates the two players</li><li>if row + col == n - 1 — 0-indexed anti-diagonal condition</li><li>if n in {|rows[row]| — O(1) win check across 4 counters</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>On a 3×3 board, which cells update the anti-diagonal counter?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Cells where row + col == 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Every cell in the last column</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Cells where row == col</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Cells where row + col == 3</span>
+      </label>
+      <p class="answer-note" hidden>The anti-diagonal is (0,2), (1,1), (2,0): row + col equals n - 1 = 2.</p></fieldset><fieldset><legend>Detect Squares holds (0,0) twice, plus (0,1) and (1,0). What is count((1,1))?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>3</span>
+      </label>
+      <p class="answer-note" hidden>Diagonal corner (0,0) has count 2, and each copy closes its own square: 2 × 1 × 1 = 2.</p></fieldset><fieldset><legend>Why can a line holding both players&#39; marks never report a win?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>The row check skips mixed lines</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The counter resets when players mix</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Its signed total stays strictly between -n and n</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Player 2 can never complete a line</span>
+      </label>
+      <p class="answer-note" hidden>With a ≥ 1 marks of one player and b ≥ 1 of the other, |a - b| ≤ n - 2, so ±n is out of reach.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/frequency-count">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-design-parking-system.html">Design Parking System</a></li><li><a href="prep-design-design-tic-tac-toe.html">Design Tic-Tac-Toe</a></li><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li></ul></section><div class="item-study-controls" data-item-controls="design-running-counters" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-running-counters">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-running-counters">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-running-counters">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-running-counters" hidden>
+      <label for="note-design-running-counters">Saved locally in this browser for Design</label>
+      <textarea id="note-design-running-counters" rows="4" data-note-input="design-running-counters" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-constant-time-state.html">← Designing an O(1) LRU cache</a>
+      <a data-next-item href="design-array-index-map.html">O(1) insert, delete, and getRandom →</a>
+    </nav>
+  </div></main>
+</html>

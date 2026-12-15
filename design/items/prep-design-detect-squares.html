@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detect Squares</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-detect-squares">Open in Learn</a></nav><h1>Detect Squares</h1><p>Store point frequencies and count axis-aligned squares containing each queried point, including duplicate multiplicities.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-detect-squares">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-detect-squares&amp;anim=prep-design-detect-squares">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A frequency map is the whole state; its distinct keys are the candidate corners.</p><div class="cards"><article><strong>cnt: (x,y)→freq</strong></article><article><strong>cnt keys</strong><ul><li>distinct points</li><li>walked by count</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>For count, pick a diagonal point then verify the two perpendicular corners.</p><div class="cards"><article><strong>add(point)</strong></article><article><strong>count(point)</strong></article><article><strong>cnt[p]++</strong><ul><li>a repeat raises the count</li></ul></article><article><strong>for diagonal p2</strong><ul><li>x differs</li><li>|dx| == |dy|</li></ul></article><article><strong>cnt[p2]·cnt[c1]·cnt[c2]</strong></article></div><ul><li>add(point) → cnt[p]++</li><li>count(point) → for diagonal p2</li><li>for diagonal p2 → cnt[p2]·cnt[c1]·cnt[c2]</li></ul></div></details><details><summary>Complexity</summary><div><p>count() is O(n) per call where n is the number of distinct points added.</p><div class="cards"><article><strong>add</strong><ul><li>O(1)</li></ul></article><article><strong>count</strong><ul><li>O(n) — walk cnt keys</li></ul></article><article><strong>Space</strong><ul><li>O(n) map</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A frequency map keyed by point powers both operations — no square is ever stored.</p><pre><code>classDiagram
+  direction LR
+  class DetectSquares {
+    -cnt Map
+    +add(x, y) void
+    +count(x, y) int
+  }
+  class Point {
+    +x int
+    +y int
+  }
+  DetectSquares *-- Point : keys cnt
+  note for DetectSquares &quot;cnt maps each x,y point to a frequency so duplicate adds multiply&quot;</code></pre></div></details><details><summary>count flow</summary><div><p>count scans every distinct stored point, keeps only diagonal partners, and adds its frequency times the counts of the two completing corners.</p><pre><code>flowchart TD
+  s([&quot;count(qx, qy)&quot;]) --&gt; init[&quot;res = 0&quot;]
+  init --&gt; loop{&quot;more points in cnt ?&quot;}
+  loop -- no --&gt; ret([&quot;return res&quot;])
+  loop -- yes --&gt; pick[&quot;p, f = next stored point and its count&quot;]
+  pick --&gt; chk{&quot;px not qx and |dx| == |dy| ?&quot;}
+  chk -- no --&gt; loop
+  chk -- yes --&gt; mul[&quot;res += f * cnt[px,qy] * cnt[qx,py]&quot;]
+  mul --&gt; loop</code></pre></div></details><details><summary>Example trace</summary><div><p>Three corners added, then count at 1,1 finds the one square the stored diagonal completes.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant D as DetectSquares
+  C-&gt;&gt;D: add 0 0
+  C-&gt;&gt;D: add 0 1
+  C-&gt;&gt;D: add 1 0
+  C-&gt;&gt;D: count 1 1
+  D--&gt;&gt;C: 1 — partner 0,0 completes corners 0,1 and 1,0</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the DetectSquares API that forces it.</p><details><summary>add can be called on the same coordinate many times</summary><div><p>Store a frequency map, not a point set</p><p>Repeated points each complete real squares, so counts must multiply as frequencies — a set would collapse them to one.</p></div></details><details><summary>count returns only a number, never the squares themselves</summary><div><p>Never build a square — just tally corner products</p><p>No answer ever names a square, so storing edges or square objects is paid-for state answering a question nobody asks.</p></div></details><details><summary>Squares are axis-aligned, so query q and a diagonal partner p fix the other corners at (px,qy) and (qx,py)</summary><div><p>Compute the two completing corners and hash them</p><p>The geometry determines both remaining corners exactly, so the map turns each into an O(1) frequency lookup.</p></div></details><details><summary>A diagonal partner needs |px-qx| equal to |py-qy| and px not equal to qx</summary><div><p>Scan the map’s distinct points for diagonals</p><p>count must test every stored point against the diagonal condition, so it walks the map’s keys in O(n) per call and weights each by its frequency.</p></div></details><details><summary>Dense 2D grid indexed by x and y</summary><div><p>It reserves O(range squared) cells — a million at range 1000 — for at most a few thousand points, and count still needs another way to find the points worth pairing.</p></div></details><details><summary>Precompute and cache every square on each add</summary><div><p>Adds outnumber counts and each new point pairs with all others — you pay O(n) per add to store squares no one enumerates.</p></div></details><details><summary>Solution insight</summary><div><p>You are not searching for squares — you are multiplying corner frequencies.</p><pre><code>add(x,y): cnt[(x,y)] += 1
+count(qx,qy):
+  res = 0
+  for (px,py), f in cnt:
+    if px != qx and |px-qx| == |py-qy|:
+      res += f * cnt[(px,qy)] * cnt[(qx,py)]</code></pre><p>add · O(1) · count · O(n) over distinct points · O(n) space</p></div></details></section><section><h2>Memory card</h2><p>Design add(point) and count(point): count returns how many ways three stored points (duplicates counted separately) form an axis-aligned square of positive area with the query. The query is one corner, so a diagonal corner pins the rest.</p><p><strong>Pick the diagonal corner; the other two are forced, so multiply the counts.</strong></p><p>cnt[(x, y)] always equals how many times (x, y) was added, so each diagonal corner p contributes cnt[p] × cnt[(px, qy)] × cnt[(qx, py)] squares.</p><ul><li>add(p): increment cnt[(x, y)]; a repeated point raises its count instead of being ignored.</li><li>count(q): walk the distinct stored points and keep those with px ≠ qx and |px − qx| = |py − qy| as diagonal corners.</li><li>Add cnt[p] × cnt[(px, qy)] × cnt[(qx, py)] for each diagonal corner (a missing corner counts 0) and return the sum.</li></ul><p>Dropping the px ≠ qx guard: with (0,0), (0,1), (1,0) and (1,1) stored, count(1,1) pairs the query with itself as a side-0 square and returns 2 instead of 1.</p><ul><li>Two copies of (0,0) plus (0,1) and (1,0): count(1,1) → 2.</li><li>The query need not be stored: add (0,0), (0,1), (1,0); count(1,1) → 1.</li><li>Other sides count too: stored (3,3), (3,1), (1,3) add a side-2 square to count(1,1).</li><li>A diagonal with a missing corner adds 0: (2,0) needs (2,1), which was never added.</li></ul><p>O(1) add, O(p) count over p distinct points · O(p) space</p><p>A pegboard keeps a tally tag on every peg: to count squares at the query peg, pick a peg diagonal to it, read the tags on the two pegs that close the square, and multiply the three tallies.</p></section><section><h2>Memory Room</h2><p>Ness touches one distant peg and two taut threads reveal the other corners of a four-sided quilt frame.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-detect-squares&amp;memroom=prep-design-detect-squares">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>The adds are (0,0), (0,1), and (1,0). The query is (1,1). How many squares?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>2. (0,1) and (1,0) are each a separate square</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>3. Every stored point pairs with the query</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>1. (0,0) is the diagonal corner, and the product is 1 × 1 × 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>0. (1,1) was never added, so no square can include it</span>
+      </label>
+      <p class="answer-note" hidden>(0,0) is one away from (1,1) on both axes. The other corners (0,1) and (1,0) are stored once each.</p></fieldset><fieldset><legend>The adds are (0,0) and (0,1). The query is (1,1). How many squares?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>2. Each stored point makes one square with the query</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>1. (0,1) is the diagonal corner, since it shares y with the query</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>1. A diagonal corner alone is enough to count a square</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>0. (0,0) is the diagonal corner, but (1,0) was never added</span>
+      </label>
+      <p class="answer-note" hidden>(0,0) is the only diagonal partner of (1,1). Its square also needs (0,1) and (1,0), and cnt[(1,0)] is 0, so the product is 0.</p></fieldset><fieldset><legend>Just after (0,0), (0,1), and (1,0) are added, what is stored?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>(1,1) is already stored. A count inserts the query</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Those three points once each. (1,1) is absent</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Only (0,0). Points on an axis are dropped</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>(0,0) is stored twice. The two side points share that key</span>
+      </label>
+      <p class="answer-note" hidden>add increments the count of the point it is given. The query is not inserted by count.</p></fieldset><fieldset><legend>(0,0) was added twice; (0,1), (1,0), (1,1), (1,3), (3,1), and (3,3) were added once each. A repeated point is counted once. What is missed?</legend><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Nothing. count(1,1) is 1 because a repeat still counts once</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>count(3,1) is 0. A second square size replaces the first</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>count(1,1) is 4. The stored query pairs with itself</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>count(1,1) = 3 and count(3,1) = 1; zero-area self-squares are skipped</span>
+      </label>
+      <p class="answer-note" hidden>Two copies of (0,0) make two ways for the side-1 square, and the side-2 corners add one more. The query shares x with itself, so it is skipped.</p></fieldset><fieldset><legend>An add updates one point count, and a count scans the stored points. What is the cost?</legend><label>
+        <input type="radio" required name="question-4" value="0" data-correct="true">
+        <span>O(1) add, O(p) count, and O(p) space</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="1" data-correct="false">
+        <span>O(p²) count time and O(p) space — every pair of points is checked</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="2" data-correct="false">
+        <span>O(1) add, O(p) count, and O(1) space — only the last point is stored</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="3" data-correct="false">
+        <span>O(p) add and O(1) count — the squares are cached in advance</span>
+      </label>
+      <p class="answer-note" hidden>One map entry per distinct point is enough. A count reads those entries once.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-design-tic-tac-toe.html">Design Tic-Tac-Toe</a></li><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li><li><a href="prep-design-tiny-url.html">Tiny URL</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-detect-squares" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-detect-squares">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-detect-squares">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-detect-squares">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-detect-squares" hidden>
+      <label for="note-prep-design-detect-squares">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-detect-squares" rows="4" data-note-input="prep-design-detect-squares" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-design-tic-tac-toe.html">← Design Tic-Tac-Toe</a>
+      <a data-next-item href="prep-design-dot-product-of-two-sparse-vectors.html">Dot Product of Two Sparse Vectors →</a>
+    </nav>
+  </div></main>
+</html>

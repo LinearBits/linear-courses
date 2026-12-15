@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breadth-first search</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-graph-traversal.html">Graph traversal</a><a href="../topics/patterns-graph-traversal/algorithm-patterns--patterns-graph-traversal.html">Graph traversal</a><a href="https://linearbits.com/learn/studio?item=pattern-bfs">Open in Learn</a></nav><h1>Breadth-first search</h1><p>Explore in rings with a FIFO queue so your first arrival at any node is a shortest path.</p></header><section><h2>Learning objectives</h2><ul><li>Recognize when Breadth-first search applies and run its canonical Go version.</li><li>Apply this pattern rule: A FIFO queue explores in rings: all of distance d before any of d+1.</li><li>Apply this pattern rule: First arrival = fewest edges — record dist and parent at enqueue time.</li></ul></section><p>The problem says <strong>shortest</strong>, <strong>fewest moves</strong>, or <strong>nearest</strong> on an unweighted graph or grid — that smell is BFS. Explore in rings: a FIFO queue visits everything at distance <code>d</code> before anything at <code>d+1</code>, so the first time you reach a node, you reached it by a fewest-edges path.</p><aside><strong>The invariant</strong><p>The queue holds nodes in non-decreasing distance order, so the first time a node is reached is via a fewest-edges path.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>queue := []int{src}</code></td><td>Seed the frontier — one start, or every start for multi-source.</td></tr><tr><td><code>dist[v] = -1</code></td><td>One array is both the visited set and the answer.</td></tr><tr><td><code>u := queue[0]; queue = queue[1:]</code></td><td>FIFO pop: the oldest node is the nearest unprocessed one.</td></tr><tr><td><code>dist[v] = dist[u] + 1</code></td><td>Stamp distance <mark>at enqueue</mark> so duplicates never enter the queue.</td></tr><tr><td><code>parent[v] = u</code></td><td>Breadcrumb trail for reconstructing the actual shortest route.</td></tr><tr><td><code>O(V + E)</code> core</td><td>Each node and edge is processed once; printing the full queue can add O(V²) trace work.</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Breadth-first search · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  graph := [][]int{{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3, 5}, {4}}
+  dist := make([]int, len(graph))
+  for i := range dist {
+    dist[i] = -1
+  }
+  dist[0] = 0
+  queue := []int{0}
+  for len(queue) &gt; 0 {
+    u := queue[0]
+    queue = queue[1:]
+    fmt.Printf(&quot;pop %d dist=%d queue=%v\n&quot;, u, dist[u], queue)
+    for _, v := range graph[u] {
+      if dist[v] != -1 {
+        continue
+      }
+      dist[v] = dist[u] + 1
+      queue = append(queue, v)
+    }
+  }
+  fmt.Println(&quot;dist:&quot;, dist)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>pop 0 dist=0 queue=[]
+pop 1 dist=1 queue=[2]
+pop 2 dist=1 queue=[3]
+pop 3 dist=2 queue=[]
+pop 4 dist=3 queue=[]
+pop 5 dist=4 queue=[]
+dist: [0 1 1 2 3 4]
+</code></pre></div>
+  </div></div></details>
+        <p>Seed the queue with nodes 0 <strong>and</strong> 5 at distance 0 and watch the multi-source distances shrink.</p></figure><aside><strong>Where this appears</strong><p>Web crawlers exploring by link depth, social graphs computing degrees of separation, flood fill in image editors, and GPS routing on unweighted maps.</p></aside><h2>Variations you will meet</h2><ul><li>Multi-source BFS — seed the queue with every source at distance 0; distances become &quot;to the nearest source&quot;.</li><li>Level-by-level BFS — snapshot <code>len(queue)</code> each round to process one full ring at a time.</li><li>Bidirectional BFS — expand from both ends and meet in the middle to slash the search space.</li><li>BFS on implicit graphs — states and moves (word ladders, lock dials) instead of an adjacency list.</li><li>0-1 BFS — a deque handles weight-0/weight-1 edges while keeping the distance-order invariant.</li></ul><aside><strong>Watch out</strong><p>Mark a node visited the moment you <strong>enqueue</strong> it, not when you pop it — otherwise every path to a node re-enqueues it and the queue fills with duplicates. And BFS only means &quot;shortest&quot; while every edge costs the same.</p></aside><aside><strong>Say it in the interview</strong><p>Say &quot;BFS gives shortest paths on unweighted graphs because the queue processes nodes in non-decreasing distance order,&quot; then point at the visited-at-enqueue check as what keeps it linear.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: <strong>BFS vs DFS: which to reach for</strong>; and in the Data Structures Stacks &amp; queues topic: <strong>Queue-driven breadth-first search</strong>.</p></aside><section><h2>Key points</h2><ul><li>A FIFO queue explores in rings: all of distance d before any of d+1.</li><li>First arrival = fewest edges — record dist and parent at enqueue time.</li><li>The dist array doubles as the visited set; -1 means untouched.</li><li>Multi-source BFS is the same loop with more seeds in wave 0.</li><li>Weighted edges break the invariant — reach for Dijkstra instead.</li></ul></section><aside><a href="imp-12-shortest-path-in-binary-matrix.html">Shortest Path in Binary Matrix</a><p>BFS over open cells with 8 neighbours; the level at which you first reach the corner is the shortest path.</p></aside><section><h2>FRONTIER QUEUE</h2><ul><li>queue := []int{src}</li><li>u := queue[0]; queue = queue[1:]</li><li>dist[v] = dist[u] + 1</li></ul></section><details><summary>Anatomy of a BFS wave</summary><div><table><tbody><tr><td>queue := []int{src}</td><td>wave 0: just the source</td></tr><tr><td>for len(queue) &gt; 0 {</td><td>run until the frontier dies</td></tr><tr><td>  u := queue[0]; queue = queue[1:]</td><td>FIFO pop: oldest = nearest</td></tr><tr><td>  for _, v := range graph[u] {</td><td></td></tr><tr><td>    if dist[v] != -1 { continue }</td><td>skip already-seen nodes</td></tr><tr><td>    dist[v] = dist[u] + 1</td><td>stamp: one hop farther</td></tr><tr><td>    queue = append(queue, v)</td><td>v joins the next wave</td></tr></tbody></table><p>The queue drains ring by ring, so recorded distances only grow one hop at a time.</p></div></details><details><summary>What one BFS wave contains</summary><div><ol><li>wave at distance d</li><li>node u popped</li><li>unseen neighbors v</li><li>dist[] doubles as visited</li></ol><p>Popping all of wave d discovers exactly wave d+1 — never anything farther out.</p></div></details><details><summary>The mark-on-pop trap</summary><div><div class="cards"><article><p>I mark nodes visited when I pop them — enqueue now, ask questions later!</p><pre><code>queue = append(queue, v)</code></pre><pre><code>queue: [b c c b c]</code></pre></article><article><p>Every path to c enqueued c — my queue is breeding duplicate visits!</p><pre><code>u := queue[0] // c again</code></pre><pre><code>pops: 14 for a 6-node graph</code></pre></article></div></div></details><section><h2>Animation</h2><p>Starting from <code>0</code> (<code>dist[0] = 0</code>, others <code>-1</code>), the <strong>FIFO queue</strong> drains wave <code>d</code> completely before touching wave <code>d + 1</code>. Popping <code>0</code> stamps neighbors <code>1</code> and <code>2</code> at <code>dist = 1</code> <strong>at enqueue time</strong>.</p><p>When <code>1</code> pops, it claims <code>3</code> (<code>dist = 2</code>), so when <code>2</code> pops next it sees <code>dist[3] != -1</code> and skips <code>3</code>! Waves <code>2 -&gt; 3 -&gt; 4</code> finish with exact shortest hops <mark>[0, 1, 1, 2, 3, 4</mark>].</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Wave 0: stamp dist[0] = 0 and seed FIFO queue = [0]; all others start at -1."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unweighted shortest hops from node 0&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Wave 0: stamp dist[0] = 0 and seed FIFO queue = [0]; all others start at -1.&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;-1&quot;,&quot;2&quot;:&quot;-1&quot;,&quot;3&quot;:&quot;-1&quot;,&quot;4&quot;:&quot;-1&quot;,&quot;5&quot;:&quot;-1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring&quot;,&quot;value&quot;:&quot;d = 0&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Wave 0: stamp dist[0] = 0 and seed FIFO queue = [0]; all others start at -1.</figcaption>
+      <ul><li>ring: d = 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop 0: stamp neighbors 1 and 2 with d = 1 immediately on enqueue!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unweighted shortest hops from node 0&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 0: stamp neighbors 1 and 2 with d = 1 immediately on enqueue!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;-1&quot;,&quot;4&quot;:&quot;-1&quot;,&quot;5&quot;:&quot;-1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring 1&quot;,&quot;value&quot;:&quot;nodes 1, 2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Pop 0: stamp neighbors 1 and 2 with d = 1 immediately on enqueue!</figcaption>
+      <ul><li>ring 1: nodes 1, 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop 1 -&gt; claims 3 at d=2; pop 2 -&gt; sees dist[3]=2 != -1, avoiding duplicate push!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unweighted shortest hops from node 0&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 1 -&gt; claims 3 at d=2; pop 2 -&gt; sees dist[3]=2 != -1, avoiding duplicate push!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;-1&quot;,&quot;5&quot;:&quot;-1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring 2&quot;,&quot;value&quot;:&quot;node 3 once!&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Pop 1 -&gt; claims 3 at d=2; pop 2 -&gt; sees dist[3]=2 != -1, avoiding duplicate push!</figcaption>
+      <ul><li>ring 2: node 3 once!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop 3 -&gt; 4 (d=3) -&gt; 5 (d=4): every node settled at its shortest hop count!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Unweighted shortest hops from node 0&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 3 -&gt; 4 (d=3) -&gt; 5 (d=4): every node settled at its shortest hop count!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;done&quot;,&quot;5&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;d=3&quot;,&quot;5&quot;:&quot;d=4&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;dist&quot;,&quot;value&quot;:&quot;[0 1 1 2 3 4]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;First sighting via FIFO is guaranteed shortest!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pop 3 -&gt; 4 (d=3) -&gt; 5 (d=4): every node settled at its shortest hop count!</figcaption>
+      <ul><li>dist: [0 1 1 2 3 4]</li><li>First sighting via FIFO is guaranteed shortest!</li></ul>
+    </figure></div><p>Cue: fewest unweighted hops, level order, multi-source flood. Invariant: the queue holds at most two consecutive distance rings <code>[d..d, d+1..d+1]</code>.</p></section><section><h2>How BFS waves guarantee fewest hops</h2><p>FIFO queue + mark-on-enqueue explores unweighted graphs ring by ring</p><details><summary>Unweighted shortest paths = FIFO rings</summary><div><p><strong>FRONTIER QUEUE</strong> pops the oldest frontier node first (<code>queue[0]</code>), ensuring every distance-<code>d</code> node expands before any distance-<code>d + 1</code> node.</p><div class="cards"><article><strong>FIFO order</strong><ul><li>u := queue[0]</li><li>queue = queue[1:]</li><li>ring d before d+1</li></ul></article><article><strong>dist as visited</strong><ul><li>init dist[i] = -1</li><li>dist[v] = dist[u]+1</li><li>first hit is optimal</li></ul></article></div></div></details><details><summary>Stamp dist[v] before appending to queue</summary><div><p>Setting <code>dist[v] = dist[u] + 1</code> <strong>inside the neighbor loop</strong> claims <code>v</code> immediately so sibling paths in the same wave cannot enqueue <code>v</code> a second time.</p><div class="cards"><article><strong>Unseen guard</strong><ul><li>if dist[v] != -1 {</li><li>  continue }</li><li>already claimed!</li></ul></article><article><strong>Stamp &amp; push</strong><ul><li>dist[v] = dist[u] + 1</li><li>queue = append(q, v)</li><li>1 push per vertex</li></ul></article></div></div></details><details><summary>Challenge trace: multi-source seeds {0, 5}</summary><div><p>Seed <strong>both</strong> <code>0</code> and <code>5</code> at <code>dist = 0</code> (<code>queue = [0, 5]</code>): two waves expand simultaneously from opposite ends and meet in the middle at <code>dist = [0, 1, 1, 2, 1, 0]</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Wave 0: set dist[0]=0 and dist[5]=0, seeding queue = [0, 5]."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Multi-source BFS from seeds 0 and 5&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Wave 0: set dist[0]=0 and dist[5]=0, seeding queue = [0, 5].&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;current&quot;,&quot;5&quot;:&quot;current&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;5&quot;:&quot;d=0&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;,&quot;5&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;seeds&quot;,&quot;value&quot;:&quot;0 and 5&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Wave 0: set dist[0]=0 and dist[5]=0, seeding queue = [0, 5].</figcaption>
+      <ul><li>seeds: 0 and 5</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop 0 (claims 1, 2 at d=1) and pop 5 (claims 4 at d=1)!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Multi-source BFS from seeds 0 and 5&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 0 (claims 1, 2 at d=1) and pop 5 (claims 4 at d=1)!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;frontier&quot;,&quot;2&quot;:&quot;frontier&quot;,&quot;4&quot;:&quot;frontier&quot;,&quot;5&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;4&quot;:&quot;d=1&quot;,&quot;5&quot;:&quot;d=0&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;,&quot;4&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;ring 1&quot;,&quot;value&quot;:&quot;1, 2, and 4&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Pop 0 (claims 1, 2 at d=1) and pop 5 (claims 4 at d=1)!</figcaption>
+      <ul><li>ring 1: 1, 2, and 4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop 1 claims 3 at d=2; waves meet cleanly -&gt; [0, 1, 1, 2, 1, 0]!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Multi-source BFS from seeds 0 and 5&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:32,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:32,&quot;y&quot;:80},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:55,&quot;y&quot;:50},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:76,&quot;y&quot;:50},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:94,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;4&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 1 claims 3 at d=2; waves meet cleanly -&gt; [0, 1, 1, 2, 1, 0]!&quot;,&quot;nodes&quot;:{&quot;0&quot;:&quot;done&quot;,&quot;1&quot;:&quot;done&quot;,&quot;2&quot;:&quot;done&quot;,&quot;3&quot;:&quot;done&quot;,&quot;4&quot;:&quot;done&quot;,&quot;5&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;d=0&quot;,&quot;1&quot;:&quot;d=1&quot;,&quot;2&quot;:&quot;d=1&quot;,&quot;3&quot;:&quot;d=2&quot;,&quot;4&quot;:&quot;d=1&quot;,&quot;5&quot;:&quot;d=0&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;dist&quot;,&quot;value&quot;:&quot;[0 1 1 2 1 0]&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Pop 1 claims 3 at d=2; waves meet cleanly -&gt; [0, 1, 1, 2, 1, 0]!</figcaption>
+      <ul><li>dist: [0 1 1 2 1 0]</li></ul>
+    </figure></div></div></details><details><summary>Marking visited on pop breeds duplicates</summary><div><p>Waiting until pop to mark <code>visited</code> lets <strong>every</strong> neighbor in ring <code>d</code> push <code>v</code> into the queue (<code>[b, c, c, b, c]</code>), blowing up queue memory and work on dense graphs!</p><div class="cards"><article><strong>Mark on pop</strong><ul><li>1 and 2 both see 3=-1</li><li>both append 3 to q!</li><li>O(E) duplicate pops</li></ul></article><article><strong>Mark on push</strong><ul><li>1 sets dist[3] = 2</li><li>2 sees dist[3] != -1</li><li>every node pushed 1x</li></ul></article></div></div></details><details><summary>Runnable single-source BFS wave</summary><div><p><code>dist</code> initialized to <code>-1</code> serves as both the shortest-path table and the visited set.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  graph := [][]int{{1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3, 5}, {4}}
+  dist := make([]int, len(graph))
+  for i := range dist {
+    dist[i] = -1
+  }
+  dist[0] = 0
+  queue := []int{0}
+  for len(queue) &gt; 0 {
+    u := queue[0]
+    queue = queue[1:]
+    fmt.Printf(&quot;pop %d dist=%d queue=%v\n&quot;, u, dist[u], queue)
+    for _, v := range graph[u] {
+      if dist[v] != -1 {
+        continue
+      }
+      dist[v] = dist[u] + 1
+      queue = append(queue, v)
+    }
+  }
+  fmt.Println(&quot;dist:&quot;, dist)
+}
+</code></pre><ul><li>u := queue[0] — FIFO pop expands closest unsettled ring</li><li>if dist[v] != -1 { — skip neighbors already claimed on enqueue</li><li>dist[v] = dist[u] + 1 — stamp hop count before pushing v</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why is the first arrival at a node guaranteed the fewest-edges path?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>FIFO order pops every distance-d node before any d+1 node</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The queue never holds more than one layer</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The visited set prunes longer paths first</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Distances are re-relaxed whenever a shorter path appears</span>
+      </label>
+      <p class="answer-note" hidden>The queue is sorted by construction: nothing at d+1 enters before all of d leaves.</p></fieldset><fieldset><legend>When must dist[v] be stamped to keep the queue duplicate-free?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Only when v is the target</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>When v is finally popped</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>After the whole wave finishes</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>The moment v is enqueued</span>
+      </label>
+      <p class="answer-note" hidden>Stamping at enqueue makes every later path see v as visited before it is popped.</p></fieldset><fieldset><legend>Edges now weigh 1 or 5. What does plain BFS actually return?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>A random spanning tree</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>The fewest-edges path, ignoring weights</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It loops forever on the heavy edges</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>The cheapest-cost path</span>
+      </label>
+      <p class="answer-note" hidden>BFS counts hops; once edge weights differ you need Dijkstra or 0-1 BFS instead.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bfs-flood">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="imp-0-03-find-shortest-path-with-bfs.html">Find Shortest Path With BFS</a></li><li><a href="imp-0-01-bfs-shortest-reach.html">BFS: Shortest Reach</a></li><li><a href="imp-12-shortest-path-in-binary-matrix.html">Shortest Path in Binary Matrix</a></li><li><a href="imp-10-word-ladder.html">Word Ladder</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-bfs" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-bfs">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-bfs">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-bfs">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-bfs" hidden>
+      <label for="note-pattern-bfs">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-bfs" rows="4" data-note-input="pattern-bfs" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-bit-manipulation.html">← Bit tricks</a>
+      <a data-next-item href="pattern-dfs.html">Depth-first search →</a>
+    </nav>
+  </div></main>
+</html>

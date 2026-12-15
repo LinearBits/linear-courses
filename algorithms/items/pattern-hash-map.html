@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash map lookup</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-scanning.html">Scanning &amp; windows</a><a href="../topics/patterns-scanning/algorithm-patterns--patterns-scanning.html">Scanning &amp; windows</a><a href="https://linearbits.com/learn/studio?item=pattern-hash-map">Open in Learn</a></nav><h1>Hash map lookup</h1><p>Trade O(n) space for O(1) expected &quot;have I seen this?&quot; lookups.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-prefix-sum.html">Prefix sums</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Hash map lookup applies and run its canonical Go version.</li><li>Apply this pattern rule: <code>complement = target - value</code>: ask the map for the partner, not the loop.</li><li>Apply this pattern rule: Check before store — the one-line ordering that prevents self-matches.</li></ul></section><p>Whenever the inner loop just asks &quot;have I already seen the thing that completes this one?&quot;, a hash map answers in O(1) expected time and removes that loop. Compute <code>complement = target - value</code>, ask the map about the past, and only then store yourself for the future — unsorted input welcome.</p><aside><strong>The invariant</strong><p>Check before store: each element asks the map only about elements strictly behind it, so nothing ever pairs with itself and every earlier partner is found the moment its complement walks by.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>seen := map[int]int{}</code></td><td>memory of everything the scan has passed</td></tr><tr><td><code>complement := target - v</code></td><td>the exact partner this element needs</td></tr><tr><td><code>if j, ok := seen[c]; ok</code></td><td>comma-ok lookup: O(1) average, 0 vs absent</td></tr><tr><td><code>seen[v] = i</code></td><td>store AFTER the check — the self-match guard</td></tr><tr><td><code>counts[v]++</code></td><td>frequency table: anagrams, majority, top-k</td></tr><tr><td><code>seen := map[int]bool{}</code></td><td>membership set when presence is all you need</td></tr><tr><td><code>O(n)</code> time, <code>O(n)</code> space</td><td>one pass; the map is the price of skipping the sort</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Hash map lookup · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{11, 2, 21, 7}
+  target := 9
+  seen := map[int]int{}
+  for i, v := range nums {
+    complement := target - v
+    if j, ok := seen[complement]; ok {
+      fmt.Printf(&quot;nums[%d]+nums[%d] = %d+%d = %d\n&quot;, j, i, nums[j], v, target)
+      return
+    }
+    seen[v] = i
+    fmt.Printf(&quot;i=%d v=%d needs %d, store seen[%d]=%d\n&quot;, i, v, complement, v, i)
+  }
+  fmt.Println(&quot;no pair&quot;)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>i=0 v=11 needs -2, store seen[11]=0
+i=1 v=2 needs 7, store seen[2]=1
+i=2 v=21 needs -12, store seen[21]=2
+nums[1]+nums[3] = 2+7 = 9
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>target</code> to 32 and predict which stores happen before the hit.</p></figure><aside><strong>Where this appears</strong><p>Compiler symbol tables, database hash joins, dedup filters, and caches — any &quot;have I seen this key?&quot; at scale.</p></aside><h2>Variations you will meet</h2><ul><li>Seen-set (<code>map[T]bool</code>) — duplicate detection and visited tracking.</li><li>Frequency map + compare — valid anagram, majority element.</li><li>Normalized key — sort each word so anagrams share one map slot.</li><li>Prefix sum + hashmap — count subarrays with sum k.</li><li>Index map — remember where a value lives, not just that it exists.</li></ul><aside><strong>Watch out</strong><p>Storing the current element before checking lets it match itself: with <code>target = 8</code> and <code>v = 4</code>, the lookup finds the entry you just wrote and returns the same index twice. Check first, store second.</p></aside><aside><strong>Say it in the interview</strong><p>Name the trade explicitly — &quot;O(n) extra space buys O(1) average lookups on unsorted input&quot; — then say &quot;check, then store&quot; so the self-match case is visibly handled.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Hash maps topic: <strong>Frequency tables and one-pass lookup</strong>, <strong>Complement lookup in one pass</strong>.</p></aside><section><h2>Key points</h2><ul><li><code>complement = target - value</code>: ask the map for the partner, not the loop.</li><li>Check before store — the one-line ordering that prevents self-matches.</li><li>Three shapes: index map (<code>map[int]int</code>), seen-set (<code>bool</code>), counter (<code>++</code>).</li><li>One pass, no sorting, original indices preserved — at O(n) space.</li></ul></section><aside><a href="prep-strings-find-repeated-substrings-size-k.html">Find Repeated Substrings of Size K</a><p>Remember every length-k window in a set; a second sighting is a repeat.</p></aside><section><h2>COMPLEMENT CHECK</h2><ul><li>complement := target - v</li><li>if j, ok := seen[complement]; ok</li><li>seen[v] = i</li></ul></section><details><summary>Anatomy of a one-pass lookup</summary><div><table><tbody><tr><td>seen := map[int]int{}</td><td>value -&gt; index, starts empty</td></tr><tr><td>for i, v := range nums {</td><td>single pass, no sorting</td></tr><tr><td>  c := target - v</td><td>what would complete me?</td></tr><tr><td>  if j, ok := seen[c]; ok {</td><td>check BEFORE storing v</td></tr><tr><td>    return []int{j, i}</td><td>partner was behind us</td></tr><tr><td>  }</td><td></td></tr><tr><td>  seen[v] = i</td><td>now v waits for a partner</td></tr></tbody></table><p>Check first, store second — every element asks the past instead of the future.</p></div></details><details><summary>The self-match bug</summary><div><div class="cards"><article><p>Store everything first — then every lookup is guaranteed to hit!</p><pre><code>seen[v] = i // store up front</code></pre><pre><code>seen: map[4:0]</code></pre></article><article><p>target 8, v=4 — it found ME. I just paired an element with itself!</p><pre><code>j, ok := seen[8-4]</code></pre><pre><code>answer: [0 0]</code></pre></article></div></div></details><section><h2>Animation</h2><p>Walking unsorted <code>[11, 2, 21, 7]</code> for <code>target = 9</code>, each <code>v</code> asks <code>seen</code> for <mark>complement = 9 - v</mark> <strong>before</strong> storing itself. <code>11</code>, <code>2</code>, and <code>21</code> miss (<code>-2</code>, <code>7</code>, <code>-12</code>) and leave <code>11:0</code>, <code>2:1</code>, <code>21:2</code> behind.</p><p>At <code>i = 3</code>, <code>v = 7</code> computes <code>9 - 7 = 2</code> and immediately hits <mark>index 1 in seen</mark> (<code>seen[2] = 1</code>)! Original indices <code>(1, 3)</code> return in one pass without sorting.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i=0, v=11: needs 9 - 11 = -2 (not in seen). Store 11:0 for later."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [11, 2, 21, 7], target = 9&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=0, v=11: needs 9 - 11 = -2 (not in seen). Store 11:0 for later.&quot;,&quot;values&quot;:[[11,2,21,7],[&quot;11:0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;needs&quot;,&quot;value&quot;:&quot;9 - 11 = -2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;store&quot;,&quot;value&quot;:&quot;seen[11] = 0&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>i=0, v=11: needs 9 - 11 = -2 (not in seen). Store 11:0 for later.</figcaption>
+      <ul><li>needs: 9 - 11 = -2</li><li>store: seen[11] = 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i=1, v=2: needs 9 - 2 = 7 (not seen yet). Store 2:1 in the map."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [11, 2, 21, 7], target = 9&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=1, v=2: needs 9 - 2 = 7 (not seen yet). Store 2:1 in the map.&quot;,&quot;values&quot;:[[11,2,21,7],[&quot;11:0&quot;,&quot;2:1&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;needs&quot;,&quot;value&quot;:&quot;9 - 2 = 7&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;store&quot;,&quot;value&quot;:&quot;seen[2] = 1&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>i=1, v=2: needs 9 - 2 = 7 (not seen yet). Store 2:1 in the map.</figcaption>
+      <ul><li>needs: 9 - 2 = 7</li><li>store: seen[2] = 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i=2, v=21: needs 9 - 21 = -12 (miss). Store 21:2 and keep scanning."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [11, 2, 21, 7], target = 9&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=2, v=21: needs 9 - 21 = -12 (miss). Store 21:2 and keep scanning.&quot;,&quot;values&quot;:[[11,2,21,7],[&quot;11:0&quot;,&quot;2:1&quot;,&quot;21:2&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;needs&quot;,&quot;value&quot;:&quot;9 - 21 = -12&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;store&quot;,&quot;value&quot;:&quot;seen[21] = 2&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>i=2, v=21: needs 9 - 21 = -12 (miss). Store 21:2 and keep scanning.</figcaption>
+      <ul><li>needs: 9 - 21 = -12</li><li>store: seen[21] = 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="i=3, v=7: needs 9 - 7 = 2 -&gt; hits 2:1 in seen! Return indices (1, 3)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [11, 2, 21, 7], target = 9&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=3, v=7: needs 9 - 7 = 2 -&gt; hits 2:1 in seen! Return indices (1, 3).&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;i=3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,3],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;hit 2:1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;hit&quot;,&quot;value&quot;:&quot;seen[2] = 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;2 + 7 = 9&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;2 waited in seen until 7 arrived!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>i=3, v=7: needs 9 - 7 = 2 -&gt; hits 2:1 in seen! Return indices (1, 3).</figcaption>
+      <ul><li>hit: seen[2] = 1</li><li>answer: 2 + 7 = 9</li><li>2 waited in seen until 7 arrived!</li></ul>
+    </figure></div><p>Cue: unsorted lookup (complement pair, seen set, counts). Invariant: seen holds only indices &lt; i, making self-matches impossible.</p></section><section><h2>How one-pass hash lookup works</h2><p>Trade O(n) memory for O(1) partner checks while preserving indices</p><details><summary>Ask the map, not an inner loop</summary><div><p><strong>COMPLEMENT CHECK</strong> replaces an O(n) inner scan with one expected O(1) hash lookup <code>seen[target - v]</code>, keeping original indices intact without sorting.</p><div class="cards"><article><strong>Compute partner</strong><ul><li>c := target - v</li><li>if j, ok := seen[c]</li><li>O(1) expected check</li></ul></article><article><strong>Remember index</strong><ul><li>seen[v] = i</li><li>value -&gt; index map</li><li>keeps raw positions</li></ul></article></div></div></details><details><summary>Check before store prevents self-pairing</summary><div><p>Querying <code>seen[complement]</code> <strong>before</strong> executing <code>seen[v] = i</code> guarantees <code>j &lt; i</code>: even if <code>2 * v == target</code>, <code>v</code> cannot match its own index.</p><div class="cards"><article><strong>1. Query past</strong><ul><li>if j, ok := seen[c]</li><li>only j &lt; i exist</li><li>return j and i</li></ul></article><article><strong>2. Record v</strong><ul><li>seen[v] = i</li><li>waits for i+1..n-1</li><li>1 pass, O(n) space</li></ul></article></div></div></details><details><summary>Challenge trace: target = 32</summary><div><p>With <code>target = 32</code> on <code>[11, 2, 21, 7]</code>, <code>11</code> and <code>2</code> store into <code>seen</code>, and at <code>i = 2</code> (<code>21</code>) <code>32 - 21 = 11</code> hits <code>11:0</code> before the loop even reaches <code>7</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i=0 (11): needs 32 - 11 = 21 (miss). Store 11:0."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;target = 32 on [11, 2, 21, 7]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=0 (11): needs 32 - 11 = 21 (miss). Store 11:0.&quot;,&quot;values&quot;:[[11,2,21,7],[&quot;11:0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;i=0&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;needs&quot;,&quot;value&quot;:&quot;21 (miss)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;store&quot;,&quot;value&quot;:&quot;11:0&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>i=0 (11): needs 32 - 11 = 21 (miss). Store 11:0.</figcaption>
+      <ul><li>needs: 21 (miss)</li><li>store: 11:0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i=1 (2): needs 32 - 2 = 30 (miss). Store 2:1."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;target = 32 on [11, 2, 21, 7]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=1 (2): needs 32 - 2 = 30 (miss). Store 2:1.&quot;,&quot;values&quot;:[[11,2,21,7],[&quot;11:0&quot;,&quot;2:1&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;needs&quot;,&quot;value&quot;:&quot;30 (miss)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;store&quot;,&quot;value&quot;:&quot;2:1&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>i=1 (2): needs 32 - 2 = 30 (miss). Store 2:1.</figcaption>
+      <ul><li>needs: 30 (miss)</li><li>store: 2:1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i=2 (21): needs 32 - 21 = 11 -&gt; hits 11:0 immediately! Pair (0, 2)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;target = 32 on [11, 2, 21, 7]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[11,2,21,7]},{&quot;label&quot;:&quot;seen&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=2 (21): needs 32 - 21 = 11 -&gt; hits 11:0 immediately! Pair (0, 2).&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;links&quot;:[{&quot;from&quot;:[0,2],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;hit 11:0&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;hit&quot;,&quot;value&quot;:&quot;seen[11] = 0&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;pair&quot;,&quot;value&quot;:&quot;11 + 21 = 32&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i=2 (21): needs 32 - 21 = 11 -&gt; hits 11:0 immediately! Pair (0, 2).</figcaption>
+      <ul><li>hit: seen[11] = 0</li><li>pair: 11 + 21 = 32</li></ul>
+    </figure></div></div></details><details><summary>Pre-storing pairs an element with itself</summary><div><p>Writing <code>seen[v] = i</code> <strong>before</strong> checking <code>seen[target - v]</code> makes <code>v = 4, target = 8</code> find <code>seen[4] = 0</code> and return <code>[0, 0]</code> — the same element twice!</p><div class="cards"><article><strong>Store up front</strong><ul><li>seen[4] = 0 first</li><li>target 8 looks up 4</li><li>returns [0, 0] bug!</li></ul></article><article><strong>Check then set</strong><ul><li>seen[8-4] misses</li><li>then seen[4] = 0</li><li>needs a second 4</li></ul></article></div></div></details><details><summary>Runnable one-pass complement map</summary><div><p>Notice how <code>if j, ok := seen[complement]; ok</code> runs before <code>seen[v] = i</code> on every iteration.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{11, 2, 21, 7}
+  target := 9
+  seen := map[int]int{}
+  for i, v := range nums {
+    complement := target - v
+    if j, ok := seen[complement]; ok {
+      fmt.Printf(&quot;nums[%d]+nums[%d] = %d+%d = %d\n&quot;, j, i, nums[j], v, target)
+      return
+    }
+    seen[v] = i
+    fmt.Printf(&quot;i=%d v=%d needs %d, store seen[%d]=%d\n&quot;, i, v, complement, v, i)
+  }
+  fmt.Println(&quot;no pair&quot;)
+}</code></pre><ul><li>complement := target - v — partner value that completes target</li><li>if j, ok := seen[complement]; ok { — check earlier indices before storing v</li><li>seen[v] = i — park v at index i for future elements</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why must the lookup happen before seen[v] = i?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Otherwise v can match its own fresh entry when target == 2*v</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It makes the loop one line shorter</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Writes invalidate iterators</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Maps must be read before written in Go</span>
+      </label>
+      <p class="answer-note" hidden>Check-then-store guarantees any hit is a strictly earlier element, never v.</p></fieldset><fieldset><legend>What does the hash map buy over sorting plus two pointers?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>One pass on unsorted input, original indices intact</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Less memory</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A better worst case for huge inputs</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It also works on linked lists</span>
+      </label>
+      <p class="answer-note" hidden>The map trades O(n) space for expected O(1) lookups while preserving original indexes.</p></fieldset><fieldset><legend>You only need &quot;was this value seen before?&quot; — which shape fits?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>two converging pointers</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>seen map[int]bool — a membership set</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>a sorted slice with binary search</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>counts map[int]int — a frequency table</span>
+      </label>
+      <p class="answer-note" hidden>A bool set answers pure membership; keep indices only when you need them.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/hash-map">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="subarray-sum-k-core.html">Subarray Sum Equals K</a></li><li><a href="prep-strings-find-repeated-substrings-size-k.html">Find Repeated Substrings of Size K</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-hash-map" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-hash-map">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-hash-map">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-hash-map">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-hash-map" hidden>
+      <label for="note-pattern-hash-map">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-hash-map" rows="4" data-note-input="pattern-hash-map" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-prefix-sum.html">← Prefix sums</a>
+      <a data-next-item href="pattern-sorting.html">Sort, then solve →</a>
+    </nav>
+  </div></main>
+</html>

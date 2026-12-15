@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B-trees, LSM trees, and the write-ahead log</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-storage-engines">Open in Learn</a></nav><h1>B-trees, LSM trees, and the write-ahead log</h1><p>Rewrite pages in place with a B-tree or append and merge with an LSM tree, and pick the engine whose write, read, and space costs the workload can afford.</p></header><aside><strong>Do first</strong><ul><li><a href="design-slos-and-percentiles.html">Metrics, percentiles, and error budgets</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Explain how a write-ahead log makes a write durable before the on-disk structure changes.</li><li>Trace an LSM write through the memtable, a flush to an SSTable, and compaction, and a read from newest to oldest.</li><li>Compare B-tree and LSM write, read, and space amplification, and pick an engine for a workload.</li></ul></section><p>Under every database sits a storage engine that decides where a key&#39;s bytes live on disk. Two designs dominate. A B-tree keeps each key in one fixed-size page and rewrites that page in place, as MySQL&#39;s InnoDB and SQLite do. A log-structured merge tree, or LSM tree, never rewrites data in place: it buffers writes in memory, flushes them as sorted immutable files, and merges those files in the background, as RocksDB, LevelDB, and Cassandra do. Both typically make a write durable the same way, by appending it to a write-ahead log before acknowledging it.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>A write is acknowledged only after its record is on disk in the write-ahead log. In an LSM tree, the newest structure that holds a key holds its current value, so a read checks the memtable, then SSTables from newest to oldest, and stops at the first hit; a tombstone at that hit means the key is deleted.</p></aside><ol><li><strong>Log</strong> Append the write to the write-ahead log and sync it; after a crash, replaying the log rebuilds the memtable.</li><li><strong>Memtable</strong> Insert the key into a sorted in-memory structure; a later write to the same key replaces it there.</li><li><strong>Flush</strong> When the memtable fills, write it out as an immutable sorted file, an SSTable, with a bloom filter and a sparse index, then drop its log.</li><li><strong>Read</strong> Check the memtable, then each SSTable from newest to oldest, skipping any whose bloom filter rules the key out.</li><li><strong>Compact</strong> Merge SSTables in the background, keep only the newest version of each key, and drop tombstones once no older file can hold the key.</li></ol><figure><figcaption>The LSM path: a write is a log append plus a memory insert; a read checks newer data first and lets bloom filters skip files.</figcaption>
+        <pre><code>put(key, value):                         // delete(key) puts a tombstone
+  wal.append(key, value)
+  wal.sync()                             // durable before the ack
+  memtable[key] = value
+  if memtable.size() &gt;= limit:
+    tables.push(writeSSTable(memtable))  // sorted, never modified
+    memtable = {}
+    wal.truncate()
+
+get(key):                                // a tombstone hit means deleted
+  if key in memtable: return memtable[key]
+  for t in tables from newest to oldest:
+    if not t.bloom.mayHave(key): continue   // a certain &quot;no&quot;
+    block = t.index.lastBlockAtOrBefore(key) // binary search
+    if key in block: return block[key]
+  return missing</code></pre>
+        
+        </figure><table><tbody><tr><th>Property</th><th>B-tree</th><th>LSM tree</th></tr><tr><td>Write</td><td>find the leaf page and rewrite it in place; a full page splits and updates its parent</td><td>append to the log and insert into the memtable; flushes write whole sorted files</td></tr><tr><td>Read</td><td>one page per level, usually 3 or 4 levels, with the upper levels cached</td><td>the memtable, then SSTables newest first; bloom filters skip most files</td></tr><tr><td>Write amplification</td><td>a 100-byte change rewrites a whole page, often 4 to 16 KB</td><td>compaction rewrites the same bytes again at every level they merge into</td></tr><tr><td>Read amplification</td><td>low: one leaf page holds the key</td><td>one search per SSTable the bloom filter cannot rule out</td></tr><tr><td>Space amplification</td><td>partly empty pages after splits</td><td>overwritten values and tombstones until compaction drops them</td></tr><tr><td>Favours</td><td>read-heavy point lookups and range scans with steady latency</td><td>write-heavy ingest such as logs, metrics, events, and frequent updates</td></tr></tbody></table><h2>Running an LSM write path</h2><p>The lab is a toy LSM tree with a three-entry memtable. Each flush writes a sorted SSTable with a 64-bit bloom filter. A crash empties the memtable, and replaying the log restores the one write that was not yet flushed. Reads walk the SSTables from newest to oldest, so the tombstone for dog in SSTable 1 hides the older dog in SSTable 0, and compaction merges both tables into one that keeps only the newest version of each key.</p><figure><figcaption>Toy LSM tree: log, memtable, flush, bloom filters, newest-first reads, and compaction · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;hash/fnv&quot;
+	&quot;sort&quot;
+	&quot;strings&quot;
+)
+
+const tombstone = &quot;&lt;deleted&gt;&quot;
+
+type kv struct{ key, val string }
+
+// bloom is a 64-bit filter with two probes: &quot;no&quot; is certain, &quot;maybe&quot; is not.
+type bloom uint64
+
+func probes(key string) (uint, uint) {
+	h := fnv.New64a()
+	h.Write([]byte(key))
+	x := h.Sum64()
+	return uint(x % 64), uint((x &gt;&gt; 32) % 64)
+}
+
+func (b bloom) mayHave(key string) bool {
+	i, j := probes(key)
+	return b&amp;(1&lt;&lt;i) != 0 &amp;&amp; b&amp;(1&lt;&lt;j) != 0
+}
+
+type sstable struct {
+	rows   []kv // sorted by key and never modified
+	filter bloom
+}
+
+func newSSTable(m map[string]string, dropTombstones bool) *sstable {
+	t := &amp;sstable{}
+	for k, v := range m {
+		if !(dropTombstones &amp;&amp; v == tombstone) {
+			t.rows = append(t.rows, kv{k, v})
+		}
+	}
+	sort.Slice(t.rows, func(a, b int) bool { return t.rows[a].key &lt; t.rows[b].key })
+	var ks []string
+	for _, r := range t.rows {
+		i, j := probes(r.key)
+		t.filter |= 1&lt;&lt;i | 1&lt;&lt;j
+		ks = append(ks, r.key)
+	}
+	fmt.Println(&quot;write sstable:&quot;, strings.Join(ks, &quot; &quot;))
+	return t
+}
+
+type lsm struct {
+	wal    []kv // appended before the memtable changes
+	mem    map[string]string
+	tables []*sstable // oldest first
+}
+
+func (db *lsm) put(key, val string) {
+	db.wal = append(db.wal, kv{key, val})
+	db.mem[key] = val
+	if len(db.mem) == 3 { // memtable full: flush it
+		db.tables = append(db.tables, newSSTable(db.mem, false))
+		db.mem, db.wal = map[string]string{}, nil // the sstable is durable now
+	}
+}
+
+func (db *lsm) get(key string) string {
+	if v, ok := db.mem[key]; ok {
+		return &quot;memtable -&gt; &quot; + v
+	}
+	var path []string
+	for i := len(db.tables) - 1; i &gt;= 0; i-- { // newest first
+		t := db.tables[i]
+		if !t.filter.mayHave(key) {
+			path = append(path, fmt.Sprintf(&quot;bloom skips %d&quot;, i))
+			continue
+		}
+		r := sort.Search(len(t.rows), func(j int) bool { return t.rows[j].key &gt;= key })
+		if r &lt; len(t.rows) &amp;&amp; t.rows[r].key == key {
+			return strings.Join(append(path, fmt.Sprintf(&quot;sstable %d -&gt; %s&quot;, i, t.rows[r].val)), &quot;, &quot;)
+		}
+		path = append(path, fmt.Sprintf(&quot;sstable %d: absent&quot;, i))
+	}
+	return strings.Join(append(path, &quot;not found&quot;), &quot;, &quot;)
+}
+
+func main() {
+	db := &amp;lsm{mem: map[string]string{}}
+	db.put(&quot;cat&quot;, &quot;1&quot;)
+	db.put(&quot;dog&quot;, &quot;2&quot;)
+	db.put(&quot;emu&quot;, &quot;3&quot;)
+	db.put(&quot;cat&quot;, &quot;4&quot;)
+	db.put(&quot;dog&quot;, tombstone)
+	db.put(&quot;fox&quot;, &quot;5&quot;)
+	db.put(&quot;gnu&quot;, &quot;6&quot;)
+
+	db.mem = map[string]string{} // crash: the memtable is lost, the WAL is not
+	for _, r := range db.wal {
+		db.mem[r.key] = r.val
+	}
+	fmt.Println(&quot;replayed WAL records:&quot;, len(db.wal))
+
+	for _, k := range []string{&quot;gnu&quot;, &quot;cat&quot;, &quot;dog&quot;, &quot;emu&quot;, &quot;yak&quot;} {
+		fmt.Printf(&quot;get(%s): %s\n&quot;, k, db.get(k))
+	}
+
+	merged := map[string]string{}
+	for _, t := range db.tables { // oldest first, so newer versions overwrite
+		for _, r := range t.rows {
+			merged[r.key] = r.val
+		}
+	}
+	fmt.Println(&quot;compact&quot;, len(db.tables), &quot;sstables, dropping tombstones&quot;)
+	db.tables = []*sstable{newSSTable(merged, true)}
+	fmt.Printf(&quot;get(emu): %s\n&quot;, db.get(&quot;emu&quot;))
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>write sstable: cat dog emu
+write sstable: cat dog fox
+replayed WAL records: 1
+get(gnu): memtable -&gt; 6
+get(cat): sstable 1 -&gt; 4
+get(dog): sstable 1 -&gt; &lt;deleted&gt;
+get(emu): bloom skips 1, sstable 0 -&gt; 3
+get(yak): bloom skips 1, bloom skips 0, not found
+compact 2 sstables, dropping tombstones
+write sstable: cat emu fox
+get(emu): sstable 0 -&gt; 3
+</code></pre></div>
+  </div></div></details>
+        <p>Make get loop over the SSTables oldest first, then predict get(cat) and get(dog) before re-running.</p></figure><p>Real SSTables are split into blocks of a few kilobytes. A sparse index keeps only the first key of each block, small enough to stay in memory, so a lookup binary-searches the index and reads one block. A bloom filter sets a few bits per key: if any of a key&#39;s bits is clear the key is certainly absent, and if all are set the file must be searched. About 10 bits per key keeps false positives near 1 percent, and a false positive costs a wasted read, never a wrong answer.</p><aside><strong>Interview edge</strong><p>Name the amplification you are trading. A B-tree pays on every write by rewriting a page; an LSM tree makes writes cheap and sequential, then pays with extra reads and space until compaction rewrites the data. Both still need the write-ahead log, because a dirty page or a memtable that lives only in memory is lost in a crash.</p></aside><aside><strong>Watch out</strong><p>Searching SSTables oldest first returns the first version ever written: get(cat) finds the stale 1 in SSTable 0, and the tombstone in SSTable 1 never gets to hide dog. Check the memtable, then SSTables from newest to oldest, and stop at the first hit, tombstone included.</p></aside><section><h2>Key points</h2><ul><li>Both engines append each write to a write-ahead log before acknowledging it; replay rebuilds what memory lost.</li><li>A B-tree rewrites one page in place per update: predictable reads, write amplification from page rewrites.</li><li>An LSM tree appends: a memtable, then immutable SSTables that compaction merges later.</li><li>Read newest to oldest; bloom filters and sparse indexes keep the extra reads cheap.</li></ul></section><aside><a href="prep-design-snapshot-array.html">Snapshot Array</a><p>Each set appends a (snapId, value) pair and a read binary-searches for the newest version at or before the snap, the same newest-wins rule an LSM read follows.</p></aside><aside><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a><p>Copying the whole map for every version is write amplification in miniature; an LSM flush writes only the keys that changed.</p></aside><section><h2>APPEND, FLUSH, COMPACT</h2><ul><li>wal.Append(rec); wal.Sync()</li><li>mem[key] = val</li><li>tables = append(tables, sst)</li></ul></section><details><summary>Anatomy of an LSM read</summary><div><table><tbody><tr><td>if v, ok := mem[key]; ok {</td><td>newest data first</td></tr><tr><td>  return v</td><td>may be a tombstone</td></tr><tr><td>}</td><td></td></tr><tr><td>for i := len(tables) - 1; i &gt;= 0; i-- {</td><td>newest SSTable first</td></tr><tr><td>  if !tables[i].bloom.mayHave(key) { continue }</td><td>a certain no: skip the file</td></tr><tr><td>  if v, ok := tables[i].find(key); ok { return v }</td><td>binary search, first hit wins</td></tr><tr><td>}</td><td></td></tr><tr><td>return missing</td><td>no file holds the key</td></tr></tbody></table><p>Newer data shadows older data, so the first hit is the answer and bloom filters skip files that cannot hold the key.</p></div></details><details><summary>The stale first hit</summary><div><div class="cards"><article><p>Tables in the order I wrote them. First match wins, nice and simple!</p><pre><code>for i := 0; i &lt; len(tables); i++</code></pre><pre><code>get(cat) = 1, get(dog) = 2</code></pre></article><article><p>Table 0 is the oldest! You returned a stale cat and brought a deleted dog back.</p><pre><code>for i := len(tables) - 1; i &gt;= 0; i--</code></pre><pre><code>get(cat) = 4, get(dog) = deleted</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each <code>put</code> appends to the <strong>WAL</strong>, then inserts into the memtable. A full memtable is flushed as a sorted, immutable SSTable and its log is truncated. A delete writes a tombstone, shown as <code>d:X</code>.</p><p>Reads check the memtable, then SSTables <mark>newest to oldest</mark>: the tombstone in SSTable 1 hides the older <code>d:2</code>. Compaction later merges the files and drops whatever is shadowed.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="put cat, dog, emu: each write is logged in the WAL, then inserted into the memtable"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Memtable of 3 entries over two SSTables&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;memtable&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 0&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 1&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put cat, dog, emu: each write is logged in the WAL, then inserted into the memtable&quot;,&quot;values&quot;:[[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;wal&quot;,&quot;value&quot;:&quot;3 records&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;memtable&quot;,&quot;value&quot;:&quot;full&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Log first, then memory&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>put cat, dog, emu: each write is logged in the WAL, then inserted into the memtable</figcaption>
+      <ul><li>wal: 3 records</li><li>memtable: full</li><li>Log first, then memory</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="The memtable is full: flush it as sorted, immutable SSTable 0 and truncate the WAL"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Memtable of 3 entries over two SSTables&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;memtable&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 0&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 1&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The memtable is full: flush it as sorted, immutable SSTable 0 and truncate the WAL&quot;,&quot;values&quot;:[[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;wal&quot;,&quot;value&quot;:&quot;empty&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;sst 0&quot;,&quot;value&quot;:&quot;cat dog emu&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A flushed file never changes&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>The memtable is full: flush it as sorted, immutable SSTable 0 and truncate the WAL</figcaption>
+      <ul><li>wal: empty</li><li>sst 0: cat dog emu</li><li>A flushed file never changes</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="put cat 4, delete dog, put fox: flush SSTable 1; the delete is the tombstone d:X"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Memtable of 3 entries over two SSTables&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;memtable&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 0&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 1&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;put cat 4, delete dog, put fox: flush SSTable 1; the delete is the tombstone d:X&quot;,&quot;values&quot;:[[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sst 1&quot;,&quot;value&quot;:&quot;cat dog fox&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;d:X&quot;,&quot;value&quot;:&quot;tombstone&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A delete is a write too&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>put cat 4, delete dog, put fox: flush SSTable 1; the delete is the tombstone d:X</figcaption>
+      <ul><li>sst 1: cat dog fox</li><li>d:X: tombstone</li><li>A delete is a write too</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="get(dog): the memtable misses, and SSTable 1 holds the tombstone, so dog is deleted"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Memtable of 3 entries over two SSTables&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;memtable&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 0&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 1&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(dog): the memtable misses, and SSTable 1 holds the tombstone, so dog is deleted&quot;,&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;get&quot;,&quot;value&quot;:&quot;dog&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;deleted&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The newest version wins, even a tombstone&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>get(dog): the memtable misses, and SSTable 1 holds the tombstone, so dog is deleted</figcaption>
+      <ul><li>get: dog</li><li>answer: deleted</li><li>The newest version wins, even a tombstone</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="get(emu): SSTable 1&#39;s bloom filter rules emu out, so only SSTable 0 is searched"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Memtable of 3 entries over two SSTables&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;memtable&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 0&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 1&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;get(emu): SSTable 1&#39;s bloom filter rules emu out, so only SSTable 0 is searched&quot;,&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;bloom&quot;,&quot;value&quot;:&quot;skips sst 1&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A certain no costs no disk read&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>get(emu): SSTable 1&#39;s bloom filter rules emu out, so only SSTable 0 is searched</figcaption>
+      <ul><li>bloom: skips sst 1</li><li>answer: 3</li><li>A certain no costs no disk read</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Compaction merges both tables: newest versions kept, the tombstoned dog dropped"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Memtable of 3 entries over two SSTables&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;memtable&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 0&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;sst 1&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Compaction merges both tables: newest versions kept, the tombstoned dog dropped&quot;,&quot;values&quot;:[[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;c:4&quot;,&quot;e:3&quot;,&quot;f:5&quot;],[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;files&quot;,&quot;value&quot;:&quot;2 -&gt; 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;rows&quot;,&quot;value&quot;:&quot;6 -&gt; 3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One file to read, no dead keys&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Compaction merges both tables: newest versions kept, the tombstoned dog dropped</figcaption>
+      <ul><li>files: 2 -&gt; 1</li><li>rows: 6 -&gt; 3</li><li>One file to read, no dead keys</li></ul>
+    </figure></div><p>Invariant: the newest structure holding a key has its current value, so a read stops at the first hit.</p></section><section><h2>B-Trees and LSM Trees</h2><p>Rewrite a page in place, or append now and merge later.</p><details><summary>Update in place, or append and merge</summary><div><p>A <strong>B-tree</strong> keeps each key in one page and rewrites that page on every update. An <strong>LSM tree</strong> appends to a log and a memtable, flushes sorted immutable files, and merges them later. Both log a write before acknowledging it.</p><div class="cards"><article><strong>B-tree</strong><ul><li>one page per key</li><li>rewrite the page in place</li><li>reads: 3 or 4 pages</li></ul></article><article><strong>LSM tree</strong><ul><li>log + memtable</li><li>immutable SSTables</li><li>compaction merges</li></ul></article></div><p>Write amplification: bytes written to disk for each byte the user wrote.</p></div></details><details><summary>Anatomy of an LSM read</summary><div><p>Check the memtable first, then each SSTable from newest to oldest. A bloom filter answers <strong>definitely not here</strong> or <strong>maybe</strong>; only a maybe pays for a sparse-index lookup and one block read.</p><div class="cards"><article><strong>Bloom filter</strong><ul><li>a few bits per key</li><li>no: skip the file</li><li>maybe: search it</li></ul></article><article><strong>Sparse index</strong><ul><li>first key per block</li><li>binary search it</li><li>read one block</li></ul></article></div></div></details><details><summary>Merging SSTables, newest version wins</summary><div><p>Compaction walks two SSTables in key order like the merge step of merge sort. For each key it keeps the <strong>newest</strong> version, and it drops a tombstone only when no older file could still hold the key.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Compare the smallest keys of both runs: each starts with cat"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merge SSTable 1 (newer) with SSTable 0 (older)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;newer&quot;,&quot;values&quot;:[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;older&quot;,&quot;values&quot;:[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;output&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Compare the smallest keys of both runs: each starts with cat&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;key&quot;,&quot;value&quot;:&quot;cat&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The same key in both files&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Compare the smallest keys of both runs: each starts with cat</figcaption>
+      <ul><li>key: cat</li><li>The same key in both files</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="cat: the newer table wins, so c:4 is kept and c:1 is dropped"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merge SSTable 1 (newer) with SSTable 0 (older)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;newer&quot;,&quot;values&quot;:[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;older&quot;,&quot;values&quot;:[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;output&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;cat: the newer table wins, so c:4 is kept and c:1 is dropped&quot;,&quot;values&quot;:[[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;],[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],[&quot;c:4&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;kept&quot;,&quot;value&quot;:&quot;c:4&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;dropped&quot;,&quot;value&quot;:&quot;c:1&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Newest version wins&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>cat: the newer table wins, so c:4 is kept and c:1 is dropped</figcaption>
+      <ul><li>kept: c:4</li><li>dropped: c:1</li><li>Newest version wins</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="dog: the newer version is a tombstone and no older file remains, so drop both"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merge SSTable 1 (newer) with SSTable 0 (older)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;newer&quot;,&quot;values&quot;:[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;older&quot;,&quot;values&quot;:[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;output&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;dog: the newer version is a tombstone and no older file remains, so drop both&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dropped&quot;,&quot;value&quot;:&quot;d:X and d:2&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A tombstone goes when nothing older is left&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>dog: the newer version is a tombstone and no older file remains, so drop both</figcaption>
+      <ul><li>dropped: d:X and d:2</li><li>A tombstone goes when nothing older is left</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="emu and fox appear once each: copy them, and the output is one sorted SSTable"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Merge SSTable 1 (newer) with SSTable 0 (older)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;newer&quot;,&quot;values&quot;:[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;older&quot;,&quot;values&quot;:[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;output&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;emu and fox appear once each: copy them, and the output is one sorted SSTable&quot;,&quot;values&quot;:[[&quot;c:4&quot;,&quot;d:X&quot;,&quot;f:5&quot;],[&quot;c:1&quot;,&quot;d:2&quot;,&quot;e:3&quot;],[&quot;c:4&quot;,&quot;e:3&quot;,&quot;f:5&quot;]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reads&quot;,&quot;value&quot;:&quot;1 file, not 2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;rows&quot;,&quot;value&quot;:&quot;6 -&gt; 3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Fewer files to read, less space&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>emu and fox appear once each: copy them, and the output is one sorted SSTable</figcaption>
+      <ul><li>reads: 1 file, not 2</li><li>rows: 6 -&gt; 3</li><li>Fewer files to read, less space</li></ul>
+    </figure></div><p>Compaction spends write amplification to win back read and space amplification.</p></div></details><details><summary>Searching old tables first revives data</summary><div><p>Searching SSTables in creation order finds <code>cat = 1</code> in SSTable 0 before the newer <code>cat = 4</code>, and <code>dog = 2</code> before its tombstone. Search newest to oldest and stop at the first hit.</p><div class="cards"><article><strong>Oldest first</strong><ul><li>i := 0; i &lt; n; i++</li><li>get(cat) = 1, stale</li><li>get(dog) = 2, revived</li></ul></article><article><strong>Newest first</strong><ul><li>i := n - 1; i &gt;= 0; i--</li><li>get(cat) = 4</li><li>get(dog) = deleted</li></ul></article></div></div></details><details><summary>LSM put and get</summary><div><p><code>put</code> logs the write, inserts it into the memtable, and flushes a full memtable to a sorted SSTable. <code>get</code> checks newer data first and lets bloom filters skip files that cannot hold the key.</p><pre><code>put(key, value):                         // delete(key) puts a tombstone
+  wal.append(key, value)
+  wal.sync()                             // durable before the ack
+  memtable[key] = value
+  if memtable.size() &gt;= limit:
+    tables.push(writeSSTable(memtable))  // sorted, never modified
+    memtable = {}
+    wal.truncate()
+
+get(key):                                // a tombstone hit means deleted
+  if key in memtable: return memtable[key]
+  for t in tables from newest to oldest:
+    if not t.bloom.mayHave(key): continue   // a certain &quot;no&quot;
+    block = t.index.lastBlockAtOrBefore(key) // binary search
+    if key in block: return block[key]
+  return missing</code></pre><ul><li>wal.sync() — durable before the ack</li><li>tables.push(writeSSTable(memtable)) — flush: a new immutable file</li><li>for t in tables from newest to oldest: — newer data shadows older</li><li>if not t.bloom.mayHave(key): continue — skip files without the key</li><li>return missing — no structure holds the key</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does an LSM tree append each write to the write-ahead log before inserting it into the memtable?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>So compaction knows which of the SSTables it should merge first</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>So a crash that empties memory loses no acknowledged write</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>So the log can answer reads faster than the memtable</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>So the bloom filter can learn every key from the log</span>
+      </label>
+      <p class="answer-note" hidden>The memtable lives in memory; the synced log record is what survives a crash, and replaying it rebuilds the memtable.</p></fieldset><fieldset><legend>All of a key&#39;s bloom filter bits are set in one SSTable. What does that tell a read?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The key was deleted, so stop and report it missing</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The key is certainly in that table, so return its stored value</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The key might be there, so the read must search the table</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The key is absent, so skip the table</span>
+      </label>
+      <p class="answer-note" hidden>A bloom filter never says no to a key it holds, but other keys can set the same bits, so &quot;all set&quot; only means maybe.</p></fieldset><fieldset><legend>Which workload most favours an LSM tree over a B-tree?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Range scans over a table that rarely changes</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Short transactions that read many rows and update one</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Ingesting a steady flood of small writes, like metrics</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Mostly reads of single rows with few updates</span>
+      </label>
+      <p class="answer-note" hidden>LSM writes are a sequential log append and a memory insert; B-trees serve read-heavy point lookups and scans with fewer files to check.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/binary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li></ul></section><div class="item-study-controls" data-item-controls="design-storage-engines" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-storage-engines">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-storage-engines">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-storage-engines">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-storage-engines" hidden>
+      <label for="note-design-storage-engines">Saved locally in this browser for Design</label>
+      <textarea id="note-design-storage-engines" rows="4" data-note-input="design-storage-engines" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-consensus-leader-election.html">← Leader election, terms, and fencing tokens</a>
+      <a data-next-item href="design-cdn-blob-storage.html">Blob storage, CDNs, and versioned URLs →</a>
+    </nav>
+  </div></main>
+</html>

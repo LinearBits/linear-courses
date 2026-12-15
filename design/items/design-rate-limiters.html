@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate limiting with per-key timestamps</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-rate-limiters">Open in Learn</a></nav><h1>Rate limiting with per-key timestamps</h1><p>Store only the time facts the rule needs, change them only on accepted calls, and match the window to the contract.</p></header><aside><strong>Do first</strong><ul><li><a href="design-array-index-map.html">O(1) insert, delete, and getRandom</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Keep one last-accepted timestamp per key and answer each call in O(1).</li><li>Leave state unchanged on refused calls so a cooldown never stretches.</li><li>Compare fixed windows, sliding logs, and token buckets by the guarantee each one gives.</li></ul></section><p>A rate limiter answers one question per call: may this key act now? Logger Rate Limiter allows a message when it has not printed in the last 10 seconds, so the only fact worth storing per message is the timestamp of its last accepted print. A hash map from message to that timestamp answers each call in O(1) average time.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p><code>last[m]</code> is the timestamp of message m&#39;s most recent accepted call. Refused calls change nothing, so a call at time t is accepted exactly when m is absent or <code>t &gt;= last[m] + 10</code>.</p></aside><ol><li><strong>Look up</strong> Read the key&#39;s last accepted timestamp.</li><li><strong>Refuse</strong> If it exists and t is earlier than that timestamp plus 10, return false and leave the map unchanged.</li><li><strong>Accept</strong> Otherwise store t as the key&#39;s last timestamp and return true.</li></ol><figure><figcaption>The boundary is inclusive: printed at 1, the same message prints again at exactly 11.</figcaption>
+        <pre><code>shouldPrint(t, message):
+  if message in last and t &lt; last[message] + 10:
+    return false
+  last[message] = t
+  return true</code></pre>
+        
+        </figure><h2>Choosing a window</h2><p>Production limiters usually allow up to N calls per window of length W rather than one call per cooldown. The guarantee you promise decides the state you keep per key.</p><table><tbody><tr><th>Strategy</th><th>State per key</th><th>Guarantee</th><th>Cost per call</th></tr><tr><td>Cooldown (Logger)</td><td>last accepted time</td><td>one accept per 10 seconds</td><td>O(1)</td></tr><tr><td>Fixed window</td><td>current window start and count</td><td>N per aligned window, but up to 2N in a span shorter than W across a boundary</td><td>O(1)</td></tr><tr><td>Sliding log</td><td>queue of accepted times</td><td>at most N in every window of length W</td><td>amortized O(1), O(N) memory</td></tr><tr><td>Token bucket</td><td>token count and last refill time</td><td>bursts up to the bucket size, long-run rate r</td><td>O(1)</td></tr></tbody></table><figure><figcaption>A sliding log with N = 1 and W = 10 accepts exactly the calls Logger Rate Limiter accepts.</figcaption>
+        <pre><code>allow(t, key):
+  log = logs[key]                  // accepted times, oldest first
+  while log not empty and log.front &lt;= t - W:
+    log.popFront()                 // expired: outside (t - W, t]
+  if log.size == N: return false
+  log.pushBack(t)
+  return true</code></pre>
+        
+        </figure><aside><strong>Watch out</strong><p>Restamping on a refused call stretches the cooldown. If foo prints at 1 and the refused call at 10 overwrites its timestamp, the call at 11 is refused too, although it is exactly 10 seconds after the last print.</p></aside><aside><strong>Interview edge</strong><p>Memory grows with distinct keys. Say how you would drop stale keys, for example with a periodic sweep that deletes entries older than the window; an expired entry can never refuse a call, so deleting it changes no answer.</p></aside><h2>Replay a request stream</h2><figure><figcaption>Refused calls leave last alone, so foo prints again at exactly 11. Across the window boundary at 10, the fixed window accepts 6 calls in 6 seconds while the sliding log holds to 3.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// Logger keeps one fact per message: the time of its last accepted print.
+type Logger struct {
+	last map[string]int
+}
+
+func (l *Logger) shouldPrint(t int, msg string) bool {
+	if prev, ok := l.last[msg]; ok &amp;&amp; t &lt; prev+10 {
+		return false // a refused call changes nothing
+	}
+	l.last[msg] = t
+	return true
+}
+
+// FixedWindow allows N calls per aligned window [k*W, (k+1)*W).
+type FixedWindow struct {
+	N, W         int
+	start, count map[string]int
+}
+
+func (f *FixedWindow) allow(t int, key string) bool {
+	s := t - t%f.W
+	if old, ok := f.start[key]; !ok || old != s {
+		f.start[key], f.count[key] = s, 0
+	}
+	if f.count[key] == f.N {
+		return false
+	}
+	f.count[key]++
+	return true
+}
+
+// SlidingLog allows N calls in every window (t-W, t].
+type SlidingLog struct {
+	N, W int
+	logs map[string][]int
+}
+
+func (s *SlidingLog) allow(t int, key string) bool {
+	log := s.logs[key]
+	for len(log) &gt; 0 &amp;&amp; log[0] &lt;= t-s.W {
+		log = log[1:] // expired: outside (t-W, t]
+	}
+	s.logs[key] = log
+	if len(log) == s.N {
+		return false
+	}
+	s.logs[key] = append(log, t)
+	return true
+}
+
+func verdict(ok bool) string {
+	if ok {
+		return &quot;accept&quot;
+	}
+	return &quot;refuse&quot;
+}
+
+func main() {
+	fmt.Println(&quot;cooldown: one print per message every 10 seconds&quot;)
+	logger := &amp;Logger{last: map[string]int{}}
+	calls := []struct {
+		t   int
+		msg string
+	}{{1, &quot;foo&quot;}, {2, &quot;bar&quot;}, {10, &quot;foo&quot;}, {11, &quot;foo&quot;}, {11, &quot;bar&quot;}, {12, &quot;bar&quot;}}
+	for _, c := range calls {
+		ok := logger.shouldPrint(c.t, c.msg)
+		fmt.Printf(&quot;t=%-2d %s %s  last[%s]=%d\n&quot;, c.t, c.msg, verdict(ok), c.msg, logger.last[c.msg])
+	}
+
+	fmt.Println(&quot;N=3 calls per W=10 seconds, one key&quot;)
+	fixed := &amp;FixedWindow{N: 3, W: 10, start: map[string]int{}, count: map[string]int{}}
+	sliding := &amp;SlidingLog{N: 3, W: 10, logs: map[string][]int{}}
+	fixedOK, slidingOK := 0, 0
+	for _, t := range []int{7, 8, 9, 10, 11, 12, 17} {
+		f, s := fixed.allow(t, &quot;api&quot;), sliding.allow(t, &quot;api&quot;)
+		fmt.Printf(&quot;t=%-2d fixed %s  sliding %s\n&quot;, t, verdict(f), verdict(s))
+		if t &lt;= 12 &amp;&amp; f {
+			fixedOK++
+		}
+		if t &lt;= 12 &amp;&amp; s {
+			slidingOK++
+		}
+		if t == 12 {
+			fmt.Printf(&quot;accepted from t=7 to t=12: fixed %d, sliding %d\n&quot;, fixedOK, slidingOK)
+		}
+	}
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>cooldown: one print per message every 10 seconds
+t=1  foo accept  last[foo]=1
+t=2  bar accept  last[bar]=2
+t=10 foo refuse  last[foo]=1
+t=11 foo accept  last[foo]=11
+t=11 bar refuse  last[bar]=2
+t=12 bar accept  last[bar]=12
+N=3 calls per W=10 seconds, one key
+t=7  fixed accept  sliding accept
+t=8  fixed accept  sliding accept
+t=9  fixed accept  sliding accept
+t=10 fixed accept  sliding refuse
+t=11 fixed accept  sliding refuse
+t=12 fixed accept  sliding refuse
+accepted from t=7 to t=12: fixed 6, sliding 3
+t=17 fixed refuse  sliding accept
+</code></pre></div>
+  </div></div></details>
+        <p>Make <code>shouldPrint</code> store t on refused calls too, and predict which two calls change verdict before re-running.</p></figure><section><h2>Key points</h2><ul><li>Store only what the rule needs: a cooldown keeps one timestamp per key.</li><li>Refused calls must not change state.</li><li>Fixed windows are cheap but allow 2N across a boundary; sliding logs are exact; token buckets allow controlled bursts.</li><li>State whether the boundary is inclusive, then test that exact timestamp.</li></ul></section><aside><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a><p>Check the inclusive boundary at last + 10 and that different messages never block each other.</p></aside><section><h2>COOLDOWN STAMP</h2><ul><li>t0, ok := last[msg]</li><li>if ok &amp;&amp; t &lt; t0+10</li><li>last[msg] = t</li></ul></section><details><summary>Anatomy of a cooldown check</summary><div><table><tbody><tr><td>last := map[string]int{}</td><td>message -&gt; last accepted time</td></tr><tr><td>t0, ok := last[msg]</td><td>one O(1) lookup</td></tr><tr><td>if ok &amp;&amp; t &lt; t0+10 {</td><td>still cooling down</td></tr><tr><td>  return false</td><td>a refusal leaves state alone</td></tr><tr><td>}</td><td></td></tr><tr><td>last[msg] = t</td><td>stamp accepted calls only</td></tr><tr><td>return true</td><td>t &gt;= t0+10 prints again</td></tr></tbody></table><p>Only accepted calls write the map, so a refusal can never extend the cooldown.</p></div></details><details><summary>The sticky stamp</summary><div><div class="cards"><article><p>Stamping every call keeps the map fresh. More data, better limits!</p><pre><code>last[msg] = t // stamp every call</code></pre><pre><code>foo @1 true, @10 false, @11 false</code></pre></article><article><p>The refused call at 10 restamped foo, so 11 was blocked too. Stamp accepted calls only!</p><pre><code>if ok &amp;&amp; t &lt; t0+10 { return false }</code></pre><pre><code>foo @1 true, @10 false, @11 true</code></pre></article></div></div></details><section><h2>Animation</h2><p>For a 10-second cooldown on <code>&quot;foo&quot;</code>, <strong>last[&quot;foo&quot;]</strong> stores only the latest <strong>accepted</strong> timestamp. Accepting <code>&quot;foo&quot;</code> at <code>t = 1</code> blocks <code>[1, 11)</code> until <code>[[green|t &gt;= 11]]</code>.</p><p>Calls at <code>t = 4</code> and <code>t = 10</code> satisfy <code>t &lt; 1 + 10</code>, so they return <code>false</code> <strong>without</strong> touching <code>last[&quot;foo&quot;]</code>. At <code>t = 11</code>, <code>11 &lt; 11</code> is false, so <code>&quot;foo&quot;</code> prints and updates <code>last</code> to <code>11</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="t = 1: &quot;foo&quot; not in last -&gt; accept and record last[&quot;foo&quot;] = 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Calls for \&quot;foo\&quot; at t = 1, 4, 10, 11&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,4,10,11],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;last[foo]&quot;,&quot;values&quot;:[1,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 1: \&quot;foo\&quot; not in last -&gt; accept and record last[\&quot;foo\&quot;] = 1&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;t=1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;foo @ 1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next ok&quot;,&quot;value&quot;:&quot;t &gt;= 11&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;First print stamps last[foo] = 1&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>t = 1: &quot;foo&quot; not in last -&gt; accept and record last[&quot;foo&quot;] = 1</figcaption>
+      <ul><li>call: foo @ 1</li><li>next ok: t &gt;= 11</li><li>gives: true</li><li>First print stamps last[foo] = 1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="t = 4: 4 &lt; 1 + 10 -&gt; reject and keep last[&quot;foo&quot;] = 1 untouched"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Calls for \&quot;foo\&quot; at t = 1, 4, 10, 11&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,4,10,11],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;last[foo]&quot;,&quot;values&quot;:[1,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 4: 4 &lt; 1 + 10 -&gt; reject and keep last[\&quot;foo\&quot;] = 1 untouched&quot;,&quot;values&quot;:[[1,4,10,11],[1,1,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;t=4&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;foo @ 4&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;4 &lt; 11&quot;,&quot;value&quot;:&quot;cooling&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Refused calls never mutate limiter state&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>t = 4: 4 &lt; 1 + 10 -&gt; reject and keep last[&quot;foo&quot;] = 1 untouched</figcaption>
+      <ul><li>call: foo @ 4</li><li>4 &lt; 11: cooling</li><li>gives: false</li><li>Refused calls never mutate limiter state</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="t = 10: 10 &lt; 11 is still true -&gt; reject without extending cooldown!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Calls for \&quot;foo\&quot; at t = 1, 4, 10, 11&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,4,10,11],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;last[foo]&quot;,&quot;values&quot;:[1,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 10: 10 &lt; 11 is still true -&gt; reject without extending cooldown!&quot;,&quot;values&quot;:[[1,4,10,11],[1,1,1,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;t=10&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;foo @ 10&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;last&quot;,&quot;value&quot;:&quot;stays 1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Stamping 10 here would wrongly block t = 11&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>t = 10: 10 &lt; 11 is still true -&gt; reject without extending cooldown!</figcaption>
+      <ul><li>call: foo @ 10</li><li>last: stays 1</li><li>gives: false</li><li>Stamping 10 here would wrongly block t = 11</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="t = 11: 11 &lt; 11 is false (inclusive boundary) -&gt; accept and stamp 11!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Calls for \&quot;foo\&quot; at t = 1, 4, 10, 11&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,4,10,11],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;last[foo]&quot;,&quot;values&quot;:[1,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 11: 11 &lt; 11 is false (inclusive boundary) -&gt; accept and stamp 11!&quot;,&quot;values&quot;:[[1,4,10,11],[1,1,1,11]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;t=11&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;foo @ 11&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;last&quot;,&quot;value&quot;:&quot;1 -&gt; 11&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Exact boundary t0 + 10 is allowed again&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>t = 11: 11 &lt; 11 is false (inclusive boundary) -&gt; accept and stamp 11!</figcaption>
+      <ul><li>call: foo @ 11</li><li>last: 1 -&gt; 11</li><li>gives: true</li><li>Exact boundary t0 + 10 is allowed again</li></ul>
+    </figure></div><p>Invariant: last[msg] equals the timestamp of the last accepted print of msg.</p></section><section><h2>Per-Key Timestamp Rate Limiters</h2><p>Only accepted calls write the map, so a refusal can never extend the cooldown.</p><details><summary>One timestamp per key decides cooldowns</summary><div><p>A 1-per-window cooldown needs only <strong>COOLDOWN STAMP</strong> <code>last[msg]</code>, while an <code>N</code>-per-window sliding limiter keeps a bounded queue of the last <code>N</code> accepted timestamps.</p><div class="cards"><article><strong>1-hit cooldown</strong><ul><li>t0, ok := last[msg]</li><li>if ok &amp;&amp; t &lt; t0+10</li><li>last[msg] = t on ok</li></ul></article><article><strong>N-hit window</strong><ul><li>Evict log &lt;= t - W</li><li>Full at len == N</li><li>Push accepted t</li></ul></article></div><p>Always check whether the window boundary t0 + W is inclusive or exclusive.</p></div></details><details><summary>Anatomy of a cooldown check</summary><div><p>Test <code>t &lt; t0 + 10</code> before mutating <code>last</code>. Returning early on refusal guarantees a noisy caller cannot starve itself forever.</p><div class="cards"><article><strong>Cooling down</strong><ul><li>t0, ok := last[msg]</li><li>if ok &amp;&amp; t &lt; t0+10</li><li>return false</li></ul></article><article><strong>Allowed call</strong><ul><li>t &gt;= t0 + 10 or new</li><li>last[msg] = t</li><li>return true</li></ul></article></div></div></details><details><summary>Evicting expired timestamps in a queue</summary><div><p>With limit <code>N = 2</code> per <code>W = 10</code>s window <code>(t - 10, t]</code>, watch calls at <code>t = 1, 3, 8, 12</code>: <code>8</code> is refused at full capacity, then <code>12</code> evicts <code>1 &lt;= 2</code> and enters.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="t = 1 and t = 3 both fit inside capacity N = 2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sliding log (N = 2, W = 10): calls 1, 3, 8, 12&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,3,8,12],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 1 and t = 3 both fit inside capacity N = 2&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;t=3&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;2 / 2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>t = 1 and t = 3 both fit inside capacity N = 2</figcaption>
+      <ul><li>t=3: true</li><li>size: 2 / 2</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="t = 8: front 1 &gt; 8 - 10 (-2), queue still has 2 -&gt; refuse!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sliding log (N = 2, W = 10): calls 1, 3, 8, 12&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,3,8,12],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 8: front 1 &gt; 8 - 10 (-2), queue still has 2 -&gt; refuse!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;t=8&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;t=8&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;log&quot;,&quot;value&quot;:&quot;unchanged&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>t = 8: front 1 &gt; 8 - 10 (-2), queue still has 2 -&gt; refuse!</figcaption>
+      <ul><li>t=8: false</li><li>log: unchanged</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="t = 12: pop expired 1 &lt;= 12 - 10 (2), then push 12 -&gt; true!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sliding log (N = 2, W = 10): calls 1, 3, 8, 12&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[1,3,8,12],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 12: pop expired 1 &lt;= 12 - 10 (2), then push 12 -&gt; true!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;t=12&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;3&quot;,&quot;12&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;evict&quot;,&quot;value&quot;:&quot;1 &lt;= 2&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;t=12&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>t = 12: pop expired 1 &lt;= 12 - 10 (2), then push 12 -&gt; true!</figcaption>
+      <ul><li>evict: 1 &lt;= 2</li><li>t=12: true</li></ul>
+    </figure></div></div></details><details><summary>Stamping refused calls resets the timer</summary><div><p>Writing <code>last[msg] = t</code> on <strong>every</strong> call turns a rejected retry at <code>t = 10</code> into a brand-new 10s lock, blocking <code>t = 11</code> even though <code>11 - 1 == 10</code>.</p><div class="cards"><article><strong>Stamp all calls</strong><ul><li>foo @10 -&gt; false</li><li>Overwrites last=10!</li><li>foo @11 -&gt; false</li></ul></article><article><strong>Accepted only</strong><ul><li>foo @10 -&gt; false</li><li>last stays at 1</li><li>foo @11 -&gt; true</li></ul></article></div></div></details><details><summary>Logger cooldown in four lines</summary><div><p>One map lookup checks the active <code>[t0, t0 + 10)</code> cooldown, and only accepted calls update <code>last[message]</code>.</p><pre><code>shouldPrint(t, message):
+  if message in last and t &lt; last[message] + 10:
+    return false
+  last[message] = t
+  return true</code></pre><ul><li>t &lt; last[message] + 10 — strict &lt; makes t0 + 10 inclusive</li><li>return false — leave last[message] untouched</li><li>last[message] = t — stamp accepted calls only</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>foo prints at 1. What is the first later timestamp at which foo prints again?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>11</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>12</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Never, without a reset</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>10</span>
+      </label>
+      <p class="answer-note" hidden>A call prints when t ≥ last + 10, so 11 is the inclusive boundary.</p></fieldset><fieldset><legend>A fixed window allows N calls per aligned window of length W. What is the worst burst?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>N/2 calls per half window, since the count is split evenly</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>2N calls within a span shorter than W, straddling a boundary</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>N calls in any span of length W, since the count resets on time</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Unlimited calls, because the counter resets at every boundary</span>
+      </label>
+      <p class="answer-note" hidden>N calls at the end of one window and N at the start of the next all land within less than W.</p></fieldset><fieldset><legend>Which limiter guarantees at most N accepted calls in every window of length W?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>A counter reset every W/2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>A fixed-window counter</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>A sliding log of accepted timestamps</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>A token bucket of size N</span>
+      </label>
+      <p class="answer-note" hidden>The log drops times older than W on each call, so its size is exactly the accepted calls in the window.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/sliding-window">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li></ul></section><div class="item-study-controls" data-item-controls="design-rate-limiters" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-rate-limiters">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-rate-limiters">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-rate-limiters">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-rate-limiters" hidden>
+      <label for="note-design-rate-limiters">Saved locally in this browser for Design</label>
+      <textarea id="note-design-rate-limiters" rows="4" data-note-input="design-rate-limiters" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-array-index-map.html">← O(1) insert, delete, and getRandom</a>
+      <a data-next-item href="design-versioned-state.html">Versioned state and time-travel reads →</a>
+    </nav>
+  </div></main>
+</html>

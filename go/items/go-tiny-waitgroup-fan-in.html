@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coordinate workers with WaitGroup and buffered channels</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-functions-recursion.html">Functions &amp; Recursion</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-waitgroup-fan-in">Open in Learn</a></nav><h1>Coordinate workers with WaitGroup and buffered channels</h1>
+          <p>Fan out concurrent work safely by passing loop arguments explicitly, waiting with sync.WaitGroup, and collecting indexed results.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-closures-captured-state.html">Closures carry behavior and state</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Coordinate workers with WaitGroup and buffered channels”.</li><li>Apply this Go rule: Call <code>wg.Add(1)</code> in the parent goroutine before <code>go</code> so <code>wg.Wait()</code> cannot race ahead of worker startup.</li><li>Apply this Go rule: Pass loop variables into the goroutine literal parameters to avoid loop-variable capture bugs.</li></ul></section><p>Go launches concurrent work with <code>go</code>, coordinates completion with <code>sync.WaitGroup</code>, and transfers values across goroutines through channels. Sizing a buffered channel to the job count lets every worker send without blocking, while carrying each job index preserves deterministic output order.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>results := make(chan Result, len(inputs))</code></td><td>Create a buffered channel sized for every worker send.</td></tr><tr><td><code>var wg sync.WaitGroup; wg.Add(1)</code></td><td>Register one worker before launching its goroutine.</td></tr><tr><td><code>go func(idx, n int) { defer wg.Done(); ... }(i, v)</code></td><td>Pass loop values as parameters so each goroutine owns a copy.</td></tr><tr><td><code>wg.Wait(); close(results)</code></td><td>Close the channel only after every sender has finished.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Coordinate workers with WaitGroup and buffered channels · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sync&quot;
+)
+
+type Result struct {
+	Index int
+	Value int
+}
+
+func squareAll(inputs []int) []int {
+	results := make(chan Result, len(inputs))
+	var wg sync.WaitGroup
+
+	for index, value := range inputs {
+		wg.Add(1)
+		go func(idx, n int) {
+			defer wg.Done()
+			results &lt;- Result{Index: idx, Value: n * n}
+		}(index, value)
+	}
+
+	wg.Wait()
+	close(results)
+
+	ordered := make([]int, len(inputs))
+	for item := range results {
+		ordered[item.Index] = item.Value
+	}
+	return ordered
+}
+
+func main() {
+	fmt.Println(squareAll([]int{2, 5, 3, 7}))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[4 25 9 49]
+</code></pre></div>
+  </div></div></details>
+        <p>Replace per-item goroutines with a fixed pool of two workers reading job indexes from a <code>jobs</code> channel, and verify <code>[4 25 9 49]</code> stays unchanged.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in parallel batch scoring, bounded worker pools, scatter-gather RPC fan-in, concurrent file hashing, and pipeline stages.</p></aside><h2>Variations in the solution bank</h2><ul><li>When each worker writes to a distinct slot <code>ordered[idx]</code>, no mutex is needed once <code>wg.Wait()</code> establishes happens-before.</li><li>For large inputs, feed job indexes through a <code>jobs</code> channel to a small fixed worker count instead of spawning one goroutine per element.</li><li>Close a channel from the coordinator after <code>wg.Wait()</code> — never from one of several competing senders.</li></ul><aside><strong>Semantic trap</strong><p>In Go 1.21 and earlier, <code>for index, value := range inputs</code> reuses one variable pair across iterations; capturing them directly inside <code>go func()</code> races. Always pass <code>(index, value)</code> as goroutine parameters, and always call <code>wg.Add(1)</code> before <code>go</code>.</p></aside><section><h2>Key points</h2><ul><li>Call <code>wg.Add(1)</code> in the parent goroutine before <code>go</code> so <code>wg.Wait()</code> cannot race ahead of worker startup.</li><li>Pass loop variables into the goroutine literal parameters to avoid loop-variable capture bugs.</li><li>A buffered channel sized to the job count prevents sender goroutine leaks while <code>Result.Index</code> restores order.</li></ul></section><section><h2>WAITGROUP FAN-IN</h2><ul><li>var wg sync.WaitGroup</li><li>make(chan Result, n)</li><li>defer wg.Done()</li></ul></section><details><summary>Anatomy of bounded concurrent fan-in</summary><div><table><tbody><tr><td>results := make(chan Result, len(inputs))</td><td>buffered for every worker</td></tr><tr><td>wg.Add(1)</td><td>count BEFORE launching go!</td></tr><tr><td>go func(idx, n int) {</td><td>pass loop vars by value</td></tr><tr><td>  defer wg.Done()</td><td>always signal completion</td></tr><tr><td>  results &lt;- Result{Index: idx, Value: n * n}</td><td>non-blocking send</td></tr><tr><td>}(index, value)</td><td></td></tr><tr><td>wg.Wait(); close(results)</td><td>close after all sends finish</td></tr></tbody></table><p>Register work before go, pass loop values explicitly, close after Wait, and place by Index.</p></div></details><details><summary>The shared loop-variable race</summary><div><div class="cards"><article><p>Every goroutine read the SAME loop variable v after the loop finished!</p><pre><code>for _, v := range []int{2, 5, 3} { go func() { ch &lt;- v }() }</code></pre><pre><code>3 3 3</code></pre></article><article><p>Passing v into func(n int) gives every worker its own copy!</p><pre><code>for _, v := range []int{2, 5, 3} { go func(n int) { ch &lt;- n }(v) }</code></pre><pre><code>2 5 3 (all distinct)</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each worker receives its own <code>(idx, n)</code> copy, computes <code>n * n</code>, and sends <code>Result{Index, Value}</code> into a buffered channel.</p><p>After <mark>wg.Wait()</mark> confirms every send finished, <code>close(results)</code> lets the caller fill <mark>ordered[item.Index</mark>].</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Allocate buffered chan Result of cap 4 and register 4 workers on wg."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Workers finish out of order; Index sets slot&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;inputs&quot;,&quot;values&quot;:[2,5,3,7]},{&quot;label&quot;:&quot;ordered&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Allocate buffered chan Result of cap 4 and register 4 workers on wg.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;wg count&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;chan cap&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;wg.Add(1) runs before each go statement.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Allocate buffered chan Result of cap 4 and register 4 workers on wg.</figcaption>
+      <ul><li>wg count: 4</li><li>chan cap: 4</li><li>wg.Add(1) runs before each go statement.</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Workers square their copied inputs concurrently without blocking on sends."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Workers finish out of order; Index sets slot&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;inputs&quot;,&quot;values&quot;:[2,5,3,7]},{&quot;label&quot;:&quot;ordered&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Workers square their copied inputs concurrently without blocking on sends.&quot;,&quot;values&quot;:[[2,5,3,7],[0,25,0,49]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;wg count&quot;,&quot;value&quot;:&quot;2 active&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Workers square their copied inputs concurrently without blocking on sends.</figcaption>
+      <ul><li>wg count: 2 active</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Remaining workers call defer wg.Done(); wg.Wait() unblocks and closes results."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Workers finish out of order; Index sets slot&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;inputs&quot;,&quot;values&quot;:[2,5,3,7]},{&quot;label&quot;:&quot;ordered&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Remaining workers call defer wg.Done(); wg.Wait() unblocks and closes results.&quot;,&quot;values&quot;:[[2,5,3,7],[4,25,9,49]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;wg count&quot;,&quot;value&quot;:&quot;0 (joined)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;results&quot;,&quot;value&quot;:&quot;closed&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Close the channel once after wg.Wait().&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Remaining workers call defer wg.Done(); wg.Wait() unblocks and closes results.</figcaption>
+      <ul><li>wg count: 0 (joined)</li><li>results: closed</li><li>Close the channel once after wg.Wait().</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Every squared result sits at its original input index: [4 25 9 49]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Workers finish out of order; Index sets slot&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;inputs&quot;,&quot;values&quot;:[2,5,3,7]},{&quot;label&quot;:&quot;ordered&quot;,&quot;values&quot;:[0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Every squared result sits at its original input index: [4 25 9 49].&quot;,&quot;values&quot;:[[2,5,3,7],[4,25,9,49]],&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:3,&quot;label&quot;:&quot;done&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;output&quot;,&quot;value&quot;:&quot;[4 25 9 49]&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Concurrent execution, deterministic slice order.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Every squared result sits at its original input index: [4 25 9 49].</figcaption>
+      <ul><li>output: [4 25 9 49]</li><li>Concurrent execution, deterministic slice order.</li></ul>
+    </figure></div><p>Always call wg.Add(1) before launching go func.</p></section><section><h2>Coordinate workers with WaitGroup and…</h2><p>Register work before go, pass loop values explicitly, close after Wait, and…</p><details><summary>Recognize the pattern</summary><div><p>Fan out concurrent work safely by passing loop arguments explicitly, waiting with sync.WaitGroup, and collecting indexed results.</p><div class="cards"><article><strong>Concept</strong><ul><li>WAITGROUP FAN-IN</li></ul></article><article><strong>Examples</strong><ul><li>var wg sync.WaitGro…</li><li>make(chan Result, n)</li><li>defer wg.Done()</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>buffered for every worker</p><p>count BEFORE launching go!</p><div class="cards"><article><strong>Line 1</strong><ul><li>results := make(cha…</li><li>buffered for every…</li></ul></article><article><strong>Line 2</strong><ul><li>wg.Add(1)</li><li>count BEFORE…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Every goroutine read the SAME loop variable v after the loop finished!</p><p>Passing v into func(n int) gives every worker its own copy!</p><div class="cards"><article><strong>First example</strong><ul><li>for _, v := range […</li><li>3 3 3</li></ul></article><article><strong>Second example</strong><ul><li>for _, v := range […</li><li>2 5 3 (all distinct)</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Replace per-item goroutines with a fixed pool of two workers reading job indexes from a <code>jobs</code> channel, and verify <code>[4 25 9 49]</code> stays unchanged.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[4 25 9 49]</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sync&quot;
+)
+
+type Result struct {
+	Index int
+	Value int
+}
+
+func squareAll(inputs []int) []int {
+	results := make(chan Result, len(inputs))
+	var wg sync.WaitGroup
+
+	for index, value := range inputs {
+		wg.Add(1)
+		go func(idx, n int) {
+			defer wg.Done()
+			results &lt;- Result{Index: idx, Value: n * n}
+		}(index, value)
+	}
+
+	wg.Wait()
+	close(results)
+
+	ordered := make([]int, len(inputs))
+	for item := range results {
+		ordered[item.Index] = item.Value
+	}
+	return ordered
+}
+
+func main() {
+	fmt.Println(squareAll([]int{2, 5, 3, 7}))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Where must wg.Add(1) run relative to go func() { ... }()?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Inside the goroutine right before defer wg.Done()</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Inside a separate monitor goroutine</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>In the launching goroutine BEFORE the go statement</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>After wg.Wait() returns</span>
+      </label>
+      <p class="answer-note" hidden>Calling wg.Add(1) before go ensures wg.Wait() cannot return before the worker registers.</p></fieldset><fieldset><legend>Why pass (index, value) as parameters to the goroutine function literal?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>sync.WaitGroup requires two integer arguments</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Goroutines cannot access outer variables at all</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It makes channels unbuffered automatically</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>In Go &lt;=1.21, range reuses one loop variable across iterations, causing data races</span>
+      </label>
+      <p class="answer-note" hidden>Passing arguments evaluates a fresh copy per iteration, safe in every Go version.</p></fieldset><fieldset><legend>Who should call close(results) in a multi-worker fan-in?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>The receiver before reading any items</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Every worker inside defer close(results)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The coordinator after wg.Wait() confirms all senders finished</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Whichever worker finishes its job first</span>
+      </label>
+      <p class="answer-note" hidden>Sending on or re-closing a closed channel panics; close once after wg.Wait().</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-packet-halves.html">Halve the Packet</a></li><li><a href="../items/ext-go-amplifier-chain.html">Amplifier Chain</a></li><li><a href="../items/ext-go-batch-checksums.html">Parallel Batch Checksums</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-waitgroup-fan-in" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-waitgroup-fan-in">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-waitgroup-fan-in">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-waitgroup-fan-in">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-waitgroup-fan-in" hidden>
+      <label for="note-go-tiny-waitgroup-fan-in">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-waitgroup-fan-in" rows="4" data-note-input="go-tiny-waitgroup-fan-in" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-closures-captured-state.html">← Closures carry behavior and state</a>
+      <a data-next-item href="go-tiny-recursion-memo-base-cases.html">Recursive functions need exits and memory →</a>
+    </nav>
+  </div></main>
+</html>

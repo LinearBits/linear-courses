@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming median with two heaps</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/heaps.html">Heaps</a><a href="../topics/heaps/heaps--heap-ops.html">Operations</a><a href="https://linearbits.com/learn/studio?item=heaps-streaming-median">Open in Learn</a></nav><h1>Streaming median with two heaps</h1><p>Split the stream into two heaps and the median lives at their tops.</p></header><aside><strong>Do first</strong><ul><li><a href="heaps-priority-queue-top-k.html">Top-K with a priority queue</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Maintain a streaming median with balanced max- and min-heaps.</li></ul></section><p>You get numbers one at a time and must report the running <strong>median</strong> after each. Re-sorting all n values for every query costs O(n log n) per query. Two heaps make each insert O(log n) and each median O(1).</p><h2>Two heaps, balanced</h2><p>Cut the sorted stream in the middle. The lower half lives in a <strong>max-heap</strong> (<code>lo</code>) so its top is the largest of the small numbers; the upper half lives in a <strong>min-heap</strong> (<code>hi</code>) so its top is the smallest of the big numbers. The median sits right at that seam.</p><ul><li><code>lo</code> = max-heap of the smaller half — its top is the seam&#39;s low side.</li><li><code>hi</code> = min-heap of the larger half — its top is the seam&#39;s high side.</li><li>Keep the sizes within one: <code>len(lo) == len(hi)</code> or <code>len(lo) == len(hi)+1</code>.</li></ul><ol><li><strong>Insert</strong> Push the new value into lo (the low half).</li><li><strong>Shuttle</strong> Pop lo&#39;s max and push it to hi — this guarantees every element of lo &lt;= every element of hi.</li><li><strong>Rebalance</strong> If hi is now larger than lo, move hi&#39;s min back to lo so lo never trails.</li></ol><figure><figcaption>MedianFinder — reuses the IntHeap adapter from the top-K lesson</figcaption>
+        <pre><code>// MaxIntHeap reuses the slice operations and reverses the ordering.
+type MaxIntHeap struct{ IntHeap }
+
+func (h MaxIntHeap) Less(i, j int) bool { return h.IntHeap[i] &gt; h.IntHeap[j] }
+
+type MedianFinder struct {
+	lo *MaxIntHeap
+	hi *IntHeap
+}
+
+func NewMedianFinder() *MedianFinder {
+	return &amp;MedianFinder{lo: &amp;MaxIntHeap{}, hi: &amp;IntHeap{}}
+}
+
+func (m *MedianFinder) Add(x int) {
+	heap.Push(m.lo, x)                    // tentatively into the low half
+	heap.Push(m.hi, heap.Pop(m.lo).(int)) // shuttle its max up to hi
+	if m.hi.Len() &gt; m.lo.Len() {          // keep lo &gt;= hi in size
+		heap.Push(m.lo, heap.Pop(m.hi).(int))
+	}
+}
+
+func (m *MedianFinder) Median() (float64, bool) {
+	if m.lo.Len() == 0 {
+		return 0, false // no median before the first insert
+	}
+	if m.lo.Len() &gt; m.hi.Len() {
+		return float64(m.lo.IntHeap[0]), true
+	}
+	low, high := m.lo.IntHeap[0], (*m.hi)[0]
+	whole := low/2 + high/2
+	return float64(whole) + float64(low%2+high%2)/2, true
+}</code></pre>
+        
+        </figure><aside><strong>Handle the first value</strong><p>The push/shuttle/rebalance order works when both heaps start empty. An insertion rule based on comparing heap tops also works if it handles empty heaps and rebalances afterward. <code>Median</code> returns <code>false</code> before the first value arrives.</p></aside><h2>Watch the seam move</h2><figure><figcaption>After every Add, lo&#39;s top stays at or below hi&#39;s top and lo holds at most one extra value.</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;container/heap&quot;
+	&quot;fmt&quot;
+)
+
+// IntHeap is the min-heap adapter from the top-K lesson.
+type IntHeap []int
+
+func (h IntHeap) Len() int           { return len(h) }
+func (h IntHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+// interface{} is the pre-Go 1.18 spelling of any.
+func (h *IntHeap) Push(x interface{}) { *h = append(*h, x.(int)) }
+
+func (h *IntHeap) Pop() interface{} {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	*h = old[:n-1]
+	return x
+}
+
+// MaxIntHeap reuses the slice operations and reverses the ordering.
+type MaxIntHeap struct{ IntHeap }
+
+func (h MaxIntHeap) Less(i, j int) bool { return h.IntHeap[i] &gt; h.IntHeap[j] }
+
+type MedianFinder struct {
+	lo *MaxIntHeap
+	hi *IntHeap
+}
+
+func NewMedianFinder() *MedianFinder {
+	return &amp;MedianFinder{lo: &amp;MaxIntHeap{}, hi: &amp;IntHeap{}}
+}
+
+func (m *MedianFinder) Add(x int) {
+	heap.Push(m.lo, x)                    // tentatively into the low half
+	heap.Push(m.hi, heap.Pop(m.lo).(int)) // shuttle its max up to hi
+	if m.hi.Len() &gt; m.lo.Len() {          // keep lo &gt;= hi in size
+		heap.Push(m.lo, heap.Pop(m.hi).(int))
+	}
+}
+
+func (m *MedianFinder) Median() (float64, bool) {
+	if m.lo.Len() == 0 {
+		return 0, false // no median before the first insert
+	}
+	if m.lo.Len() &gt; m.hi.Len() {
+		return float64(m.lo.IntHeap[0]), true
+	}
+	low, high := m.lo.IntHeap[0], (*m.hi)[0]
+	whole := low/2 + high/2
+	return float64(whole) + float64(low%2+high%2)/2, true
+}
+
+func main() {
+	m := NewMedianFinder()
+	_, ok := m.Median()
+	fmt.Println(&quot;before any Add: ok =&quot;, ok)
+	stream := []int{5, 1, 9, 3}
+	for _, x := range stream {
+		m.Add(x)
+		med, _ := m.Median()
+		fmt.Printf(&quot;Add(%d): lo=%v hi=%v median=%v\n&quot;, x, m.lo.IntHeap, *m.hi, med)
+	}
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>before any Add: ok = false
+Add(5): lo=[5] hi=[] median=5
+Add(1): lo=[1] hi=[5] median=3
+Add(9): lo=[5 1] hi=[9] median=5
+Add(3): lo=[3 1] hi=[5 9] median=4
+</code></pre></div>
+  </div></div></details>
+        <p>Append 6 and 10 to <code>stream</code> and predict the last two medians before re-running.</p></figure><section><h2>Key points</h2><ul><li>Median of a stream = a max-heap of the low half + a min-heap of the high half.</li><li>Keep sizes within one; the median is one top (odd) or the average of both tops (even).</li><li>Reverse the min-heap ordering for the low half; negating signed integers can overflow.</li><li>Insert O(log n), query O(1) — versus O(n log n) to re-sort each time.</li></ul></section><aside><a href="heap-operations.html">Heap Operations</a><p>Every Add here is two pushes and a pop — master the single-heap operations first.</p></aside><section><h2>TWO HALVES</h2><ul><li>lo: max-heap of the smaller half</li><li>hi: min-heap of the larger half</li><li>len(lo) - len(hi) is 0 or 1</li></ul></section><details><summary>Anatomy of an Add</summary><div><table><tbody><tr><td>heap.Push(m.lo, x)</td><td>tentatively into the low half</td></tr><tr><td>top := heap.Pop(m.lo).(int)</td><td>the low half’s largest…</td></tr><tr><td>heap.Push(m.hi, top)</td><td>…crosses the seam</td></tr><tr><td>if m.hi.Len() &gt; m.lo.Len() {</td><td>high half too big?</td></tr><tr><td>  heap.Push(m.lo, heap.Pop(m.hi).(int))</td><td>send its minimum back</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Push, shuttle, rebalance: every low value stays ≤ every high value, and lo never trails hi.</p></div></details><details><summary>The skipped shuttle</summary><div><div class="cards"><article><p>Push into lo and keep the sizes even — the halves will sort themselves out!</p><pre><code>heap.Push(m.lo, x) // then balance sizes only</code></pre><pre><code>Add 5, 1, 9 → median 9</code></pre></article><article><p>Equal sizes are not a split. Shuttling lo’s max to hi keeps every low value below every high one.</p><pre><code>heap.Push(m.hi, heap.Pop(m.lo).(int))</code></pre><pre><code>Add 5, 1, 9 → median 5</code></pre></article></div></div></details><section><h2>Animation</h2><p><strong>lo</strong> (max-heap) holds the smaller half and <strong>hi</strong> (min-heap) holds the larger half. Every <code>Add(x)</code> pushes into <code>lo</code>, shuttles <code>lo</code>’s max across to <code>hi</code>, and pulls <code>hi</code>’s min back if <code>hi.Len() &gt; lo.Len()</code>.</p><p>Across stream <code>5, 1, 9, 3</code>, the seam <code>[[pink|max of lo]] &lt;= [[blue|min of hi]]</code> always holds and <code>lo.Len() - hi.Len()</code> stays <code>0</code> or <code>1</code>, exposing the median in <code>O(1)</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Add(5): lo-&gt;hi-&gt;lo rebalance leaves lo=[5], hi=[], odd median = 5"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream 5, 1, 9, 3 -&gt; lo (max) &amp; hi (min)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo (max)&quot;,&quot;values&quot;:[5,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hi (min)&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add(5): lo-&gt;hi-&gt;lo rebalance leaves lo=[5], hi=[], odd median = 5&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;Add(5)&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;sizes&quot;,&quot;value&quot;:&quot;1 vs 0&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;median&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Odd count: median sits at lo[0]&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>Add(5): lo-&gt;hi-&gt;lo rebalance leaves lo=[5], hi=[], odd median = 5</figcaption>
+      <ul><li>op: Add(5)</li><li>sizes: 1 vs 0</li><li>median: 5</li><li>Odd count: median sits at lo[0]</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Add(1): push 1 to lo ([5,1]), shuttle max 5 to hi -&gt; lo=[1], hi=[5]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream 5, 1, 9, 3 -&gt; lo (max) &amp; hi (min)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo (max)&quot;,&quot;values&quot;:[5,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hi (min)&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add(1): push 1 to lo ([5,1]), shuttle max 5 to hi -&gt; lo=[1], hi=[5]&quot;,&quot;values&quot;:[[1,&quot;-&quot;],[5,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;orange&quot;,&quot;label&quot;:&quot;shuttle 5&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;Add(1)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;seam&quot;,&quot;value&quot;:&quot;1 &lt;= 5&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;median&quot;,&quot;value&quot;:&quot;(1+5)/2 = 3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Even count: average lo[0]=1 and hi[0]=5&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Add(1): push 1 to lo ([5,1]), shuttle max 5 to hi -&gt; lo=[1], hi=[5]</figcaption>
+      <ul><li>op: Add(1)</li><li>seam: 1 &lt;= 5</li><li>median: (1+5)/2 = 3</li><li>Even count: average lo[0]=1 and hi[0]=5</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Add(9): lo-&gt;shuttle 9 to hi ([5,9])-&gt;rebalance 5 back to lo ([5,1])"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream 5, 1, 9, 3 -&gt; lo (max) &amp; hi (min)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo (max)&quot;,&quot;values&quot;:[5,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hi (min)&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add(9): lo-&gt;shuttle 9 to hi ([5,9])-&gt;rebalance 5 back to lo ([5,1])&quot;,&quot;values&quot;:[[5,1],[9,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;Add(9)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;seam&quot;,&quot;value&quot;:&quot;5 &lt;= 9&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;median&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;lo=[5,1] and hi=[9] -&gt; odd median is lo[0]=5&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Add(9): lo-&gt;shuttle 9 to hi ([5,9])-&gt;rebalance 5 back to lo ([5,1])</figcaption>
+      <ul><li>op: Add(9)</li><li>seam: 5 &lt;= 9</li><li>median: 5</li><li>lo=[5,1] and hi=[9] -&gt; odd median is lo[0]=5</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Add(3): push 3 to lo ([5,3,1]), shuttle max 5 to hi ([5,9]) -&gt; median 4!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Stream 5, 1, 9, 3 -&gt; lo (max) &amp; hi (min)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo (max)&quot;,&quot;values&quot;:[5,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;hi (min)&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Add(3): push 3 to lo ([5,3,1]), shuttle max 5 to hi ([5,9]) -&gt; median 4!&quot;,&quot;values&quot;:[[3,1],[5,9]],&quot;fresh&quot;:true,&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;3 &lt;= 5&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;Add(3)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;tops&quot;,&quot;value&quot;:&quot;3 and 5&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;median&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Sorted [1,3 | 5,9] split cleanly at the seam&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Add(3): push 3 to lo ([5,3,1]), shuttle max 5 to hi ([5,9]) -&gt; median 4!</figcaption>
+      <ul><li>op: Add(3)</li><li>tops: 3 and 5</li><li>median: 4</li><li>Sorted [1,3 | 5,9] split cleanly at the seam</li></ul>
+    </figure></div><p>Invariant: max(lo) &lt;= min(hi) AND 0 &lt;= lo.Len() - hi.Len() &lt;= 1.</p></section><section><h2>Streaming Median With Two Heaps</h2><p>Push, shuttle, rebalance: max(lo) &lt;= min(hi), and lo never trails hi.</p><details><summary>Expose the middle seam with opposing heaps</summary><div><p>Only the two numbers straddling the midpoint decide the median. <strong>TWO HALVES</strong> points a max-heap (<code>lo</code>) and a min-heap (<code>hi</code>) inward at that seam.</p><div class="cards"><article><strong>lo: max-heap</strong><ul><li>Smaller half</li><li>Top = largest small</li><li>Size == hi or hi+1</li></ul></article><article><strong>hi: min-heap</strong><ul><li>Larger half</li><li>Top = smallest big</li><li>lo[0] &lt;= hi[0]</li></ul></article></div><p>Reverse Less() for MaxIntHeap rather than negating ints (MinInt64 overflows!).</p></div></details><details><summary>Anatomy of an unconditional shuttle</summary><div><p>No <code>if/else</code> value comparisons needed in <code>Add</code>: routing <code>x</code> through <code>lo</code> and shuttling <code>lo</code>’s max to <code>hi</code> guarantees ordering, and one size check restores balance.</p><div class="cards"><article><strong>1-2. Shuttle</strong><ul><li>heap.Push(m.lo, x)</li><li>top := Pop(m.lo)</li><li>heap.Push(m.hi, top)</li></ul></article><article><strong>3. Size balance</strong><ul><li>if hi.Len() &gt; lo.Len()</li><li>  Push(lo, Pop(hi))</li><li>lo leads by 0 or 1</li></ul></article></div></div></details><details><summary>Reading odd and even medians safely</summary><div><p>When <code>lo.Len() &gt; hi.Len()</code>, <code>lo[0]</code> is the exact median. When equal, <code>float64(low/2 + high/2) + float64(low%2+high%2)/2</code> averages without <code>low + high</code> overflowing <code>int</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="After 3 items [1, 5, 9]: lo holds [1, 5] (top 5), hi holds [9] (top 9)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted stream [1, 3, 5, 9] split across tops&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo&lt;=seam&quot;,&quot;values&quot;:[1,3],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;seam&lt;=hi&quot;,&quot;values&quot;:[5,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After 3 items [1, 5, 9]: lo holds [1, 5] (top 5), hi holds [9] (top 9)&quot;,&quot;values&quot;:[[1,5],[9,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;lo=2 &gt; hi=1&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;Median()&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>After 3 items [1, 5, 9]: lo holds [1, 5] (top 5), hi holds [9] (top 9)</figcaption>
+      <ul><li>len: lo=2 &gt; hi=1</li><li>Median(): 5</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="4th item 3 arrives: lo holds [1, 3] (top 3), hi holds [5, 9] (top 5)"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted stream [1, 3, 5, 9] split across tops&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo&lt;=seam&quot;,&quot;values&quot;:[1,3],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;seam&lt;=hi&quot;,&quot;values&quot;:[5,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;4th item 3 arrives: lo holds [1, 3] (top 3), hi holds [5, 9] (top 5)&quot;,&quot;values&quot;:[[1,3],[5,9]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;lo=2 == hi=2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;seam&quot;,&quot;value&quot;:&quot;3 and 5&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>4th item 3 arrives: lo holds [1, 3] (top 3), hi holds [5, 9] (top 5)</figcaption>
+      <ul><li>len: lo=2 == hi=2</li><li>seam: 3 and 5</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Even count averages the two seam tops: (3 + 5) / 2 = 4.0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted stream [1, 3, 5, 9] split across tops&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;lo&lt;=seam&quot;,&quot;values&quot;:[1,3],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;seam&lt;=hi&quot;,&quot;values&quot;:[5,9],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Even count averages the two seam tops: (3 + 5) / 2 = 4.0&quot;,&quot;links&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;avg = 4&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;Median()&quot;,&quot;value&quot;:&quot;4.0, true&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Even count averages the two seam tops: (3 + 5) / 2 = 4.0</figcaption>
+      <ul><li>Median(): 4.0, true</li></ul>
+    </figure></div></div></details><details><summary>Balancing sizes alone scrambles the seam</summary><div><p>If you push <code>5, 1, 9</code> without shuttling through <code>hi</code>, <code>9</code> stays trapped in <code>lo</code> (<code>lo=[9, 5], hi=[1]</code>) and <code>Median()</code> reports <code>9</code> instead of <code>5</code>!</p><div class="cards"><article><strong>Size-only bug</strong><ul><li>lo=[9,5], hi=[1]</li><li>9 &gt; 1 crosses seam!</li><li>Median = 9 (wrong)</li></ul></article><article><strong>Shuttle seam</strong><ul><li>lo=[5,1], hi=[9]</li><li>Every lo &lt;= every hi</li><li>Median = 5</li></ul></article></div></div></details><details><summary>MedianFinder with MaxIntHeap and IntHeap</summary><div><p>Embedding <code>IntHeap</code> and flipping <code>Less</code> gives the max-heap half in three lines.</p><pre><code>// MaxIntHeap reuses the slice operations and reverses the ordering.
+type MaxIntHeap struct{ IntHeap }
+
+func (h MaxIntHeap) Less(i, j int) bool { return h.IntHeap[i] &gt; h.IntHeap[j] }
+
+type MedianFinder struct {
+	lo *MaxIntHeap
+	hi *IntHeap
+}
+
+func NewMedianFinder() *MedianFinder {
+	return &amp;MedianFinder{lo: &amp;MaxIntHeap{}, hi: &amp;IntHeap{}}
+}
+
+func (m *MedianFinder) Add(x int) {
+	heap.Push(m.lo, x)                    // tentatively into the low half
+	heap.Push(m.hi, heap.Pop(m.lo).(int)) // shuttle its max up to hi
+	if m.hi.Len() &gt; m.lo.Len() {          // keep lo &gt;= hi in size
+		heap.Push(m.lo, heap.Pop(m.hi).(int))
+	}
+}
+
+func (m *MedianFinder) Median() (float64, bool) {
+	if m.lo.Len() == 0 {
+		return 0, false // no median before the first insert
+	}
+	if m.lo.Len() &gt; m.hi.Len() {
+		return float64(m.lo.IntHeap[0]), true
+	}
+	low, high := m.lo.IntHeap[0], (*m.hi)[0]
+	whole := low/2 + high/2
+	return float64(whole) + float64(low%2+high%2)/2, true
+}</code></pre><ul><li>return h.IntHeap[i] &gt; h.IntHeap[j] — reverse comparator for max-heap lo</li><li>heap.Push(m.hi, heap.Pop(m.lo).(int)) — shuttle lo max across the seam</li><li>if m.hi.Len() &gt; m.lo.Len() — keep lo equal or one larger than hi</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>lo holds 3 values and hi holds 2. Where is the median?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The average of both tops</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>The top of lo</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The top of hi</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The bottom of lo</span>
+      </label>
+      <p class="answer-note" hidden>With an odd count, lo holds the extra value, so its maximum is the middle element.</p></fieldset><fieldset><legend>Both heaps hold 2 values; lo’s top is 4 and hi’s top is 6. What is the median?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>6</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>10</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>5</span>
+      </label>
+      <p class="answer-note" hidden>An even count puts the median between the two seam values: (4 + 6) / 2 = 5.</p></fieldset><fieldset><legend>Why must lo be a max-heap rather than a min-heap?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Min-heaps cannot hold negative numbers</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Max-heaps are faster in Go</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Its largest value sits at the seam, so it must be on top</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It keeps lo smaller than hi</span>
+      </label>
+      <p class="answer-note" hidden>The median candidates are lo’s maximum and hi’s minimum; each heap keeps its seam value at the root.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/two-heaps">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="heap-operations.html">Heap Operations</a></li></ul></section><div class="item-study-controls" data-item-controls="heaps-streaming-median" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="heaps-streaming-median">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="heaps-streaming-median">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="heaps-streaming-median">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="heaps-streaming-median" hidden>
+      <label for="note-heaps-streaming-median">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-heaps-streaming-median" rows="4" data-note-input="heaps-streaming-median" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="heaps-priority-queue-top-k.html">← Top-K with a priority queue</a>
+      <a data-next-item href="heap-operations.html">Heap Operations →</a>
+    </nav>
+  </div></main>
+</html>

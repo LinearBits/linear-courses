@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frequency signatures for anagrams</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/strings.html">Strings</a><a href="../topics/strings/strings--strings-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=strings-frequency-signatures">Open in Learn</a></nav><h1>Frequency signatures for anagrams</h1><p>Compare letter counts instead of letter order to recognize and group anagrams in linear time.</p></header><aside><strong>Do first</strong><ul><li><a href="strings-two-pointer-invariant.html">String scans and two-pointer invariants</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Represent an anagram class with a 26-letter frequency signature.</li><li>Use a comparable count array as a hash-map key to group words.</li><li>Compare the O(L) counting key with the O(L log L) sorted-string key.</li></ul></section><p>Two words are anagrams when they use the same letters the same number of times; the order of those letters is irrelevant. A <strong>frequency signature</strong> keeps exactly that information and discards the rest. For lowercase English words a fixed <code>[26]int</code> array is the whole signature, and because Go arrays are comparable, the array itself can be a map key.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Two words share a group if and only if their 26-letter count arrays are equal. Counting is order-blind, so every rearrangement of a word produces the same key, while any difference in one letter’s count produces a different key.</p></aside><ol><li><strong>Count</strong> Build the 26-slot letter tally for the current word in one pass.</li><li><strong>Look up</strong> Use the tally as the key that finds this word’s group.</li><li><strong>Append</strong> Open a new group on the first sighting; otherwise join the existing one.</li></ol><figure><figcaption>Groups come out in first-seen order because the map stores a slice index, not the group itself.</figcaption>
+        <pre><code>func groupAnagrams(words []string) [][]string {
+	groupOf := map[[26]int]int{} // signature -&gt; index into groups
+	var groups [][]string
+	for _, w := range words {
+		var key [26]int
+		for i := 0; i &lt; len(w); i++ {
+			key[w[i]-&#39;a&#39;]++
+		}
+		g, ok := groupOf[key]
+		if !ok {
+			g = len(groups)
+			groupOf[key] = g
+			groups = append(groups, nil)
+		}
+		groups[g] = append(groups[g], w)
+	}
+	return groups
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;words&quot;:[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;,&quot;nat&quot;,&quot;bat&quot;]}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[[&quot;eat&quot;,&quot;tea&quot;,&quot;ate&quot;],[&quot;tan&quot;,&quot;nat&quot;],[&quot;bat&quot;]]</code></pre></div>
+  </div></div></details>
+        <p>Add &quot;tab&quot; to the end of <code>words</code> and predict which group it joins before re-running.</p></figure><aside><strong>Interview edge</strong><p>Sorting each word also gives a valid key, but it costs O(L log L) per word against O(L) for counting. To compare just two words, one tally is enough: increment for <code>s</code>, decrement for <code>t</code>, and require every slot to end at zero. Ransom Note spends the same tally, failing as soon as a count would drop below zero.</p></aside><aside><strong>Watch out</strong><p>An anagram key must record how often each letter appears, not just whether it appears. A seen-or-not key puts &quot;aab&quot; and &quot;abb&quot; in the same group.</p></aside><section><h2>Key points</h2><ul><li>A frequency signature keeps letter counts and deliberately forgets letter order.</li><li>A fixed <code>[26]int</code> array is a comparable Go map key, so no string encoding is needed.</li><li>Grouping n words of length at most L takes O(n·L) time.</li></ul></section><aside><a href="prep-strings-group-anagrams.html">Group Anagrams</a><p>Use the count array as the bucket key and keep groups in first-seen order.</p></aside><section><h2>LETTER TALLY</h2><ul><li>var key [26]int</li><li>key[w[i]-&#39;a&#39;]++</li><li>groupOf[key] — arrays are comparable</li></ul></section><details><summary>Anatomy of a signature bucket</summary><div><table><tbody><tr><td>groupOf := map[[26]int]int{}</td><td>signature → group index</td></tr><tr><td>var key [26]int</td><td>a fresh tally per word</td></tr><tr><td>for i := 0; i &lt; len(w); i++ {</td><td>one pass over the letters</td></tr><tr><td>  key[w[i]-&#39;a&#39;]++</td><td>order is forgotten here</td></tr><tr><td>}</td><td></td></tr><tr><td>g, ok := groupOf[key]</td><td>same counts, same group</td></tr><tr><td>groups[g] = append(groups[g], w)</td><td>join (or open) the bucket</td></tr></tbody></table><p>Counting forgets order but keeps multiplicity — exactly the information anagrams share.</p></div></details><details><summary>The letter-set key</summary><div><div class="cards"><article><p>Anagrams use the same letters, so a seen-or-not mark is plenty!</p><pre><code>key[w[i]-&#39;a&#39;] = 1 // seen or not</code></pre><pre><code>&quot;aab&quot; and &quot;abb&quot; → same group</code></pre></article><article><p>Same letters is not enough — they must appear equally often. Count, don’t just mark.</p><pre><code>key[w[i]-&#39;a&#39;]++</code></pre><pre><code>&quot;aab&quot; and &quot;abb&quot; → different groups</code></pre></article></div></div></details><section><h2>Animation</h2><p>For each word in <code>[&quot;eat&quot;, &quot;tea&quot;, &quot;tan&quot;, &quot;ate&quot;]</code>, tallying <code>key[w[i]-&#39;a&#39;]++</code> builds a <code>[26]int</code> frequency signature. In Go, fixed-size arrays are <strong>comparable</strong> map keys!</p><p><code>&quot;eat&quot;</code>, <code>&quot;tea&quot;</code>, and <code>&quot;ate&quot;</code> all produce <code>{a:1, e:1, t:1}</code> and land in <code>[[green|group 0]]</code>, while <code>&quot;tan&quot;</code> produces <code>{a:1, n:1, t:1}</code> and opens <code>[[blue|group 1]]</code> — zero sorting needed.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="&quot;eat&quot; -&gt; key {a:1, e:1, t:1} is new -&gt; open group g0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;groupAnagrams([\&quot;eat\&quot;, \&quot;tea\&quot;, \&quot;tan\&quot;, \&quot;ate\&quot;])&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;words&quot;,&quot;values&quot;:[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;bucket&quot;,&quot;values&quot;:[&quot;g0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;eat\&quot; -&gt; key {a:1, e:1, t:1} is new -&gt; open group g0&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;w&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;word&quot;,&quot;value&quot;:&quot;\&quot;eat\&quot;&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;sig&quot;,&quot;value&quot;:&quot;a1 e1 t1 -&gt; g0&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Counting forgets order (\&quot;eat\&quot;) and keeps counts&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>&quot;eat&quot; -&gt; key {a:1, e:1, t:1} is new -&gt; open group g0</figcaption>
+      <ul><li>word: &quot;eat&quot;</li><li>sig: a1 e1 t1 -&gt; g0</li><li>Counting forgets order (&quot;eat&quot;) and keeps counts</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="&quot;tea&quot; -&gt; exact same {a:1, e:1, t:1} -&gt; hits groupOf[key] = g0!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;groupAnagrams([\&quot;eat\&quot;, \&quot;tea\&quot;, \&quot;tan\&quot;, \&quot;ate\&quot;])&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;words&quot;,&quot;values&quot;:[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;bucket&quot;,&quot;values&quot;:[&quot;g0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;tea\&quot; -&gt; exact same {a:1, e:1, t:1} -&gt; hits groupOf[key] = g0!&quot;,&quot;values&quot;:[[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],[&quot;g0&quot;,&quot;g0&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;w&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;hops&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;same key&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;word&quot;,&quot;value&quot;:&quot;\&quot;tea\&quot;&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;hit&quot;,&quot;value&quot;:&quot;joins g0&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;[26]int is compared by value right inside map[[26]int]int&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>&quot;tea&quot; -&gt; exact same {a:1, e:1, t:1} -&gt; hits groupOf[key] = g0!</figcaption>
+      <ul><li>word: &quot;tea&quot;</li><li>hit: joins g0</li><li>[26]int is compared by value right inside map[[26]int]int</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="&quot;tan&quot; -&gt; {a:1, n:1, t:1} misses -&gt; opens group g1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;groupAnagrams([\&quot;eat\&quot;, \&quot;tea\&quot;, \&quot;tan\&quot;, \&quot;ate\&quot;])&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;words&quot;,&quot;values&quot;:[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;bucket&quot;,&quot;values&quot;:[&quot;g0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;tan\&quot; -&gt; {a:1, n:1, t:1} misses -&gt; opens group g1&quot;,&quot;values&quot;:[[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],[&quot;g0&quot;,&quot;g0&quot;,&quot;g1&quot;,&quot;-&quot;]],&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;w&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;word&quot;,&quot;value&quot;:&quot;\&quot;tan\&quot;&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;sig&quot;,&quot;value&quot;:&quot;a1 n1 t1 -&gt; g1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;First-seen bucket indices preserve output order&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>&quot;tan&quot; -&gt; {a:1, n:1, t:1} misses -&gt; opens group g1</figcaption>
+      <ul><li>word: &quot;tan&quot;</li><li>sig: a1 n1 t1 -&gt; g1</li><li>First-seen bucket indices preserve output order</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="&quot;ate&quot; -&gt; {a:1, e:1, t:1} hits g0 -&gt; [[&quot;eat&quot;,&quot;tea&quot;,&quot;ate&quot;], [&quot;tan&quot;]]!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;groupAnagrams([\&quot;eat\&quot;, \&quot;tea\&quot;, \&quot;tan\&quot;, \&quot;ate\&quot;])&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;words&quot;,&quot;values&quot;:[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;bucket&quot;,&quot;values&quot;:[&quot;g0&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;ate\&quot; -&gt; {a:1, e:1, t:1} hits g0 -&gt; [[\&quot;eat\&quot;,\&quot;tea\&quot;,\&quot;ate\&quot;], [\&quot;tan\&quot;]]!&quot;,&quot;values&quot;:[[&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;],[&quot;g0&quot;,&quot;g0&quot;,&quot;g1&quot;,&quot;g0&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;g0&quot;,&quot;value&quot;:&quot;eat, tea, ate&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;g1&quot;,&quot;value&quot;:&quot;tan&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;O(n * L) total time vs O(n * L log L) sorting each word&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>&quot;ate&quot; -&gt; {a:1, e:1, t:1} hits g0 -&gt; [[&quot;eat&quot;,&quot;tea&quot;,&quot;ate&quot;], [&quot;tan&quot;]]!</figcaption>
+      <ul><li>g0: eat, tea, ate</li><li>g1: tan</li><li>O(n * L) total time vs O(n * L log L) sorting each word</li></ul>
+    </figure></div><p>Invariant: two words share a [26]int key iff they are anagrams (identical letter counts).</p></section><section><h2>Frequency Signatures for Anagrams</h2><p>Counting forgets order yet keeps multiplicity — the exact anagram invariant.</p><details><summary>Group words by 26-count key, not sorting</summary><div><p>Sorting an <code>L</code>-letter word costs <code>O(L log L)</code>. <strong>LETTER TALLY</strong> counts <code>a..z</code> in <code>O(L)</code> and uses Go’s value-comparable <code>[26]int</code> array directly as the map key.</p><div class="cards"><article><strong>Sort letters</strong><ul><li>sort(bytes(w))</li><li>O(L log L) / word</li><li>Allocates key str</li></ul></article><article><strong>[26]int key</strong><ul><li>var key [26]int</li><li>key[w[i]-&#39;a&#39;]++</li><li>O(L), zero str alloc</li></ul></article></div><p>In Go, slices ([]int) cannot be map keys, but fixed arrays ([26]int) can!</p></div></details><details><summary>Anatomy of a signature bucket</summary><div><p>Declare a fresh <code>var key [26]int</code> inside the loop so each word starts at all zeros, look up <code>groupOf[key]</code>, and append to <code>groups[g]</code>.</p><div class="cards"><article><strong>Build signature</strong><ul><li>var key [26]int</li><li>for i := 0..len(w)-1</li><li>  key[w[i]-&#39;a&#39;]++</li></ul></article><article><strong>Route to group</strong><ul><li>g, ok := groupOf[key]</li><li>if !ok: open new g</li><li>groups[g] += w</li></ul></article></div></div></details><details><summary>Counts beat sets on &quot;aab&quot; vs &quot;abb&quot;</summary><div><p><code>&quot;aab&quot;</code> and <code>&quot;abb&quot;</code> share the exact same <strong>set</strong> of letters <code>{a, b}</code>, but <code>&quot;aab&quot;</code> tallies <code>[2, 1]</code> while <code>&quot;abb&quot;</code> tallies <code>[1, 2]</code> — keeping them in separate buckets.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="&quot;aab&quot; increments a twice and b once -&gt; signature [2, 1, 0...]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Counts [a, b] for \&quot;aab\&quot; vs \&quot;abb\&quot;&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;\&quot;aab\&quot; a,b&quot;,&quot;values&quot;:[2,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;\&quot;abb\&quot; a,b&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;aab\&quot; increments a twice and b once -&gt; signature [2, 1, 0...]&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;aab\&quot;&quot;,&quot;value&quot;:&quot;a:2, b:1&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>&quot;aab&quot; increments a twice and b once -&gt; signature [2, 1, 0...]</figcaption>
+      <ul><li>&quot;aab&quot;: a:2, b:1</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="&quot;abb&quot; increments a once and b twice -&gt; signature [1, 2, 0...]"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Counts [a, b] for \&quot;aab\&quot; vs \&quot;abb\&quot;&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;\&quot;aab\&quot; a,b&quot;,&quot;values&quot;:[2,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;\&quot;abb\&quot; a,b&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;abb\&quot; increments a once and b twice -&gt; signature [1, 2, 0...]&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;abb\&quot;&quot;,&quot;value&quot;:&quot;a:1, b:2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>&quot;abb&quot; increments a once and b twice -&gt; signature [1, 2, 0...]</figcaption>
+      <ul><li>&quot;abb&quot;: a:1, b:2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="[2, 1] != [1, 2] -&gt; distinct map keys -&gt; two separate groups!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Counts [a, b] for \&quot;aab\&quot; vs \&quot;abb\&quot;&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;\&quot;aab\&quot; a,b&quot;,&quot;values&quot;:[2,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;\&quot;abb\&quot; a,b&quot;,&quot;values&quot;:[1,2],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[2, 1] != [1, 2] -&gt; distinct map keys -&gt; two separate groups!&quot;,&quot;links&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[1,0],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;2 != 1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;equal?&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;groups&quot;,&quot;value&quot;:&quot;2 buckets&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>[2, 1] != [1, 2] -&gt; distinct map keys -&gt; two separate groups!</figcaption>
+      <ul><li>equal?: false</li><li>groups: 2 buckets</li></ul>
+    </figure></div></div></details><details><summary>Marking 0/1 loses duplicate letter counts</summary><div><p>Setting <code>key[w[i]-&#39;a&#39;] = 1</code> instead of <code>++</code> turns the signature into a letter <strong>set</strong>, falsely merging <code>&quot;aab&quot;</code> and <code>&quot;abb&quot;</code> into one anagram group!</p><div class="cards"><article><strong>key[c] = 1 bug</strong><ul><li>&quot;aab&quot; -&gt; {a:1, b:1}</li><li>&quot;abb&quot; -&gt; {a:1, b:1}</li><li>Merged wrongly!</li></ul></article><article><strong>key[c]++ count</strong><ul><li>&quot;aab&quot; -&gt; {a:2, b:1}</li><li>&quot;abb&quot; -&gt; {a:1, b:2}</li><li>Kept separate</li></ul></article></div></div></details><details><summary>Grouping anagrams in O(n · L)</summary><div><p><code>groupOf</code> maps each <code>[26]int</code> tally to its slice slot in <code>groups</code>.</p><pre><code>func groupAnagrams(words []string) [][]string {
+	groupOf := map[[26]int]int{} // signature -&gt; index into groups
+	var groups [][]string
+	for _, w := range words {
+		var key [26]int
+		for i := 0; i &lt; len(w); i++ {
+			key[w[i]-&#39;a&#39;]++
+		}
+		g, ok := groupOf[key]
+		if !ok {
+			g = len(groups)
+			groupOf[key] = g
+			groups = append(groups, nil)
+		}
+		groups[g] = append(groups[g], w)
+	}
+	return groups
+}</code></pre><ul><li>groupOf := map[[26]int]int{} — fixed [26]int array is a valid map key</li><li>key[w[i]-&#39;a&#39;]++ — count multiplicity, forget letter order</li><li>groups[g] = append(groups[g], w) — append in deterministic input order</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why can [26]int be a Go map key while []int cannot?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Arrays hash faster than slices</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Map keys must be exactly 26 values long</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Slices are always nil until appended to</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>Arrays are comparable values; slices are not comparable</span>
+      </label>
+      <p class="answer-note" hidden>Go map keys must support ==, which arrays of comparable elements do and slices do not.</p></fieldset><fieldset><legend>Sorting each word’s letters also gives a valid key. What does counting save?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Nothing — the two cost the same</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The map’s memory</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It handles Unicode automatically</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>The O(L log L) sort per word: counting is O(L)</span>
+      </label>
+      <p class="answer-note" hidden>A 26-slot tally is one linear pass; sorting each word adds a log factor.</p></fieldset><fieldset><legend>To test whether s and t are anagrams with one tally, what do you do?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Count s, then sort t and compare</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Compare only the lengths</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Increment for both strings and compare the totals</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Increment for s, decrement for t, and require every slot to end at zero</span>
+      </label>
+      <p class="answer-note" hidden>Matching letters cancel out; any nonzero slot is a letter one string has more of.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/frequency-count">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-strings-group-anagrams.html">Group Anagrams</a></li><li><a href="prep-strings-is-anagram.html">Valid Anagram</a></li><li><a href="prep-strings-ransom-note.html">Ransom Note</a></li><li><a href="prep-strings-find-all-subset-words.html">Find All Subset Words</a></li></ul></section><div class="item-study-controls" data-item-controls="strings-frequency-signatures" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="strings-frequency-signatures">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="strings-frequency-signatures">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="strings-frequency-signatures">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="strings-frequency-signatures" hidden>
+      <label for="note-strings-frequency-signatures">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-strings-frequency-signatures" rows="4" data-note-input="strings-frequency-signatures" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="strings-two-pointer-invariant.html">← String scans and two-pointer invariants</a>
+      <a data-next-item href="strings-expand-around-center.html">Expand around every center →</a>
+    </nav>
+  </div></main>
+</html>

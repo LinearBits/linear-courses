@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logger Rate Limiter</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-logger-rate-limiter">Open in Learn</a></nav><h1>Logger Rate Limiter</h1><p>Remember each message&#39;s last accepted timestamp and suppress repeats for the next ten seconds.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-logger-rate-limiter">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-logger-rate-limiter&amp;anim=prep-design-logger-rate-limiter">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A map tracks the next timestamp at which each message may print.</p><div class="cards"><article><strong>next: msg → ts</strong><ul><li>earliest allowed print</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>Print only when current time has reached the stored threshold; then advance it.</p><div class="cards"><article><strong>shouldPrint(ts, msg)</strong></article><article><strong>ts ≥ next[msg]?</strong></article><article><strong>next[msg] = ts+10</strong></article><article><strong>→ true (print)</strong></article><article><strong>→ false (suppress)</strong></article></div><ul><li>shouldPrint(ts, msg) → ts ≥ next[msg]?</li><li>ts ≥ next[msg]? → → true (print) · yes</li><li>ts ≥ next[msg]? → → false (suppress) · no</li><li>→ true (print) → next[msg] = ts+10</li></ul></div></details><details><summary>Complexity</summary><div><p>O(1) per call; map grows to the number of distinct messages seen.</p><div class="cards"><article><strong>Time</strong><ul><li>O(1)</li></ul></article><article><strong>Space</strong><ul><li>O(distinct messages)</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>The whole design is one class owning a map from message to its last printed timestamp.</p><pre><code>classDiagram
+  direction LR
+  class Logger {
+    -logs Map
+    +Logger()
+    +shouldPrintMessage(ts, msg) bool
+  }
+  class Logs {
+    &lt;&lt;state&gt;&gt;
+    key message string
+    value last printed ts
+  }
+  Logger *-- Logs : owns
+  note for Logs &quot;An absent key means never printed — so it is always allowed&quot;</code></pre></div></details><details><summary>shouldPrint flow</summary><div><p>Suppress if the message is still inside its 10-second window; otherwise store the new time and print.</p><pre><code>flowchart LR
+  in([&quot;shouldPrintMessage(ts, msg)&quot;]) --&gt; chk{&quot;msg in logs and ts &lt; logs[msg] + 10 ?&quot;}
+  chk -- yes --&gt; block([&quot;return false — suppress&quot;])
+  chk -- no --&gt; store[&quot;logs[msg] = ts&quot;]
+  store --&gt; print([&quot;return true — print&quot;])</code></pre></div></details><details><summary>Example trace</summary><div><p>foo prints at 1, bar is a fresh key so it prints at 5, then foo is blocked at 8 and 9 inside its window.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant L as Logger
+  C-&gt;&gt;L: shouldPrintMessage 1 foo
+  L--&gt;&gt;C: true — first foo, store 1
+  C-&gt;&gt;L: shouldPrintMessage 5 bar
+  L--&gt;&gt;C: true — first bar, store 5
+  C-&gt;&gt;L: shouldPrintMessage 8 foo
+  L--&gt;&gt;C: false — 8 &lt; 1 plus 10
+  C-&gt;&gt;L: shouldPrintMessage 9 foo
+  L--&gt;&gt;C: false — 9 &lt; 1 plus 10</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the statement that forces it.</p><details><summary>shouldPrintMessage answers only true or false</summary><div><p>Keep just the last timestamp per message</p><p>The boolean never asks for history, so one number per message settles every future query.</p></div></details><details><summary>Block only if the same msg printed inside a fixed 10-second window</summary><div><p>A single compare against the stored timestamp</p><p>A fixed window means the test is ts &lt; last+10 — one comparison, never a sliding queue of events.</p></div></details><details><summary>Rate limiting is per message, not one global clock</summary><div><p>The message string is the map key</p><p>Keying logs[msg] gives each message its own clock, so distinct messages never throttle each other.</p></div></details><details><summary>The first print of any new message is always allowed</summary><div><p>Absence from the map means allowed</p><p>An undefined lookup skips the window check, so entries are created lazily on first print, never pre-seeded.</p></div></details><details><summary>A queue of every timestamp per message inside the window</summary><div><p>A sliding-window queue answers how-many-in-window, but this only needs the single most recent print — the rest is wasted memory.</p></div></details><details><summary>A min-heap of messages ordered by expiry time</summary><div><p>Nothing ever asks which message expires next; each call names its own msg and reads it directly, so the ordering is imaginary.</p></div></details><details><summary>Solution insight</summary><div><p>You are not logging a stream — you are remembering one timestamp per message.</p><pre><code>logs = {}                    // msg -&gt; last printed ts
+shouldPrint(ts, msg):
+  if msg in logs and ts &lt; logs[msg] + 10:
+    return false
+  logs[msg] = ts;  return true</code></pre><p>shouldPrint · O(1) time · O(distinct msgs) space</p></div></details></section><section><h2>Memory card</h2><p>Given (timestamp, message) calls in time order, return true when a message may print, i.e. it has not printed in the last 10 seconds. A per-key cooldown checked in O(1) signals a hash map from message to its last printed time.</p><p><strong>Stamp only what you print.</strong></p><p>logs[m] is the timestamp of m&#39;s last printed call, which refused calls never change, so a call prints exactly when m is absent or timestamp ≥ logs[m] + 10.</p><ul><li>Look up the message&#39;s last printed time t in the map.</li><li>If t exists and timestamp &lt; t + 10, return false and leave the map unchanged.</li><li>Otherwise store logs[message] = timestamp and return true.</li></ul><p>Restamping on a refused call: foo prints at 1 and is refused at 10 but restamped to 10, so the call at 11 is refused too (11 − 10 &lt; 10) instead of printing.</p><ul><li>The boundary is inclusive: printed at 1, the same message prints again at exactly 11.</li><li>Messages never block each other: bar at 11 prints while foo is still cooling down.</li><li>A first sighting always prints, even at timestamp 0.</li><li>foo at 1, 10, 11, 20, 21 → true, false, true, false, true.</li></ul><p>O(1) average per call time · O(m) space</p><p>Every message owns a stamp pad: the clerk prints a message only when its last stamp is at least ten ticks old, and inks the pad only when the message actually prints.</p></section><section><h2>Memory Room</h2><p>Buffer holds a repeated family notice at a shut printer gate; its own hourglass is still draining, while another notice prints beside it.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-logger-rate-limiter&amp;memroom=prep-design-logger-rate-limiter">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>For foo@1, bar@5, foo@8, and foo@9, what decisions are returned?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>[true, false, false, true]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>[true, true, false, false]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[true, true, false, true]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>[true, true, true, false]</span>
+      </label>
+      <p class="answer-note" hidden>foo last printed at 1; timestamps 8 and 9 are less than 10 seconds later.</p></fieldset><fieldset><legend>What does the logger store for each message?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The timestamp when that message was last printed</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The timestamp of every call, including rejected calls</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Only the number of times the message was seen</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>A global timestamp shared by all messages</span>
+      </label>
+      <p class="answer-note" hidden>Rate limiting depends on the message’s last accepted print.</p></fieldset><fieldset><legend>A foo call at time 8 is rejected after foo printed at time 1. Which timestamp remains stored?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>No timestamp</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>9</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>8</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>1</span>
+      </label>
+      <p class="answer-note" hidden>A rejected call does not restart the waiting window.</p></fieldset><fieldset><legend>foo printed at time 1. What happens to foo at time 11?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>It prints only if bar was never printed</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>It is rejected until time 12</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>It is rejected because 11 is not greater than 11</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>It prints because 10 seconds have elapsed</span>
+      </label>
+      <p class="answer-note" hidden>The rule allows a repeat when current time minus last printed time is at least 10.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-tiny-url.html">Tiny URL</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-logger-rate-limiter" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-logger-rate-limiter">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-logger-rate-limiter">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-logger-rate-limiter">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-logger-rate-limiter" hidden>
+      <label for="note-prep-design-logger-rate-limiter">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-logger-rate-limiter" rows="4" data-note-input="prep-design-logger-rate-limiter" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-log-analyzer.html">← Log Analyzer</a>
+      <a data-next-item href="prep-design-my-calendar-i.html">My Calendar I →</a>
+    </nav>
+  </div></main>
+</html>

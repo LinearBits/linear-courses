@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LRU Cache</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=lru-cache-core">Open in Learn</a></nav><h1>LRU Cache</h1><p>Map each key to its list node; the list keeps the most recent entry at the front and the least recent at the tail.</p></header><aside><strong>Do first</strong><ul><li><a href="design-constant-time-state.html">Designing an O(1) LRU cache</a></li></ul></aside><h2>Learning objectives</h2><ul><li>Split lookup and recency responsibilities between a map and linked list.</li><li>Move accessed entries to the most-recent position in constant time.</li><li>Evict the least-recent entry while keeping map and list state consistent.</li></ul><p><a href="https://linearbits.com/learn/studio?item=lru-cache-core">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=lru-cache-core&amp;anim=lru-cache-core">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A hash map locates nodes in O(1); a doubly linked list orders by recency.</p><div class="cards"><article><strong>map: key→node</strong><ul><li>O(1) lookup</li></ul></article><article><strong>head sentinel</strong><ul><li>head.next = MRU node</li></ul></article><article><strong>tail sentinel</strong><ul><li>tail.prev = LRU node</li><li>the eviction target</li></ul></article><article><strong>DLL node</strong><ul><li>key, val, prev, next</li></ul></article></div><ul><li>map: key→node → DLL node · points to</li><li>head sentinel → DLL node</li><li>DLL node → tail sentinel</li></ul></div></details><details><summary>Operations</summary><div><p>get moves the node behind head; put updates or inserts there, and a new key at capacity first evicts tail.prev.</p><div class="cards"><article><strong>get(key)</strong><ul><li>map lookup</li><li>move to head</li></ul></article><article><strong>put(k,v)</strong><ul><li>insert at head</li></ul></article><article><strong>new key, full: evict tail.prev</strong><ul><li>unlink it</li><li>delete map[its key]</li></ul></article></div><ul><li>put(k,v) → new key, full: evict tail.prev · capacity?</li></ul></div></details><details><summary>Complexity</summary><div><p>Both get and put run in O(1) due to the dual-index structure.</p><div class="cards"><article><strong>get</strong><ul><li>O(1)</li></ul></article><article><strong>put</strong><ul><li>O(1)</li></ul></article><article><strong>Space</strong><ul><li>O(capacity)</li></ul></article></div><ul><li>get / put O(1)</li></ul></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A hash map locates nodes in O(1); a doubly linked list between two sentinels orders them by recency, MRU at head.next, LRU at tail.prev.</p><pre><code>classDiagram
+  direction LR
+  class LRUCache {
+    -map keyToNode
+    -head DLLNode
+    -tail DLLNode
+    -cap int
+    +LRUCache(capacity)
+    +get(key) int
+    +put(key, val) void
+  }
+  class DLLNode {
+    +key int
+    +val int
+    +prev DLLNode
+    +next DLLNode
+  }
+  LRUCache *-- DLLNode : owns list
+  LRUCache --&gt; DLLNode : map points to
+  note for LRUCache &quot;head and tail are sentinels — head.next is the MRU node, tail.prev is the LRU eviction target&quot;</code></pre></div></details><details><summary>put flow</summary><div><p>put updates and re-fronts an existing key; a new key first evicts tail.prev when the cache is full, then a fresh node goes in behind head.</p><pre><code>flowchart TD
+  in([&quot;put(key, val)&quot;]) --&gt; hit{&quot;key in map ?&quot;}
+  hit -- yes --&gt; upd[&quot;update val — move node to head&quot;]
+  upd --&gt; done([&quot;done&quot;])
+  hit -- no --&gt; full{&quot;size == cap ?&quot;}
+  full -- yes --&gt; evict[&quot;unlink tail.prev — delete its key from map&quot;]
+  full -- no --&gt; ins[&quot;insert node at head — map[key] = node&quot;]
+  evict --&gt; ins
+  ins --&gt; done</code></pre></div></details><details><summary>Example trace</summary><div><p>Capacity 2: get 1 re-fronts key 1, so the next put evicts key 2 and a later get 2 misses.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant L as LRUCache
+  C-&gt;&gt;L: put 1 val 1
+  L--&gt;&gt;C: list 1
+  C-&gt;&gt;L: put 2 val 2
+  L--&gt;&gt;C: list 2 then 1
+  C-&gt;&gt;L: get 1
+  L--&gt;&gt;C: 1 — move 1 to front
+  C-&gt;&gt;L: put 3 val 3
+  L--&gt;&gt;C: evict 2 — list 3 then 1
+  C-&gt;&gt;L: get 2
+  L--&gt;&gt;C: -1 — 2 was evicted</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the LRU Cache spec that forces it.</p><details><summary>get(key) must return the value with no scanning of stored entries</summary><div><p>A hash map from key to its node</p><p>Only a map turns a key into its entry in O(1) — a list walk would make every get linear.</p></div></details><details><summary>Every get and put makes that key most-recently-used, reordering recency</summary><div><p>A doubly linked list with MRU at the front</p><p>A DLL splices a node out and re-inserts it at the front in O(1) once you hold the node.</p></div></details><details><summary>cache.get(key) hands back the whole node, which is then moved to the head</summary><div><p>Map values are node handles, not raw values</p><p>Storing the node pointer gives you the exact list position to splice, so reorder needs no search.</p></div></details><details><summary>At capacity, put evicts the least-recently-used entry before inserting</summary><div><p>The node just inside the tail is the fixed eviction target</p><p>The LRU always sits at tail.prev, so eviction is one O(1) unlink plus deleting that key from the map.</p></div></details><details><summary>Min-heap of entries keyed by last-access timestamp</summary><div><p>A heap makes every touch O(log n) and cannot lift an arbitrary key to the top in O(1) — recency is already encoded by list position.</p></div></details><details><summary>One hash map alone, each entry stamped with an access counter</summary><div><p>Finding the LRU then means scanning every entry for the smallest stamp — O(n) per eviction, the exact linear cost the list removes.</p></div></details><details><summary>Solution insight</summary><div><p>You are not storing values in a map — you are storing list nodes, so a splice is O(1) and the tail is always the victim.</p><pre><code>get(k):
+  if k not in map: return -1
+  moveToFront(map[k]); return map[k].val
+put(k, v):
+  if k in map: map[k].val = v; moveToFront(map[k]); return
+  if size == cap: lru = tail.prev; unlink(lru); del map[lru.key]
+  map[k] = insertAtFront(k, v)</code></pre><p>get / put · O(1) time · O(capacity) space</p></div></details></section><section><h2>Memory card</h2><p>Given a positive capacity and a series of get(key)/put(key, value) calls, return each get&#39;s value or −1, evicting the least recently used key when a new key meets a full cache. O(1) lookup plus O(1) reordering signals a map over a linked list.</p><p><strong>The map finds the node; the list ranks it; a touch moves it to the front.</strong></p><p>Between calls, the map and the list hold exactly the same keys, and the list runs from most to least recently used, so the node at tail.prev is always the key to evict.</p><ul><li>get(key): look the key up in the map. On a miss return −1; on a hit unlink its node, relink it right behind head, and return its value.</li><li>put(key, value) on a key already in the map: overwrite the node&#39;s value and move the node behind head. The size does not change.</li><li>put on a new key: if the map already holds capacity keys, unlink tail.prev and delete its key from the map, then link a new node behind head.</li></ul><p>Unlinking the evicted node but keeping its key in the map: with capacity 2, put(1,1), put(2,2), get(1), put(3,3), get(2) returns 2 from a detached node instead of −1.</p><ul><li>Capacity 2: put(1,1), put(2,2), put(1,9), put(3,3). The update refreshed key 1, so key 2 is evicted and get(1) = 9.</li><li>An update at capacity evicts nothing: put(1,1), put(2,2), put(2,20), then get(1) still returns 1.</li><li>Capacity 1: every put of a new key evicts the only key held, so a get on the old key returns −1.</li><li>A get miss returns −1 and changes nothing: the size and the recency order stay as they were.</li></ul><p>O(1) time per get/put · O(capacity) space</p><p>At the open cache machine, each numbered key tag points to the same-numbered clasped chain node. A touch moves that node to the left head ring; a new put at capacity releases the right tail node and its tag into the bin.</p></section><section><h2>Memory Room</h2><p>Link touches a jam jar and its clasp moves to the pantry chain’s front; the longest untouched jar waits at the tail beside the exit bin.</p><p><a href="https://linearbits.com/learn/studio?item=lru-cache-core&amp;memroom=lru-cache-core">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>Capacity is 2. put(1,1), put(2,2), then get(1) returns 1. put(3,3) runs next. What is evicted?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Nothing. get(1) freed a slot</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Key 3. A new key is rejected when the cache is full</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Key 1. The first key inserted is always the one evicted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Key 2. get(1) moved 1 to the front, so 2 is the tail</span>
+      </label>
+      <p class="answer-note" hidden>get(1) makes 1 newest. Key 2 is now the tail, so put(3,3) evicts 2. get(2) returns -1.</p></fieldset><fieldset><legend>The order is 2, then 1. get(1) hits. What does that get do besides return 1?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Evict 2, because a hit frees the oldest key</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Return -1. A hit still counts as a miss after two puts</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Move 1 to the front, ahead of 2</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Leave 1 at the tail. A read does not change order</span>
+      </label>
+      <p class="answer-note" hidden>A hit returns the value and moves that key to the front, away from eviction.</p></fieldset><fieldset><legend>Capacity is 2 and both keys are stored. put(2,20) runs on a key that is already there. What happens?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>Overwrite key 2 and move it to the front. Nothing is evicted</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Evict key 1, then store 20 as a new key</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Store a second node for key 2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Reject the put. An existing key cannot change</span>
+      </label>
+      <p class="answer-note" hidden>An existing key is overwritten and moved to the front. The size stays the same, so the tail stays.</p></fieldset><fieldset><legend>Key 2 was just updated to 30 and moved to the front, with key 1 at the tail. put(3,3) runs. What does get(2) return afterward?</legend><label>
+        <input type="radio" required name="question-3" value="1" data-correct="true">
+        <span>30. Key 1 was the tail, so key 2 stays</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>-1. The update made key 2 the one to evict</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>2. get returns the key, not the value</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>3. The new key replaces every older value</span>
+      </label>
+      <p class="answer-note" hidden>put(2,30) makes key 2 newest. put(3,3) evicts key 1. get(2) still returns 30.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="https://linearbits.com/learn/studio?item=prep-hash-maps-sort-pairs">Sort Pairs</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-hash-maps-object-as-key">Object as Key</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-linked-lists-deep-copy-random-pointers">Deep Copy Random Pointers</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-strings-group-anagrams">Group Anagrams</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-strings-find-repeated-substrings-size-k">Find Repeated Substrings of Size K</a></li></ul></section><div class="item-study-controls" data-item-controls="lru-cache-core" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="lru-cache-core">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="lru-cache-core">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="lru-cache-core">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="lru-cache-core" hidden>
+      <label for="note-lru-cache-core">Saved locally in this browser for Design</label>
+      <textarea id="note-lru-cache-core" rows="4" data-note-input="lru-cache-core" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-end-to-end-walkthrough.html">← A URL shortener from requirements to monitoring</a>
+      <a data-next-item href="prep-design-amount-of-new-area-painted-each-day.html">Amount of New Area Painted Each Day →</a>
+    </nav>
+  </div></main>
+</html>

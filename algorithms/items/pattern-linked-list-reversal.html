@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In-place list reversal</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="../topics/patterns-links-bits/algorithm-patterns--patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="https://linearbits.com/learn/studio?item=pattern-linked-list-reversal">Open in Learn</a></nav><h1>In-place list reversal</h1><p>Flip one arrow per turn with prev/curr/next — one pass, constant extra space.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-cycle-detection.html">Fast &amp; slow pointers</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when In-place list reversal applies and run its canonical Go version.</li><li>Apply this pattern rule: Three pointers, one pass: save <code>next</code>, flip <code>curr.Next</code> to <code>prev</code>, slide both forward.</li><li>Apply this pattern rule: The save must come first — <code>curr.Next</code> is the only handle on the unvisited tail.</li></ul></section><p>When a problem hands you a singly linked list and wants it backward — whole, between positions m and n, or in groups of k — you do not need an array copy. Three pointers walk the list once: <strong>save</strong> the rest, <strong>flip</strong> one arrow, <strong>slide</strong> forward. The list reverses in place with O(1) extra space.</p><aside><strong>The invariant</strong><p>At the top of every iteration, <code>prev</code> heads a fully reversed prefix and <code>curr</code> heads the untouched remainder — the save-flip-slide body preserves both halves of that picture.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td>var prev *Node</td><td>the reversed prefix — starts empty (nil)</td></tr><tr><td>next := curr.Next</td><td>lifeline: save the rest before rewiring anything</td></tr><tr><td>curr.Next = prev</td><td>flip exactly one arrow per turn</td></tr><tr><td>prev, curr = curr, next</td><td>slide both walkers one node forward</td></tr><tr><td>return prev</td><td>curr is nil at the end — prev is the new head</td></tr><tr><td>O(n) time, O(1) space</td><td>the reversal uses one pass and three pointers</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>In-place list reversal · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Node struct {
+  Val  int
+  Next *Node
+}
+
+func render(n *Node) string {
+  s := &quot;&quot;
+  for ; n != nil; n = n.Next {
+    s += fmt.Sprintf(&quot;%d&gt;&quot;, n.Val)
+  }
+  return s + &quot;nil&quot;
+}
+
+func main() {
+  var head *Node
+  for v := 4; v &gt;= 1; v-- {
+    head = &amp;Node{Val: v, Next: head}
+  }
+  var prev *Node
+  curr := head
+  for curr != nil {
+    next := curr.Next
+    curr.Next = prev
+    prev, curr = curr, next
+    fmt.Printf(&quot;done=%s todo=%s\n&quot;, render(prev), render(curr))
+  }
+  fmt.Println(&quot;new head:&quot;, prev.Val)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>done=1&gt;nil todo=2&gt;3&gt;4&gt;nil
+done=2&gt;1&gt;nil todo=3&gt;4&gt;nil
+done=3&gt;2&gt;1&gt;nil todo=4&gt;nil
+done=4&gt;3&gt;2&gt;1&gt;nil todo=nil
+new head: 4
+</code></pre></div>
+  </div></div></details>
+        <p>Reverse only the first two nodes (a k-group with k=2) and print how the flipped block reconnects to the untouched tail.</p></figure><aside><strong>Where this appears</strong><p>LRU-cache node surgery, kernel free-list maintenance, undo and instruction chains, and functional runtimes that reverse an accumulator cons list before returning it.</p></aside><h2>Variations you will meet</h2><ul><li>Reverse a sublist (m..n): walk to the node before m, reverse n-m+1 links, then stitch both boundary seams.</li><li>k-group reversal: count k nodes first, reverse the block, loop or recurse on the rest — leave a short tail untouched.</li><li>Palindrome check: reverse the second half in place, compare halves, optionally restore.</li><li>Recursive reversal: <code>head.Next.Next = head</code> after the recursive call — elegant, but costs O(n) stack.</li><li>Swap in pairs: the same rewiring with a fixed block size of 2.</li></ul><aside><strong>Watch out</strong><p>Write <code>next := curr.Next</code> before <code>curr.Next = prev</code>, never after. Rewiring first turns your only forward pointer backward, orphaning the entire unvisited tail — from <code>prev = nil</code> the loop stops after one node, and mid-list it bounces between two nodes forever.</p></aside><aside><strong>Say it in the interview</strong><p>Narrate the loop as &#39;save, flip, slide&#39; and state the invariant: prev is always a reversed prefix, curr the untouched rest. Interviewers listen for the boundary answer — when curr hits nil, prev is the new head.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Linked lists topic: <strong>Rewire without losing the tail</strong>.</p></aside><section><h2>Key points</h2><ul><li>Three pointers, one pass: save <code>next</code>, flip <code>curr.Next</code> to <code>prev</code>, slide both forward.</li><li>The save must come first — <code>curr.Next</code> is the only handle on the unvisited tail.</li><li>When the loop ends <code>curr</code> is nil and <code>prev</code> is the new head; returning <code>curr</code> returns nothing.</li><li>Sublist and k-group variants reuse the identical flip; the new work is stitching the seams.</li><li>O(n) time, O(1) space — any array-copy answer is conceding the follow-up.</li></ul></section><aside><a href="https://linearbits.com/learn/studio?item=reverse-linked-list">Reverse Linked List</a><p>Save next, point the current node back, advance: three moves per node, no lost tail.</p></aside><section><h2>SAVE THEN FLIP</h2><ul><li>next := curr.Next</li><li>curr.Next = prev</li><li>prev, curr = curr, next</li></ul></section><details><summary>Anatomy of an in-place reversal</summary><div><table><tbody><tr><td>var prev *Node</td><td>reversed prefix, empty so far</td></tr><tr><td>curr := head</td><td>the not-yet-flipped rest</td></tr><tr><td>for curr != nil {</td><td></td></tr><tr><td>  next := curr.Next</td><td>save the rest FIRST</td></tr><tr><td>  curr.Next = prev</td><td>flip one arrow backward</td></tr><tr><td>  prev, curr = curr, next</td><td>slide both walkers right</td></tr><tr><td>}  // prev is the new head</td><td></td></tr></tbody></table><p>Each turn flips exactly one arrow, so prev is always a perfectly reversed prefix.</p></div></details><details><summary>The severed lifeline</summary><div><div class="cards"><article><p>Arrow flipped! Now I just walk forward to the next node.</p><pre><code>curr.Next = prev</code></pre><pre><code>2&gt;1&gt;nil</code></pre></article><article><p>curr.Next points BACKWARD now — I flipped away my only path forward!</p><pre><code>curr = curr.Next</code></pre><pre><code>curr=1 — the 3&gt;4 tail is unreachable</code></pre></article></div></div></details><section><h2>Animation</h2><p>Split the list into reversed <strong>prev</strong> (initially <code>nil</code> at <code>-1</code>) and unvisited <strong>curr</strong> (<code>1 -&gt; 2 -&gt; 3 -&gt; 4</code>). Each turn saves <mark>next := curr.Next</mark> first, flips <code>curr.Next = prev</code>, then slides both pointers right.</p><p>Watch row <code>next</code> flip slot by slot from <code>[&quot;2&quot;, &quot;3&quot;, &quot;4&quot;, &quot;nil&quot;]</code> into <code>[&quot;nil&quot;, &quot;1&quot;, &quot;2&quot;, &quot;3&quot;]</code>. When <code>curr</code> steps off the right end (<code>nil</code>), <strong>prev</strong> at <code>4</code> is the new head!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start: prev = nil (left of 0), curr = 1. Every arrow points right."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;In-place flip of 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; nil&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start: prev = nil (left of 0), curr = 1. Every arrow points right.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:-1,&quot;label&quot;:&quot;prev&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;at&quot;:0,&quot;label&quot;:&quot;curr&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;value&quot;:&quot;nil&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;todo&quot;,&quot;value&quot;:&quot;1&gt;2&gt;3&gt;4&gt;nil&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Start: prev = nil (left of 0), curr = 1. Every arrow points right.</figcaption>
+      <ul><li>done: nil</li><li>todo: 1&gt;2&gt;3&gt;4&gt;nil</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Turn 1: save next=2, flip 1.Next = nil, slide prev=1, curr=2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;In-place flip of 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; nil&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 1: save next=2, flip 1.Next = nil, slide prev=1, curr=2.&quot;,&quot;values&quot;:[[1,2,3,4],[&quot;nil&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;prev&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;curr&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;value&quot;:&quot;1&gt;nil&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;todo&quot;,&quot;value&quot;:&quot;2&gt;3&gt;4&gt;nil&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Turn 1: save next=2, flip 1.Next = nil, slide prev=1, curr=2.</figcaption>
+      <ul><li>done: 1&gt;nil</li><li>todo: 2&gt;3&gt;4&gt;nil</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Turn 2: save next=3, flip 2.Next = 1, slide prev=2, curr=3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;In-place flip of 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; nil&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 2: save next=3, flip 2.Next = 1, slide prev=2, curr=3.&quot;,&quot;values&quot;:[[1,2,3,4],[&quot;nil&quot;,&quot;1&quot;,&quot;4&quot;,&quot;nil&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;prev&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;curr&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;value&quot;:&quot;2&gt;1&gt;nil&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;todo&quot;,&quot;value&quot;:&quot;3&gt;4&gt;nil&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Turn 2: save next=3, flip 2.Next = 1, slide prev=2, curr=3.</figcaption>
+      <ul><li>done: 2&gt;1&gt;nil</li><li>todo: 3&gt;4&gt;nil</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Turn 3: save next=4, flip 3.Next = 2, slide prev=3, curr=4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;In-place flip of 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; nil&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 3: save next=4, flip 3.Next = 2, slide prev=3, curr=4.&quot;,&quot;values&quot;:[[1,2,3,4],[&quot;nil&quot;,&quot;1&quot;,&quot;2&quot;,&quot;nil&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;prev&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;curr&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;value&quot;:&quot;3&gt;2&gt;1&gt;nil&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;todo&quot;,&quot;value&quot;:&quot;4&gt;nil&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Turn 3: save next=4, flip 3.Next = 2, slide prev=3, curr=4.</figcaption>
+      <ul><li>done: 3&gt;2&gt;1&gt;nil</li><li>todo: 4&gt;nil</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Turn 4: flip 4.Next = 3; curr reaches nil and prev at 4 is the new head!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;In-place flip of 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; nil&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Turn 4: flip 4.Next = 3; curr reaches nil and prev at 4 is the new head!&quot;,&quot;values&quot;:[[1,2,3,4],[&quot;nil&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;prev&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;curr&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;value&quot;:&quot;4&gt;3&gt;2&gt;1&gt;nil&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;new head&quot;,&quot;value&quot;:&quot;prev = 4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Four arrows flipped in place, zero nodes allocated!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Turn 4: flip 4.Next = 3; curr reaches nil and prev at 4 is the new head!</figcaption>
+      <ul><li>done: 4&gt;3&gt;2&gt;1&gt;nil</li><li>new head: prev = 4</li><li>Four arrows flipped in place, zero nodes allocated!</li></ul>
+    </figure></div><p>Cue: reverse full list, k-group, or half list in O(1) space. Invariant: prev heads the reversed prefix; curr heads the unvisited rest.</p></section><section><h2>How in-place list reversal rewires</h2><p>Save the forward lifeline first, flip one arrow, advance two walkers</p><details><summary>Three pointers, three-line heartbeat</summary><div><p><strong>SAVE THEN FLIP</strong> rewires <code>.Next</code> pointers directly in <code>O(1)</code> memory: <code>next</code> holds the tail while <code>curr.Next</code> swings backward onto <code>prev</code>.</p><div class="cards"><article><strong>Pointer roles</strong><ul><li>prev: reversed head</li><li>curr: node to flip</li><li>next: saved tail</li></ul></article><article><strong>The 3-line turn</strong><ul><li>next := curr.Next</li><li>curr.Next = prev</li><li>prev,curr = curr,next</li></ul></article></div></div></details><details><summary>Save before flip; return prev, not curr</summary><div><p>At loop exit <code>curr == nil</code>; the newly reversed list hangs off <strong><code>prev</code></strong>. And in sublist reversals, original <code>head</code> becomes the flipped block’s tail!</p><div class="cards"><article><strong>Save lifeline</strong><ul><li>next := curr.Next</li><li>only path to rest</li><li>must run on line 1</li></ul></article><article><strong>Return prev</strong><ul><li>for curr != nil ends</li><li>curr is nil now!</li><li>prev = new head</li></ul></article></div></div></details><details><summary>Challenge trace: reverse first k = 2 nodes</summary><div><p>Flipping only <code>k = 2</code> nodes on <code>1 -&gt; 2 -&gt; 3 -&gt; 4</code> leaves <code>prev = 2</code> (<code>2 -&gt; 1 -&gt; nil</code>) and <code>curr = 3</code> (<code>3 -&gt; 4</code>); one stitch <code>head.Next = curr</code> yields <code>2 -&gt; 1 -&gt; 3 -&gt; 4</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Keep tail := head (node 1) before running 2 turns of the flip loop."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;k = 2 prefix flip + seam stitch&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Keep tail := head (node 1) before running 2 turns of the flip loop.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;tail&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;k&quot;,&quot;value&quot;:&quot;2 turns&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Keep tail := head (node 1) before running 2 turns of the flip loop.</figcaption>
+      <ul><li>k: 2 turns</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="After 2 turns: prev = 2 (2-&gt;1-&gt;nil) and curr = 3 (untouched 3-&gt;4-&gt;nil)."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;k = 2 prefix flip + seam stitch&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;After 2 turns: prev = 2 (2-&gt;1-&gt;nil) and curr = 3 (untouched 3-&gt;4-&gt;nil).&quot;,&quot;values&quot;:[[1,2,3,4],[&quot;nil&quot;,&quot;1&quot;,&quot;4&quot;,&quot;nil&quot;]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;prev&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:2,&quot;label&quot;:&quot;curr&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;flipped&quot;,&quot;value&quot;:&quot;2&gt;1&gt;nil&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;rest&quot;,&quot;value&quot;:&quot;3&gt;4&gt;nil&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>After 2 turns: prev = 2 (2-&gt;1-&gt;nil) and curr = 3 (untouched 3-&gt;4-&gt;nil).</figcaption>
+      <ul><li>flipped: 2&gt;1&gt;nil</li><li>rest: 3&gt;4&gt;nil</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Stitch seam tail.Next = curr (1.Next = 3): list is now 2-&gt;1-&gt;3-&gt;4-&gt;nil!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;k = 2 prefix flip + seam stitch&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[1,2,3,4]},{&quot;label&quot;:&quot;next&quot;,&quot;values&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;nil&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Stitch seam tail.Next = curr (1.Next = 3): list is now 2-&gt;1-&gt;3-&gt;4-&gt;nil!&quot;,&quot;values&quot;:[[1,2,3,4],[&quot;3&quot;,&quot;1&quot;,&quot;4&quot;,&quot;nil&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;result&quot;,&quot;value&quot;:&quot;2&gt;1&gt;3&gt;4&gt;nil&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;head&quot;,&quot;value&quot;:&quot;prev = 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Stitch seam tail.Next = curr (1.Next = 3): list is now 2-&gt;1-&gt;3-&gt;4-&gt;nil!</figcaption>
+      <ul><li>result: 2&gt;1&gt;3&gt;4&gt;nil</li><li>head: prev = 2</li></ul>
+    </figure></div></div></details><details><summary>Flipping before saving severs the tail</summary><div><p>Writing <code>curr.Next = prev</code> first overwrites the pointer to <code>3 -&gt; 4</code>; then <code>curr = curr.Next</code> walks <strong>backward</strong> into <code>1</code> while <code>3 -&gt; 4</code> leaks unreachable!</p><div class="cards"><article><strong>Flip then step</strong><ul><li>curr.Next = prev</li><li>curr = curr.Next</li><li>walks back to 1!</li></ul></article><article><strong>Save then flip</strong><ul><li>next := curr.Next</li><li>curr.Next = prev</li><li>curr = next (to 3)</li></ul></article></div></div></details><details><summary>Runnable in-place reversal trace</summary><div><p>Every iteration moves one node from <code>todo</code> (<code>curr</code>) onto the front of <code>done</code> (<code>prev</code>).</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type Node struct {
+  Val  int
+  Next *Node
+}
+
+func render(n *Node) string {
+  s := &quot;&quot;
+  for ; n != nil; n = n.Next {
+    s += fmt.Sprintf(&quot;%d&gt;&quot;, n.Val)
+  }
+  return s + &quot;nil&quot;
+}
+
+func main() {
+  var head *Node
+  for v := 4; v &gt;= 1; v-- {
+    head = &amp;Node{Val: v, Next: head}
+  }
+  var prev *Node
+  curr := head
+  for curr != nil {
+    next := curr.Next
+    curr.Next = prev
+    prev, curr = curr, next
+    fmt.Printf(&quot;done=%s todo=%s\n&quot;, render(prev), render(curr))
+  }
+  fmt.Println(&quot;new head:&quot;, prev.Val)
+}
+</code></pre><ul><li>next := curr.Next — save unvisited tail before overwriting link</li><li>curr.Next = prev — point current node back to reversed prefix</li><li>prev, curr = curr, next — advance both walkers; prev ends at new head</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why must next := curr.Next run before curr.Next = prev?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It avoids allocating a new node</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Rewiring first would orphan the rest of the list</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Go evaluates assignments right to left</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>prev would otherwise be nil forever</span>
+      </label>
+      <p class="answer-note" hidden>curr.Next is the only handle on the unvisited tail — save it or lose it.</p></fieldset><fieldset><legend>The loop exits when curr == nil. Which pointer is the new head?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>next — it is one step ahead</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>curr — it walked the whole list</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>prev — it holds the last real node</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>head — reversal is in place</span>
+      </label>
+      <p class="answer-note" hidden>When curr walks off the end, prev sits on the old tail, the new head.</p></fieldset><fieldset><legend>Reversing only nodes m..n in a longer list adds which extra work?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Nothing — the same three lines work unchanged</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Reconnect the reversed block to the nodes before m and after n</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Copy the sublist to an array first</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Use four pointers inside the loop</span>
+      </label>
+      <p class="answer-note" hidden>The flip is identical; the bookkeeping is stitching both boundary seams.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/linked-list">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="https://linearbits.com/learn/studio?item=prep-linked-lists-merge-two-sorted-lists">Merge Two Sorted Lists</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-linked-lists-find-intersection-of-two-lists">Find Intersection of Two Lists</a></li><li><a href="https://linearbits.com/learn/studio?item=prep-arrays-reverse-array">Reverse Array</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-linked-list-reversal" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-linked-list-reversal">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-linked-list-reversal">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-linked-list-reversal">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-linked-list-reversal" hidden>
+      <label for="note-pattern-linked-list-reversal">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-linked-list-reversal" rows="4" data-note-input="pattern-linked-list-reversal" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-cycle-detection.html">← Fast &amp; slow pointers</a>
+      <a data-next-item href="pattern-trie.html">Trie prefix tree →</a>
+    </nav>
+  </div></main>
+</html>

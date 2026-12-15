@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interval sets that stay disjoint</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-interval-sets">Open in Learn</a></nav><h1>Interval sets that stay disjoint</h1><p>Use half-open intervals, a strict overlap test, and a sorted disjoint list so bookings, coverage, and painting follow one rule.</p></header><aside><strong>Do first</strong><ul><li><a href="design-resumable-iterators.html">Iterators that resume between calls</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Test half-open intervals for overlap with strict comparisons on both sides.</li><li>Keep interval sets sorted, disjoint, and non-touching through add and remove.</li><li>Answer coverage queries with one binary search over the stored intervals.</li></ul></section><p>Calendars, coverage trackers, and painting logs all store sets of intervals and answer questions about overlap. Write intervals as half-open [start, end), so touching intervals such as [10, 20) and [20, 30) share no point and every length is end - start. Two half-open intervals overlap exactly when <code>s1 &lt; e2 &amp;&amp; s2 &lt; e1</code>.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Stored intervals stay sorted by start and pairwise disjoint, and a coverage set also keeps them non-touching. Then a range [l, r) is fully covered exactly when one stored interval contains all of it.</p></aside><ol><li><strong>Book</strong> My Calendar I rejects a booking if the strict overlap test hits any accepted booking; otherwise it stores it.</li><li><strong>Add</strong> Range Module absorbs every stored interval that overlaps or touches [l, r) into one merged interval.</li><li><strong>Remove</strong> Cut each overlapping interval down to its pieces outside [l, r); a cut in the middle splits one interval into two.</li><li><strong>Query</strong> Binary-search the first interval whose end is greater than l, then check that it starts at or before l and ends at or after r.</li></ol><figure><figcaption>Absorbing touching neighbors keeps the list non-touching, so one interval answers every query.</figcaption>
+        <pre><code>addRange(l, r):
+  out = []
+  i = 0
+  while i &lt; len(iv) and iv[i].end &lt; l:      // strictly before, not touching
+    out.append(iv[i]); i += 1
+  while i &lt; len(iv) and iv[i].start &lt;= r:   // overlaps or touches
+    l = min(l, iv[i].start)
+    r = max(r, iv[i].end)
+    i += 1
+  out.append([l, r))
+  out.extend(iv[i:])
+  iv = out</code></pre>
+        
+        </figure><p>Amount of New Area Painted Each Day adds a twist: each day counts only the units no earlier day painted. A jump array links each painted unit to a later unit such that every unit in between is painted, so a later day hops over old paint instead of rescanning it and each unit is counted once.</p><aside><strong>Watch out</strong><p>Using &lt;= in the overlap test makes touching intervals collide, so [20, 30) is refused after [10, 20). With half-open intervals both comparisons are strict.</p></aside><aside><strong>Interview edge</strong><p>A sorted list makes add and remove O(n) and query O(log n). If updates dominate, a balanced tree keyed by start makes every operation O(log n) amortized, because each operation inserts at most two intervals and every interval is removed at most once.</p></aside><section><h2>Key points</h2><ul><li>Half-open intervals make touching intervals disjoint and every length end - start.</li><li>Overlap is <code>s1 &lt; e2 &amp;&amp; s2 &lt; e1</code>, strict on both sides.</li><li>Keep coverage sets sorted, disjoint, and non-touching so one interval answers a query.</li><li>A remove can split one interval into two.</li></ul></section><aside><a href="prep-design-my-calendar-i.html">My Calendar I</a><p>Accept touching bookings and refuse containment in either direction.</p></aside><aside><a href="prep-design-range-module.html">Range Module</a><p>Merge touching intervals on add and split intervals on remove.</p></aside><aside><a href="prep-design-amount-of-new-area-painted-each-day.html">Amount of New Area Painted Each Day</a><p>Hop over painted cells with a jump array so each unit is counted once.</p></aside><section><h2>HALF-OPEN OVERLAP</h2><ul><li>s1 &lt; e2 &amp;&amp; s2 &lt; e1</li><li>[10, 20) then [20, 30)</li><li>if b.start &lt;= r { merge }</li></ul></section><details><summary>Anatomy of a calendar booking</summary><div><table><tbody><tr><td>for _, b := range booked {</td><td>accepted bookings are disjoint</td></tr><tr><td>  if start &lt; b.end &amp;&amp; b.start &lt; end {</td><td>strict on both sides</td></tr><tr><td>    return false</td><td>any overlap rejects</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr><tr><td>booked = append(booked, iv{start, end})</td><td>no clash: keep it</td></tr><tr><td>return true</td><td>touching ends are fine</td></tr></tbody></table><p>Half-open [start, end) makes touching bookings disjoint, so both are accepted.</p></div></details><details><summary>The touching clash</summary><div><div class="cards"><article><p>Inclusive checks are safer. Ten-to-twenty and twenty-to-thirty both claim 20!</p><pre><code>if start &lt;= b.end &amp;&amp; b.start &lt;= end</code></pre><pre><code>book(10,20)=true book(20,30)=false</code></pre></article><article><p>A half-open interval never contains its end. Strict &lt; on both sides lets them touch.</p><pre><code>if start &lt; b.end &amp;&amp; b.start &lt; end</code></pre><pre><code>book(10,20)=true book(20,30)=true</code></pre></article></div></div></details><section><h2>Animation</h2><p>Representing ranges as half-open <code>[start, end)</code> means <code>[1, 3)</code> covers unit slots <code>1, 2</code> and <code>[5, 7)</code> covers <code>5, 6</code>. When <code>addRange(3, 5)</code> arrives, it touches <code>3</code> on the left and <code>5</code> on the right.</p><p><code>addRange</code> keeps intervals with <code>end &lt; l</code>, merges every interval where <code>[[orange|start &lt;= r]]</code> (<code>[1,3)</code> and <code>[5,7)</code> coalesce into <code>[[green|range 1..7]]</code>), so <code>queryRange(2, 6)</code> checks just <strong>one</strong> interval.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Initial set [[1,3), [5,7)]: unit slots 1..2 and 5..6 are covered"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;addRange(3, 5) on [[1,3), [5,7)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv list&quot;,&quot;values&quot;:[&quot;1,3)&quot;,&quot;5,7)&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;slots 0..7&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;,&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Initial set [[1,3), [5,7)]: unit slots 1..2 and 5..6 are covered&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:5,&quot;to&quot;:6,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;value&quot;:&quot;[1,3) [5,7)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gap&quot;,&quot;value&quot;:&quot;[3, 5)&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Slot k stands for half-open unit [k, k+1)&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Initial set [[1,3), [5,7)]: unit slots 1..2 and 5..6 are covered</figcaption>
+      <ul><li>iv: [1,3) [5,7)</li><li>gap: [3, 5)</li><li>Slot k stands for half-open unit [k, k+1)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="addRange(3, 5): [1,3) has end=3 &gt;= l=3 (touches!), so absorb l = min(3,1) = 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;addRange(3, 5) on [[1,3), [5,7)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv list&quot;,&quot;values&quot;:[&quot;1,3)&quot;,&quot;5,7)&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;slots 0..7&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;,&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;addRange(3, 5): [1,3) has end=3 &gt;= l=3 (touches!), so absorb l = min(3,1) = 1&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:4,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;addRange(3,5)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;absorb&quot;,&quot;value&quot;:&quot;[1,3) -&gt; l=1&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;end &lt; l is 3 &lt; 3 (false), so [1,3) merges in&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>addRange(3, 5): [1,3) has end=3 &gt;= l=3 (touches!), so absorb l = min(3,1) = 1</figcaption>
+      <ul><li>call: addRange(3,5)</li><li>absorb: [1,3) -&gt; l=1</li><li>end &lt; l is 3 &lt; 3 (false), so [1,3) merges in</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Next [5,7) has start=5 &lt;= r=5 (touches right!), so extend r = max(5,7) = 7"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;addRange(3, 5) on [[1,3), [5,7)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv list&quot;,&quot;values&quot;:[&quot;1,3)&quot;,&quot;5,7)&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;slots 0..7&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;,&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Next [5,7) has start=5 &lt;= r=5 (touches right!), so extend r = max(5,7) = 7&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:6,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bracket&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;absorb&quot;,&quot;value&quot;:&quot;[5,7) -&gt; r=7&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;merged&quot;,&quot;value&quot;:&quot;[1, 7)&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Touching neighbors coalesce so no seam remains&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>Next [5,7) has start=5 &lt;= r=5 (touches right!), so extend r = max(5,7) = 7</figcaption>
+      <ul><li>absorb: [5,7) -&gt; r=7</li><li>merged: [1, 7)</li><li>Touching neighbors coalesce so no seam remains</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Stored list collapses to [[1,7)]: queryRange(2, 6) succeeds on 1 interval!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;addRange(3, 5) on [[1,3), [5,7)]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;iv list&quot;,&quot;values&quot;:[&quot;1,3)&quot;,&quot;5,7)&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;slots 0..7&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;,&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Stored list collapses to [[1,7)]: queryRange(2, 6) succeeds on 1 interval!&quot;,&quot;values&quot;:[[&quot;1,7)&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;.&quot;,&quot;#&quot;,&quot;#&quot;,&quot;#&quot;,&quot;#&quot;,&quot;#&quot;,&quot;#&quot;,&quot;.&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;to&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;iv&quot;,&quot;value&quot;:&quot;[[1, 7)]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;query(2,6)&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;len&quot;,&quot;value&quot;:&quot;7 - 1 = 6&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One contiguous interval covers every sub-query inside [1,7)&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Stored list collapses to [[1,7)]: queryRange(2, 6) succeeds on 1 interval!</figcaption>
+      <ul><li>iv: [[1, 7)]</li><li>query(2,6): true</li><li>len: 7 - 1 = 6</li><li>One contiguous interval covers every sub-query inside [1,7)</li></ul>
+    </figure></div><p>Invariant: stored [l, r) intervals are sorted and strictly separated (iv[i].end &lt; iv[i+1].start).</p></section><section><h2>Disjoint Half-Open Interval Sets</h2><p>Half-open [start, end) makes touching bookings disjoint, so both are accepted.</p><details><summary>One convention tames bookings and ranges</summary><div><p>Under <strong>HALF-OPEN OVERLAP</strong> <code>[s, e)</code>, <code>e</code> is already free: length is <code>e - s</code> without <code>+ 1</code>, and two ranges clash <strong>iff</strong> <code>[[blue|s1 &lt; e2 &amp;&amp; s2 &lt; e1]]</code>.</p><div class="cards"><article><strong>Calendar book</strong><ul><li>Clash: s1&lt;e2 &amp;&amp; s2&lt;e1</li><li>[10,20) + [20,30) ok</li><li>Keep disjoint list</li></ul></article><article><strong>Range coverage</strong><ul><li>Absorb touching too</li><li>iv[i].end &gt;= l</li><li>iv[i].start &lt;= r</li></ul></article></div><p>Touching [10, 20) and [20, 30) are disjoint in a calendar and merge cleanly in a range set.</p></div></details><details><summary>Anatomy of booking vs coalescing</summary><div><p>Calendar booking uses strict <code>&lt;</code> so <code>[10, 20)</code> and <code>[20, 30)</code> both fit; <code>RangeModule</code> uses <code>&lt;=</code> when coalescing so <code>[10, 20)</code> and <code>[20, 30)</code> fuse into <code>[10, 30)</code>.</p><div class="cards"><article><strong>Clash check</strong><ul><li>if start &lt; b.end &amp;&amp;</li><li>   b.start &lt; end</li><li>  return false</li></ul></article><article><strong>Coalesce loop</strong><ul><li>Skip iv.end &lt; l</li><li>Merge iv.start &lt;= r</li><li>Keep non-touching</li></ul></article></div></div></details><details><summary>Touching passes, true overlap fails</summary><div><p>Trace <code>book(10, 20)</code>, <code>book(20, 30)</code>, and <code>book(15, 25)</code>: touching at <code>20</code> passes (<code>20 &lt; 20</code> is false), while <code>[15, 25)</code> overlaps <code>[10, 20)</code> and is rejected cleanly.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="book(10, 20): booked is empty -&gt; store [10, 20) and return true"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;MyCalendar: (10,20), (20,30), then (15,25)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;booked&quot;,&quot;values&quot;:[&quot;10..&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;book(10, 20): booked is empty -&gt; store [10, 20) and return true&quot;,&quot;values&quot;:[[&quot;10..&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;book(10,20)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;booked&quot;,&quot;value&quot;:&quot;[10,20)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>book(10, 20): booked is empty -&gt; store [10, 20) and return true</figcaption>
+      <ul><li>call: book(10,20)</li><li>booked: [10,20)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="book(20, 30): 20 &lt; 20 is false -&gt; touching end does NOT clash!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;MyCalendar: (10,20), (20,30), then (15,25)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;booked&quot;,&quot;values&quot;:[&quot;10..&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;book(20, 30): 20 &lt; 20 is false -&gt; touching end does NOT clash!&quot;,&quot;values&quot;:[[&quot;10..&quot;,&quot;20..&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;book(20,30)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;20 &lt; 20&quot;,&quot;value&quot;:&quot;false -&gt; ok&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>book(20, 30): 20 &lt; 20 is false -&gt; touching end does NOT clash!</figcaption>
+      <ul><li>call: book(20,30)</li><li>20 &lt; 20: false -&gt; ok</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="book(15, 25): 15 &lt; 20 &amp;&amp; 10 &lt; 25 is true -&gt; reject, booked unchanged!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;MyCalendar: (10,20), (20,30), then (15,25)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;booked&quot;,&quot;values&quot;:[&quot;10..&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;book(15, 25): 15 &lt; 20 &amp;&amp; 10 &lt; 25 is true -&gt; reject, booked unchanged!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;clash&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;call&quot;,&quot;value&quot;:&quot;book(15,25)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>book(15, 25): 15 &lt; 20 &amp;&amp; 10 &lt; 25 is true -&gt; reject, booked unchanged!</figcaption>
+      <ul><li>call: book(15,25)</li><li>gives: false</li></ul>
+    </figure></div></div></details><details><summary>Using &lt;= rejects back-to-back meetings</summary><div><p>Writing <code>start &lt;= b.end &amp;&amp; b.start &lt;= end</code> treats the instant <code>20</code> as double-booked, rejecting <code>book(20, 30)</code> right after <code>[10, 20)</code> ended.</p><div class="cards"><article><strong>&lt;= overlap bug</strong><ul><li>start &lt;= b.end</li><li>20 &lt;= 20 triggers!</li><li>book(20,30) = false</li></ul></article><article><strong>Strict &lt; check</strong><ul><li>start &lt; b.end &amp;&amp;</li><li>b.start &lt; end</li><li>book(20,30) = true</li></ul></article></div></div></details><details><summary>Coalescing addRange sweep</summary><div><p>Copy intervals strictly left of <code>l</code>, fuse every interval overlapping or touching <code>[l, r]</code>, then append <code>[l, r)</code> and the remaining right suffix.</p><pre><code>addRange(l, r):
+  out = []
+  i = 0
+  while i &lt; len(iv) and iv[i].end &lt; l:      // strictly before, not touching
+    out.append(iv[i]); i += 1
+  while i &lt; len(iv) and iv[i].start &lt;= r:   // overlaps or touches
+    l = min(l, iv[i].start)
+    r = max(r, iv[i].end)
+    i += 1
+  out.append([l, r))
+  out.extend(iv[i:])
+  iv = out</code></pre><ul><li>iv[i].end &lt; l — strictly before [l, r) without touching</li><li>iv[i].start &lt;= r — overlaps or touches: absorb into [l, r)</li><li>out.append([l, r)) — emit one merged non-touching interval</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Range Module holds [10,14) and [16,25). Is query(12,18) true?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>No, the hole [14,16) is not tracked</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Yes, the two intervals overlap the range</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only if 18 is less than 25</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Yes, both ends are tracked</span>
+      </label>
+      <p class="answer-note" hidden>A query is true only when one interval contains all of [l, r); the gap [14,16) breaks it.</p></fieldset><fieldset><legend>The module holds [10,25). What remains after removeRange(14,16)?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>[10,14)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>[10,25)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>[10,14) and [16,25)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>[16,25)</span>
+      </label>
+      <p class="answer-note" hidden>A remove inside an interval splits it into the pieces left and right of the cut.</p></fieldset><fieldset><legend>Why merge touching intervals such as [10,20) and [20,30) on add?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>So the binary search can compare ends with &lt;= instead of &lt;</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>So one interval answers a query across the touch point, like [15,25)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Because touching half-open intervals share their boundary point</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only to save memory, since queries work either way</span>
+      </label>
+      <p class="answer-note" hidden>Non-touching storage guarantees full coverage lives in a single interval, which the query relies on.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/interval-merge">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-my-calendar-i.html">My Calendar I</a></li><li><a href="prep-design-range-module.html">Range Module</a></li><li><a href="prep-design-amount-of-new-area-painted-each-day.html">Amount of New Area Painted Each Day</a></li></ul></section><div class="item-study-controls" data-item-controls="design-interval-sets" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-interval-sets">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-interval-sets">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-interval-sets">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-interval-sets" hidden>
+      <label for="note-design-interval-sets">Saved locally in this browser for Design</label>
+      <textarea id="note-design-interval-sets" rows="4" data-note-input="design-interval-sets" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-resumable-iterators.html">← Iterators that resume between calls</a>
+      <a data-next-item href="design-tries-and-stacks.html">Tries and stacks as structured state →</a>
+    </nav>
+  </div></main>
+</html>

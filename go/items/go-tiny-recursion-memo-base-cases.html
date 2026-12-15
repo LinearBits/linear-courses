@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive functions need exits and memory</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-functions-recursion.html">Functions &amp; Recursion</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-recursion-memo-base-cases">Open in Learn</a></nav><h1>Recursive functions need exits and memory</h1>
+          <p>Establish base cases first and memoize solved states so overlapping calls run once.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-waitgroup-fan-in.html">Coordinate workers with WaitGroup and buffered channels</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Recursive functions need exits and memory”.</li><li>Apply this Go rule: Base cases define both termination and the mathematical meaning of the recurrence.</li><li>Apply this Go rule: A recursive function literal needs declaration before assignment so its body can refer to itself.</li></ul></section><p>Recursion is reliable when each call moves toward a base case. When subproblems overlap, a memo map turns an exponential call tree into one computation per distinct state.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>var solve func(int) int</code></td><td>Declare a function variable before a recursive literal uses itself.</td></tr><tr><td><code>if remaining &lt; 0 { return 0 }</code></td><td>Stop an invalid branch immediately.</td></tr><tr><td><code>if cached, ok := memo[key]; ok { return cached }</code></td><td>Reuse a completed state.</td></tr><tr><td><code>memo[key] = solve(a) + solve(b)</code></td><td>Store the result before returning it.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Recursive functions need exits and memory · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func climbWays(steps int) int {
+	memo := map[int]int{0: 1, 1: 1}
+
+	var solve func(int) int
+	solve = func(remaining int) int {
+		if remaining &lt; 0 {
+			return 0
+		}
+		if cached, found := memo[remaining]; found {
+			return cached
+		}
+
+		memo[remaining] = solve(remaining-1) + solve(remaining-2)
+		return memo[remaining]
+	}
+
+	return solve(steps)
+}
+
+func main() {
+	fmt.Println(climbWays(0))
+	fmt.Println(climbWays(1))
+	fmt.Println(climbWays(5))
+	fmt.Println(climbWays(8))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>1
+1
+8
+34
+</code></pre></div>
+  </div></div></details>
+        <p>Allow jumps of one, two, or three steps and determine the new answer for eight steps.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in tree traversal, depth-first search, dynamic programming, divide and conquer, parsing, and backtracking.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a slice memo when states are dense nonnegative integers and a map when keys are sparse or structured.</li><li>Move the recursive helper to package scope when it needs no captured state.</li><li>Convert deep linear recursion to an iterative loop when call-stack depth can approach the input size.</li></ul><aside><strong>Semantic trap</strong><p>Memoize only fully computed states. Cyclic graphs also need an in-progress marker, and very deep recursion can still exhaust the call stack.</p></aside><section><h2>Key points</h2><ul><li>Base cases define both termination and the mathematical meaning of the recurrence.</li><li>A recursive function literal needs declaration before assignment so its body can refer to itself.</li><li>Memoization changes repeated subproblems into one lookup and one computation per state.</li></ul></section><section><h2>MEMOIZATION</h2><ul><li>var solve func(int) int</li><li>if cached, ok := memo[key]; ok { … }</li><li>memo[key] = solve(a) + solve(b)</li></ul></section><details><summary>Anatomy of a memoized solver</summary><div><table><tbody><tr><td>memo := map[int]int{0: 1, 1: 1}</td><td>base cases seeded first</td></tr><tr><td>var solve func(int) int</td><td>declare before self-reference!</td></tr><tr><td>solve = func(rem int) int {</td><td>now the body sees solve</td></tr><tr><td>  if rem &lt; 0 { return 0 }</td><td>dead branch? stop instantly</td></tr><tr><td>  if c, ok := memo[rem]; ok { return c }</td><td>solved before? just reuse</td></tr><tr><td>  memo[rem] = solve(rem-1) + solve(rem-2)</td><td>store, then return</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Base cases stop the descent; the memo makes each state a one-time job.</p></div></details><details><summary>The shrinking call tree</summary><div><ol><li>solve(5)</li><li>solve(4)</li><li>base cases</li><li>memo map</li></ol><p>Every call wraps smaller calls until a base case answers; the memo remembers beside them.</p></div></details><details><summary>The bottomless descent</summary><div><div class="cards"><article><p>Memo makes 8 steps instant — one solve per state!</p><pre><code>fmt.Println(climbWays(8))</code></pre><pre><code>34</code></pre></article><article><p>Memo or not, a hundred million frames crushed the call stack!</p><pre><code>fmt.Println(climbWays(100000000))</code></pre><pre><code>fatal error: stack overflow</code></pre></article></div></div></details><section><h2>Animation</h2><p>fib(n) = fib(n − 1) + fib(n − 2), with base cases <mark>fib(1) = 1</mark> and <mark>fib(0) = 0</mark>. The calls dive down the left side first.</p><p>Each finished answer goes into the <mark>memo</mark>. When the right branches ask for fib(2) and fib(3) again, they are <strong>cache hits</strong>: answered at once, no subtree.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Call fib(5). The memo is empty, so it has to recurse."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Call fib(5). The memo is empty, so it has to recurse.&quot;,&quot;hide&quot;:[&quot;f4&quot;,&quot;h3&quot;,&quot;f3&quot;,&quot;h2&quot;,&quot;f2&quot;,&quot;b1&quot;,&quot;f1&quot;,&quot;f0&quot;],&quot;nodes&quot;:{&quot;f5&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;memo&quot;,&quot;value&quot;:&quot;empty&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Call fib(5). The memo is empty, so it has to recurse.</figcaption>
+      <ul><li>memo: empty</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Dive left: fib(5) → fib(4) → fib(3) → fib(2) → fib(1), a base case that returns 1."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Dive left: fib(5) → fib(4) → fib(3) → fib(2) → fib(1), a base case that returns 1.&quot;,&quot;hide&quot;:[&quot;h3&quot;,&quot;h2&quot;,&quot;b1&quot;,&quot;f0&quot;],&quot;nodes&quot;:{&quot;f5&quot;:&quot;frontier&quot;,&quot;f4&quot;:&quot;frontier&quot;,&quot;f3&quot;:&quot;frontier&quot;,&quot;f2&quot;:&quot;frontier&quot;,&quot;f1&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;,&quot;f4&quot;:&quot;f(4)&quot;,&quot;f3&quot;:&quot;f(3)&quot;,&quot;f2&quot;:&quot;f(2)&quot;,&quot;f1&quot;:&quot;f(1)&quot;},&quot;tags&quot;:{&quot;f1&quot;:&quot;=1&quot;},&quot;tones&quot;:{&quot;f1&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Base case: answer known, no more calls.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Dive left: fib(5) → fib(4) → fib(3) → fib(2) → fib(1), a base case that returns 1.</figcaption>
+      <ul><li>Base case: answer known, no more calls.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="fib(0) is the other base case: 0. So fib(2) = 1 + 0 = 1, and it goes in the memo."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;fib(0) is the other base case: 0. So fib(2) = 1 + 0 = 1, and it goes in the memo.&quot;,&quot;hide&quot;:[&quot;h3&quot;,&quot;h2&quot;,&quot;b1&quot;],&quot;nodes&quot;:{&quot;f5&quot;:&quot;frontier&quot;,&quot;f4&quot;:&quot;frontier&quot;,&quot;f3&quot;:&quot;frontier&quot;,&quot;f2&quot;:&quot;done&quot;,&quot;f1&quot;:&quot;done&quot;,&quot;f0&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;,&quot;f4&quot;:&quot;f(4)&quot;,&quot;f3&quot;:&quot;f(3)&quot;,&quot;f2&quot;:&quot;f(2)&quot;,&quot;f1&quot;:&quot;f(1)&quot;,&quot;f0&quot;:&quot;f(0)&quot;},&quot;tags&quot;:{&quot;f2&quot;:&quot;=1&quot;,&quot;f1&quot;:&quot;=1&quot;,&quot;f0&quot;:&quot;=0&quot;},&quot;tones&quot;:{&quot;f0&quot;:&quot;green&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;memo&quot;,&quot;items&quot;:[&quot;2:1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;fib(2)&quot;,&quot;value&quot;:&quot;1 + 0 = 1&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>fib(0) is the other base case: 0. So fib(2) = 1 + 0 = 1, and it goes in the memo.</figcaption>
+      <ul><li>fib(2): 1 + 0 = 1</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="fib(3) needs fib(1) again: a base case, answered at once. fib(3) = 1 + 1 = 2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;fib(3) needs fib(1) again: a base case, answered at once. fib(3) = 1 + 1 = 2.&quot;,&quot;hide&quot;:[&quot;h3&quot;,&quot;h2&quot;],&quot;nodes&quot;:{&quot;f5&quot;:&quot;frontier&quot;,&quot;f4&quot;:&quot;frontier&quot;,&quot;f3&quot;:&quot;done&quot;,&quot;f2&quot;:&quot;done&quot;,&quot;b1&quot;:&quot;current&quot;,&quot;f1&quot;:&quot;done&quot;,&quot;f0&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;,&quot;f4&quot;:&quot;f(4)&quot;,&quot;f3&quot;:&quot;f(3)&quot;,&quot;f2&quot;:&quot;f(2)&quot;,&quot;b1&quot;:&quot;f(1)&quot;,&quot;f1&quot;:&quot;f(1)&quot;,&quot;f0&quot;:&quot;f(0)&quot;},&quot;tags&quot;:{&quot;f3&quot;:&quot;=2&quot;,&quot;f2&quot;:&quot;=1&quot;,&quot;b1&quot;:&quot;=1&quot;},&quot;tones&quot;:{&quot;b1&quot;:&quot;green&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;memo&quot;,&quot;items&quot;:[&quot;2:1&quot;,&quot;3:2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;fib(3)&quot;,&quot;value&quot;:&quot;1 + 1 = 2&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>fib(3) needs fib(1) again: a base case, answered at once. fib(3) = 1 + 1 = 2.</figcaption>
+      <ul><li>fib(3): 1 + 1 = 2</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="fib(4) asks for fib(2) again: cache hit, 1 straight from the memo. fib(4) = 2 + 1 = 3."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;fib(4) asks for fib(2) again: cache hit, 1 straight from the memo. fib(4) = 2 + 1 = 3.&quot;,&quot;hide&quot;:[&quot;h3&quot;],&quot;nodes&quot;:{&quot;f5&quot;:&quot;frontier&quot;,&quot;f4&quot;:&quot;done&quot;,&quot;f3&quot;:&quot;done&quot;,&quot;h2&quot;:&quot;current&quot;,&quot;f2&quot;:&quot;dim&quot;,&quot;b1&quot;:&quot;dim&quot;,&quot;f1&quot;:&quot;dim&quot;,&quot;f0&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;,&quot;f4&quot;:&quot;f(4)&quot;,&quot;f3&quot;:&quot;f(3)&quot;,&quot;h2&quot;:&quot;f(2)&quot;,&quot;f2&quot;:&quot;f(2)&quot;,&quot;b1&quot;:&quot;f(1)&quot;,&quot;f1&quot;:&quot;f(1)&quot;,&quot;f0&quot;:&quot;f(0)&quot;},&quot;tags&quot;:{&quot;f4&quot;:&quot;=3&quot;,&quot;f3&quot;:&quot;=2&quot;,&quot;h2&quot;:&quot;hit&quot;},&quot;tones&quot;:{&quot;h2&quot;:&quot;orange&quot;},&quot;halos&quot;:{&quot;h2&quot;:26},&quot;edges&quot;:[{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;memo&quot;,&quot;items&quot;:[&quot;2:1&quot;,&quot;3:2&quot;,&quot;4:3&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;fib(4)&quot;,&quot;value&quot;:&quot;2 + 1 = 3&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cache hit: no subtree under this fib(2).&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>fib(4) asks for fib(2) again: cache hit, 1 straight from the memo. fib(4) = 2 + 1 = 3.</figcaption>
+      <ul><li>fib(4): 2 + 1 = 3</li><li>Cache hit: no subtree under this fib(2).</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="fib(5) asks for fib(3) again: another hit, 2. fib(5) = 3 + 2 = 5."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;fib(5) asks for fib(3) again: another hit, 2. fib(5) = 3 + 2 = 5.&quot;,&quot;nodes&quot;:{&quot;f5&quot;:&quot;done&quot;,&quot;f4&quot;:&quot;done&quot;,&quot;h3&quot;:&quot;current&quot;,&quot;f3&quot;:&quot;dim&quot;,&quot;h2&quot;:&quot;dim&quot;,&quot;f2&quot;:&quot;dim&quot;,&quot;b1&quot;:&quot;dim&quot;,&quot;f1&quot;:&quot;dim&quot;,&quot;f0&quot;:&quot;dim&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;,&quot;f4&quot;:&quot;f(4)&quot;,&quot;h3&quot;:&quot;f(3)&quot;,&quot;f3&quot;:&quot;f(3)&quot;,&quot;h2&quot;:&quot;f(2)&quot;,&quot;f2&quot;:&quot;f(2)&quot;,&quot;b1&quot;:&quot;f(1)&quot;,&quot;f1&quot;:&quot;f(1)&quot;,&quot;f0&quot;:&quot;f(0)&quot;},&quot;tags&quot;:{&quot;f5&quot;:&quot;=5&quot;,&quot;f4&quot;:&quot;=3&quot;,&quot;h3&quot;:&quot;hit&quot;},&quot;tones&quot;:{&quot;h3&quot;:&quot;orange&quot;,&quot;f5&quot;:&quot;green&quot;},&quot;halos&quot;:{&quot;h3&quot;:26},&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;dashed&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;memo&quot;,&quot;items&quot;:[&quot;2:1&quot;,&quot;3:2&quot;,&quot;4:3&quot;,&quot;5:5&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;fib(5)&quot;,&quot;value&quot;:&quot;3 + 2 = 5&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>fib(5) asks for fib(3) again: another hit, 2. fib(5) = 3 + 2 = 5.</figcaption>
+      <ul><li>fib(5): 3 + 2 = 5</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Done: 9 calls instead of 15. Two hits pruned whole subtrees."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;fib(5) with a memo&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;f5&quot;,&quot;x&quot;:52,&quot;y&quot;:8},{&quot;id&quot;:&quot;f4&quot;,&quot;x&quot;:34,&quot;y&quot;:30},{&quot;id&quot;:&quot;h3&quot;,&quot;x&quot;:74,&quot;y&quot;:30},{&quot;id&quot;:&quot;f3&quot;,&quot;x&quot;:22,&quot;y&quot;:52},{&quot;id&quot;:&quot;h2&quot;,&quot;x&quot;:48,&quot;y&quot;:52},{&quot;id&quot;:&quot;f2&quot;,&quot;x&quot;:12,&quot;y&quot;:74},{&quot;id&quot;:&quot;b1&quot;,&quot;x&quot;:34,&quot;y&quot;:74},{&quot;id&quot;:&quot;f1&quot;,&quot;x&quot;:6,&quot;y&quot;:96},{&quot;id&quot;:&quot;f0&quot;,&quot;x&quot;:22,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;f4&quot;},{&quot;from&quot;:&quot;f5&quot;,&quot;to&quot;:&quot;h3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;f3&quot;},{&quot;from&quot;:&quot;f4&quot;,&quot;to&quot;:&quot;h2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;f2&quot;},{&quot;from&quot;:&quot;f3&quot;,&quot;to&quot;:&quot;b1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f1&quot;},{&quot;from&quot;:&quot;f2&quot;,&quot;to&quot;:&quot;f0&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Done: 9 calls instead of 15. Two hits pruned whole subtrees.&quot;,&quot;nodes&quot;:{&quot;f5&quot;:&quot;done&quot;,&quot;f4&quot;:&quot;done&quot;,&quot;h3&quot;:&quot;visited&quot;,&quot;f3&quot;:&quot;done&quot;,&quot;h2&quot;:&quot;visited&quot;,&quot;f2&quot;:&quot;done&quot;,&quot;b1&quot;:&quot;done&quot;,&quot;f1&quot;:&quot;done&quot;,&quot;f0&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;f5&quot;:&quot;f(5)&quot;,&quot;f4&quot;:&quot;f(4)&quot;,&quot;h3&quot;:&quot;f(3)&quot;,&quot;f3&quot;:&quot;f(3)&quot;,&quot;h2&quot;:&quot;f(2)&quot;,&quot;f2&quot;:&quot;f(2)&quot;,&quot;b1&quot;:&quot;f(1)&quot;,&quot;f1&quot;:&quot;f(1)&quot;,&quot;f0&quot;:&quot;f(0)&quot;},&quot;tags&quot;:{&quot;f5&quot;:&quot;=5&quot;,&quot;h3&quot;:&quot;hit&quot;,&quot;h2&quot;:&quot;hit&quot;},&quot;tones&quot;:{&quot;f5&quot;:&quot;green&quot;,&quot;h3&quot;:&quot;orange&quot;,&quot;h2&quot;:&quot;orange&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;calls&quot;,&quot;value&quot;:&quot;9, not 15&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each answer is computed once, then reused.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Done: 9 calls instead of 15. Two hits pruned whole subtrees.</figcaption>
+      <ul><li>answer: 5</li><li>calls: 9, not 15</li><li>Each answer is computed once, then reused.</li></ul>
+    </figure></div><p>Same shape for fib(8) = 21 or any stair count: memo keys are the arguments, values are finished answers.</p></section><section><h2>Recursive functions need exits and…</h2><p>Base cases stop the descent; the memo makes each state a one-time job.</p><details><summary>Recognize the pattern</summary><div><p>Establish base cases first and memoize solved states so overlapping calls run once.</p><div class="cards"><article><strong>Concept</strong><ul><li>MEMOIZATION</li></ul></article><article><strong>Examples</strong><ul><li>var solve func(int)…</li><li>if cached, ok := me…</li><li>memo[key] = solve(a…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>base cases seeded first</p><p>declare before self-reference!</p><div class="cards"><article><strong>Line 1</strong><ul><li>memo := map[int]int…</li><li>base cases seeded…</li></ul></article><article><strong>Line 2</strong><ul><li>var solve func(int)…</li><li>declare before…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Memo makes 8 steps instant — one solve per state!</p><p>Memo or not, a hundred million frames crushed the call stack!</p><div class="cards"><article><strong>First example</strong><ul><li>fmt.Println(climbWa…</li><li>34</li></ul></article><article><strong>Second example</strong><ul><li>fmt.Println(climbWa…</li><li>fatal error: stack…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Allow jumps of one, two, or three steps and determine the new answer for eight steps.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>1</li><li>1</li><li>8</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func climbWays(steps int) int {
+	memo := map[int]int{0: 1, 1: 1}
+
+	var solve func(int) int
+	solve = func(remaining int) int {
+		if remaining &lt; 0 {
+			return 0
+		}
+		if cached, found := memo[remaining]; found {
+			return cached
+		}
+
+		memo[remaining] = solve(remaining-1) + solve(remaining-2)
+		return memo[remaining]
+	}
+
+	return solve(steps)
+}
+
+func main() {
+	fmt.Println(climbWays(0))
+	fmt.Println(climbWays(1))
+	fmt.Println(climbWays(5))
+	fmt.Println(climbWays(8))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why write var solve func(int) int before assigning the literal?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Map values require declared types</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It is only a style convention</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>So the literal body can call solve</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Go needs the hint to size the stack</span>
+      </label>
+      <p class="answer-note" hidden>A recursive function literal must see its own name declared first.</p></fieldset><fieldset><legend>When is it safe to write a state into the memo?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Never — maps cannot memoize</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Only for base cases</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>As soon as the call starts</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>After the state is fully computed</span>
+      </label>
+      <p class="answer-note" hidden>Storing in-progress states corrupts results; cycles need an extra marker too.</p></fieldset><fieldset><legend>What does memoization change about overlapping subproblems?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>They stop needing base cases</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Each distinct state computes once, then lookups</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>They run concurrently instead</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>They use less stack per call</span>
+      </label>
+      <p class="answer-note" hidden>The exponential call tree collapses to one computation per state.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-packet-halves.html">Halve the Packet</a></li><li><a href="../items/ext-go-amplifier-chain.html">Amplifier Chain</a></li><li><a href="../items/ext-go-batch-checksums.html">Parallel Batch Checksums</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/dp-coins">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-recursion-memo-base-cases" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-recursion-memo-base-cases">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-recursion-memo-base-cases">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-recursion-memo-base-cases">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-recursion-memo-base-cases" hidden>
+      <label for="note-go-tiny-recursion-memo-base-cases">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-recursion-memo-base-cases" rows="4" data-note-input="go-tiny-recursion-memo-base-cases" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-waitgroup-fan-in.html">← Coordinate workers with WaitGroup and buffered channels</a>
+      <a data-next-item href="ext-go-packet-halves.html">Halve the Packet →</a>
+    </nav>
+  </div></main>
+</html>

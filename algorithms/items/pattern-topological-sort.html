@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topological sort</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-graph-traversal.html">Graph traversal</a><a href="../topics/patterns-graph-traversal/algorithm-patterns--patterns-graph-traversal.html">Graph traversal</a><a href="https://linearbits.com/learn/studio?item=pattern-topological-sort">Open in Learn</a></nav><h1>Topological sort</h1><p>Peel indegree-zero nodes with Kahn&#39;s queue to order a DAG — leftovers prove a cycle exists.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-2-coloring.html">Two-coloring</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Topological sort applies and run its canonical Go version.</li><li>Apply this pattern rule: indeg[] counts blockers; zero means ready to emit.</li><li>Apply this pattern rule: Emitting a node releases one blocker from each dependent.</li></ul></section><p>Tasks depend on tasks — builds, course prerequisites, spreadsheet cells — and you must order them so every edge points forward. Kahn&#39;s algorithm counts prerequisites into <code>indeg</code>, repeatedly emits a node whose count is zero, and decrements its dependents. A cycle blocks its own nodes and may also block tasks downstream of it.</p><aside><strong>The invariant</strong><p>A node is emitted only after all of its prerequisites were emitted, because it enters the queue exactly when its indegree hits zero.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>indeg[v]++</code></td><td>Count incoming edges: how many prerequisites still block v.</td></tr><tr><td><code>d == 0 → enqueue</code></td><td>Seed with every unblocked node — isolated nodes included.</td></tr><tr><td><code>order = append(order, u)</code></td><td>Emit u: everything u needs is already out.</td></tr><tr><td><code>indeg[v]--</code></td><td>u is done, so each dependent loses one blocker.</td></tr><tr><td><code>indeg[v] == 0 → enqueue</code></td><td>The last prerequisite just fell — v is ready now.</td></tr><tr><td><code>len(order) &lt; n</code></td><td>Cycle detector: stuck nodes never reach indegree zero.</td></tr><tr><td><code>O(V + E)</code></td><td>Each node emitted once, each edge decremented once.</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Topological sort · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  names := []string{&quot;deps&quot;, &quot;compile&quot;, &quot;test&quot;, &quot;lint&quot;, &quot;release&quot;}
+  edges := [][2]int{{0, 1}, {1, 2}, {1, 3}, {2, 4}, {3, 4}}
+  n := len(names)
+  g := make([][]int, n)
+  indeg := make([]int, n)
+  for _, e := range edges {
+    g[e[0]] = append(g[e[0]], e[1])
+    indeg[e[1]]++
+  }
+  queue := []int{}
+  for i, d := range indeg {
+    if d == 0 {
+      queue = append(queue, i)
+    }
+  }
+  order := []string{}
+  for len(queue) &gt; 0 {
+    u := queue[0]
+    queue = queue[1:]
+    order = append(order, names[u])
+    for _, v := range g[u] {
+      indeg[v]--
+      fmt.Printf(&quot;%s done -&gt; %s indeg=%d\n&quot;, names[u], names[v], indeg[v])
+      if indeg[v] == 0 {
+        queue = append(queue, v)
+      }
+    }
+  }
+  fmt.Println(&quot;order:&quot;, order)
+  fmt.Println(&quot;all scheduled:&quot;, len(order) == n)
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>deps done -&gt; compile indeg=0
+compile done -&gt; test indeg=0
+compile done -&gt; lint indeg=0
+test done -&gt; release indeg=1
+lint done -&gt; release indeg=0
+order: [deps compile test lint release]
+all scheduled: true
+</code></pre></div>
+  </div></div></details>
+        <p>Add the edge <code>{4, 0}</code> (deps now waits on release!) and watch <code>all scheduled</code> flip to false — the shortfall is the cycle detector.</p></figure><aside><strong>Where this appears</strong><p>Build systems like make and bazel, spreadsheet recalculation order, and package managers resolving install order.</p></aside><h2>Variations you will meet</h2><ul><li>DFS topo sort — reversed postorder finish times give the same forward-edge guarantee.</li><li>Lexicographically smallest order — swap the queue for a min-heap so ties break toward the smallest label.</li><li>Longest path in a DAG — run DP in topological order (critical-path scheduling).</li><li>Course-schedule problems — &quot;can you finish&quot; is just &quot;did all n nodes come out&quot;.</li></ul><aside><strong>Watch out</strong><p>Kahn&#39;s loop never raises an error on a cyclic graph — it just drains early and hands you a partial order, so always compare <code>len(order)</code> against <code>n</code> before trusting the result.</p></aside><aside><strong>Say it in the interview</strong><p>Say &quot;a valid order exists iff the graph is a DAG; if fewer than V nodes come out, at least one cycle remains among the blocked nodes&quot; — then explain the emitted-count test.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: <strong>Cycle detection &amp; topological order</strong>.</p></aside><section><h2>Key points</h2><ul><li>indeg[] counts blockers; zero means ready to emit.</li><li>Emitting a node releases one blocker from each dependent.</li><li>len(order) &lt; n is the cycle test — no separate detection pass needed.</li><li>Valid orders are rarely unique; the queue discipline picks one.</li></ul></section><aside><a href="course-schedule.html">Course Schedule</a><p>Kahn&#39;s algorithm: the plan is feasible exactly when every course leaves the queue.</p></aside><section><h2>INDEGREE ZERO</h2><ul><li>indeg[v]++</li><li>order = append(order, u)</li><li>len(order) == n</li></ul></section><details><summary>Anatomy of a Kahn topo sort</summary><div><table><tbody><tr><td>indeg[v]++</td><td>count prerequisites per node</td></tr><tr><td>if d == 0 { queue = append(queue, i) }</td><td>seed: nothing blocks these</td></tr><tr><td>u := queue[0]; queue = queue[1:]</td><td>pop a ready task</td></tr><tr><td>order = append(order, u)</td><td>emit: prereqs already out</td></tr><tr><td>for _, v := range g[u] { indeg[v]--</td><td>u done: release its edges</td></tr><tr><td>  if indeg[v] == 0 { enqueue(v) } }</td><td>last blocker gone: ready</td></tr><tr><td>return order, len(order) == n</td><td>shortfall means a cycle</td></tr></tbody></table><p>A task enters the queue only when its last prerequisite falls away; cycles never do.</p></div></details><details><summary>The silent cycle</summary><div><div class="cards"><article><p>The queue drained without a single error — my build order must be complete!</p><pre><code>order := kahn(graph)</code></pre><pre><code>[deps compile lint]</code></pre></article><article><p>test and release each wait on the other — the leftovers ARE the cycle!</p><pre><code>len(order) // 3 of 5</code></pre><pre><code>test &lt;-&gt; release: stuck</code></pre></article></div></div></details><section><h2>Animation</h2><p>Count incoming prerequisites <code>indeg</code>: only <code>dep</code> starts at <strong>in:0</strong>, while <code>cmp</code>, <code>tst</code>, <code>lnt</code> have <code>in:1</code> and <code>rel</code> waits on <strong>both</strong> <code>tst</code> and <code>lnt</code> (<code>in:2</code>).</p><p>Popping <code>dep</code> unlocks <code>cmp</code>; popping <code>cmp</code> unlocks <code>tst</code> and <code>lnt</code>. Notice <code>tst</code> drops <code>rel</code> to <code>in:1</code> (still blocked!), and only when <code>lnt</code> finishes does <code>rel</code> hit <code>in:0</code> — all <mark>5 of 5</mark> scheduled!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Count blockers: dep has in:0 (ready!), cmp/tst/lnt have in:1, rel has in:2."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Build DAG: dep -&gt; cmp -&gt; (tst, lnt) -&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:34,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:62,&quot;y&quot;:20},{&quot;id&quot;:&quot;lnt&quot;,&quot;x&quot;:62,&quot;y&quot;:80},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:90,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;lnt&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;lnt&quot;,&quot;to&quot;:&quot;rel&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Count blockers: dep has in:0 (ready!), cmp/tst/lnt have in:1, rel has in:2.&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;dep&quot;:&quot;in:0&quot;,&quot;cmp&quot;:&quot;in:1&quot;,&quot;tst&quot;:&quot;in:1&quot;,&quot;lnt&quot;:&quot;in:1&quot;,&quot;rel&quot;:&quot;in:2&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;dep&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;0 of 5&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Count blockers: dep has in:0 (ready!), cmp/tst/lnt have in:1, rel has in:2.</figcaption>
+      <ul><li>emitted: 0 of 5</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop dep -&gt; emit it; cmp drops to in:0 and joins queue. Pop cmp -&gt; tst &amp; lnt hit in:0!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Build DAG: dep -&gt; cmp -&gt; (tst, lnt) -&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:34,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:62,&quot;y&quot;:20},{&quot;id&quot;:&quot;lnt&quot;,&quot;x&quot;:62,&quot;y&quot;:80},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:90,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;lnt&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;lnt&quot;,&quot;to&quot;:&quot;rel&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop dep -&gt; emit it; cmp drops to in:0 and joins queue. Pop cmp -&gt; tst &amp; lnt hit in:0!&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;frontier&quot;,&quot;lnt&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;in:0&quot;,&quot;lnt&quot;:&quot;in:0&quot;,&quot;rel&quot;:&quot;in:2&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;lnt&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;tst&quot;,&quot;lnt&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;dep, cmp (2/5)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Pop dep -&gt; emit it; cmp drops to in:0 and joins queue. Pop cmp -&gt; tst &amp; lnt hit in:0!</figcaption>
+      <ul><li>emitted: dep, cmp (2/5)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop tst: rel drops from in:2 to in:1 — still waiting on lnt, so NOT enqueued yet!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Build DAG: dep -&gt; cmp -&gt; (tst, lnt) -&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:34,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:62,&quot;y&quot;:20},{&quot;id&quot;:&quot;lnt&quot;,&quot;x&quot;:62,&quot;y&quot;:80},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:90,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;lnt&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;lnt&quot;,&quot;to&quot;:&quot;rel&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop tst: rel drops from in:2 to in:1 — still waiting on lnt, so NOT enqueued yet!&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;done&quot;,&quot;lnt&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;done&quot;,&quot;lnt&quot;:&quot;in:0&quot;,&quot;rel&quot;:&quot;in:1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;lnt&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;rel indeg&quot;,&quot;value&quot;:&quot;2 -&gt; 1 (wait)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;3 of 5&quot;}]}]}"></canvas>
+      <figcaption>Pop tst: rel drops from in:2 to in:1 — still waiting on lnt, so NOT enqueued yet!</figcaption>
+      <ul><li>rel indeg: 2 -&gt; 1 (wait)</li><li>emitted: 3 of 5</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop lnt -&gt; rel hits in:0 -&gt; pop rel! len(order) == 5 confirms acyclic schedule."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Build DAG: dep -&gt; cmp -&gt; (tst, lnt) -&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:34,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:62,&quot;y&quot;:20},{&quot;id&quot;:&quot;lnt&quot;,&quot;x&quot;:62,&quot;y&quot;:80},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:90,&quot;y&quot;:50}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;lnt&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;lnt&quot;,&quot;to&quot;:&quot;rel&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop lnt -&gt; rel hits in:0 -&gt; pop rel! len(order) == 5 confirms acyclic schedule.&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;done&quot;,&quot;lnt&quot;:&quot;done&quot;,&quot;rel&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;done&quot;,&quot;lnt&quot;:&quot;done&quot;,&quot;rel&quot;:&quot;done&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;lnt&quot;,&quot;to&quot;:&quot;rel&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;5 of 5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;acyclic&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Every task waited until its last blocker cleared.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pop lnt -&gt; rel hits in:0 -&gt; pop rel! len(order) == 5 confirms acyclic schedule.</figcaption>
+      <ul><li>emitted: 5 of 5</li><li>acyclic: true</li><li>Every task waited until its last blocker cleared.</li></ul>
+    </figure></div><p>Cue: prerequisites, build order, task dependencies. Invariant: a node enters queue iff all blockers cleared; len(order) == n iff acyclic.</p></section><section><h2>How Kahn topological sort spots cycles</h2><p>Decrement indegrees as ready tasks finish — cycle nodes never reach zero</p><details><summary>Order a DAG and spot cycles in one pass</summary><div><p><strong>INDEGREE ZERO</strong> seeds <code>queue</code> with unblocked tasks, decrements dependents as each finishes, and checks <code>len(order) == n</code> at the end as a built-in cycle detector.</p><div class="cards"><article><strong>Peel ready 0s</strong><ul><li>seed indeg[i] == 0</li><li>pop u, append order</li><li>indeg[v]-- for kids</li></ul></article><article><strong>Built-in check</strong><ul><li>indeg[v]==0 -&gt; push</li><li>done: len(order)==n</li><li>&lt; n proves a cycle!</li></ul></article></div></div></details><details><summary>Edge direction decides who blocks whom</summary><div><p>If <code>u</code> must run <strong>before</strong> <code>v</code>, add directed edge <code>u -&gt; v</code> and increment <code>indeg[v]++</code> so <code>v</code> waits for <code>u</code>.</p><div class="cards"><article><strong>Build indeg</strong><ul><li>g[u] = append(g[u],v)</li><li>indeg[v]++</li><li>v waits on u</li></ul></article><article><strong>Unlock on 0</strong><ul><li>indeg[v]--</li><li>if indeg[v] == 0 {</li><li>  queue = append(q,v)</li></ul></article></div></div></details><details><summary>Deadlock cycle tst &lt;-&gt; rel caught!</summary><div><p>Suppose <code>tst</code> and <code>rel</code> wait on each other (<code>tst &lt;-&gt; rel</code>): <code>dep</code> and <code>cmp</code> peel cleanly, then <code>queue</code> empties with <code>len(order) = 2 &lt; 4</code> — catching the deadlock!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start: dep has in:0; cmp has in:1; tst has in:2 (cmp &amp; rel); rel has in:1."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Deadlock: dep -&gt; cmp -&gt; tst &lt;-&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:38,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:72,&quot;y&quot;:22},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:72,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;rel&quot;,&quot;to&quot;:&quot;tst&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start: dep has in:0; cmp has in:1; tst has in:2 (cmp &amp; rel); rel has in:1.&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;frontier&quot;},&quot;tags&quot;:{&quot;dep&quot;:&quot;in:0&quot;,&quot;cmp&quot;:&quot;in:1&quot;,&quot;tst&quot;:&quot;in:2&quot;,&quot;rel&quot;:&quot;in:1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;dep&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;0 of 4&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Start: dep has in:0; cmp has in:1; tst has in:2 (cmp &amp; rel); rel has in:1.</figcaption>
+      <ul><li>emitted: 0 of 4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="dep and cmp finish -&gt; tst drops from in:2 to in:1 (still blocked by rel!)."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Deadlock: dep -&gt; cmp -&gt; tst &lt;-&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:38,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:72,&quot;y&quot;:22},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:72,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;rel&quot;,&quot;to&quot;:&quot;tst&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;dep and cmp finish -&gt; tst drops from in:2 to in:1 (still blocked by rel!).&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;},&quot;tags&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;,&quot;tst&quot;:&quot;in:1&quot;,&quot;rel&quot;:&quot;in:1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;emitted&quot;,&quot;value&quot;:&quot;2 of 4&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>dep and cmp finish -&gt; tst drops from in:2 to in:1 (still blocked by rel!).</figcaption>
+      <ul><li>emitted: 2 of 4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Queue is empty while tst (in:1) &lt;-&gt; rel (in:1) deadlock: 2 != 4 proves cycle!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Deadlock: dep -&gt; cmp -&gt; tst &lt;-&gt; rel&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;dep&quot;,&quot;x&quot;:12,&quot;y&quot;:50},{&quot;id&quot;:&quot;cmp&quot;,&quot;x&quot;:38,&quot;y&quot;:50},{&quot;id&quot;:&quot;tst&quot;,&quot;x&quot;:72,&quot;y&quot;:22},{&quot;id&quot;:&quot;rel&quot;,&quot;x&quot;:72,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;dep&quot;,&quot;to&quot;:&quot;cmp&quot;},{&quot;from&quot;:&quot;cmp&quot;,&quot;to&quot;:&quot;tst&quot;},{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;},{&quot;from&quot;:&quot;rel&quot;,&quot;to&quot;:&quot;tst&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Queue is empty while tst (in:1) &lt;-&gt; rel (in:1) deadlock: 2 != 4 proves cycle!&quot;,&quot;nodes&quot;:{&quot;dep&quot;:&quot;done&quot;,&quot;cmp&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;tst&quot;:&quot;red&quot;,&quot;rel&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;tst&quot;:&quot;in:1!&quot;,&quot;rel&quot;:&quot;in:1!&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;tst&quot;,&quot;to&quot;:&quot;rel&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;rel&quot;,&quot;to&quot;:&quot;tst&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;2 == 4?&quot;,&quot;value&quot;:&quot;false (cycle!)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Queue is empty while tst (in:1) &lt;-&gt; rel (in:1) deadlock: 2 != 4 proves cycle!</figcaption>
+      <ul><li>2 == 4?: false (cycle!)</li></ul>
+    </figure></div></div></details><details><summary>Empty queue alone does not prove no cycle</summary><div><p>Kahn’s loop exits silently as soon as <code>len(queue) == 0</code> even when half the graph is stuck in a cycle! Always check <code>len(order) == n</code> before trusting <code>order</code>.</p><div class="cards"><article><strong>Return order</strong><ul><li>queue drained cleanly</li><li>order = [deps compile]</li><li>dropped 3 cycle tasks!</li></ul></article><article><strong>len(order) == n</strong><ul><li>2 emitted != 5 total</li><li>flags cycle instantly</li><li>no extra DFS needed</li></ul></article></div></div></details><details><summary>Runnable Kahn scheduler + cycle verdict</summary><div><p>Every vertex enters <code>queue</code> at most once and every edge decrements <code>indeg</code> at most once: <code>O(V + E)</code> total.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  names := []string{&quot;deps&quot;, &quot;compile&quot;, &quot;test&quot;, &quot;lint&quot;, &quot;release&quot;}
+  edges := [][2]int{{0, 1}, {1, 2}, {1, 3}, {2, 4}, {3, 4}}
+  n := len(names)
+  g := make([][]int, n)
+  indeg := make([]int, n)
+  for _, e := range edges {
+    g[e[0]] = append(g[e[0]], e[1])
+    indeg[e[1]]++
+  }
+  queue := []int{}
+  for i, d := range indeg {
+    if d == 0 {
+      queue = append(queue, i)
+    }
+  }
+  order := []string{}
+  for len(queue) &gt; 0 {
+    u := queue[0]
+    queue = queue[1:]
+    order = append(order, names[u])
+    for _, v := range g[u] {
+      indeg[v]--
+      fmt.Printf(&quot;%s done -&gt; %s indeg=%d\n&quot;, names[u], names[v], indeg[v])
+      if indeg[v] == 0 {
+        queue = append(queue, v)
+      }
+    }
+  }
+  fmt.Println(&quot;order:&quot;, order)
+  fmt.Println(&quot;all scheduled:&quot;, len(order) == n)
+}
+</code></pre><ul><li>indeg[e[1]]++ — count prerequisites pointing into e[1]</li><li>if indeg[v] == 0 { — enqueue task once its last blocker clears</li><li>fmt.Println(&quot;all scheduled:&quot;, len(order) == n) — shortfall below n detects directed cycles</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>The queue drains but len(order) is 3 of 5. What happened?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The seed scan missed an indegree-0 node</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The two leftover nodes sit on a cycle</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The graph had duplicate edges</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Two isolated nodes were skipped</span>
+      </label>
+      <p class="answer-note" hidden>Nodes on a cycle never reach indegree zero, so Kahn quietly leaves them behind.</p></fieldset><fieldset><legend>Which nodes seed the queue before the loop starts?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Only node 0</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Every node with indegree zero, isolated ones included</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Nodes with no outgoing edges</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>One arbitrary node per component</span>
+      </label>
+      <p class="answer-note" hidden>Anything unblocked starts ready — an isolated task is a valid first output.</p></fieldset><fieldset><legend>What does emitting node u from the queue guarantee?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Every prerequisite of u was already emitted</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>u has no outgoing edges left</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>u finishes last in DFS postorder</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>u has the smallest index remaining</span>
+      </label>
+      <p class="answer-note" hidden>u entered the queue when indeg hit zero: every edge into u was already peeled.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/toposort">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="topological-sort.html">Topological Sort (DFS Post-Order)</a></li><li><a href="course-schedule.html">Course Schedule</a></li><li><a href="imp-2-alien-dictionary.html">Alien Dictionary</a></li><li><a href="imp-15-find-all-possible-recipes-from-given-supplies.html">Find All Possible Recipes From Given Supplies</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-topological-sort" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-topological-sort">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-topological-sort">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-topological-sort">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-topological-sort" hidden>
+      <label for="note-pattern-topological-sort">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-topological-sort" rows="4" data-note-input="pattern-topological-sort" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-2-coloring.html">← Two-coloring</a>
+      <a data-next-item href="pattern-union-find.html">Union-find →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token buckets and distributed rate limits</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-token-buckets">Open in Learn</a></nav><h1>Token buckets and distributed rate limits</h1><p>Refill tokens from elapsed time, cap the bucket at its burst size, and spend each token with one atomic check.</p></header><aside><strong>Do first</strong><ul><li><a href="design-idempotent-retries.html">Retries, queues, and idempotency keys</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Refill a token bucket lazily from elapsed time and cap it at the burst size.</li><li>Estimate a sliding window from two fixed-window counters weighted by overlap.</li><li>Enforce one limit across many servers with an atomic refill-check-spend in a shared store.</li></ul></section><p>Logger Rate Limiter allows one print per message every 10 seconds. A public API usually promises more: about 2 requests a second per user with bursts of up to 20, enforced across a fleet of servers. A token bucket meets that contract with two numbers per key. Tokens drip in at rate r up to capacity b, and each request spends one token or is refused. Nothing ticks in the background: each call adds the refill earned since the previous call.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>After each call, tokens equals what the bucket would hold had it refilled continuously since the previous update, never more than capacity, and last is the time of that update. A request is allowed exactly when at least one whole token is there, and only an allowed request spends one.</p></aside><ol><li><strong>Refill</strong> Add (now - last) × rate tokens, cap the total at capacity, and set last to now.</li><li><strong>Decide</strong> If at least one token is left, spend it and allow the request.</li><li><strong>Refuse</strong> Otherwise refuse with HTTP 429 and a Retry-After of (1 - tokens) / rate seconds.</li></ol><figure><figcaption>Two numbers per key and O(1) per call; the min caps the burst after a long idle.</figcaption>
+        <pre><code>allow(key, now):
+  b = buckets[key]                     // a new key starts full
+  b.tokens = min(capacity, b.tokens + (now - b.last) * rate)
+  b.last = now
+  if b.tokens &lt; 1: return false        // retry after (1 - tokens) / rate
+  b.tokens -= 1
+  return true</code></pre>
+        
+        </figure><table><tbody><tr><th>Algorithm</th><th>State per key</th><th>Behavior</th></tr><tr><td>Token bucket</td><td>tokens and last refill time</td><td>bursts up to capacity, then rate r on average</td></tr><tr><td>Leaky bucket</td><td>a queue drained at rate r</td><td>smooth output at exactly r, at the cost of queueing delay</td></tr><tr><td>Sliding-window counter</td><td>counts for the current and previous fixed windows</td><td>estimates the last W seconds as prev × (1 - elapsed / W) + curr</td></tr></tbody></table><p>A sliding-window counter weights the previous window by how much of it still overlaps the last W seconds. With W = 60 seconds, 30 seconds into a window that has 40 requests after a previous window of 100, the estimate is 100 × 0.5 + 40 = 90. It needs two counters per key and avoids the fixed window&#39;s double burst at a boundary, at the price of assuming the previous window&#39;s requests were spread evenly.</p><h2>One limit, many servers</h2><p>When each server keeps its own buckets, a user whose requests spread over 10 servers gets 10 times the limit. Keep the buckets in a shared store and make refill, check, and spend one atomic step, such as a script that runs inside the store or a compare-and-swap retry loop. Otherwise two servers can both read 1 token, both allow, and both write back 0.</p><aside><strong>Interview edge</strong><p>Logger Rate Limiter is a token bucket with capacity 1 that refills 0.1 tokens a second. A print at 1 spends the token, a call at 10 finds 0.9 tokens and is refused, and a call at 11 finds a whole token again.</p></aside><aside><strong>Watch out</strong><p>Refilling without the cap lets an idle key bank tokens without limit. A user silent for an hour at 2 tokens a second returns with 7,200 tokens and can fire them all at once; min(capacity, ...) keeps the worst burst at the bucket size.</p></aside><h2>Drain and refill a bucket</h2><figure><figcaption>Tokens are counted in tenths so every refill is an exact integer. Alice spends her burst of 20 at t=0, earns 2 tokens a second after that, and 57 idle seconds still refill only to 20; foo is Logger Rate Limiter as a bucket of capacity 1.</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+// Limiter keeps two numbers per key. Tokens are counted in tenths so a
+// refill of 0.1 tokens a second stays an exact integer.
+type Limiter struct {
+	capacity int // tenths of a token
+	rate     int // tenths of a token per second
+	tokens   map[string]int
+	last     map[string]int
+}
+
+func newLimiter(capacity, rate int) *Limiter {
+	return &amp;Limiter{capacity, rate, map[string]int{}, map[string]int{}}
+}
+
+func (l *Limiter) allow(key string, now int) bool {
+	if _, seen := l.tokens[key]; !seen {
+		l.tokens[key], l.last[key] = l.capacity, now // a new key starts full
+	}
+	tokens := l.tokens[key] + (now-l.last[key])*l.rate
+	if tokens &gt; l.capacity {
+		tokens = l.capacity // idle time never buys more than one burst
+	}
+	l.last[key] = now
+	if tokens &lt; 10 {
+		l.tokens[key] = tokens
+		return false
+	}
+	l.tokens[key] = tokens - 10
+	return true
+}
+
+// retryAfter is (1 - tokens) / rate, in tenths of a second, rounded up.
+func (l *Limiter) retryAfter(key string) int {
+	missing := 10 - l.tokens[key]
+	if missing &lt;= 0 {
+		return 0
+	}
+	return (missing*10 + l.rate - 1) / l.rate
+}
+
+func tenths(n int) string {
+	return fmt.Sprintf(&quot;%d.%d&quot;, n/10, n%10)
+}
+
+func main() {
+	fmt.Println(&quot;api: capacity 20, refill 2 tokens a second&quot;)
+	api := newLimiter(200, 20)
+	for _, b := range []struct{ t, sent int }{{0, 22}, {1, 3}, {3, 1}, {60, 25}} {
+		allowed := 0
+		for i := 0; i &lt; b.sent; i++ {
+			if api.allow(&quot;alice&quot;, b.t) {
+				allowed++
+			}
+		}
+		fmt.Printf(&quot;t=%-2d sent %-2d allowed %-2d refused %d  tokens %s&quot;,
+			b.t, b.sent, allowed, b.sent-allowed, tenths(api.tokens[&quot;alice&quot;]))
+		if allowed &lt; b.sent {
+			fmt.Printf(&quot;  429, retry after %s s&quot;, tenths(api.retryAfter(&quot;alice&quot;)))
+		}
+		fmt.Println()
+	}
+
+	fmt.Println(&quot;logger: capacity 1, refill 0.1 tokens a second&quot;)
+	logger := newLimiter(10, 1)
+	for _, t := range []int{1, 10, 11} {
+		if logger.allow(&quot;foo&quot;, t) {
+			fmt.Printf(&quot;t=%-2d foo allow   tokens %s\n&quot;, t, tenths(logger.tokens[&quot;foo&quot;]))
+		} else {
+			fmt.Printf(&quot;t=%-2d foo refuse  tokens %s  retry after %s s\n&quot;,
+				t, tenths(logger.tokens[&quot;foo&quot;]), tenths(logger.retryAfter(&quot;foo&quot;)))
+		}
+	}
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>api: capacity 20, refill 2 tokens a second
+t=0  sent 22 allowed 20 refused 2  tokens 0.0  429, retry after 0.5 s
+t=1  sent 3  allowed 2  refused 1  tokens 0.0  429, retry after 0.5 s
+t=3  sent 1  allowed 1  refused 0  tokens 3.0
+t=60 sent 25 allowed 20 refused 5  tokens 0.0  429, retry after 0.5 s
+logger: capacity 1, refill 0.1 tokens a second
+t=1  foo allow   tokens 0.0
+t=10 foo refuse  tokens 0.9  retry after 1.0 s
+t=11 foo allow   tokens 0.0
+</code></pre></div>
+  </div></div></details>
+        <p>Delete the cap in <code>allow</code> and predict how many of the 25 requests at t=60 are allowed before re-running.</p></figure><section><h2>Key points</h2><ul><li>A token bucket keeps two numbers per key and refills lazily from elapsed time.</li><li>Cap tokens at capacity so idle time never buys more than one full burst.</li><li>A sliding-window counter estimates the last W seconds from two fixed-window counts.</li><li>Across servers, refill, check, and spend in one atomic step in a shared store.</li></ul></section><aside><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a><p>Model the 10-second rule as a bucket of capacity 1 that refills 0.1 tokens a second: 10 refuses and 11 allows.</p></aside><section><h2>REFILL ON READ</h2><ul><li>b.tokens = min(cap, b.tokens+dt*rate)</li><li>if b.tokens &lt; 1 { return false }</li><li>b.tokens--</li></ul></section><details><summary>Anatomy of a token-bucket check</summary><div><table><tbody><tr><td>dt := now.Sub(b.last).Seconds()</td><td>time since the last update</td></tr><tr><td>b.tokens = min(b.cap, b.tokens+dt*b.rate)</td><td>lazy refill, capped at the burst</td></tr><tr><td>b.last = now</td><td>the refill is now accounted for</td></tr><tr><td>if b.tokens &lt; 1 {</td><td>not even one whole token</td></tr><tr><td>  return false</td><td>refuse: 429, retry later</td></tr><tr><td>}</td><td></td></tr><tr><td>b.tokens--</td><td>an allowed call spends one</td></tr><tr><td>return true</td><td>within the rate and the burst</td></tr></tbody></table><p>No timer refills the bucket; each call settles the elapsed time first, then decides.</p></div></details><details><summary>The hoarded tokens</summary><div><div class="cards"><article><p>Quiet users earned their tokens. Let them spend their savings!</p><pre><code>b.tokens += dt * b.rate</code></pre><pre><code>idle 1 h: tokens = 7,200, burst = 7,200</code></pre></article><article><p>An hour of silence just bought 7,200 requests at once. Cap the bucket at its burst size!</p><pre><code>b.tokens = min(b.cap, b.tokens+dt*b.rate)</code></pre><pre><code>idle 1 h: tokens = 20, burst = 20</code></pre></article></div></div></details><section><h2>Animation</h2><p>Capacity <code>3</code>, refill <code>1</code> token per second, bucket full at <code>t = 0</code>. Three calls at <code>t = 0</code> spend all three tokens; a fourth finds <code>0</code> and is refused without spending anything.</p><p>At <code>t = 2</code> the call first adds <code>(2 - 0) x 1 = 2</code> tokens, then spends one. At <code>t = 10</code> the refill of <code>8</code> <mark>is capped at 3</mark>, so an idle key never saves up more than one burst.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Full bucket at t = 0: three calls spend the tokens 3 -&gt; 2 -&gt; 1 -&gt; 0"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Capacity 3, refill 1 token per second&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[0,0,0,0,2,10],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;tokens&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;allowed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Full bucket at t = 0: three calls spend the tokens 3 -&gt; 2 -&gt; 1 -&gt; 0&quot;,&quot;values&quot;:[[0,0,0,0,2,10],[2,1,0,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],[&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;capacity&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;rate&quot;,&quot;value&quot;:&quot;1 per s&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;tokens&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A full bucket absorbs a burst of three&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Full bucket at t = 0: three calls spend the tokens 3 -&gt; 2 -&gt; 1 -&gt; 0</figcaption>
+      <ul><li>capacity: 3</li><li>rate: 1 per s</li><li>tokens: 0</li><li>A full bucket absorbs a burst of three</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="4th call at t = 0: no time has passed, so no refill; 0 &lt; 1 -&gt; refused"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Capacity 3, refill 1 token per second&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[0,0,0,0,2,10],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;tokens&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;allowed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;4th call at t = 0: no time has passed, so no refill; 0 &lt; 1 -&gt; refused&quot;,&quot;values&quot;:[[0,0,0,0,2,10],[2,1,0,0,&quot;-&quot;,&quot;-&quot;],[&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;no&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;refill&quot;,&quot;value&quot;:&quot;0 x 1 = 0&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;429&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A refusal spends nothing&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>4th call at t = 0: no time has passed, so no refill; 0 &lt; 1 -&gt; refused</figcaption>
+      <ul><li>refill: 0 x 1 = 0</li><li>gives: 429</li><li>A refusal spends nothing</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="t = 2: refill (2 - 0) x 1 = 2 tokens, then spend 1 -&gt; 1 left"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Capacity 3, refill 1 token per second&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[0,0,0,0,2,10],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;tokens&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;allowed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 2: refill (2 - 0) x 1 = 2 tokens, then spend 1 -&gt; 1 left&quot;,&quot;values&quot;:[[0,0,0,0,2,10],[2,1,0,0,1,&quot;-&quot;],[&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;no&quot;,&quot;yes&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;refill&quot;,&quot;value&quot;:&quot;+2&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;tokens&quot;,&quot;value&quot;:&quot;2 -&gt; 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Elapsed time pays for the refill&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>t = 2: refill (2 - 0) x 1 = 2 tokens, then spend 1 -&gt; 1 left</figcaption>
+      <ul><li>refill: +2</li><li>tokens: 2 -&gt; 1</li><li>Elapsed time pays for the refill</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="t = 10: a refill of 8 would make 9, but the cap keeps 3; spend 1 -&gt; 2 left"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Capacity 3, refill 1 token per second&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;call t&quot;,&quot;values&quot;:[0,0,0,0,2,10],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;tokens&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;allowed&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;t = 10: a refill of 8 would make 9, but the cap keeps 3; spend 1 -&gt; 2 left&quot;,&quot;values&quot;:[[0,0,0,0,2,10],[2,1,0,0,1,2],[&quot;yes&quot;,&quot;yes&quot;,&quot;yes&quot;,&quot;no&quot;,&quot;yes&quot;,&quot;yes&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:5,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:2,&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;refill&quot;,&quot;value&quot;:&quot;+8, capped at 3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;tokens&quot;,&quot;value&quot;:&quot;3 -&gt; 2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The cap limits the burst after idle time&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>t = 10: a refill of 8 would make 9, but the cap keeps 3; spend 1 -&gt; 2 left</figcaption>
+      <ul><li>refill: +8, capped at 3</li><li>tokens: 3 -&gt; 2</li><li>The cap limits the burst after idle time</li></ul>
+    </figure></div><p>Invariant: tokens never exceeds capacity, and only allowed calls spend a token.</p></section><section><h2>Token Buckets at Scale</h2><p>Refill from elapsed time, cap the burst, and spend tokens atomically.</p><details><summary>Two numbers per key: tokens and last</summary><div><p><strong>REFILL ON READ</strong>: no timer drips tokens in. Each call adds <code>elapsed x rate</code>, caps the total at capacity, and spends one token if a whole token is there.</p><div class="cards"><article><strong>Token bucket</strong><ul><li>tokens + last</li><li>bursts up to b</li><li>average rate r</li></ul></article><article><strong>Leaky bucket</strong><ul><li>FIFO drained at r</li><li>smooth output</li><li>adds queue delay</li></ul></article><article><strong>Window count</strong><ul><li>prev and curr</li><li>weighted estimate</li><li>O(1) per key</li></ul></article></div><p>Capacity sets the burst; rate sets the long-run average.</p></div></details><details><summary>Anatomy of allow()</summary><div><p>Compute the refill from <code>now - last</code>, cap it with <code>min(capacity, ...)</code>, move <code>last</code> to <code>now</code>, then spend one token or refuse with a <code>Retry-After</code> of <code>(1 - tokens) / rate</code> seconds.</p><div class="cards"><article><strong>Refill</strong><ul><li>dt = now - last</li><li>tokens += dt x rate</li><li>tokens = min(cap, tokens)</li></ul></article><article><strong>Decide</strong><ul><li>tokens &lt; 1: refuse, 429</li><li>else tokens -= 1</li><li>return allowed</li></ul></article></div></div></details><details><summary>Weighting the previous window</summary><div><p>Limit <code>100</code> per <code>60 s</code>. The previous window counted <code>100</code> and the current one <code>40</code> so far. At <code>30 s</code> into the current window, half of the previous window still overlaps the last minute.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Fixed counts: the previous window saw 100, the current one 40 after 30 s"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sliding-window counter, W = 60 s, limit 100&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;window&quot;,&quot;values&quot;:[&quot;prev&quot;,&quot;curr&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[100,40],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;weight&quot;,&quot;values&quot;:[&quot;?&quot;,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Fixed counts: the previous window saw 100, the current one 40 after 30 s&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;prev&quot;,&quot;value&quot;:&quot;100&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;curr&quot;,&quot;value&quot;:&quot;40&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Two counters per key, no timestamp log&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Fixed counts: the previous window saw 100, the current one 40 after 30 s</figcaption>
+      <ul><li>prev: 100</li><li>curr: 40</li><li>Two counters per key, no timestamp log</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Half of the previous window overlaps the last 60 s: weight 1 - 30/60 = 0.5"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sliding-window counter, W = 60 s, limit 100&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;window&quot;,&quot;values&quot;:[&quot;prev&quot;,&quot;curr&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[100,40],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;weight&quot;,&quot;values&quot;:[&quot;?&quot;,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Half of the previous window overlaps the last 60 s: weight 1 - 30/60 = 0.5&quot;,&quot;values&quot;:[[&quot;prev&quot;,&quot;curr&quot;],[100,40],[0.5,1]],&quot;marks&quot;:[{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;elapsed&quot;,&quot;value&quot;:&quot;30 of 60 s&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;weight&quot;,&quot;value&quot;:&quot;0.5&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Assume the old window&#39;s calls were even&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Half of the previous window overlaps the last 60 s: weight 1 - 30/60 = 0.5</figcaption>
+      <ul><li>elapsed: 30 of 60 s</li><li>weight: 0.5</li><li>Assume the old window&#39;s calls were even</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Estimate 100 x 0.5 + 40 = 90, under the limit of 100, so the request is allowed"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sliding-window counter, W = 60 s, limit 100&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;window&quot;,&quot;values&quot;:[&quot;prev&quot;,&quot;curr&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;count&quot;,&quot;values&quot;:[100,40],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;weight&quot;,&quot;values&quot;:[&quot;?&quot;,1],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Estimate 100 x 0.5 + 40 = 90, under the limit of 100, so the request is allowed&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;estimate&quot;,&quot;value&quot;:&quot;90&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;limit&quot;,&quot;value&quot;:&quot;100&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;allow&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;No double burst at the window boundary&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Estimate 100 x 0.5 + 40 = 90, under the limit of 100, so the request is allowed</figcaption>
+      <ul><li>estimate: 90</li><li>limit: 100</li><li>gives: allow</li><li>No double burst at the window boundary</li></ul>
+    </figure></div></div></details><details><summary>Idle time must not buy unlimited bursts</summary><div><p>Without the cap, a key idle for an hour at <code>2</code> tokens a second returns with <code>7,200</code> tokens and can fire them all at once. <code>min(capacity, ...)</code> keeps the worst burst at the bucket size.</p><div class="cards"><article><strong>No cap</strong><ul><li>tokens += 3,600 x 2</li><li>tokens = 7,200</li><li>7,200 calls at once</li></ul></article><article><strong>Capped</strong><ul><li>min(20, tokens + 7,200)</li><li>tokens = 20</li><li>a burst of 20, then 2/s</li></ul></article></div></div></details><details><summary>Token bucket allow()</summary><div><p>Refill from elapsed time, cap at capacity, then spend one token or refuse.</p><pre><code>allow(key, now):
+  b = buckets[key]                     // a new key starts full
+  b.tokens = min(capacity, b.tokens + (now - b.last) * rate)
+  b.last = now
+  if b.tokens &lt; 1: return false        // retry after (1 - tokens) / rate
+  b.tokens -= 1
+  return true</code></pre><ul><li>b.tokens = min(capacity, b.tokens + (now - b.last) * rate) — lazy refill, capped at the burst</li><li>b.last = now — the refill is now accounted for</li><li>if b.tokens &lt; 1: return false — refuse without spending</li><li>b.tokens -= 1 — an allowed call spends one</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A bucket has capacity 20 and refills 2 tokens a second. It is empty, then idle for 30 seconds. How many requests can burst through at once?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>20</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>60</span>
+      </label>
+      <p class="answer-note" hidden>30 seconds × 2 tokens is 60 tokens of refill, capped at the capacity of 20.</p></fieldset><fieldset><legend>W = 60 s. Thirty seconds into the current window it has 40 requests; the previous window had 100. What does a sliding-window counter estimate?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>40</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>90</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>140</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>70</span>
+      </label>
+      <p class="answer-note" hidden>100 × (1 - 30/60) + 40 = 90.</p></fieldset><fieldset><legend>Ten servers each keep their own bucket of 100 requests a minute for the same user. What limit does the user actually get?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Exactly 100 a minute</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>Up to about 1,000 a minute, spread across the servers</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>No limit at all</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>10 a minute</span>
+      </label>
+      <p class="answer-note" hidden>Each server enforces 100 on its own; only a shared, atomically updated bucket enforces 100 in total.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/sliding-window">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li></ul></section><div class="item-study-controls" data-item-controls="design-token-buckets" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-token-buckets">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-token-buckets">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-token-buckets">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-token-buckets" hidden>
+      <label for="note-design-token-buckets">Saved locally in this browser for Design</label>
+      <textarea id="note-design-token-buckets" rows="4" data-note-input="design-token-buckets" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-idempotent-retries.html">← Retries, queues, and idempotency keys</a>
+      <a data-next-item href="design-slos-and-percentiles.html">Metrics, percentiles, and error budgets →</a>
+    </nav>
+  </div></main>
+</html>

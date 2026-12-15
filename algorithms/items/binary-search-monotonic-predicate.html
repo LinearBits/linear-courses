@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary search is a predicate, not an array</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/binary-search.html">Binary Search</a><a href="../topics/binary-search/binary-search--fundamentals.html">Fundamentals</a><a href="https://linearbits.com/learn/studio?item=binary-search-monotonic-predicate">Open in Learn</a></nav><h1>Binary search is a predicate, not an array</h1><p>Binary search a monotone yes/no question over a bounded, discrete domain.</p></header><section><h2>Learning objectives</h2><ul><li>Express search as a monotone true-or-false boundary.</li></ul></section><p>Most people learn binary search as &quot;find a number in a sorted array.&quot; The broader idea works on a bounded, discrete, ordered domain: if a <strong>yes/no question</strong> has a <em>no-then-yes</em> answer sequence, you can locate the boundary in <code>O(log n)</code> predicate calls over n candidates.</p><h2>The predicate, not the array</h2><p>Call the question <code>pred(x)</code>. Within the chosen bounds, the key requirement is <strong>monotonicity</strong>: once <code>pred</code> becomes true it stays true. So the domain looks like <code>false false false | true true true</code>, and your job is to find the <strong>first</strong> true position, or the upper bound if none is true.</p><aside><strong>The key precondition</strong><p>Choose finite bounds and prove the predicate is monotonic across them. A sorted array is one common source of that property; the cost of each predicate call also counts toward total runtime.</p></aside><figure><figcaption>One routine finds the boundary of any monotonic predicate</figcaption>
+        <pre><code>// firstTrue returns the smallest x in [lo, hi) with pred(x) true,
+// or hi if pred is never true. pred must be monotonic.
+// Requires 0 &lt;= lo &lt;= hi so midpoint arithmetic stays in range.
+func firstTrue(lo, hi int, pred func(int) bool) int {
+	for lo &lt; hi {
+		mid := lo + (hi-lo)/2
+		if pred(mid) {
+			hi = mid // mid might be the answer — keep it
+		} else {
+			lo = mid + 1 // mid is too small — discard it
+		}
+	}
+	return lo
+}</code></pre>
+        
+        </figure><h2>Classic search is just one predicate</h2><p>Finding a target in a sorted slice is <code>firstTrue</code> with the predicate <code>a[i] &gt;= target</code>. The boundary it returns is the first element not smaller than the target; a single equality check confirms a hit.</p><figure><figcaption>Ordinary search expressed through the predicate</figcaption>
+        <pre><code>i := firstTrue(0, len(a), func(i int) bool { return a[i] &gt;= target })
+if i &lt; len(a) &amp;&amp; a[i] == target {
+	return i // found
+}
+return -1 // not present</code></pre>
+        
+        </figure><aside><strong>Watch out</strong><p>Binary search needs a predicate that flips once, from false to true. An equality test such as a[i] == target turns true and then false again, so a probe can discard the half that holds the answer; search for the first a[i] &gt;= target instead.</p></aside><section><h2>Key points</h2><ul><li>Binary search finds the boundary of a monotonic predicate <code>false...false|true...true</code>.</li><li>The predicate is the abstraction; a sorted array is just one predicate, <code>a[i] &gt;= target</code>.</li><li>Choose finite bounds and prove the predicate before reusing the boundary finder.</li></ul></section><aside><a href="binary-search.html">Binary Search</a><p>Before coding, name the predicate that flips exactly once across the array.</p></aside><section><h2>FIND THE FLIP</h2><ul><li>false false | true true</li><li>if pred(mid) { hi = mid }</li><li>a[i] &gt;= target</li></ul></section><details><summary>Anatomy of a first-true search</summary><div><table><tbody><tr><td>for lo &lt; hi {</td><td>unresolved range is [lo, hi)</td></tr><tr><td>  mid := lo + (hi-lo)/2</td><td>lo &lt;= mid &lt; hi</td></tr><tr><td>  if pred(mid) {</td><td></td></tr><tr><td>    hi = mid</td><td>true: mid may be the first</td></tr><tr><td>  } else {</td><td></td></tr><tr><td>    lo = mid + 1</td><td>false: discard mid</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td>lo == hi: the first true, or hi</td></tr></tbody></table><p>Monotonic means one flip from false to true, so each probe safely discards half and lo lands on the first true.</p></div></details><details><summary>The bumpy predicate</summary><div><div class="cards"><article><p>I want the 3 in [1 3 5 7 9], so the predicate is simply a[i] == target!</p><pre><code>return a[i] == target</code></pre><pre><code>index 5</code></pre></article><article><p>== goes true, then false again, so probing 5 threw the 3 away. &gt;= flips exactly once.</p><pre><code>return a[i] &gt;= target</code></pre><pre><code>index 1</code></pre></article></div></div></details><section><h2>Animation</h2><p>Forget sorted numbers for a moment: binary search actually locates the <strong>single flip</strong> in <code>F, F, F, T, T, T</code>. For <code>a = [1, 3, 5, 7, 9, 11]</code>, predicate <code>a[i] &gt;= 7</code> flips once at index <code>3</code>.</p><p>A <code>T</code> at <code>mid</code> sets <mark>hi = mid</mark> (keeping <code>mid</code> as a candidate); an <code>F</code> sets <mark>lo = mid + 1</mark> (discarding <code>mid</code> and everything left of it).</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Range [0, 6): probe mid = 3 -&gt; a[3]=7 gives T! Keep 3 via hi = mid = 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pred(i): a[i] &gt;= 7 flips once from F to T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9,11]},{&quot;label&quot;:&quot;pred&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;F&quot;,&quot;F&quot;,&quot;T&quot;,&quot;T&quot;,&quot;T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Range [0, 6): probe mid = 3 -&gt; a[3]=7 gives T! Keep 3 via hi = mid = 3.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;lo&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;row&quot;:0,&quot;at&quot;:6,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;to&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pred(3)&quot;,&quot;value&quot;:&quot;true (7&gt;=7)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next [lo,hi)&quot;,&quot;value&quot;:&quot;[0, 3)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Range [0, 6): probe mid = 3 -&gt; a[3]=7 gives T! Keep 3 via hi = mid = 3.</figcaption>
+      <ul><li>pred(3): true (7&gt;=7)</li><li>next [lo,hi): [0, 3)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Range [0, 3): probe mid = 1 -&gt; a[1]=3 gives F! Drop 0..1 via lo = mid + 1 = 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pred(i): a[i] &gt;= 7 flips once from F to T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9,11]},{&quot;label&quot;:&quot;pred&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;F&quot;,&quot;F&quot;,&quot;T&quot;,&quot;T&quot;,&quot;T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Range [0, 3): probe mid = 1 -&gt; a[1]=3 gives F! Drop 0..1 via lo = mid + 1 = 2.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:0,&quot;label&quot;:&quot;lo&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pred(1)&quot;,&quot;value&quot;:&quot;false (3&lt;7)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;next [lo,hi)&quot;,&quot;value&quot;:&quot;[2, 3)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Range [0, 3): probe mid = 1 -&gt; a[1]=3 gives F! Drop 0..1 via lo = mid + 1 = 2.</figcaption>
+      <ul><li>pred(1): false (3&lt;7)</li><li>next [lo,hi): [2, 3)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Range [2, 3): probe mid = 2 -&gt; a[2]=5 gives F! Advance lo = 2 + 1 = 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pred(i): a[i] &gt;= 7 flips once from F to T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9,11]},{&quot;label&quot;:&quot;pred&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;F&quot;,&quot;F&quot;,&quot;T&quot;,&quot;T&quot;,&quot;T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Range [2, 3): probe mid = 2 -&gt; a[2]=5 gives F! Advance lo = 2 + 1 = 3.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;lo,mid&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;hi&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pred(2)&quot;,&quot;value&quot;:&quot;false (5&lt;7)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;next [lo,hi)&quot;,&quot;value&quot;:&quot;[3, 3)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Range [2, 3): probe mid = 2 -&gt; a[2]=5 gives F! Advance lo = 2 + 1 = 3.</figcaption>
+      <ul><li>pred(2): false (5&lt;7)</li><li>next [lo,hi): [3, 3)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="lo == hi == 3: loop stops right on the first true (a[3] = 7)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;pred(i): a[i] &gt;= 7 flips once from F to T&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9,11]},{&quot;label&quot;:&quot;pred&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;F&quot;,&quot;F&quot;,&quot;T&quot;,&quot;T&quot;,&quot;T&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;lo == hi == 3: loop stops right on the first true (a[3] = 7)!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;lo=hi&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;firstTrue&quot;,&quot;value&quot;:&quot;index 3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;a[3]&quot;,&quot;value&quot;:&quot;7&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Three probes found the exact F|T seam!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>lo <mark> hi </mark> 3: loop stops right on the first true (a[3] = 7)!</figcaption>
+      <ul><li>firstTrue: index 3</li><li>a[3]: 7</li><li>Three probes found the exact F|T seam!</li></ul>
+    </figure></div><p>Monotonicity means false never reappears after true — one probe safely rules out half.</p></section><section><h2>Binary search as a predicate</h2><p>Turn your question into false...false | true...true, then find the first true</p><details><summary>One routine for every boundary</summary><div><p>Any domain where a yes/no test flips <strong>at most once</strong> from <code>false</code> to <code>true</code> can be searched in <code>O(log N)</code> probes.</p><p>Sorted array lookup is just one special predicate: <code>pred(i) = a[i] &gt;= target</code>.</p><div class="cards"><article><strong>Monotone strip</strong><ul><li>false false | true true</li><li>never flips back to F</li><li>unique first true</li></ul></article><article><strong>Two-branch rule</strong><ul><li>pred(mid) -&gt; hi = mid</li><li>!pred(mid) -&gt; lo=mid+1</li><li>converges at lo == hi</li></ul></article></div></div></details><details><summary>Why hi = mid and lo = mid + 1 pair</summary><div><p>When <code>pred(mid)</code> is <code>true</code>, <code>mid</code> itself might be the <strong>first</strong> <code>true</code>, so <code>hi = mid</code> keeps it.</p><p>When <code>pred(mid)</code> is <code>false</code>, <code>mid</code> cannot be the first <code>true</code>, so <code>lo = mid + 1</code> drops it cleanly.</p><div class="cards"><article><strong>True at mid</strong><ul><li>hi = mid</li><li>mid stays candidate</li><li>drops &gt; mid half</li></ul></article><article><strong>False at mid</strong><ul><li>lo = mid + 1</li><li>mid ruled out</li><li>always shrinks range</li></ul></article></div></div></details><details><summary>Why a[i] == target is NOT monotone</summary><div><p>Suppose <code>a = [1, 3, 5, 7, 9]</code> and <code>target = 3</code>. Using <code>a[i] == 3</code> produces <code>[F, T, F, F, F]</code> — two flips!</p><p>Probing <code>mid = 2</code> (<code>5 == 3</code> is <code>F</code>) sets <code>lo = 3</code>, throwing index <code>1</code> (<code>3</code>) in the trash!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Predicate a[i]==3 is T at index 1, then flips BACK to F at index 2!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bumpy predicate a[i]==3 loses the answer&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9]},{&quot;label&quot;:&quot;a==3&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;T&quot;,&quot;F&quot;,&quot;F&quot;,&quot;F&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Predicate a[i]==3 is T at index 1, then flips BACK to F at index 2!&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pattern&quot;,&quot;value&quot;:&quot;F T F F F&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;monotone?&quot;,&quot;value&quot;:&quot;NO&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Predicate a[i]==3 is T at index 1, then flips BACK to F at index 2!</figcaption>
+      <ul><li>pattern: F T F F F</li><li>monotone?: NO</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Probe mid = 2: a[2]==3 is F, so lo jumps to 3 — throwing away index 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bumpy predicate a[i]==3 loses the answer&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9]},{&quot;label&quot;:&quot;a==3&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;T&quot;,&quot;F&quot;,&quot;F&quot;,&quot;F&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Probe mid = 2: a[2]==3 is F, so lo jumps to 3 — throwing away index 1!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;mid&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;row&quot;:0,&quot;at&quot;:3,&quot;label&quot;:&quot;new lo&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dropped&quot;,&quot;value&quot;:&quot;indices 0..2&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;5 (not found!)&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Probe mid = 2: a[2]==3 is F, so lo jumps to 3 — throwing away index 1!</figcaption>
+      <ul><li>dropped: indices 0..2</li><li>returns: 5 (not found!)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Use a[i] &gt;= 3 instead: [F, T, T, T, T] flips once and lands on index 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Bumpy predicate a[i]==3 loses the answer&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;a&quot;,&quot;values&quot;:[1,3,5,7,9]},{&quot;label&quot;:&quot;a==3&quot;,&quot;values&quot;:[&quot;F&quot;,&quot;T&quot;,&quot;F&quot;,&quot;F&quot;,&quot;F&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Use a[i] &gt;= 3 instead: [F, T, T, T, T] flips once and lands on index 1!&quot;,&quot;values&quot;:[[1,3,5,7,9],[&quot;F&quot;,&quot;T&quot;,&quot;T&quot;,&quot;T&quot;,&quot;T&quot;]],&quot;fresh&quot;:true,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;ans&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;a[i]&gt;=3&quot;,&quot;value&quot;:&quot;F | T T T T&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;index 1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Use a[i] &gt;= 3 instead: [F, T, T, T, T] flips once and lands on index 1!</figcaption>
+      <ul><li>a[i]&gt;=3: F | T T T T</li><li>returns: index 1</li></ul>
+    </figure></div></div></details><details><summary>The bumpy predicate</summary><div><p>Equality <code>==</code> is a spike, not a step. Use <code>&gt;=</code> to find the boundary, then check <code>a[i] == target</code> once at the end.</p><div class="cards"><article><strong>a[i] == target</strong><ul><li>F, T, F, F, F (spike)</li><li>mid=2 sees F, goes right</li><li>misses 3 -&gt; returns 5</li></ul><p>idx = 5</p></article><article><strong>a[i] &gt;= target</strong><ul><li>F, T, T, T, T (step)</li><li>mid=2 sees T, goes left</li><li>lands right on index 1</li></ul><p>idx = 1</p></article></div></div></details><details><summary>Universal firstTrue boundary finder</summary><div><p>Write <code>firstTrue</code> once; reuse it for array bounds, rotated splits, and answer-space searches.</p><pre><code>// firstTrue returns the smallest x in [lo, hi) with pred(x) true,
+// or hi if pred is never true. pred must be monotonic.
+// Requires 0 &lt;= lo &lt;= hi so midpoint arithmetic stays in range.
+func firstTrue(lo, hi int, pred func(int) bool) int {
+	for lo &lt; hi {
+		mid := lo + (hi-lo)/2
+		if pred(mid) {
+			hi = mid // mid might be the answer — keep it
+		} else {
+			lo = mid + 1 // mid is too small — discard it
+		}
+	}
+	return lo
+}</code></pre><ul><li>mid := lo + (hi-lo)/2 — overflow-safe midpoint</li><li>hi = mid — true: keep mid in range</li><li>lo = mid + 1 — false: discard mid</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Which predicate can firstTrue search over a sorted slice a?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>i % 2 == 0</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>a[i] &gt;= target</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>a[i] == target</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>a[i] != target</span>
+      </label>
+      <p class="answer-note" hidden>On sorted data a[i] &gt;= target is false and then true exactly once; equality and parity can flip more than once.</p></fieldset><fieldset><legend>pred is never true on [lo, hi). What does firstTrue return?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>hi</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>-1</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>lo, unchanged</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>the last mid probed</span>
+      </label>
+      <p class="answer-note" hidden>Every probe moves lo past a false mid, so lo climbs until it equals hi, the documented “none” answer.</p></fieldset><fieldset><legend>Each pred call costs O(n), and the range holds n candidates. What is the total time?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(n)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>O(n log n)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>O(log n)</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>O(n²)</span>
+      </label>
+      <p class="answer-note" hidden>Binary search makes O(log n) predicate calls and each scans O(n), so the predicate’s cost multiplies the probe count.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/boundary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="binary-search.html">Binary Search</a></li></ul></section><div class="item-study-controls" data-item-controls="binary-search-monotonic-predicate" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="binary-search-monotonic-predicate">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="binary-search-monotonic-predicate">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="binary-search-monotonic-predicate">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="binary-search-monotonic-predicate" hidden>
+      <label for="note-binary-search-monotonic-predicate">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-binary-search-monotonic-predicate" rows="4" data-note-input="binary-search-monotonic-predicate" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="graphs-pattern-quest.html">← Graphs Pattern Quest</a>
+      <a data-next-item href="binary-search-boundaries-without-off-by-one.html">Boundaries without off-by-one →</a>
+    </nav>
+  </div></main>
+</html>

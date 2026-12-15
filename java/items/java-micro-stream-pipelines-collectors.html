@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream pipelines filter, map, reduce, and collect</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-streams-generics-concurrency.html">Streams, Generics &amp; Concurrency</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-stream-pipelines-collectors">Open in Learn</a></nav><h1>Stream pipelines filter, map, reduce, and collect</h1>
+          <p>Chain lazy intermediate steps, finish with one terminal operation, and pick a collector that fixes the result order.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-generic-classes-methods.html">Generic classes and bounded methods reuse one shape safely</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Stream pipelines filter, map, reduce, and collect”.</li><li>Intermediate operations are lazy; nothing runs until a terminal operation.</li><li>Primitive streams such as IntStream sum and reduce without boxing each value.</li></ul></section><p>A stream describes a pipeline over a source: intermediate steps such as <code>filter</code>, <code>map</code> and <code>sorted</code> are lazy, and one terminal step such as <code>collect</code>, <code>sum</code> or <code>reduce</code> runs them. Primitive streams like <code>IntStream</code> avoid boxing, and collectors build lists, joined strings or grouped maps in one pass.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>words.stream().filter(w -&gt; w.length() == 4)</code></td><td>Keep only matching elements.</td></tr><tr><td><code>.map(String::toUpperCase)</code></td><td>Transform each element.</td></tr><tr><td><code>.collect(Collectors.toList())</code></td><td>Finish the pipeline into a new list.</td></tr><tr><td><code>IntStream.rangeClosed(1, 5).reduce(1, (a, b) -&gt; a * b)</code></td><td>Fold primitive ints from an identity value.</td></tr><tr><td><code>Collectors.groupingBy(key, TreeMap::new, Collectors.counting())</code></td><td>Count per key in sorted key order.</td></tr><tr><td><code>Collectors.joining(&quot;, &quot;, &quot;[&quot;, &quot;]&quot;)</code></td><td>Join strings with a separator, prefix and suffix.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Stream pipelines filter, map, reduce, and collect · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List&lt;String&gt; words = Arrays.asList(&quot;tree&quot;, &quot;heap&quot;, &quot;graph&quot;, &quot;trie&quot;, &quot;deque&quot;, &quot;stack&quot;);
+
+        List&lt;String&gt; fourLetters = words.stream()
+                .filter(word -&gt; word.length() == 4)
+                .map(String::toUpperCase)
+                .collect(Collectors.toList());
+        System.out.println(fourLetters);
+
+        int letters = words.stream().mapToInt(String::length).sum();
+        int product = IntStream.rangeClosed(1, 5).reduce(1, (left, right) -&gt; left * right);
+        System.out.println(letters + &quot; &quot; + product);
+
+        Map&lt;Character, Long&gt; byInitial = words.stream()
+                .collect(Collectors.groupingBy(word -&gt; word.charAt(0), TreeMap::new, Collectors.counting()));
+        System.out.println(byInitial);
+
+        String joined = words.stream()
+                .filter(word -&gt; word.startsWith(&quot;t&quot;))
+                .sorted(Comparator.reverseOrder())
+                .collect(Collectors.joining(&quot;, &quot;, &quot;[&quot;, &quot;]&quot;));
+        System.out.println(joined);
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>[TREE, HEAP, TRIE]
+27 120
+{d=1, g=1, h=1, s=1, t=2}
+[trie, tree]
+</code></pre></div>
+  </div></div></details>
+        <p>Group the words by length with <code>Collectors.toList()</code> as the downstream collector and predict each bucket.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in frequency tables, grouped reports, top-k summaries, input parsing, and compact transformations before an algorithm runs.</p></aside><h2>Variations in the solution bank</h2><ul><li>Java 16+ adds <code>stream.toList()</code>, which is not runnable in Linear Pad (Java 15 runner); use <code>collect(Collectors.toList())</code>.</li><li>Use <code>Collectors.summingInt</code> or <code>Collectors.mapping</code> as the downstream collector to total or reshape each group.</li><li>Use <code>mapToInt(...).max()</code> and read the <code>OptionalInt</code> with <code>orElse</code> when the stream may be empty.</li></ul><aside><strong>Semantic trap</strong><p>A stream can run only once, and a plain <code>groupingBy</code> returns a <code>HashMap</code> whose iteration order is unspecified. Pass <code>TreeMap::new</code> when output order matters, and keep lambdas free of side effects.</p></aside><section><h2>Key points</h2><ul><li>Intermediate operations are lazy; nothing runs until a terminal operation.</li><li>Primitive streams such as IntStream sum and reduce without boxing each value.</li><li>The collector decides the result type and, for maps, the key order.</li></ul></section><section><h2>STREAM PIPELINE</h2><ul><li>words.stream().filter(...)</li><li>.map(String::toUpperCase)</li><li>.collect(Collectors.toList())</li></ul></section><details><summary>Anatomy of a stream pipeline</summary><div><table><tbody><tr><td>words.stream()</td><td>source: nothing runs yet</td></tr><tr><td>  .filter(word -&gt; word.length() == 4)</td><td>lazy: keep matches</td></tr><tr><td>  .map(String::toUpperCase)</td><td>lazy: transform</td></tr><tr><td>  .collect(Collectors.toList());</td><td>terminal: runs it all</td></tr><tr><td>groupingBy(key, TreeMap::new, counting())</td><td>sorted keys, counts</td></tr></tbody></table><p>Intermediate steps only describe the work; the terminal step pulls each element through.</p></div></details><details><summary>Each word through the pipeline</summary><div><pre><code>filter(len == 4) → map(upper)</code></pre><table><tbody><tr><td>tree</td><td>len 4</td><td>TREE</td></tr><tr><td>graph</td><td>len 5</td><td>dropped</td></tr><tr><td>heap</td><td>len 4</td><td>HEAP</td></tr></tbody></table><pre><code>[TREE, HEAP, TRIE]</code></pre><p>Only elements that pass filter ever reach map.</p></div></details><details><summary>The map that shuffled the report</summary><div><div class="cards"><article><p>groupingBy counts by letter. The keys come out sorted, right?</p><pre><code>groupingBy(w -&gt; w.charAt(0), counting())</code></pre><pre><code>order depends on HashMap buckets</code></pre></article><article><p>The default map is a HashMap with no promised order. Pass TreeMap::new.</p><pre><code>groupingBy(w -&gt; w.charAt(0), TreeMap::new, counting())</code></pre><pre><code>{d=1, g=1, h=1, s=1, t=2}</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>filter</code> and <code>map</code> only describe work. The terminal <mark>collect</mark> pulls one word at a time through both steps.</p><p>Words of length 4 survive the filter and come out uppercased; the others never reach map.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="stream(), filter and map are lazy: no lambda has run yet."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lengths of the six words, and what collect keeps&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;values&quot;:[4,4,5,4,5,5]},{&quot;label&quot;:&quot;kept&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;stream(), filter and map are lazy: no lambda has run yet.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;steps&quot;,&quot;value&quot;:&quot;filter, map&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;terminal&quot;,&quot;value&quot;:&quot;not yet&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>stream(), filter and map are lazy: no lambda has run yet.</figcaption>
+      <ul><li>steps: filter, map</li><li>terminal: not yet</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="collect pulls tree and heap: both have length 4, so map uppercases them."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lengths of the six words, and what collect keeps&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;values&quot;:[4,4,5,4,5,5]},{&quot;label&quot;:&quot;kept&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;collect pulls tree and heap: both have length 4, so map uppercases them.&quot;,&quot;values&quot;:[[4,4,5,4,5,5],[&quot;TREE&quot;,&quot;HEAP&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>collect pulls tree and heap: both have length 4, so map uppercases them.</figcaption>
+      
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="graph, deque and stack fail the filter; trie passes. The list is [TREE, HEAP, TRIE]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lengths of the six words, and what collect keeps&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;values&quot;:[4,4,5,4,5,5]},{&quot;label&quot;:&quot;kept&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;graph, deque and stack fail the filter; trie passes. The list is [TREE, HEAP, TRIE].&quot;,&quot;values&quot;:[[4,4,5,4,5,5],[&quot;TREE&quot;,&quot;HEAP&quot;,&quot;-&quot;,&quot;TRIE&quot;,&quot;-&quot;,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:0,&quot;from&quot;:4,&quot;to&quot;:5,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>graph, deque and stack fail the filter; trie passes. The list is [TREE, HEAP, TRIE].</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="A new pipeline: mapToInt(String::length).sum() adds every length."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Lengths of the six words, and what collect keeps&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;length&quot;,&quot;values&quot;:[4,4,5,4,5,5]},{&quot;label&quot;:&quot;kept&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A new pipeline: mapToInt(String::length).sum() adds every length.&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:5,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sum&quot;,&quot;value&quot;:&quot;27&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;by initial&quot;,&quot;value&quot;:&quot;t=2, others 1&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;groupingBy into TreeMap::new prints keys in order.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>A new pipeline: mapToInt(String::length).sum() adds every length.</figcaption>
+      <ul><li>sum: 27</li><li>by initial: t=2, others 1</li><li>groupingBy into TreeMap::new prints keys in order.</li></ul>
+    </figure></div><p>A stream runs once; build a new one from the list for each pipeline.</p></section><section><h2>Stream pipelines filter, map, reduce…</h2><p>Intermediate steps only describe the work; the terminal step pulls each…</p><details><summary>Recognize the pattern</summary><div><p>Chain lazy intermediate steps, finish with one terminal operation, and pick a collector that fixes the result order.</p><div class="cards"><article><strong>Concept</strong><ul><li>STREAM PIPELINE</li></ul></article><article><strong>Examples</strong><ul><li>words.stream().filt…</li><li>.map(String::toUppe…</li><li>.collect(Collectors…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>source: nothing runs yet</p><p>lazy: keep matches</p><div class="cards"><article><strong>Line 1</strong><ul><li>words.stream()</li><li>source: nothing…</li></ul></article><article><strong>Line 2</strong><ul><li>.filter(word -&gt; wor…</li><li>lazy: keep matches</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>groupingBy counts by letter. The keys come out sorted, right?</p><p>The default map is a HashMap with no promised order. Pass TreeMap::new.</p><div class="cards"><article><strong>First example</strong><ul><li>groupingBy(w -&gt; w.c…</li><li>order depends on Ha…</li></ul></article><article><strong>Second example</strong><ul><li>groupingBy(w -&gt; w.c…</li><li>{d=1, g=1, h=1, s=1…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Group the words by length with <code>Collectors.toList()</code> as the downstream collector and predict each bucket.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>[TREE, HEAP, TRIE]</li><li>27 120</li><li>{d=1, g=1, h=1, s=1…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List&lt;String&gt; words = Arrays.asList(&quot;tree&quot;, &quot;heap&quot;, &quot;graph&quot;, &quot;trie&quot;, &quot;deque&quot;, &quot;stack&quot;);
+
+        List&lt;String&gt; fourLetters = words.stream()
+                .filter(word -&gt; word.length() == 4)
+                .map(String::toUpperCase)
+                .collect(Collectors.toList());
+        System.out.println(fourLetters);
+
+        int letters = words.stream().mapToInt(String::length).sum();
+        int product = IntStream.rangeClosed(1, 5).reduce(1, (left, right) -&gt; left * right);
+        System.out.println(letters + &quot; &quot; + product);
+
+        Map&lt;Character, Long&gt; byInitial = words.stream()
+                .collect(Collectors.groupingBy(word -&gt; word.charAt(0), TreeMap::new, Collectors.counting()));
+        System.out.println(byInitial);
+
+        String joined = words.stream()
+                .filter(word -&gt; word.startsWith(&quot;t&quot;))
+                .sorted(Comparator.reverseOrder())
+                .collect(Collectors.joining(&quot;, &quot;, &quot;[&quot;, &quot;]&quot;));
+        System.out.println(joined);
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When does the lambda inside filter first run?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>When filter is called</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Never: filter only checks types</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>When stream() is called</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>When the terminal operation such as collect runs</span>
+      </label>
+      <p class="answer-note" hidden>Intermediate operations are lazy; a terminal operation pulls elements through the pipeline.</p></fieldset><fieldset><legend>Which call collects a Stream&lt;String&gt; into a List&lt;String&gt; on Java 15?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>stream.asList()</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>stream.collect(Collectors.toList())</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>List.from(stream)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>stream.toList()</span>
+      </label>
+      <p class="answer-note" hidden>stream.toList() arrived in Java 16 and is not runnable in Linear Pad (Java 15 runner); Collectors.toList() works on 15.</p></fieldset><fieldset><legend>What does IntStream.rangeClosed(1, 5).reduce(1, (a, b) -&gt; a * b) return?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>15</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>120</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>24</span>
+      </label>
+      <p class="answer-note" hidden>rangeClosed includes 5, and folding from 1 multiplies 1 · 2 · 3 · 4 · 5 = 120.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-length-buckets.html">Word Length Buckets</a></li><li><a href="../items/ext-java-shard-sums.html">Parallel Shard Sums</a></li><li><a href="../items/ext-java-tag-tally.html">Concurrent Tag Tally</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/frequency-count">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-stream-pipelines-collectors" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-stream-pipelines-collectors">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-stream-pipelines-collectors">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-stream-pipelines-collectors">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-stream-pipelines-collectors" hidden>
+      <label for="note-java-micro-stream-pipelines-collectors">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-stream-pipelines-collectors" rows="4" data-note-input="java-micro-stream-pipelines-collectors" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-generic-classes-methods.html">← Generic classes and bounded methods reuse one shape safely</a>
+      <a data-next-item href="java-micro-executor-futures.html">Thread pools run tasks and futures return results in order →</a>
+    </nav>
+  </div></main>
+</html>

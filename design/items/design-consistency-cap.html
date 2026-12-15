@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consistency models and the CAP trade-off</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-consistency-cap">Open in Learn</a></nav><h1>Consistency models and the CAP trade-off</h1><p>Name the guarantee a read gets, from linearizable down to eventual, and state CAP precisely: during a network partition, a replicated system chooses consistency or availability.</p></header><aside><strong>Do first</strong><ul><li><a href="design-replication-quorums.html">Replicas, versions, and quorum reads</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Distinguish linearizable, sequential, causal, and eventual consistency, and the session guarantees read-your-writes and monotonic reads.</li><li>State CAP as a choice made during a network partition, and PACELC&#39;s latency-versus-consistency trade without one.</li><li>Explain the assumptions behind W + R &gt; N and why a write in flight breaks it unless reads write back.</li></ul></section><p>Once data has replicas, &quot;read the latest value&quot; stops being automatic: a replica that missed a write still answers. A consistency model is the contract that says which values a read may return. Stronger contracts are easier to program against and cost waiting and availability; weaker ones answer fast from any replica and leave the anomalies to the application. Name the contract before you choose replication settings.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>A linearizable store behaves like a single copy: each operation takes effect at one instant between its call and its return, so once a write has returned, every read that starts later returns that value or a newer one. Each weaker model drops part of this promise, and the application must tolerate the anomalies it allows.</p></aside><ol><li><strong>Linearizable</strong> One copy in real time: a read that starts after a write returns sees that write, for every client.</li><li><strong>Sequential</strong> Every client sees all operations in one order that keeps each client&#39;s own order, but that order need not match real time across clients.</li><li><strong>Causal</strong> If one operation could have influenced another, such as a reply to a post, everyone sees them in that order; unrelated writes may appear in different orders.</li><li><strong>Eventual</strong> If writes stop, replicas converge to the same value; until then a read may return an older value than one it returned before.</li></ol><figure><figcaption>Read-your-writes and monotonic reads cost one number per session: any replica that has applied that version can serve the read.</figcaption>
+        <pre><code>// The session keeps the highest version it has written or read.
+write(key, value):
+  v = leader.put(key, value)              // the leader assigns growing versions
+  session.seen = max(session.seen, v)     // read-your-writes
+
+read(key):
+  r = a replica with r.applied &gt;= session.seen   // else wait, or ask the leader
+  (v, value) = r.get(key)
+  session.seen = max(session.seen, v)     // monotonic reads
+  return value</code></pre>
+        
+        </figure><table><tbody><tr><th>Situation</th><th>Choose consistency</th><th>Choose availability or latency</th></tr><tr><td>Network partition (CAP)</td><td>a replica that cannot reach a majority refuses or times out</td><td>every reachable replica answers, possibly stale, and conflicts merge later</td></tr><tr><td>No partition (PACELC)</td><td>wait for the leader or a quorum, even a cross-region round trip</td><td>answer from the nearest replica: fast, possibly stale</td></tr><tr><td>Good fit</td><td>balances, stock counts, unique usernames, locks</td><td>feeds, like counts, carts that can merge</td></tr></tbody></table><h2>CAP and PACELC, stated precisely</h2><p>CAP is about what happens during a network partition, when some replicas cannot reach others. A replica cut off from the rest can refuse requests it cannot confirm, giving up availability, or answer from its own copy, giving up linearizability; it cannot do both until the partition heals. Without a partition nothing forces the choice. &quot;Pick two of three&quot; misreads the theorem: partitions are not optional on a real network, so the real question is what to give up while one lasts.</p><p>PACELC adds the normal case: if there is a Partition, choose Availability or Consistency; Else, choose Latency or Consistency. Synchronous replication to another region keeps the remote replica current but adds a cross-region round trip to each write; asynchronous replication answers after a local write, so followers can serve stale reads and a failover can lose the newest writes.</p><p>Quorums give read-your-latest only under their assumptions. W + R &gt; N makes every read set overlap the set that stored the latest completed write, which needs a fixed set of N replicas, versions that order every write, and a write that has finished. A sloppy quorum that accepts writes on stand-in nodes during failures breaks the overlap, and while a write is still reaching replicas, one reader can get the new value and a later reader the old one, unless each reader writes back what it read before returning.</p><p>The lab writes <code>v2</code> to the first W of N replicas and tries every read set of size R. With W + R &gt; N every set finds <code>v2</code>; without it some sets miss it, even when most do not. The last two lines replay a write still in flight: reader A gets <code>new</code>, a later reader B gets <code>old</code>, until A writes back what it read.</p><figure><figcaption>Quorum read sets and a new-then-old read · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type Copy struct {
+	Version int
+	Value   string
+}
+
+// read returns the highest-versioned copy among the replicas in set.
+func read(replicas []Copy, set []int) Copy {
+	best := Copy{Version: -1}
+	for _, i := range set {
+		if replicas[i].Version &gt; best.Version {
+			best = replicas[i]
+		}
+	}
+	return best
+}
+
+// sets lists every r-element subset of {0, ..., n-1} in lexicographic order.
+func sets(n, r int) [][]int {
+	if r == 0 {
+		return [][]int{{}}
+	}
+	var out [][]int
+	for first := 0; first &lt;= n-r; first++ {
+		for _, rest := range sets(n-first-1, r-1) {
+			s := []int{first}
+			for _, x := range rest {
+				s = append(s, first+1+x)
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func main() {
+	for _, c := range [][3]int{{3, 1, 1}, {3, 2, 1}, {3, 2, 2}, {5, 2, 3}, {5, 3, 3}} {
+		n, w, r := c[0], c[1], c[2]
+		replicas := make([]Copy, n)
+		for i := range replicas {
+			replicas[i] = Copy{1, &quot;old&quot;}
+		}
+		for i := 0; i &lt; w; i++ { // the write completes after W acks
+			replicas[i] = Copy{2, &quot;new&quot;}
+		}
+		fresh, all := 0, sets(n, r)
+		for _, s := range all {
+			if read(replicas, s).Version == 2 {
+				fresh++
+			}
+		}
+		fmt.Printf(&quot;N=%d W=%d R=%d  W+R&gt;N=%-5v  %d of %d read sets see the write\n&quot;,
+			n, w, r, w+r &gt; n, fresh, len(all))
+	}
+
+	// N=3, W=2, R=2, but a write of v2 has so far reached only replica 0.
+	replicas := []Copy{{2, &quot;new&quot;}, {1, &quot;old&quot;}, {1, &quot;old&quot;}}
+	a := read(replicas, []int{0, 1})
+	b := read(replicas, []int{1, 2})
+	fmt.Printf(&quot;write in flight: reader A gets %s, then reader B gets %s\n&quot;, a.Value, b.Value)
+	replicas[1] = a // A writes v2 back until W = 2 replicas hold it, then returns
+	b = read(replicas, []int{1, 2})
+	fmt.Printf(&quot;with write-back: reader B gets %s\n&quot;, b.Value)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>N=3 W=1 R=1  W+R&gt;N=false  1 of 3 read sets see the write
+N=3 W=2 R=1  W+R&gt;N=false  2 of 3 read sets see the write
+N=3 W=2 R=2  W+R&gt;N=true   3 of 3 read sets see the write
+N=5 W=2 R=3  W+R&gt;N=false  9 of 10 read sets see the write
+N=5 W=3 R=3  W+R&gt;N=true   10 of 10 read sets see the write
+write in flight: reader A gets new, then reader B gets old
+with write-back: reader B gets new
+</code></pre></div>
+  </div></div></details>
+        <p>Add {5, 1, 4} to the list of configurations and predict how many of the 5 read sets see the write.</p></figure><aside><strong>Interview edge</strong><p>When asked whether a design is CP or AP, answer per operation and name the behavior: during a partition, does this request wait, fail, or return possibly stale data? A money transfer and a like counter in the same product can make different choices.</p></aside><aside><strong>Watch out</strong><p>Do not call W + R &gt; N linearizable on its own. While a write is still reaching replicas, one quorum read can return the new value and a later one the old value; readers must write back what they return, and the replica set must stay fixed, before quorum reads act like a single copy.</p></aside><section><h2>Key points</h2><ul><li>Linearizable is one copy in real time; sequential keeps one order without real time; causal keeps cause before effect; eventual only promises convergence.</li><li>Read-your-writes and monotonic reads need one version per session and a replica that has caught up to it.</li><li>CAP: during a partition, a replica refuses what it cannot confirm or answers possibly stale; without one, PACELC trades latency for consistency.</li><li>W + R &gt; N reads the latest completed write only with a fixed replica set and no write in flight, unless reads write back.</li></ul></section><aside><a href="prep-design-snapshot-array.html">Snapshot Array</a><p>get(index, snapId) reads a fixed past version; a session token is the same idea, a version number the next read must reach.</p></aside><aside><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a><p>Every version is numbered and never changes, so &quot;never read older than version v&quot; is one comparison, the heart of monotonic reads.</p></aside><section><h2>CONSISTENT OR AVAILABLE</h2><ul><li>if !reachMajority() { return ErrUnavailable } // CP</li><li>return local.Get(key) // AP: maybe stale</li><li>if v &gt; s.Seen { s.Seen = v } // monotonic</li></ul></section><details><summary>Anatomy of a session-consistent read</summary><div><table><tbody><tr><td>func (s *Session) Read(key string) string {</td><td></td></tr><tr><td>  r := pick(func(r *Replica) bool {</td><td>nearest replica that qualifies</td></tr><tr><td>    return r.Applied &gt;= s.Seen</td><td>caught up to what I saw</td></tr><tr><td>  })</td><td></td></tr><tr><td>  v, val := r.Get(key)</td><td></td></tr><tr><td>  if v &gt; s.Seen { s.Seen = v }</td><td>never read older again</td></tr><tr><td>  return val</td><td>read-your-writes and monotonic</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>One version number per session buys read-your-writes and monotonic reads without sending every read to the leader.</p></div></details><details><summary>Pick two of three</summary><div><div class="cards"><article><p>We picked C and A, so partitions are not our problem!</p><pre><code>// CA: consistent and available, no partitions</code></pre><pre><code>link down: both sides accept x, two values</code></pre></article><article><p>Partitions happen anyway. Decide what to give up while one lasts!</p><pre><code>if !reachMajority() { return ErrUnavailable }</code></pre><pre><code>minority side: 503; majority side: x = 9</code></pre></article></div></div></details><section><h2>Animation</h2><p><code>N = 3</code>, <code>W = 2</code>, <code>R = 2</code>. A write of <code>v2</code> has reached only replica <code>0</code>. Reader A asks replicas <code>0</code> and <code>1</code> and gets <code>new</code>.</p><p>Reader B starts later, asks <code>1</code> and <code>2</code>, and <mark>gets old</mark>. If A first writes <code>v2</code> back to replica <code>1</code>, two replicas hold it and every later read set finds it.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="All three replicas hold x = old at version 1"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,1,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[&quot;old&quot;,&quot;old&quot;,&quot;old&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;All three replicas hold x = old at version 1&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;N, W, R&quot;,&quot;value&quot;:&quot;3, 2, 2&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Two plus two beats three&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>All three replicas hold x = old at version 1</figcaption>
+      <ul><li>N, W, R: 3, 2, 2</li><li>Two plus two beats three</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="A write of v2 reaches replica 0; it needs one more ack to complete"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,1,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[&quot;old&quot;,&quot;old&quot;,&quot;old&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A write of v2 reaches replica 0; it needs one more ack to complete&quot;,&quot;values&quot;:[[0,1,2],[2,1,1],[&quot;new&quot;,&quot;old&quot;,&quot;old&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;acks&quot;,&quot;value&quot;:&quot;1 of 2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The write is still in flight&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>A write of v2 reaches replica 0; it needs one more ack to complete</figcaption>
+      <ul><li>acks: 1 of 2</li><li>The write is still in flight</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Reader A asks replicas 0 and 1 and keeps the higher version: new"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,1,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[&quot;old&quot;,&quot;old&quot;,&quot;old&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Reader A asks replicas 0 and 1 and keeps the higher version: new&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:2,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reader A&quot;,&quot;value&quot;:&quot;new&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A sees the new value&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Reader A asks replicas 0 and 1 and keeps the higher version: new</figcaption>
+      <ul><li>reader A: new</li><li>A sees the new value</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Reader B starts after A returns and asks replicas 1 and 2: old"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,1,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[&quot;old&quot;,&quot;old&quot;,&quot;old&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Reader B starts after A returns and asks replicas 1 and 2: old&quot;,&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:2,&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reader B&quot;,&quot;value&quot;:&quot;old&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;A later read, an older value&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Reader B starts after A returns and asks replicas 1 and 2: old</figcaption>
+      <ul><li>reader B: old</li><li>A later read, an older value</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Fix: A writes v2 back to replica 1 before returning, so B gets new"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;N = 3, W = 2, R = 2: the replicas of key x&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[0,1,2],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;version&quot;,&quot;values&quot;:[1,1,1],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[&quot;old&quot;,&quot;old&quot;,&quot;old&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Fix: A writes v2 back to replica 1 before returning, so B gets new&quot;,&quot;values&quot;:[[0,1,2],[2,2,1],[&quot;new&quot;,&quot;new&quot;,&quot;old&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;reader B&quot;,&quot;value&quot;:&quot;new&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Write back, then return&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Fix: A writes v2 back to replica 1 before returning, so B gets new</figcaption>
+      <ul><li>reader B: new</li><li>Write back, then return</li></ul>
+    </figure></div><p>W + R &gt; N covers completed writes; a write in flight needs readers to write back what they return.</p></section><section><h2>Consistency and CAP</h2><p>Name the guarantee each read gets, and what a partition takes away.</p><details><summary>What CAP actually asks</summary><div><p>During a network partition, a replica that cannot reach the others must refuse what it cannot confirm, or answer from its own possibly stale copy. <strong>CONSISTENT OR AVAILABLE</strong>: it cannot be both until the partition heals.</p><div class="cards"><article><strong>Pick 2 of 3</strong><ul><li>&quot;we chose C and A&quot;</li><li>then a link fails</li><li>both sides diverge</li></ul></article><article><strong>Choose per partition</strong><ul><li>minority side: refuse</li><li>or answer, merge later</li><li>decided per operation</li></ul></article></div><p>Without a partition, PACELC&#39;s trade is latency against consistency.</p></div></details><details><summary>Four guarantees, strongest first</summary><div><p>Linearizable acts like one copy in real time. Sequential keeps one agreed order without real time. Causal keeps cause before effect. Eventual only promises that replicas converge once writes stop.</p><div class="cards"><article><strong>Strong</strong><ul><li>linearizable: real time</li><li>sequential: one order</li><li>costs waiting</li></ul></article><article><strong>Weak</strong><ul><li>causal: cause first</li><li>eventual: converge later</li><li>answers locally</li></ul></article></div></div></details><details><summary>Monotonic reads with one number</summary><div><p>The session keeps <code>seen</code>, the highest version it has read or written. Read 1 hits F1 at version <code>8</code>, so <code>seen = 8</code>. A read routed to F2 at version <code>6</code> would go back in time, so the session skips F2 until it catches up.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Read 1 goes to F1, which has applied version 8, and seen becomes 8"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Leader L and followers: last version applied&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;applied&quot;,&quot;values&quot;:[8,8,6],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read 1 goes to F1, which has applied version 8, and seen becomes 8&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;seen&quot;,&quot;value&quot;:&quot;8&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Remember the newest version read&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Read 1 goes to F1, which has applied version 8, and seen becomes 8</figcaption>
+      <ul><li>seen: 8</li><li>Remember the newest version read</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Read 2 is routed to F2, which has applied only version 6"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Leader L and followers: last version applied&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;applied&quot;,&quot;values&quot;:[8,8,6],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Read 2 is routed to F2, which has applied only version 6&quot;,&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;F2&quot;,&quot;value&quot;:&quot;6 &lt; 8: skip&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;F2 would move the client back in time&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Read 2 is routed to F2, which has applied only version 6</figcaption>
+      <ul><li>F2: 6 &lt; 8: skip</li><li>F2 would move the client back in time</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="F2 catches up to version 8 and can serve the client again"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Leader L and followers: last version applied&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;replica&quot;,&quot;values&quot;:[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],&quot;showIndex&quot;:false},{&quot;label&quot;:&quot;applied&quot;,&quot;values&quot;:[8,8,6],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;F2 catches up to version 8 and can serve the client again&quot;,&quot;values&quot;:[[&quot;L&quot;,&quot;F1&quot;,&quot;F2&quot;],[8,8,8]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;F2&quot;,&quot;value&quot;:&quot;8 &gt;= 8: ok&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Never older than what the client saw&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>F2 catches up to version 8 and can serve the client again</figcaption>
+      <ul><li>F2: 8 &gt;= 8: ok</li><li>Never older than what the client saw</li></ul>
+    </figure></div></div></details><details><summary>W + R &gt; N with a write in flight</summary><div><p>With the write on replica <code>0</code> only, reader A asks <code>0</code> and <code>1</code> and gets new; reader B, starting later, asks <code>1</code> and <code>2</code> and gets old. Overlap covers completed writes only; readers must write back to act like one copy.</p><div class="cards"><article><strong>Read and return</strong><ul><li>A: replicas 0, 1 -&gt; new</li><li>B: replicas 1, 2 -&gt; old</li><li>later read, older value</li></ul></article><article><strong>Write back first</strong><ul><li>A copies v2 to replica 1</li><li>then returns new</li><li>B: replicas 1, 2 -&gt; new</li></ul></article></div></div></details><details><summary>Session-consistent writes and reads</summary><div><p>Keep the highest version the session has written or read, and serve each read from a replica that has applied at least that version.</p><pre><code>// The session keeps the highest version it has written or read.
+write(key, value):
+  v = leader.put(key, value)              // the leader assigns growing versions
+  session.seen = max(session.seen, v)     // read-your-writes
+
+read(key):
+  r = a replica with r.applied &gt;= session.seen   // else wait, or ask the leader
+  (v, value) = r.get(key)
+  session.seen = max(session.seen, v)     // monotonic reads
+  return value</code></pre><ul><li>v = leader.put(key, value) — versions only grow</li><li>r = a replica with r.applied &gt;= session.seen — caught up to the session</li><li>// read-your-writes — my writes raise seen</li><li>// monotonic reads — my reads raise seen too</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A partition splits 5 replicas into groups of 2 and 3. A CP system receives a write on the 2-replica side. What happens?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>It accepts the write and merges it after the partition heals</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It forwards the write through the partition anyway</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>It refuses or times out, since it cannot reach a majority</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It accepts the write and the other side sees it at once</span>
+      </label>
+      <p class="answer-note" hidden>Choosing consistency means a replica that cannot confirm with a majority does not accept the write; the 3-replica side can still serve requests.</p></fieldset><fieldset><legend>Alice posts a comment, refreshes, and her comment is missing because the page read from a lagging replica. Which guarantee broke?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Read-your-writes</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Monotonic reads</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Partition tolerance</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Eventual consistency</span>
+      </label>
+      <p class="answer-note" hidden>She did not see her own completed write. A session version that routes her reads to a replica caught up to it fixes exactly this; eventual consistency allows it.</p></fieldset><fieldset><legend>N = 3, W = 2, R = 2, and readers never write back. When can one read return the new value and a later read the old one?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>After the write has been acked by 2 replicas</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Only if a replica crashes and loses data</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Never, because 2 + 2 &gt; 3 rules it out</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>While the write has reached only one replica</span>
+      </label>
+      <p class="answer-note" hidden>With the write on one replica, a read set that includes it returns new and a later set without it returns old. Once 2 replicas hold it, every read set overlaps.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/running-scan">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li></ul></section><div class="item-study-controls" data-item-controls="design-consistency-cap" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="design-consistency-cap">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="design-consistency-cap">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="design-consistency-cap">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="design-consistency-cap" hidden>
+      <label for="note-design-consistency-cap">Saved locally in this browser for Design</label>
+      <textarea id="note-design-consistency-cap" rows="4" data-note-input="design-consistency-cap" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="design-sharding-partitioning.html">← Sharding data by key range or hash</a>
+      <a data-next-item href="design-consensus-leader-election.html">Leader election, terms, and fencing tokens →</a>
+    </nav>
+  </div></main>
+</html>

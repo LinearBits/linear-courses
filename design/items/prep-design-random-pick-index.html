@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Random Pick Index</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-random-pick-index">Open in Learn</a></nav><h1>Random Pick Index</h1><p>Use reservoir sampling across target matches: on the jth match, replace the saved index with probability 1/j.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-random-pick-index">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-random-pick-index&amp;anim=prep-design-random-pick-index">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>Only the array is stored; every pick runs a size-1 reservoir over the matches.</p><div class="cards"><article><strong>nums[]</strong><ul><li>stored as given</li></ul></article><article><strong>reservoir (per pick)</strong><ul><li>cnt = matches seen</li><li>res = held index, -1 at start</li></ul></article></div><ul><li>nums[] → reservoir (per pick) · scan</li></ul></div></details><details><summary>Operations</summary><div><p>On the k-th match, replace the held index with probability 1/k.</p><div class="cards"><article><strong>pick(target)</strong></article><article><strong>for i, v in nums</strong><ul><li>skip v ≠ target</li></ul></article><article><strong>cnt++; rand(cnt) == 0?</strong><ul><li>yes → res = i</li></ul></article><article><strong>return res</strong></article></div><ul><li>pick(target) → for i, v in nums</li><li>for i, v in nums → cnt++; rand(cnt) == 0? · match</li><li>cnt++; rand(cnt) == 0? → return res · scan done</li></ul></div></details><details><summary>Complexity</summary><div><p>Reservoir sampling avoids storing the full index list — O(n) space to O(1).</p><div class="cards"><article><strong>Map approach</strong><ul><li>O(n) space</li><li>O(1) pick</li></ul></article><article><strong>Reservoir</strong><ul><li>O(1) space</li><li>O(n) pick</li></ul></article></div><ul><li>Pick approach based on call frequency vs memory</li></ul></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>The whole design is the immutable array plus a size-1 reservoir built fresh on each pick — no stored index lists.</p><pre><code>classDiagram
+  direction LR
+  class Solution {
+    -nums int[]
+    +Solution(nums int[])
+    +pick(target int) int
+  }
+  class Reservoir {
+    &lt;&lt;state&gt;&gt;
+    +cnt int
+    +res int
+  }
+  Solution ..&gt; Reservoir : builds per pick
+  note for Reservoir &quot;cnt is matches seen so far — res is the current chosen index&quot;
+  note for Solution &quot;nums stored once, never mutated — pick re-scans it&quot;</code></pre></div></details><details><summary>pick flow</summary><div><p>pick scans matching indices, counting them, and swaps in the current index with probability 1 over cnt.</p><pre><code>flowchart TD
+  in([&quot;pick(target)&quot;]) --&gt; init[&quot;cnt = 0, res = -1&quot;]
+  init --&gt; loop{&quot;more indices ?&quot;}
+  loop -- no --&gt; out([&quot;return res&quot;])
+  loop -- yes --&gt; chk{&quot;nums[i] == target ?&quot;}
+  chk -- no --&gt; loop
+  chk -- yes --&gt; inc[&quot;cnt++&quot;]
+  inc --&gt; coin{&quot;rand(0, cnt-1) == 0 ?&quot;}
+  coin -- yes --&gt; set[&quot;res = i&quot;]
+  coin -- no --&gt; loop
+  set --&gt; loop</code></pre></div></details><details><summary>Example trace</summary><div><p>pick(3) on [1,2,3,3,3]: three matches at indices 2, 3, 4 each end up chosen with probability one third.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant S as Solution
+  C-&gt;&gt;S: pick target 3
+  Note over S: index 2 match — cnt 1 — res 2
+  Note over S: index 3 match — cnt 2 — maybe res 3
+  Note over S: index 4 match — cnt 3 — maybe res 4
+  S--&gt;&gt;C: one of 2 3 4 uniformly</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the statement that forces it.</p><details><summary>The constructor takes nums once and there is no update method</summary><div><p>Store the array and re-scan it live on every pick</p><p>The array never changes, so a fresh linear pass per pick is always valid and nothing needs precomputing.</p></div></details><details><summary>pick must return an index chosen uniformly among all occurrences of target</summary><div><p>Reservoir sampling — replace res with probability 1 over cnt</p><p>A size-1 reservoir gives an exactly uniform pick over a match set of unknown length in a single pass.</p></div></details><details><summary>The answer is one index, never the whole list of matches</summary><div><p>Hold just two integers — a match count cnt and the current pick res</p><p>You only ever return one position, so one running count plus one candidate is the entire reservoir.</p></div></details><details><summary>The scan skips every index where nums[i] does not equal target</summary><div><p>Increment cnt only on a hit and let the loop index i be the candidate</p><p>cnt advances solely on matches and res captures the loop position i, so the index falls out of the scan for free.</p></div></details><details><summary>HashMap of value to a list of all its indices</summary><div><p>It works and gives O(1) pick, but it pays O(n) memory to store every index up front — wasted when picks are rare or the array is huge.</p></div></details><details><summary>Prefix-sum buckets with binary search on a random draw</summary><div><p>Every matching index is equally likely, so there are no weights to accumulate — buckets and binary search solve a weighted problem this one does not have.</p></div></details><details><summary>Solution insight</summary><div><p>You are not building an index of matches — you are sampling one on the fly with two integers.</p><pre><code>cnt = 0; res = -1
+for i, v in enumerate(nums):
+  if v != target: continue
+  cnt += 1
+  if rand(0, cnt-1) == 0: res = i
+return res</code></pre><p>pick · O(n) time · O(1) space</p></div></details></section><section><h2>Memory card</h2><p>Given an array with duplicates, build pick(target) that returns an index i with nums[i] == target, every such index equally likely — a uniform choice over an unknown number of matches signals reservoir sampling.</p><p><strong>The k-th match wins the seat one time in k.</strong></p><p>After the scan has met k matches, res holds each of those k indices with probability exactly 1/k — which is why the k-th match takes the seat with probability 1/k.</p><ul><li>Start each pick with cnt = 0 and res = -1, then scan nums left to right, skipping every value that is not the target.</li><li>On a match at i, increment cnt and draw rand(cnt); when it is 0 (probability 1/cnt), set res = i.</li><li>When the scan ends, return res — one pass, O(1) extra space, nothing stored between picks.</li></ul><p>Replacing the held index on a coin flip instead of with probability 1/cnt: on [1,2,3,3,3] with target 3, index 4 comes back half the time instead of one time in three.</p><ul><li>Target occurs once → that index every time: a draw from 0..0 is always 0.</li><li>[1,2,3,3,3], pick(3) → 2, 3 or 4, each with probability 1/3.</li><li>Every element equals the target → each of the n indices with probability 1/n.</li><li>Target absent (the statement rules it out) → the scan returns the initial −1.</li></ul><p>O(n) per pick time · O(1) extra space</p><p>One guest chair by the door: the k-th guest wearing the target badge sits only if a k-sided die shows 1, so every badge-wearer ends up seated equally often.</p></section><section><h2>Memory Room</h2><p>Ben gives one later matching raffle ticket a fair chance to take the single chair, even though earlier tickets have already gone.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-random-pick-index&amp;memroom=prep-design-random-pick-index">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>For nums=[1,2,3,3,3] and target=3, which zero-based index may be returned?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>0 or 1</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Only 3</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>2, 3, or 4</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Only 2</span>
+      </label>
+      <p class="answer-note" hidden>All three positions contain the target and must be eligible.</p></fieldset><fieldset><legend>How can a single pass select uniformly among target matches?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Always keep the last match</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Use reservoir sampling, replacing the pick with probability 1 / seen</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Choose a random array index before checking its value</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Always keep the first match</span>
+      </label>
+      <p class="answer-note" hidden>Each matching index ends with equal probability of being retained.</p></fieldset><fieldset><legend>After seeing the third matching index, what is the probability of choosing that new match immediately?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>1/3</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>1/2</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>0</span>
+      </label>
+      <p class="answer-note" hidden>The third match replaces the reservoir with probability one over the three matches seen.</p></fieldset><fieldset><legend>Why is choosing uniformly from all five array indices incorrect here?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="true">
+        <span>It can return indices 0 or 1, whose values are not 3</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>It requires sorting the array first</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>It always chooses the median index</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="false">
+        <span>It makes index 4 impossible</span>
+      </label>
+      <p class="answer-note" hidden>The random choice must be restricted to matching positions.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-my-calendar-i.html">My Calendar I</a></li><li><a href="prep-design-range-module.html">Range Module</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-random-pick-index" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-random-pick-index">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-random-pick-index">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-random-pick-index">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-random-pick-index" hidden>
+      <label for="note-prep-design-random-pick-index">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-random-pick-index" rows="4" data-note-input="prep-design-random-pick-index" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-phone-directory.html">← Phone Directory</a>
+      <a data-next-item href="prep-design-range-module.html">Range Module →</a>
+    </nav>
+  </div></main>
+</html>

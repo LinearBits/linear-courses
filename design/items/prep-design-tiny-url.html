@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny URL</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-tiny-url">Open in Learn</a></nav><h1>Tiny URL</h1><p>Number each new long URL with a counter, write the id in base 62 as its short code, and keep both link maps for decode.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-tiny-url">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-tiny-url&amp;anim=prep-design-tiny-url">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>Two maps (short link ↔ long URL) plus an auto-incrementing id counter.</p><div class="cards"><article><strong>toLong</strong><ul><li>short link → longUrl</li></ul></article><article><strong>toShort</strong><ul><li>longUrl → short link</li></ul></article><article><strong>counter</strong><ul><li>auto-increment id</li></ul></article></div></div></details><details><summary>Operations</summary><div><p>encode turns the next id into a base62 link; decode looks the whole link up.</p><div class="cards"><article><strong>longUrl</strong></article><article><strong>encode()</strong><ul><li>id++ → base62 str</li></ul></article><article><strong>short link</strong></article><article><strong>decode()</strong><ul><li>toLong[short link]</li></ul></article></div><ul><li>longUrl → encode()</li><li>encode() → short link</li><li>short link → decode()</li><li>decode() → longUrl · resolve</li></ul></div></details><details><summary>Complexity</summary><div><p>O(L) per encode/decode where L is the URL length; no hash collisions.</p><div class="cards"><article><strong>Time</strong><ul><li>O(L) encode/decode</li></ul></article><article><strong>Space</strong><ul><li>O(n·L) two maps</li></ul></article><article><strong>Key</strong><ul><li>base62: 0-9 a-z A-Z</li><li>counter ids — no collisions</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>One service owns two mirrored maps plus a monotonic id counter — no hashing.</p><pre><code>classDiagram
+  direction LR
+  class TinyUrl {
+    -toShort Map~string, string~
+    -toLong Map~string, string~
+    -nextID int
+    -host string
+    +encode(longUrl) string
+    +decode(shortUrl) string
+    -base62(id) string
+  }
+  class Maps {
+    &lt;&lt;state&gt;&gt;
+    toShort long to short
+    toLong short to long
+    nextID only increments
+  }
+  TinyUrl *-- Maps : owns
+  note for Maps &quot;toShort dedups repeats; toLong answers decode&quot;</code></pre></div></details><details><summary>encode flow</summary><div><p>encode reuses a cached short on a repeat, else numbers the URL and stores both directions.</p><pre><code>flowchart TD
+  st([&quot;encode(longUrl)&quot;]) --&gt; chk{&quot;longUrl in toShort ?&quot;}
+  chk -- yes --&gt; hit([&quot;return toShort[longUrl]&quot;])
+  chk -- no --&gt; inc[&quot;nextID += 1&quot;]
+  inc --&gt; b62[&quot;code = base62(nextID)&quot;]
+  b62 --&gt; mk[&quot;short = host + / + code&quot;]
+  mk --&gt; store[&quot;toShort[longUrl] = short\ntoLong[short] = longUrl&quot;]
+  store --&gt; out([&quot;return short&quot;])</code></pre></div></details><details><summary>decode flow</summary><div><p>decode is a single reverse lookup — miss returns nothing, hit returns the long URL.</p><pre><code>flowchart LR
+  st([&quot;decode(short)&quot;]) --&gt; look{&quot;short in toLong ?&quot;}
+  look -- yes --&gt; ok([&quot;return toLong[short]&quot;])
+  look -- no --&gt; miss([&quot;return nothing, Go ok = false&quot;])</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the Tiny URL statement that forces it.</p><details><summary>decode takes a short link and must return the exact original long URL</summary><div><p>Keep a short-to-long map</p><p>Decode is a pure reverse lookup, so toLong[short] resolves the long URL in one O(1) hit.</p></div></details><details><summary>Re-encoding the same long URL returns its existing short link without a new id</summary><div><p>Keep a long-to-short map too</p><p>Only a forward toShort map lets encode detect a repeat and reuse the cached short instead of minting a duplicate.</p></div></details><details><summary>encode assigns a fresh nextID that only ever increments</summary><div><p>Base62-encode the counter as the id</p><p>A monotonic integer is already unique, so encoding it to base62 gives a collision-free code with no randomness or retry.</p></div></details><details><summary>The alphabet is 62 chars and encodeID takes n mod 62 until n hits zero</summary><div><p>Positional base62 conversion of the id</p><p>Repeated mod-62 with digit pushes is just base conversion, so the code length grows like log62 of the id.</p></div></details><details><summary>Hash the long URL into a 6-char code</summary><div><p>Hashing invites collisions you must detect and retry, while the increment counter is unique for free and never collides.</p></div></details><details><summary>Prefix trie over all short codes</summary><div><p>The code is an opaque token and nobody ever queries by prefix or order, so a trie is wasted structure over a flat O(1) map lookup.</p></div></details><details><summary>Solution insight</summary><div><p>You are not hashing URLs — you are base62-numbering them and keeping a two-way phone book.</p><pre><code>encode(long):
+  if long in toShort: return toShort[long]
+  nextID += 1;  code = base62(nextID);  short = host + &quot;/&quot; + code
+  toShort[long] = short;  toLong[short] = long;  return short
+decode(short): return toLong[short]</code></pre><p>encode/decode · O(L) time · O(n·L) space</p></div></details></section><section><h2>Memory card</h2><p>Design a URL shortener: encode(longUrl) returns a short link host/&lt;code&gt; (the same link for a repeated URL) and decode(shortUrl) returns the original — unique, collision-free codes signal a counter written in base 62.</p><p><strong>One counter, two maps, base62 in between.</strong></p><p>The counter only climbs, so every new URL gets a code no URL has held, and toShort (long → link) and toLong (link → long) stay exact inverses.</p><ul><li>encode: if toShort already holds the URL, return that link — a repeat never burns an id.</li><li>Otherwise nextID++, write it in base 62 after host + &quot;/&quot;, and store toShort[long] = link and toLong[link] = long.</li><li>decode: return toLong[shortUrl], or nothing (Go ok = false, None, null) when that link was never issued.</li></ul><p>Hashing the long URL into its code instead of counting: two URLs can land on the same code, the second write overwrites the first, and decode sends the first link to the wrong page.</p><ul><li>encode(A), encode(B) → host/1 and host/2; decode(host/1) → A.</li><li>encode(A) twice → the same link, and the counter stays at 1.</li><li>decode of a link that was never issued → nothing, never some other URL.</li><li>A host given with a trailing &quot;/&quot; still yields host/1, not host//1.</li></ul><p>O(1) per encode and decode (plus hashing the URL) time · O(urls) space</p><p>A cloakroom attendant hands out numbered tags in order, writes each tag against its coat in one ledger and the coat against the tag in another, and a returning coat gets its old tag back.</p></section><section><h2>Memory Room</h2><p>Buffer inserts a small claim token and draws a full delivery scroll from the matching drawer.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-tiny-url&amp;memroom=prep-design-tiny-url">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>Two distinct URLs are encoded, then the first short URL is decoded. What must the decode return?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The short code itself</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The first original URL</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>The alphabetically first URL</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The second original URL</span>
+      </label>
+      <p class="answer-note" hidden>A generated code maps back to the exact URL used to create it.</p></fieldset><fieldset><legend>Which pair of mappings supports encode and decode?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Original URL to short code, and short code to original URL</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Short code to visit count only</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>One global latest URL variable</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Original URL to page title only</span>
+      </label>
+      <p class="answer-note" hidden>Both directions are needed for lookup and round-trip behavior.</p></fieldset><fieldset><legend>What property must codes for two distinct original URLs have?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>They must contain the original URL verbatim</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>They must sort in the same order as URL lengths</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>They must be identical</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>They must not collide</span>
+      </label>
+      <p class="answer-note" hidden>A code can decode unambiguously only when it identifies one original URL.</p></fieldset><fieldset><legend>What should decode(encode(url)) return?</legend><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>The short URL again</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>Only the URL’s hostname</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>A random URL from the map</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>The same original URL</span>
+      </label>
+      <p class="answer-note" hidden>Encoding followed by decoding is a round trip.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li><li><a href="prep-design-insert-delete-getrandom-o1.html">Insert Delete GetRandom O(1)</a></li><li><a href="prep-design-logger-rate-limiter.html">Logger Rate Limiter</a></li><li><a href="prep-design-log-analyzer.html">Log Analyzer</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-tiny-url" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-tiny-url">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-tiny-url">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-tiny-url">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-tiny-url" hidden>
+      <label for="note-prep-design-tiny-url">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-tiny-url" rows="4" data-note-input="prep-design-tiny-url" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-snapshot-array.html">← Snapshot Array</a>
+      <a data-next-item href="prep-design-version-control-snapshot.html">Version Control Snapshot →</a>
+    </nav>
+  </div></main>
+</html>

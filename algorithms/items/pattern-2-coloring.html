@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-coloring</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-graph-traversal.html">Graph traversal</a><a href="../topics/patterns-graph-traversal/algorithm-patterns--patterns-graph-traversal.html">Graph traversal</a><a href="https://linearbits.com/learn/studio?item=pattern-2-coloring">Open in Learn</a></nav><h1>Two-coloring</h1><p>Paint neighbors opposite colors while you traverse; a same-color edge exposes the odd cycle.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-dfs.html">Depth-first search</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Two-coloring applies and run its canonical Go version.</li><li>Apply this pattern rule: Two-coloring is BFS/DFS plus one XOR and one equality check.</li><li>Apply this pattern rule: A same-color edge is a certificate: an odd cycle exists.</li></ul></section><p>The problem asks <em>can these be split into two groups</em> — teams, registers, time slots — with every conflict edge crossing groups. Walk the graph painting each node the <strong>opposite</strong> color of its parent; if an edge ever joins two same-color nodes, no two-group split exists.</p><aside><strong>The invariant</strong><p>Every processed edge connects opposite colors — each node&#39;s color is its traversal-depth parity, and a violation is exactly an odd cycle.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>color[i] = -1</code></td><td>Unpainted — the array is visited set and answer in one.</td></tr><tr><td><code>for s := range graph</code></td><td>Seed <mark>every</mark> component; islands can hide odd cycles.</td></tr><tr><td><code>color[v] = color[u] ^ 1</code></td><td>XOR flips 0 and 1: children get the opposite parity.</td></tr><tr><td><code>color[v] == color[u]</code></td><td>Same color across an edge — reject, an odd cycle just closed.</td></tr><tr><td><code>return true</code></td><td>Nothing clashed anywhere, so a valid two-group split exists.</td></tr><tr><td><code>O(V + E)</code></td><td>One BFS/DFS pass; the parity check rides along for free.</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Two-coloring · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func bipartite(graph [][]int) bool {
+  color := make([]int, len(graph))
+  for i := range color {
+    color[i] = -1
+  }
+  for s := range graph {
+    if color[s] != -1 {
+      continue
+    }
+    color[s] = 0
+    queue := []int{s}
+    for len(queue) &gt; 0 {
+      u := queue[0]
+      queue = queue[1:]
+      for _, v := range graph[u] {
+        if color[v] == -1 {
+          color[v] = color[u] ^ 1
+          fmt.Printf(&quot;paint %d color=%d\n&quot;, v, color[v])
+          queue = append(queue, v)
+        } else if color[v] == color[u] {
+          fmt.Printf(&quot;clash: edge %d-%d both color %d\n&quot;, u, v, color[u])
+          return false
+        }
+      }
+    }
+  }
+  return true
+}
+
+func main() {
+  square := [][]int{{1, 3}, {0, 2}, {1, 3}, {0, 2}}
+  fmt.Println(&quot;square ok:&quot;, bipartite(square))
+  triangle := [][]int{{1, 2}, {0, 2}, {0, 1}}
+  fmt.Println(&quot;triangle ok:&quot;, bipartite(triangle))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>paint 1 color=1
+paint 3 color=1
+paint 2 color=0
+square ok: true
+paint 1 color=1
+paint 2 color=1
+clash: edge 1-2 both color 1
+triangle ok: false
+</code></pre></div>
+  </div></div></details>
+        <p>Delete one triangle edge (turn it into a path) and confirm the clash disappears.</p></figure><aside><strong>Where this appears</strong><p>Splitting a conflict graph into two shifts or exam sessions, and checking whether register-interference constraints allow two groups.</p></aside><h2>Variations you will meet</h2><ul><li>DFS version — same parity rule, colors assigned on the way down.</li><li>Union-Find version — union u with the &quot;enemy&quot; of v to answer online possible-bipartition queries.</li><li>K-coloring is NP-hard for k ≥ 3 — two colors is the special case a plain traversal solves.</li><li>Odd-cycle extraction — walk parent pointers back from a clash to print the cycle as a certificate.</li></ul><aside><strong>Watch out</strong><p>A clean answer on one component proves nothing about the rest — loop over all nodes and seed every unpainted one, or a disconnected odd cycle slips through.</p></aside><aside><strong>Say it in the interview</strong><p>Say &quot;a graph is bipartite iff it has no odd-length cycle — the color clash is exactly that odd cycle closing,&quot; then note that you seed each component separately.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Graphs topic: <strong>BFS vs DFS: which to reach for</strong>.</p></aside><section><h2>Key points</h2><ul><li>Two-coloring is BFS/DFS plus one XOR and one equality check.</li><li>A same-color edge is a certificate: an odd cycle exists.</li><li>Loop over every node so disconnected components all get checked.</li><li>color[] doubles as the visited set — -1 means unpainted.</li></ul></section><aside><a href="is-bipartite.html">Is Graph Bipartite?</a><p>Color every component from any start; an edge between two equal colors proves an odd cycle.</p></aside><section><h2>PARITY PAINTING</h2><ul><li>color[v] = color[u] ^ 1</li><li>if color[v] == color[u]</li><li>for s := range graph</li></ul></section><details><summary>Anatomy of a bipartite check</summary><div><table><tbody><tr><td>color[s] = 0</td><td>seed each new component</td></tr><tr><td>for len(queue) &gt; 0 {</td><td>plain BFS underneath</td></tr><tr><td>  for _, v := range graph[u] {</td><td></td></tr><tr><td>    if color[v] == -1 {</td><td>unpainted neighbor</td></tr><tr><td>      color[v] = color[u] ^ 1</td><td>XOR flips the parity</td></tr><tr><td>    } else if color[v] == color[u] {</td><td>same color across an edge</td></tr><tr><td>      return false</td><td>odd cycle: not bipartite</td></tr></tbody></table><p>Every edge must cross the color boundary; one same-color edge sinks the graph.</p></div></details><details><summary>The unchecked island</summary><div><div class="cards"><article><p>The component around node 0 colors perfectly — bipartite, ship it!</p><pre><code>check(0) // one seed</code></pre><pre><code>component of 0: clean</code></pre></article><article><p>A disconnected triangle was hiding out there — seed every unpainted node!</p><pre><code>check(7) // island</code></pre><pre><code>clash: edge 8-9 both color 1</code></pre></article></div></div></details><section><h2>Animation</h2><p>Two-coloring paints each seed <code>0</code> and flips every neighbor via <mark>XOR with 1</mark> (<code>color[u] ^ 1</code>). On even square <code>0-1-2-3</code>, <code>1</code> and <code>3</code> get <code>1</code> and <code>2</code> gets <code>0</code> — every edge crosses opposite colors!</p><p>Continuing the outer <code>for s := range graph</code> loop seeds island <code>4-5-6</code>: <code>4</code> (<code>0</code>) paints <code>5</code> (<code>1</code>) and <code>6</code> (<code>1</code>), and edge <code>5-6</code> exposes <mark>both color 1</mark> — an odd cycle!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed s=0 with color 0 (blue); neighbors 1 and 3 get 0 ^ 1 = 1 (orange)."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Square {0..3} (even) + Triangle {4..6} (odd)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:36,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:36,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:10,&quot;y&quot;:78},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:22},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:64,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;6&quot;},{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed s=0 with color 0 (blue); neighbors 1 and 3 get 0 ^ 1 = 1 (orange).&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;3&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;c=0&quot;,&quot;1&quot;:&quot;c=1&quot;,&quot;3&quot;:&quot;c=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;square&quot;,&quot;value&quot;:&quot;0-&gt;(1,3) painted&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Seed s=0 with color 0 (blue); neighbors 1 and 3 get 0 ^ 1 = 1 (orange).</figcaption>
+      <ul><li>square: 0-&gt;(1,3) painted</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="1 paints 2 with 1 ^ 1 = 0 (blue); edge 2-3 checks 0 != 1 -&gt; square is bipartite!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Square {0..3} (even) + Triangle {4..6} (odd)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:36,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:36,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:10,&quot;y&quot;:78},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:22},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:64,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;6&quot;},{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;1 paints 2 with 1 ^ 1 = 0 (blue); edge 2-3 checks 0 != 1 -&gt; square is bipartite!&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;c=0&quot;,&quot;1&quot;:&quot;c=1&quot;,&quot;2&quot;:&quot;c=0&quot;,&quot;3&quot;:&quot;c=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;square&quot;,&quot;value&quot;:&quot;4-cycle ok!&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>1 paints 2 with 1 ^ 1 = 0 (blue); edge 2-3 checks 0 != 1 -&gt; square is bipartite!</figcaption>
+      <ul><li>square: 4-cycle ok!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Outer loop seeds island s=4 (c=0), painting both 5 and 6 with c=1 (orange)."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Square {0..3} (even) + Triangle {4..6} (odd)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:36,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:36,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:10,&quot;y&quot;:78},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:22},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:64,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;6&quot;},{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Outer loop seeds island s=4 (c=0), painting both 5 and 6 with c=1 (orange).&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;orange&quot;,&quot;4&quot;:&quot;blue&quot;,&quot;5&quot;:&quot;orange&quot;,&quot;6&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;4&quot;:&quot;c=0&quot;,&quot;5&quot;:&quot;c=1&quot;,&quot;6&quot;:&quot;c=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;6&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;island&quot;,&quot;value&quot;:&quot;4-&gt;(5,6) c=1&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Outer loop seeds island s=4 (c=0), painting both 5 and 6 with c=1 (orange).</figcaption>
+      <ul><li>island: 4-&gt;(5,6) c=1</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop 5: neighbor 6 ALSO has color 1! Edge 5-6 clashes -&gt; odd cycle, return false!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Square {0..3} (even) + Triangle {4..6} (odd)&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:10,&quot;y&quot;:22},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:36,&quot;y&quot;:22},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:36,&quot;y&quot;:78},{&quot;id&quot;:&quot;3&quot;,&quot;x&quot;:10,&quot;y&quot;:78},{&quot;id&quot;:&quot;4&quot;,&quot;x&quot;:64,&quot;y&quot;:22},{&quot;id&quot;:&quot;5&quot;,&quot;x&quot;:90,&quot;y&quot;:50},{&quot;id&quot;:&quot;6&quot;,&quot;x&quot;:64,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;2&quot;,&quot;to&quot;:&quot;3&quot;},{&quot;from&quot;:&quot;3&quot;,&quot;to&quot;:&quot;0&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;5&quot;},{&quot;from&quot;:&quot;4&quot;,&quot;to&quot;:&quot;6&quot;},{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;6&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 5: neighbor 6 ALSO has color 1! Edge 5-6 clashes -&gt; odd cycle, return false!&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;2&quot;:&quot;blue&quot;,&quot;3&quot;:&quot;orange&quot;,&quot;4&quot;:&quot;blue&quot;,&quot;5&quot;:&quot;red&quot;,&quot;6&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;4&quot;:&quot;c=0&quot;,&quot;5&quot;:&quot;c=1!&quot;,&quot;6&quot;:&quot;c=1!&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;5&quot;,&quot;to&quot;:&quot;6&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;clash&quot;,&quot;value&quot;:&quot;5-6 both c=1&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;bipartite&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Same-color edge = odd cycle certificate!&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Pop 5: neighbor 6 ALSO has color 1! Edge 5-6 clashes -&gt; odd cycle, return false!</figcaption>
+      <ul><li>clash: 5-6 both c=1</li><li>bipartite: false</li><li>Same-color edge = odd cycle certificate!</li></ul>
+    </figure></div><p>Cue: two-team split, dislike graph, conflict-free 2-partition. Invariant: a graph is 2-colorable (bipartite) iff it contains no odd-length cycle.</p></section><section><h2>How two-coloring detects odd cycles</h2><p>BFS parity flip color[u]^1 + outer loop across every island</p><details><summary>Flip parity across every edge</summary><div><p><strong>PARITY PAINTING</strong> assigns <code>color[v] = color[u] ^ 1</code> (<code>0 &lt;-&gt; 1</code>): distance parity forces every node’s color, so an already-painted neighbor with <code>color[v] == color[u]</code> proves an odd cycle.</p><div class="cards"><article><strong>Unpainted (-1)</strong><ul><li>color[v] = color[u]^1</li><li>0 flips to 1, 1 to 0</li><li>enqueue v to continue</li></ul></article><article><strong>Already painted</strong><ul><li>color[v] != color[u]: ok</li><li>color[v] == color[u]: X</li><li>odd cycle proven!</li></ul></article></div></div></details><details><summary>color[] marks visited; seed every island</summary><div><p>Initializing <code>color[i] = -1</code> eliminates a separate <code>visited</code> slice, and wrapping BFS inside <code>for s := range graph</code> ensures disconnected components cannot hide an odd cycle.</p><div class="cards"><article><strong>All components</strong><ul><li>for s := range graph</li><li>if color[s] != -1: skip</li><li>color[s] = 0; BFS</li></ul></article><article><strong>1-bit flip</strong><ul><li>color[u] ^ 1</li><li>toggles 0 &lt;-&gt; 1</li><li>else if ==: false</li></ul></article></div></div></details><details><summary>Lab triangle {0, 1, 2} clash trace</summary><div><p>Trace <code>bipartite(triangle)</code> from <code>main()</code>: <code>0</code> paints <code>1</code> and <code>2</code> color <code>1</code>, then popping <code>1</code> immediately collides with <code>2</code> across edge <code>1-2</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Seed s=0 with color 0 and queue = [0]; 1 and 2 start unpainted (-1)."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Triangle {{1,2}, {0,2}, {0,1}}&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:18,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:74,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:74,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Seed s=0 with color 0 and queue = [0]; 1 and 2 start unpainted (-1).&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;c=0&quot;,&quot;1&quot;:&quot;-1&quot;,&quot;2&quot;:&quot;-1&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;seed&quot;,&quot;value&quot;:&quot;node 0 = 0&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Seed s=0 with color 0 and queue = [0]; 1 and 2 start unpainted (-1).</figcaption>
+      <ul><li>seed: node 0 = 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Pop 0: paint both neighbors 1 and 2 with 0 ^ 1 = 1; queue = [1, 2]."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Triangle {{1,2}, {0,2}, {0,1}}&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:18,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:74,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:74,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 0: paint both neighbors 1 and 2 with 0 ^ 1 = 1; queue = [1, 2].&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;orange&quot;,&quot;2&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;c=0&quot;,&quot;1&quot;:&quot;c=1&quot;,&quot;2&quot;:&quot;c=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1&quot;,&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;painted&quot;,&quot;value&quot;:&quot;1=1, 2=1&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>Pop 0: paint both neighbors 1 and 2 with 0 ^ 1 = 1; queue = [1, 2].</figcaption>
+      <ul><li>painted: 1=1, 2=1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop 1: edge 1-2 sees color[2] == color[1] == 1 -&gt; clash, return false!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Triangle {{1,2}, {0,2}, {0,1}}&quot;,&quot;nodes&quot;:[{&quot;id&quot;:&quot;0&quot;,&quot;x&quot;:18,&quot;y&quot;:50},{&quot;id&quot;:&quot;1&quot;,&quot;x&quot;:74,&quot;y&quot;:20},{&quot;id&quot;:&quot;2&quot;,&quot;x&quot;:74,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;1&quot;},{&quot;from&quot;:&quot;0&quot;,&quot;to&quot;:&quot;2&quot;},{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop 1: edge 1-2 sees color[2] == color[1] == 1 -&gt; clash, return false!&quot;,&quot;tones&quot;:{&quot;0&quot;:&quot;blue&quot;,&quot;1&quot;:&quot;red&quot;,&quot;2&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;0&quot;:&quot;c=0&quot;,&quot;1&quot;:&quot;c=1&quot;,&quot;2&quot;:&quot;c=1&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;1&quot;,&quot;to&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;triangle ok&quot;,&quot;value&quot;:&quot;false&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Pop 1: edge 1-2 sees color[2] <mark> color[1] </mark> 1 -&gt; clash, return false!</figcaption>
+      <ul><li>triangle ok: false</li></ul>
+    </figure></div></div></details><details><summary>Seeding only node 0 misses islands</summary><div><p>Running BFS from <code>0</code> alone checks <code>0</code>’s component and returns <code>true</code> while a disconnected triangle on <code>{7, 8, 9}</code> goes completely uninspected!</p><div class="cards"><article><strong>Seed 0 only</strong><ul><li>0..3 square is clean</li><li>returns true early</li><li>misses 7-8-9 triangle!</li></ul></article><article><strong>Loop all seeds</strong><ul><li>for s := range graph</li><li>visits every island</li><li>catches 8-9 clash</li></ul></article></div></div></details><details><summary>Runnable bipartite check: square vs odd</summary><div><p>Every vertex is enqueued once and each undirected edge is checked from both endpoints in <code>O(V + E)</code> time.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func bipartite(graph [][]int) bool {
+  color := make([]int, len(graph))
+  for i := range color {
+    color[i] = -1
+  }
+  for s := range graph {
+    if color[s] != -1 {
+      continue
+    }
+    color[s] = 0
+    queue := []int{s}
+    for len(queue) &gt; 0 {
+      u := queue[0]
+      queue = queue[1:]
+      for _, v := range graph[u] {
+        if color[v] == -1 {
+          color[v] = color[u] ^ 1
+          fmt.Printf(&quot;paint %d color=%d\n&quot;, v, color[v])
+          queue = append(queue, v)
+        } else if color[v] == color[u] {
+          fmt.Printf(&quot;clash: edge %d-%d both color %d\n&quot;, u, v, color[u])
+          return false
+        }
+      }
+    }
+  }
+  return true
+}
+
+func main() {
+  square := [][]int{{1, 3}, {0, 2}, {1, 3}, {0, 2}}
+  fmt.Println(&quot;square ok:&quot;, bipartite(square))
+  triangle := [][]int{{1, 2}, {0, 2}, {0, 1}}
+  fmt.Println(&quot;triangle ok:&quot;, bipartite(triangle))
+}
+</code></pre><ul><li>if color[s] != -1 { — outer loop seeds every unpainted component</li><li>color[v] = color[u] ^ 1 — flip 0 &lt;-&gt; 1 across edge to unseen neighbor</li><li>} else if color[v] == color[u] { — same color on both ends proves odd cycle</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A color clash on edge u-v proves the graph contains what?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>A node with odd degree</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>An odd-length cycle through that edge</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Two disconnected components</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A self-loop at u</span>
+      </label>
+      <p class="answer-note" hidden>Two equal-parity paths meeting across one edge close a cycle of odd length.</p></fieldset><fieldset><legend>Why loop for s := range graph instead of coloring from node 0 only?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>It makes the check run faster</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Node 0 might have no neighbors</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="true">
+        <span>Disconnected components would otherwise go unchecked</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>Later seeds fix earlier wrong colors</span>
+      </label>
+      <p class="answer-note" hidden>A clean component 0 says nothing about an odd cycle on an unreached island.</p></fieldset><fieldset><legend>The graph is a triangle: 0-1, 1-2, 2-0. What does the check say?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>false — the third edge clashes</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It never terminates</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>true — three nodes fit in two colors</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It depends on which node seeds first</span>
+      </label>
+      <p class="answer-note" hidden>Nodes 1 and 2 both paint opposite to 0, so edge 1-2 joins two same-color nodes.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/bfs-flood">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="is-bipartite.html">Is Graph Bipartite?</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-2-coloring" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-2-coloring">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-2-coloring">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-2-coloring">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-2-coloring" hidden>
+      <label for="note-pattern-2-coloring">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-2-coloring" rows="4" data-note-input="pattern-2-coloring" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-dfs.html">← Depth-first search</a>
+      <a data-next-item href="pattern-topological-sort.html">Topological sort →</a>
+    </nav>
+  </div></main>
+</html>

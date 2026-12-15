@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trie prefix tree</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="../topics/patterns-links-bits/algorithm-patterns--patterns-links-bits.html">Pointers, tries &amp; bits</a><a href="https://linearbits.com/learn/studio?item=pattern-trie">Open in Learn</a></nav><h1>Trie prefix tree</h1><p>One tree level per character: O(L) insert, search, and prefix queries.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-linked-list-reversal.html">In-place list reversal</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Trie prefix tree applies and run its canonical Go version.</li><li>Apply this pattern rule: A trie node is a child map plus an end flag; words sharing a prefix share a path.</li><li>Apply this pattern rule: Insert = walk-or-create per encoded unit, then set the end flag on the final node.</li></ul></section><p>When a problem is about many words sharing prefixes — autocomplete, spell check, &#39;is this a word or just a prefix&#39;, word break — an exact-word hash set cannot answer prefix existence without extra indexing. A <strong>trie</strong> stores one level per unit of the chosen text representation, so words sharing a prefix share a path. Checking whether a prefix exists takes <mark>O(L)</mark> expected time; listing completions also costs time to traverse and return them.</p><aside><strong>The invariant</strong><p>The root path spelling out p exists iff some inserted word starts with p — and the node where that path ends carries <code>end == true</code> iff p itself was inserted as a word.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td>kids map[byte]*node</td><td>children keyed by the next UTF-8 byte in this Go demo</td></tr><tr><td>n.kids[c] == nil</td><td>insert: create the branch; search: fail fast</td></tr><tr><td>n = n.kids[c]</td><td>descend one level per encoded byte in this demo</td></tr><tr><td>n.end = true</td><td>terminal flag — a whole word stops at this node</td></tr><tr><td>walk(p) != nil</td><td>p is a prefix; check <code>.end</code> for a full word</td></tr><tr><td>O(L) per operation</td><td>cost scales with word length, not word count</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Trie prefix tree · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+type node struct {
+  kids map[byte]*node
+  end  bool
+}
+
+func newNode() *node { return &amp;node{kids: map[byte]*node{}} }
+
+func (t *node) insert(word string) {
+  n := t
+  for i := 0; i &lt; len(word); i++ {
+    c := word[i]
+    if n.kids[c] == nil {
+      n.kids[c] = newNode()
+    }
+    n = n.kids[c]
+  }
+  n.end = true
+}
+
+func (t *node) walk(prefix string) *node {
+  n := t
+  for i := 0; n != nil &amp;&amp; i &lt; len(prefix); i++ {
+    n = n.kids[prefix[i]]
+  }
+  return n
+}
+
+func main() {
+  root := newNode()
+  for _, w := range []string{&quot;car&quot;, &quot;cart&quot;, &quot;cab&quot;} {
+    root.insert(w)
+  }
+  for _, q := range []string{&quot;car&quot;, &quot;ca&quot;, &quot;cat&quot;} {
+    n := root.walk(q)
+    fmt.Printf(&quot;%q prefix=%t word=%t\n&quot;, q, n != nil, n != nil &amp;&amp; n.end)
+  }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>&quot;car&quot; prefix=true word=true
+&quot;ca&quot; prefix=true word=false
+&quot;cat&quot; prefix=false word=false
+</code></pre></div>
+  </div></div></details>
+        <p>Add a <code>delete(&quot;cart&quot;)</code> that clears the end flag, then re-run the queries to show &quot;car&quot; still survives as a word.</p></figure><aside><strong>Where this appears</strong><p>Autocomplete and typeahead indexes, IP-routing longest-prefix match, spell checkers and T9 keyboards, and tokenizer vocabularies inside search engines.</p></aside><h2>Variations you will meet</h2><ul><li>Autocomplete: walk to the prefix node, then DFS beneath it collecting every end-flagged descendant.</li><li>Word break: DP over the string where a trie walk enumerates every dictionary word starting at index i.</li><li>Bitwise trie: keys are the bits of a number; greedy descent answers maximum-XOR-pair queries.</li><li>Counting trie: a pass-through counter per node answers how many words start with p in O(L).</li><li>Radix (compressed) trie: collapse single-child chains to save memory on long unique suffixes.</li></ul><aside><strong>Watch out</strong><p>A successful walk only proves a prefix exists. Report <code>search(&quot;ca&quot;)</code> as true without checking the end flag and your trie invents words nobody inserted. This Go demo indexes UTF-8 bytes; choose normalization and rune or grapheme handling deliberately for human-language text.</p></aside><aside><strong>Say it in the interview</strong><p>Say &#39;one trie level per encoded unit, walk-or-create on insert&#39; and immediately mention the terminal flag. Quote O(L) expected for insert and lookup; enumerating completions also traverses the matching subtree.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Data Structures Tries topic: <strong>Prefix paths and terminal markers</strong>, <strong>Walk to the prefix, then collect</strong>; and in the Data Structures Trees topic: <strong>A trie is a tree of characters</strong>.</p></aside><section><h2>Key points</h2><ul><li>A trie node is a child map plus an end flag; words sharing a prefix share a path.</li><li>Insert = walk-or-create per encoded unit, then set the end flag on the final node.</li><li>Search and prefix queries are the same walk — only the final end-flag check differs.</li><li>Insert and exact/prefix lookup take O(L) expected time in the encoded input length with hash-map children.</li><li>Autocomplete = walk to the prefix node, then collect end-flagged descendants by DFS; enumeration costs more than lookup.</li></ul></section><aside><a href="https://linearbits.com/learn/studio?item=trie-methods-core">Implement Trie (Prefix Tree)</a><p>Build insert, search and startsWith on one node type; only the terminal flag separates a word from a prefix.</p></aside><section><h2>WALK OR CREATE</h2><ul><li>kids map[byte]*node</li><li>n = n.kids[c]</li><li>n.end = true</li></ul></section><details><summary>Anatomy of a trie insert</summary><div><table><tbody><tr><td>n := root</td><td>every word starts at root</td></tr><tr><td>for i := 0; i &lt; len(word); i++ {</td><td>one tree level per UTF-8 byte</td></tr><tr><td>  if n.kids[word[i]] == nil {</td><td>branch missing? create it</td></tr><tr><td>    n.kids[word[i]] = newNode()</td><td>shared by every later word</td></tr><tr><td>  }</td><td></td></tr><tr><td>  n = n.kids[word[i]]</td><td>step down into the branch</td></tr><tr><td>}</td><td></td></tr><tr><td>n.end = true</td><td>a whole word STOPS here</td></tr></tbody></table><p>Shared prefixes share nodes — the end flag is all that separates cart from car.</p></div></details><details><summary>What a trie node contains</summary><div><ol><li>trie node</li><li>kids map[byte]*node</li><li>end bool</li><li>one level per encoded byte</li></ol><p>Every node is itself a trie: a branch map plus a flag marking a whole word.</p></div></details><details><summary>The phantom word</summary><div><div class="cards"><article><p>The walk succeeded — &quot;ca&quot; is in my dictionary!</p><pre><code>walk(&quot;ca&quot;) != nil</code></pre><pre><code>true</code></pre></article><article><p>That node is just a hallway to car — nobody ever inserted the word &quot;ca&quot;!</p><pre><code>walk(&quot;ca&quot;).end</code></pre><pre><code>false</code></pre></article></div></div></details><section><h2>Animation</h2><p>Inserting <code>&quot;car&quot;</code>, <code>&quot;cart&quot;</code>, and <code>&quot;cab&quot;</code> shares the trunk <code>root -&gt; c -&gt; a</code> instead of duplicating strings. Each word sets <mark>n.end = true</mark> on its final character (<code>r</code>, <code>t</code>, <code>b</code>).</p><p>Querying <code>&quot;ca&quot;</code> walks <code>root -&gt; c -&gt; a</code> in <code>O(L)</code>: <code>n != nil</code> proves <code>&quot;ca&quot;</code> is a <strong>valid prefix</strong>, while <code>n.end == false</code> proves nobody ever inserted <code>&quot;ca&quot;</code> as a standalone word!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;car&quot;: create path root -&gt; c -&gt; a -&gt; r and mark end on r."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie of {\&quot;car\&quot;, \&quot;cart\&quot;, \&quot;cab\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:52,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:74,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:74,&quot;y&quot;:78},{&quot;id&quot;:&quot;cart&quot;,&quot;x&quot;:94,&quot;y&quot;:22}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;cart&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;car\&quot;: create path root -&gt; c -&gt; a -&gt; r and mark end on r.&quot;,&quot;hide&quot;:[&quot;cart&quot;,&quot;cab&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;visited&quot;,&quot;car&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;},&quot;tags&quot;:{&quot;car&quot;:&quot;end&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;insert&quot;,&quot;value&quot;:&quot;\&quot;car\&quot;&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;end nodes&quot;,&quot;value&quot;:&quot;{r}&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>Insert &quot;car&quot;: create path root -&gt; c -&gt; a -&gt; r and mark end on r.</figcaption>
+      <ul><li>insert: &quot;car&quot;</li><li>end nodes: {r}</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;cart&quot;: reuse root -&gt; c -&gt; a -&gt; r, sprout child t, and mark end on t."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie of {\&quot;car\&quot;, \&quot;cart\&quot;, \&quot;cab\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:52,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:74,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:74,&quot;y&quot;:78},{&quot;id&quot;:&quot;cart&quot;,&quot;x&quot;:94,&quot;y&quot;:22}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;cart&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;cart\&quot;: reuse root -&gt; c -&gt; a -&gt; r, sprout child t, and mark end on t.&quot;,&quot;hide&quot;:[&quot;cab&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;visited&quot;,&quot;car&quot;:&quot;done&quot;,&quot;cart&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;,&quot;cart&quot;:&quot;t&quot;},&quot;tags&quot;:{&quot;car&quot;:&quot;end&quot;,&quot;cart&quot;:&quot;end&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;cart&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;insert&quot;,&quot;value&quot;:&quot;\&quot;cart\&quot;&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;reused&quot;,&quot;value&quot;:&quot;c -&gt; a -&gt; r&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Insert &quot;cart&quot;: reuse root -&gt; c -&gt; a -&gt; r, sprout child t, and mark end on t.</figcaption>
+      <ul><li>insert: &quot;cart&quot;</li><li>reused: c -&gt; a -&gt; r</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Insert &quot;cab&quot;: share root -&gt; c -&gt; a, branch down to b, and mark end on b."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie of {\&quot;car\&quot;, \&quot;cart\&quot;, \&quot;cab\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:52,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:74,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:74,&quot;y&quot;:78},{&quot;id&quot;:&quot;cart&quot;,&quot;x&quot;:94,&quot;y&quot;:22}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;cart&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Insert \&quot;cab\&quot;: share root -&gt; c -&gt; a, branch down to b, and mark end on b.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;visited&quot;,&quot;car&quot;:&quot;done&quot;,&quot;cart&quot;:&quot;done&quot;,&quot;cab&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;,&quot;cart&quot;:&quot;t&quot;,&quot;cab&quot;:&quot;b&quot;},&quot;tags&quot;:{&quot;car&quot;:&quot;end&quot;,&quot;cart&quot;:&quot;end&quot;,&quot;cab&quot;:&quot;end&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;insert&quot;,&quot;value&quot;:&quot;\&quot;cab\&quot;&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;words&quot;,&quot;value&quot;:&quot;car, cart, cab&quot;}]}]}"></canvas>
+      <figcaption>Insert &quot;cab&quot;: share root -&gt; c -&gt; a, branch down to b, and mark end on b.</figcaption>
+      <ul><li>insert: &quot;cab&quot;</li><li>words: car, cart, cab</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Query &quot;ca&quot;: walk reaches a (prefix=true), but a lacks end flag (word=false)!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Trie of {\&quot;car\&quot;, \&quot;cart\&quot;, \&quot;cab\&quot;}&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:52,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:74,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:74,&quot;y&quot;:78},{&quot;id&quot;:&quot;cart&quot;,&quot;x&quot;:94,&quot;y&quot;:22}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;cart&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Query \&quot;ca\&quot;: walk reaches a (prefix=true), but a lacks end flag (word=false)!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;current&quot;,&quot;car&quot;:&quot;done&quot;,&quot;cart&quot;:&quot;done&quot;,&quot;cab&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;,&quot;cart&quot;:&quot;t&quot;,&quot;cab&quot;:&quot;b&quot;},&quot;tags&quot;:{&quot;ca&quot;:&quot;!end&quot;,&quot;car&quot;:&quot;end&quot;,&quot;cart&quot;:&quot;end&quot;,&quot;cab&quot;:&quot;end&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;ca\&quot; prefix&quot;,&quot;value&quot;:&quot;true (n != nil)&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;\&quot;ca\&quot; word&quot;,&quot;value&quot;:&quot;false (!n.end)&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Node \&quot;a\&quot; is a shared hallway, not a finished word.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Query &quot;ca&quot;: walk reaches a (prefix=true), but a lacks end flag (word=false)!</figcaption>
+      <ul><li>&quot;ca&quot; prefix: true (n != nil)</li><li>&quot;ca&quot; word: false (!n.end)</li><li>Node &quot;a&quot; is a shared hallway, not a finished word.</li></ul>
+    </figure></div><p>Cue: prefix search, autocomplete, dictionary word grids. Invariant: path from root spells the prefix; n.end separates words from hallways.</p></section><section><h2>How a trie shares prefixes in O(L)</h2><p>One tree edge per byte, shared trunks, and a boolean end flag</p><details><summary>Walk or create one byte per level</summary><div><p><strong>WALK OR CREATE</strong> steps down <code>kids[c]</code> for each character <code>c</code>: lookup time <code>O(L)</code> depends only on query length <code>L</code>, never on how many words the dictionary holds!</p><div class="cards"><article><strong>Shared branches</strong><ul><li>kids map[byte]*node</li><li>step n = n.kids[c]</li><li>O(L) independent of N</li></ul></article><article><strong>Terminal flag</strong><ul><li>n.end = true</li><li>marks inserted word</li><li>car &amp; cart coexist</li></ul></article></div></div></details><details><summary>One walk helper serves both queries</summary><div><p><code>walk(prefix)</code> stops early if <code>n == nil</code>; <code>StartsWith</code> checks <code>n != nil</code>, while exact <code>Search</code> checks <code>n != nil &amp;&amp; n.end</code>.</p><div class="cards"><article><strong>Lazy allocate</strong><ul><li>if n.kids[c] == nil</li><li>  n.kids[c]=newNode()</li><li>n = n.kids[c]</li></ul></article><article><strong>Prefix vs word</strong><ul><li>prefix: n != nil</li><li>word: n!=nil &amp;&amp; n.end</li><li>zero duplicate code</li></ul></article></div></div></details><details><summary>Three queries: &quot;car&quot;, &quot;ca&quot;, &quot;cat&quot;</summary><div><p>Trace all three lab queries on the built trie: <code>&quot;car&quot;</code> hits <code>end</code>, <code>&quot;ca&quot;</code> stops on an internal hallway, and <code>&quot;cat&quot;</code> falls off at missing child <code>t</code> under <code>a</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="walk(&quot;car&quot;) reaches r where r.end == true -&gt; prefix=true, word=true."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Querying \&quot;car\&quot;, \&quot;ca\&quot;, and \&quot;cat\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:32,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:56,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:84,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:84,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;walk(\&quot;car\&quot;) reaches r where r.end == true -&gt; prefix=true, word=true.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;visited&quot;,&quot;car&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;,&quot;cab&quot;:&quot;b&quot;},&quot;tags&quot;:{&quot;car&quot;:&quot;end&quot;,&quot;cab&quot;:&quot;end&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;car\&quot;&quot;,&quot;value&quot;:&quot;pre=T, word=T&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>walk(&quot;car&quot;) reaches r where r.end == true -&gt; prefix=true, word=true.</figcaption>
+      <ul><li>&quot;car&quot;: pre=T, word=T</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="walk(&quot;ca&quot;) stops at a where a.end == false -&gt; prefix=true, word=false."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Querying \&quot;car\&quot;, \&quot;ca\&quot;, and \&quot;cat\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:32,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:56,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:84,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:84,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;walk(\&quot;ca\&quot;) stops at a where a.end == false -&gt; prefix=true, word=false.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;current&quot;,&quot;car&quot;:&quot;done&quot;,&quot;cab&quot;:&quot;done&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;,&quot;cab&quot;:&quot;b&quot;},&quot;tags&quot;:{&quot;ca&quot;:&quot;!end&quot;,&quot;car&quot;:&quot;end&quot;,&quot;cab&quot;:&quot;end&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;ca\&quot;&quot;,&quot;value&quot;:&quot;pre=T, word=F&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>walk(&quot;ca&quot;) stops at a where a.end == false -&gt; prefix=true, word=false.</figcaption>
+      <ul><li>&quot;ca&quot;: pre=T, word=F</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="walk(&quot;cat&quot;): a.kids[&#39;t&#39;] is nil (only r and b exist) -&gt; prefix=false, word=false."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Querying \&quot;car\&quot;, \&quot;ca\&quot;, and \&quot;cat\&quot;&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:32,&quot;y&quot;:50},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:56,&quot;y&quot;:50},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:84,&quot;y&quot;:22},{&quot;id&quot;:&quot;cab&quot;,&quot;x&quot;:84,&quot;y&quot;:78}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cab&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;walk(\&quot;cat\&quot;): a.kids[&#39;t&#39;] is nil (only r and b exist) -&gt; prefix=false, word=false.&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;ca&quot;:&quot;red&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;c&quot;:&quot;c&quot;,&quot;ca&quot;:&quot;a&quot;,&quot;car&quot;:&quot;r&quot;,&quot;cab&quot;:&quot;b&quot;},&quot;tags&quot;:{&quot;ca&quot;:&quot;no t&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;\&quot;cat\&quot;&quot;,&quot;value&quot;:&quot;pre=F, word=F&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>walk(&quot;cat&quot;): a.kids[&#39;t&#39;] is nil (only r and b exist) -&gt; prefix=false, word=false.</figcaption>
+      <ul><li>&quot;cat&quot;: pre=F, word=F</li></ul>
+    </figure></div></div></details><details><summary>Non-nil node alone does not prove a word</summary><div><p>Returning <code>walk(&quot;ca&quot;) != nil</code> reports <code>&quot;ca&quot;</code> is in the dictionary just because <code>&quot;car&quot;</code> passed through it! Always check <code>n != nil &amp;&amp; n.end</code> for exact word membership.</p><div class="cards"><article><strong>walk(w) != nil</strong><ul><li>&quot;ca&quot; reaches node a</li><li>returns true!</li><li>phantom dictionary hit</li></ul></article><article><strong>n != nil &amp;&amp; end</strong><ul><li>&quot;ca&quot; has a.end=false</li><li>&quot;car&quot; has r.end=true</li><li>exact match only</li></ul></article></div></div></details><details><summary>Runnable Go trie insert and walk</summary><div><p>One <code>walk</code> helper powers both prefix and whole-word checks in <code>O(L)</code> expected time.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+type node struct {
+  kids map[byte]*node
+  end  bool
+}
+
+func newNode() *node { return &amp;node{kids: map[byte]*node{}} }
+
+func (t *node) insert(word string) {
+  n := t
+  for i := 0; i &lt; len(word); i++ {
+    c := word[i]
+    if n.kids[c] == nil {
+      n.kids[c] = newNode()
+    }
+    n = n.kids[c]
+  }
+  n.end = true
+}
+
+func (t *node) walk(prefix string) *node {
+  n := t
+  for i := 0; n != nil &amp;&amp; i &lt; len(prefix); i++ {
+    n = n.kids[prefix[i]]
+  }
+  return n
+}
+
+func main() {
+  root := newNode()
+  for _, w := range []string{&quot;car&quot;, &quot;cart&quot;, &quot;cab&quot;} {
+    root.insert(w)
+  }
+  for _, q := range []string{&quot;car&quot;, &quot;ca&quot;, &quot;cat&quot;} {
+    n := root.walk(q)
+    fmt.Printf(&quot;%q prefix=%t word=%t\n&quot;, q, n != nil, n != nil &amp;&amp; n.end)
+  }
+}
+</code></pre><ul><li>if n.kids[c] == nil { — allocate missing branch on first visit</li><li>n.end = true — stamp terminal node as a complete word</li><li>for i := 0; n != nil &amp;&amp; i &lt; len(prefix); i++ { — walk stops immediately if a branch is nil</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>A walk for &quot;ca&quot; ends at a real node. What has it proved?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="true">
+        <span>Some inserted word starts with &quot;ca&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Nothing — the walk can end anywhere</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>&quot;ca&quot; is the shortest word in the trie</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>&quot;ca&quot; was inserted as a word</span>
+      </label>
+      <p class="answer-note" hidden>Reaching a node proves a prefix; only the end flag certifies a word.</p></fieldset><fieldset><legend>With map-backed children, what does exact trie lookup cost?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>O(n) — scan all words</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>O(L * n) in the worst case</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>O(log n) in the number of words</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>Expected O(L) in the encoded query length</span>
+      </label>
+      <p class="answer-note" hidden>This Go trie follows one edge per UTF-8 byte, with expected constant-time map lookup at each node.</p></fieldset><fieldset><legend>The trie holds car. Inserting cart creates how many new nodes?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Four — one per letter</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Two — the t node plus a new root</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Zero — car already covers it</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>One — only the t branch is missing</span>
+      </label>
+      <p class="answer-note" hidden>Insert walks the shared c-a-r path and only creates the missing t.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/trie">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="imp-45-word-search-ii.html">Word Search II</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-trie" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-trie">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-trie">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-trie">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-trie" hidden>
+      <label for="note-pattern-trie">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-trie" rows="4" data-note-input="pattern-trie" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-linked-list-reversal.html">← In-place list reversal</a>
+      <a data-next-item href="pattern-bit-manipulation.html">Bit tricks →</a>
+    </nav>
+  </div></main>
+</html>

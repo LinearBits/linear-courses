@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix paths and terminal markers</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/tries.html">Tries</a><a href="../topics/tries/tries--tries-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=tries-prefix-paths">Open in Learn</a></nav><h1>Prefix paths and terminal markers</h1><p>Share character paths while keeping complete words distinct from prefixes.</p></header><section><h2>Learning objectives</h2><ul><li>Represent each character as an edge in a shared prefix tree.</li><li>Distinguish a complete word from a prefix with a terminal marker.</li><li>Implement insert, exact search, and prefix search in O(word length).</li></ul></section><p>A trie turns every word into a path of character edges from a root. Words with the same prefix share nodes, so insert and lookup depend on word length rather than the number of stored words.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>After consuming the first <code>i</code> characters, the current node represents exactly that prefix. A terminal marker answers whether the path is also a complete stored word.</p></aside><ol><li><strong>Walk characters</strong> Follow the child edge for each character in order.</li><li><strong>Create on insert</strong> Allocate a missing child only while inserting.</li><li><strong>Check the right condition</strong> Prefix lookup needs the path; exact lookup also needs the terminal marker.</li></ol><figure><figcaption>Insertion creates only the suffix not already shared.</figcaption>
+        <pre><code>type node struct {
+	children map[rune]*node
+	terminal bool
+}
+
+func (n *node) insert(word string) {
+	cur := n
+	for _, ch := range word {
+		if cur.children[ch] == nil { cur.children[ch] = &amp;node{children: map[rune]*node{}} }
+		cur = cur.children[ch]
+	}
+	cur.terminal = true
+}</code></pre>
+        
+        </figure><aside><strong>Interview edge</strong><p>A path for <code>app</code> may exist because <code>apple</code> was inserted. Exact search is false until the node for <code>app</code> has its own terminal marker.</p></aside><aside><strong>Watch out</strong><p>Create the children map when you create the node. The next character always writes into the node you just made, and writing into a nil map panics.</p></aside><section><h2>Key points</h2><ul><li>Trie paths encode prefixes; terminal markers encode complete words.</li><li>Insert creates missing edges, while lookup never mutates the trie.</li><li>Insert, exact search, and prefix search take O(L) expected time for L encoded input bytes with hash-map children.</li></ul></section><aside><a href="trie-methods-core.html">Implement Trie (Prefix Tree)</a><p>Implement insert, exact search, and starts-with against one shared structure.</p></aside><section><h2>SHARED PATHS</h2><ul><li>children map[rune]*node</li><li>cur = cur.children[ch]</li><li>cur.terminal = true</li></ul></section><details><summary>Anatomy of a trie insert</summary><div><table><tbody><tr><td>cur := n</td><td>start at the root</td></tr><tr><td>for _, ch := range word {</td><td>one edge per rune</td></tr><tr><td>  if cur.children[ch] == nil {</td><td>does the shared path end?</td></tr><tr><td>    cur.children[ch] = newNode()</td><td>create only the new suffix</td></tr><tr><td>  }</td><td></td></tr><tr><td>  cur = cur.children[ch]</td><td>step down one level</td></tr><tr><td>cur.terminal = true</td><td>a whole word ends here</td></tr></tbody></table><p>Inserting cart after car reuses c-a-r and creates only t; terminal tells the two words apart.</p></div></details><details><summary>The nil children map</summary><div><div class="cards"><article><p>A new node is a new node — its children can wait!</p><pre><code>cur.children[ch] = &amp;node{}</code></pre><pre><code>insert(&quot;car&quot;) → panic: assignment to entry in nil map</code></pre></article><article><p>The next level writes into this node’s map, so make the map when you make the node.</p><pre><code>cur.children[ch] = &amp;node{children: map[rune]*node{}}</code></pre><pre><code>insert(&quot;car&quot;) ok</code></pre></article></div></div></details><section><h2>Animation</h2><p>Inserting <code>&quot;car&quot;</code> allocates <code>c -&gt; a -&gt; r</code> (each node holding an initialized <code>map[rune]*node{}</code>) and marks <code>[[green|r.terminal = true]]</code>.</p><p>Next, <code>insert(&quot;cart&quot;)</code> walks existing <code>c -&gt; a -&gt; r</code> <strong>without</strong> reallocating, adds only the missing <code>t</code> suffix (<code>t*</code> under <code>r</code>), and <code>insert(&quot;cat&quot;)</code> branches at <code>a -&gt; t*</code> — keeping <code>&quot;ca&quot;</code> non-terminal!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="insert(&quot;car&quot;): builds c -&gt; a -&gt; r and sets r.terminal = true"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Rune trie: insert(\&quot;car\&quot;), (\&quot;cart\&quot;), (\&quot;cat\&quot;)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:58},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:24,&quot;y&quot;:68},{&quot;id&quot;:&quot;ct&quot;,&quot;x&quot;:76,&quot;y&quot;:82},{&quot;id&quot;:&quot;rt2&quot;,&quot;x&quot;:24,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ct&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;rt2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;insert(\&quot;car\&quot;): builds c -&gt; a -&gt; r and sets r.terminal = true&quot;,&quot;hide&quot;:[&quot;ct&quot;,&quot;rt2&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;r&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;c&quot;:&quot;blue&quot;,&quot;a&quot;:&quot;blue&quot;,&quot;r&quot;:&quot;green&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;r&quot;:&quot;r*&quot;},&quot;tags&quot;:{&quot;r&quot;:&quot;term&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;insert(\&quot;car\&quot;)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;created&quot;,&quot;value&quot;:&quot;3 nodes&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Each new node initializes map[rune]*node{}&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>insert(&quot;car&quot;): builds c -&gt; a -&gt; r and sets r.terminal = true</figcaption>
+      <ul><li>op: insert(&quot;car&quot;)</li><li>created: 3 nodes</li><li>Each new node initializes map[rune]*node{}</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="insert(&quot;cart&quot;): reuses c -&gt; a -&gt; r and allocates ONLY suffix node t!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Rune trie: insert(\&quot;car\&quot;), (\&quot;cart\&quot;), (\&quot;cat\&quot;)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:58},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:24,&quot;y&quot;:68},{&quot;id&quot;:&quot;ct&quot;,&quot;x&quot;:76,&quot;y&quot;:82},{&quot;id&quot;:&quot;rt2&quot;,&quot;x&quot;:24,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ct&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;rt2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;insert(\&quot;cart\&quot;): reuses c -&gt; a -&gt; r and allocates ONLY suffix node t!&quot;,&quot;hide&quot;:[&quot;ct&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;visited&quot;,&quot;r&quot;:&quot;done&quot;,&quot;rt2&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;c&quot;:&quot;blue&quot;,&quot;a&quot;:&quot;blue&quot;,&quot;r&quot;:&quot;green&quot;,&quot;rt2&quot;:&quot;purple&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;r&quot;:&quot;r*&quot;,&quot;rt2&quot;:&quot;t*&quot;},&quot;tags&quot;:{&quot;r&quot;:&quot;term&quot;,&quot;rt2&quot;:&quot;term&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;rt2&quot;,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;insert(\&quot;cart\&quot;)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;created&quot;,&quot;value&quot;:&quot;1 node (t)&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Both \&quot;car\&quot; (r*) and \&quot;cart\&quot; (t*) stay distinct words&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>insert(&quot;cart&quot;): reuses c -&gt; a -&gt; r and allocates ONLY suffix node t!</figcaption>
+      <ul><li>op: insert(&quot;cart&quot;)</li><li>created: 1 node (t)</li><li>Both &quot;car&quot; (r*) and &quot;cart&quot; (t*) stay distinct words</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="insert(&quot;cat&quot;): reuses c -&gt; a and branches off to t* (&quot;ca&quot; stays non-terminal)"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;Rune trie: insert(\&quot;car\&quot;), (\&quot;cart\&quot;), (\&quot;cat\&quot;)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:34},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:58},{&quot;id&quot;:&quot;r&quot;,&quot;x&quot;:24,&quot;y&quot;:68},{&quot;id&quot;:&quot;ct&quot;,&quot;x&quot;:76,&quot;y&quot;:82},{&quot;id&quot;:&quot;rt2&quot;,&quot;x&quot;:24,&quot;y&quot;:94}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;r&quot;},{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ct&quot;},{&quot;from&quot;:&quot;r&quot;,&quot;to&quot;:&quot;rt2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;insert(\&quot;cat\&quot;): reuses c -&gt; a and branches off to t* (\&quot;ca\&quot; stays non-terminal)&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;current&quot;,&quot;r&quot;:&quot;done&quot;,&quot;rt2&quot;:&quot;done&quot;,&quot;ct&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;orange&quot;,&quot;r&quot;:&quot;green&quot;,&quot;rt2&quot;:&quot;green&quot;,&quot;ct&quot;:&quot;green&quot;},&quot;labels&quot;:{&quot;rt&quot;:&quot;root&quot;,&quot;r&quot;:&quot;r*&quot;,&quot;rt2&quot;:&quot;t*&quot;,&quot;ct&quot;:&quot;t*&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;pref&quot;,&quot;r&quot;:&quot;term&quot;,&quot;rt2&quot;:&quot;term&quot;,&quot;ct&quot;:&quot;term&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;a&quot;,&quot;to&quot;:&quot;ct&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;op&quot;,&quot;value&quot;:&quot;insert(\&quot;cat\&quot;)&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;words&quot;,&quot;value&quot;:&quot;car, cart, cat&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;5 nodes store 10 characters across 3 words&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>insert(&quot;cat&quot;): reuses c -&gt; a and branches off to t* (&quot;ca&quot; stays non-terminal)</figcaption>
+      <ul><li>op: insert(&quot;cat&quot;)</li><li>words: car, cart, cat</li><li>5 nodes store 10 characters across 3 words</li></ul>
+    </figure></div><p>Invariant: shared prefixes occupy one path, and node.terminal is true iff a full word ended there.</p></section><section><h2>Prefix Paths &amp; Terminal Markers</h2><p>Inserting cart after car reuses c-a-r and adds t; terminal separates both.</p><details><summary>Rune maps support any Unicode alphabet</summary><div><p>When inputs go beyond <code>a..z</code> (hyphens, digits, Unicode), <strong>SHARED PATHS</strong> replaces <code>[26]*node</code> with <code>map[rune]*node</code> while keeping <code>O(L)</code> expected walk time.</p><div class="cards"><article><strong>Rune map edge</strong><ul><li>map[rune]*node</li><li>Allocates used keys</li><li>Any Unicode rune</li></ul></article><article><strong>Terminal flag</strong><ul><li>cur.terminal = true</li><li>&quot;car&quot; &amp; &quot;cart&quot; both</li><li>Prefixes stay false</li></ul></article></div><p>Lookup never mutates the trie; only insert allocates missing child maps.</p></div></details><details><summary>Anatomy of a rune-trie insert</summary><div><p><code>for _, ch := range word</code> decodes UTF-8 runes cleanly, creates <code>cur.children[ch]</code> with an initialized map when missing, steps down, and marks <code>cur.terminal = true</code>.</p><div class="cards"><article><strong>Ensure child</strong><ul><li>if children[ch]==nil</li><li>  children[ch] = new</li><li>cur = children[ch]</li></ul></article><article><strong>Mark word end</strong><ul><li>After loop ends:</li><li>cur.terminal = true</li><li>Preserves children</li></ul></article></div></div></details><details><summary>Every new node needs an initialized map</summary><div><p>During <code>insert(&quot;ca&quot;)</code>, iteration 1 creates child <code>&#39;c&#39;</code> and sets <code>cur</code> to it; iteration 2 <strong>immediately</strong> assigns <code>cur.children[&#39;a&#39;]</code> on that brand-new node!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Root starts with non-nil children: map[rune]*node{}"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert(\&quot;ca\&quot;): create c, then write c.children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:16},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:50},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:84}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Root starts with non-nil children: map[rune]*node{}&quot;,&quot;hide&quot;:[&quot;c&quot;,&quot;a&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;rt&quot;:&quot;blue&quot;},&quot;tags&quot;:{&quot;rt&quot;:&quot;map{}&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;root&quot;,&quot;value&quot;:&quot;map ready&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Root starts with non-nil children: map[rune]*node{}</figcaption>
+      <ul><li>root: map ready</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="ch = &#39;c&#39;: allocate c WITH map[rune]*node{}, then step cur = c"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert(\&quot;ca\&quot;): create c, then write c.children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:16},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:50},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:84}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;ch = &#39;c&#39;: allocate c WITH map[rune]*node{}, then step cur = c&quot;,&quot;hide&quot;:[&quot;a&quot;],&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;current&quot;},&quot;tones&quot;:{&quot;c&quot;:&quot;orange&quot;},&quot;tags&quot;:{&quot;c&quot;:&quot;map{}&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;node c&quot;,&quot;value&quot;:&quot;children != nil&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>ch = &#39;c&#39;: allocate c WITH map[rune]*node{}, then step cur = c</figcaption>
+      <ul><li>node c: children != nil</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="ch = &#39;a&#39;: write into c.children[&#39;a&#39;] succeeds cleanly, set a.terminal!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;insert(\&quot;ca\&quot;): create c, then write c.children&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:16},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:50,&quot;y&quot;:50},{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:50,&quot;y&quot;:84}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;ch = &#39;a&#39;: write into c.children[&#39;a&#39;] succeeds cleanly, set a.terminal!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;a&quot;:&quot;done&quot;},&quot;tones&quot;:{&quot;a&quot;:&quot;green&quot;},&quot;tags&quot;:{&quot;a&quot;:&quot;term&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;a&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;insert(\&quot;ca\&quot;)&quot;,&quot;value&quot;:&quot;ok!&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>ch = &#39;a&#39;: write into c.children[&#39;a&#39;] succeeds cleanly, set a.terminal!</figcaption>
+      <ul><li>insert(&quot;ca&quot;): ok!</li></ul>
+    </figure></div></div></details><details><summary>Nil maps read nil, then panic on write!</summary><div><p>In Go, <code>&amp;node{}</code> leaves <code>children</code> as a <strong><code>nil</code> map</strong>. <code>cur.children[&#39;a&#39;] == nil</code> passes on read, and the very next assignment panics with <code>assignment to entry in nil map</code>!</p><div class="cards"><article><strong>&amp;node{} bug</strong><ul><li>children is nil map</li><li>2nd letter writes it</li><li>Runtime panic!</li></ul></article><article><strong>Init map{...}</strong><ul><li>children: map[..]{}</li><li>Ready for next rune</li><li>insert(&quot;car&quot;) ok</li></ul></article></div></div></details><details><summary>Rune-map trie node and insert</summary><div><p>Allocate missing rune edges with initialized child maps and set <code>cur.terminal = true</code> at the end.</p><pre><code>type node struct {
+	children map[rune]*node
+	terminal bool
+}
+
+func (n *node) insert(word string) {
+	cur := n
+	for _, ch := range word {
+		if cur.children[ch] == nil { cur.children[ch] = &amp;node{children: map[rune]*node{}} }
+		cur = cur.children[ch]
+	}
+	cur.terminal = true
+}</code></pre><ul><li>children map[rune]*node — sparse child map supports any rune</li><li>cur.children[ch] = &amp;node{children: map[rune]*node{}} — initialize child map on node creation</li><li>cur.terminal = true — distinguish complete word from prefix</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>The trie holds &quot;apple&quot;. After inserting &quot;app&quot;, how many new nodes exist?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Zero: the path exists, and insert only sets terminal on the second p</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Three: one new node for each letter of app</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>One: a separate end node hanging below the second p</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Five: app gets its own path beside apple’s path</span>
+      </label>
+      <p class="answer-note" hidden>apple already created a-p-p; inserting app just marks that node terminal.</p></fieldset><fieldset><legend>Why can exact search not stop as soon as the walk succeeds?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>Children are unordered, so the walk may have skipped a letter</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The root holds no letter, so the walk ends one step short</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>The walk can end on a node that is only a prefix of a longer word</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>A successful walk may have followed the wrong child map</span>
+      </label>
+      <p class="answer-note" hidden>Only the terminal marker distinguishes a stored word from a prefix of one.</p></fieldset><fieldset><legend>With map-backed children, what does inserting an L-rune word cost?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>O(n·L) time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>O(L) expected time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>O(1) time</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(log n) in the number of words</span>
+      </label>
+      <p class="answer-note" hidden>Each rune is one expected O(1) map step; unrelated words are never visited.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/trie">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="trie-methods-core.html">Implement Trie (Prefix Tree)</a></li></ul></section><div class="item-study-controls" data-item-controls="tries-prefix-paths" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="tries-prefix-paths">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="tries-prefix-paths">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="tries-prefix-paths">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="tries-prefix-paths" hidden>
+      <label for="note-tries-prefix-paths">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-tries-prefix-paths" rows="4" data-note-input="tries-prefix-paths" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="trees-pattern-quest.html">← Trees Pattern Quest</a>
+      <a data-next-item href="tries-prefix-counts.html">Prefix counts on trie nodes →</a>
+    </nav>
+  </div></main>
+</html>

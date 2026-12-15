@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interval scheduling by earliest finish time</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/greedy.html">Greedy</a><a href="../topics/greedy/greedy--scheduling.html">Scheduling</a><a href="https://linearbits.com/learn/studio?item=greedy-interval-scheduling">Open in Learn</a></nav><h1>Interval scheduling by earliest finish time</h1><p>Sort by end time and sweep — the cleanest provably-optimal greedy.</p></header><aside><strong>Do first</strong><ul><li><a href="greedy-exchange-argument.html">When is a greedy choice provably optimal?</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Maximize compatible intervals by choosing the earliest finish time.</li></ul></section><p><strong>Interval scheduling.</strong> You&#39;re given intervals — meetings, jobs, talks — each with a start and an end. Pick the largest set that don&#39;t overlap. The winning rule is almost suspiciously simple: <strong>always take the compatible interval that finishes earliest.</strong></p><h2>Sort by finish time, then sweep</h2><ol><li><strong>Sort</strong> Order every interval by <strong>end</strong> time, ascending.</li><li><strong>Sweep</strong> Walk left to right and keep an interval only if its start is at or after the last kept interval&#39;s end.</li></ol><figure><figcaption>Greedy interval scheduling in O(n log n)</figcaption>
+        <pre><code>import &quot;sort&quot;
+
+type Interval struct{ Start, End int }
+
+// maxNonOverlapping returns the largest set of mutually compatible
+// intervals, always taking the compatible one that finishes earliest.
+func maxNonOverlapping(ivs []Interval) []Interval {
+	ordered := append([]Interval(nil), ivs...)
+	sort.Slice(ordered, func(i, j int) bool {
+		return ordered[i].End &lt; ordered[j].End
+	})
+	chosen := make([]Interval, 0, len(ordered))
+	lastEnd := 0
+	for _, iv := range ordered {
+		if len(chosen) == 0 || iv.Start &gt;= lastEnd { // half-open: end == next start does not clash
+			chosen = append(chosen, iv)
+			lastEnd = iv.End
+		}
+	}
+	return chosen
+}</code></pre>
+        
+        </figure><aside><strong>Touching is not overlapping</strong><p>Ends are <strong>half-open</strong>: a meeting that ends at 10:30 and one that starts at 10:30 don&#39;t clash. That is why the test is <code>start &gt;= lastEnd</code>, not a strict <code>&gt;</code>.</p></aside><aside><strong>Complexity</strong><p>The sort dominates at <code>O(n log n)</code>; the sweep is a single <code>O(n)</code> pass. This version copies the input before sorting and stores the chosen intervals, so it uses <code>O(n)</code> additional space and leaves the caller’s order intact.</p></aside><aside><strong>Why earliest finish</strong><p>Finishing earliest frees the calendar as soon as possible for everything still to come. The exchange argument makes this rigorous: any optimal schedule can swap in the earliest-finishing interval without losing a booking.</p></aside><aside><strong>Watch out</strong><p>Check whether intervals are half-open. When an end at 10 and a start at 10 do not clash, accept start &gt;= lastEnd; a strict &gt; drops back-to-back bookings.</p></aside><section><h2>Key points</h2><ul><li>Sort by <strong>end</strong> time, then greedily keep every interval compatible with the last one kept.</li><li>Use <code>start &gt;= lastEnd</code> — half-open intervals let back-to-back bookings coexist.</li><li><code>O(n log n)</code> time and <code>O(n)</code> additional space for this returned schedule.</li></ul></section><aside><a href="interval-scheduling.html">Interval Scheduling (Activity Selection)</a><p>Book the most non-overlapping meetings — this is the exact algorithm to reach for.</p></aside><section><h2>EARLIEST FINISH</h2><ul><li>ordered[i].End &lt; ordered[j].End</li><li>iv.Start &gt;= lastEnd</li><li>lastEnd = iv.End</li></ul></section><details><summary>Anatomy of a finish-time sweep</summary><div><table><tbody><tr><td>sort.Slice(ordered, func(i, j int) bool {</td><td></td></tr><tr><td>  return ordered[i].End &lt; ordered[j].End })</td><td>earliest finish comes first</td></tr><tr><td>for _, iv := range ordered {</td><td>one sweep, left to right</td></tr><tr><td>  if len(chosen) == 0 ||</td><td></td></tr><tr><td>      iv.Start &gt;= lastEnd {</td><td>touching is not overlapping</td></tr><tr><td>    chosen = append(chosen, iv)</td><td>compatible: book it</td></tr><tr><td>    lastEnd = iv.End</td><td>the calendar frees up here</td></tr><tr><td>  }</td><td></td></tr></tbody></table><p>Sorting costs O(n log n) and the sweep O(n); each kept meeting ends as early as possible, leaving the most room.</p></div></details><details><summary>The strict border</summary><div><div class="cards"><article><p>Starting right as the last one ends is cutting it close. 9–10, 10–11, 11–12: I’ll require &gt;.</p><pre><code>if len(chosen) == 0 || iv.Start &gt; lastEnd {</code></pre><pre><code>booked 2</code></pre></article><article><p>Intervals are half-open: an end at 10 and a start at 10 don’t clash. &gt;= books all three.</p><pre><code>if len(chosen) == 0 || iv.Start &gt;= lastEnd {</code></pre><pre><code>booked 3</code></pre></article></div></div></details><section><h2>Animation</h2><p>Sort all intervals by <strong>End</strong> ascending (<code>[1,3), [2,4), [3,5), [4,7), [5,8)</code>), then sweep left to right tracking <code>lastEnd</code>.</p><p>Keep every interval with <mark>iv.Start &gt;= lastEnd</mark>: half-open boundaries let <code>[1,3)</code>, <code>[3,5)</code>, and <code>[5,8)</code> sit <strong>back-to-back</strong> for 3 bookings!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Book 1st interval [1, 3): earliest finish frees the room at lastEnd = 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted by End: [1,3) [2,4) [3,5) [4,7) [5,8)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[1,2,3,4,5]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[3,4,5,7,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Book 1st interval [1, 3): earliest finish frees the room at lastEnd = 3.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;end=3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;booked&quot;,&quot;value&quot;:&quot;[1, 3)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lastEnd&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Book 1st interval [1, 3): earliest finish frees the room at lastEnd = 3.</figcaption>
+      <ul><li>booked: [1, 3)</li><li>lastEnd: 3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Check [2, 4): Start 2 &lt; lastEnd 3 -&gt; overlaps [1, 3), skip it!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted by End: [1,3) [2,4) [3,5) [4,7) [5,8)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[1,2,3,4,5]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[3,4,5,7,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Check [2, 4): Start 2 &lt; lastEnd 3 -&gt; overlaps [1, 3), skip it!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:1,&quot;label&quot;:&quot;2 &lt; 3&quot;,&quot;tone&quot;:&quot;red&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;[2, 4)&quot;,&quot;value&quot;:&quot;clash (2 &lt; 3)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;lastEnd&quot;,&quot;value&quot;:&quot;still 3&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Check [2, 4): Start 2 &lt; lastEnd 3 -&gt; overlaps [1, 3), skip it!</figcaption>
+      <ul><li>[2, 4): clash (2 &lt; 3)</li><li>lastEnd: still 3</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Check [3, 5): Start 3 &gt;= lastEnd 3 (touching is legal!) -&gt; book it, lastEnd = 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted by End: [1,3) [2,4) [3,5) [4,7) [5,8)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[1,2,3,4,5]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[3,4,5,7,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Check [3, 5): Start 3 &gt;= lastEnd 3 (touching is legal!) -&gt; book it, lastEnd = 5.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:2,&quot;label&quot;:&quot;3 &gt;= 3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;booked&quot;,&quot;value&quot;:&quot;[1,3), [3,5)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lastEnd&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Half-open [1,3) and [3,5) share 3 cleanly!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Check [3, 5): Start 3 &gt;= lastEnd 3 (touching is legal!) -&gt; book it, lastEnd = 5.</figcaption>
+      <ul><li>booked: [1,3), [3,5)</li><li>lastEnd: 5</li><li>Half-open [1,3) and [3,5) share 3 cleanly!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Skip [4, 7) (4 &lt; 5), then book [5, 8) (5 &gt;= 5) -&gt; 3 non-overlapping bookings!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorted by End: [1,3) [2,4) [3,5) [4,7) [5,8)&quot;,&quot;showIndex&quot;:false,&quot;rows&quot;:[{&quot;label&quot;:&quot;start&quot;,&quot;values&quot;:[1,2,3,4,5]},{&quot;label&quot;:&quot;end&quot;,&quot;values&quot;:[3,4,5,7,8]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Skip [4, 7) (4 &lt; 5), then book [5, 8) (5 &gt;= 5) -&gt; 3 non-overlapping bookings!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:0,&quot;at&quot;:4,&quot;label&quot;:&quot;5 &gt;= 5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:0,&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;row&quot;:0,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;chosen&quot;,&quot;value&quot;:&quot;3 intervals&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;cost&quot;,&quot;value&quot;:&quot;O(n log n)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Skip [4, 7) (4 &lt; 5), then book [5, 8) (5 &gt;= 5) -&gt; 3 non-overlapping bookings!</figcaption>
+      <ul><li>chosen: 3 intervals</li><li>cost: O(n log n)</li></ul>
+    </figure></div><p>Sort by End in O(n log n), then one O(n) pass with Start &gt;= lastEnd.</p></section><section><h2>Interval scheduling by earliest finish</h2><p>Sort once by finish time, then greedily accept every Start &gt;= lastEnd</p><details><summary>Free the resource as soon as possible</summary><div><p>One meeting room, <code>n</code> requests <code>[Start, End)</code>: how do you fit the <strong>most</strong> meetings?</p><p>Sorting by <code>End</code> ascending puts the meeting that vacates the room earliest at the front of every decision.</p><div class="cards"><article><strong>1. Sort by End</strong><ul><li>ordered[i].End &lt;</li><li>  ordered[j].End</li><li>O(n log n) setup</li></ul></article><article><strong>2. Sweep once</strong><ul><li>if iv.Start &gt;= lastEnd</li><li>  book &amp; set lastEnd</li><li>O(n) greedy pass</li></ul></article></div></div></details><details><summary>Why len(chosen) == 0 guards the first pick</summary><div><p>Initializing <code>lastEnd := 0</code> alone would break on negative timestamps! Checking <code>len(chosen) == 0 || iv.Start &gt;= lastEnd</code> accepts the first interval unconditionally.</p><div class="cards"><article><strong>First pick safe</strong><ul><li>len(chosen) == 0 ||</li><li>iv.Start &gt;= lastEnd</li><li>works for Start &lt; 0</li></ul></article><article><strong>Advance horizon</strong><ul><li>chosen = append(..., iv)</li><li>lastEnd = iv.End</li><li>monotonic lastEnd</li></ul></article></div></div></details><details><summary>9-10, 10-11, 11-12 all fit back-to-back</summary><div><p>Watch back-to-back slots <code>[9,10), [10,11), [11,12)</code>: <code>&gt;=</code> books all <strong>3</strong>, whereas strict <code>&gt;</code> drops <code>[10,11)</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Slots [9,10), [10,11), [11,12) shown as 9-10, 10.., 11.."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Back-to-back slots: 9-10, 10-11, 11-12&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;9-10&quot;,&quot;10..&quot;,&quot;11..&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Slots [9,10), [10,11), [11,12) shown as 9-10, 10.., 11..&quot;,&quot;values&quot;:[[&quot;9-10&quot;,&quot;10..&quot;,&quot;11..&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;booked #1&quot;,&quot;value&quot;:&quot;[9, 10)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;lastEnd&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>Slots [9,10), [10,11), [11,12) shown as 9-10, 10.., 11..</figcaption>
+      <ul><li>booked #1: [9, 10)</li><li>lastEnd: 10</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Strict &gt; rejects [10,11) because 10 &gt; 10 is false — wastes 10:00-11:00!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Back-to-back slots: 9-10, 10-11, 11-12&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;9-10&quot;,&quot;10..&quot;,&quot;11..&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Strict &gt; rejects [10,11) because 10 &gt; 10 is false — wastes 10:00-11:00!&quot;,&quot;values&quot;:[[&quot;9-10&quot;,&quot;10..&quot;,&quot;11..&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;with &gt;&quot;,&quot;value&quot;:&quot;only 2 booked&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Strict &gt; rejects [10,11) because 10 &gt; 10 is false — wastes 10:00-11:00!</figcaption>
+      <ul><li>with &gt;: only 2 booked</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Inclusive &gt;= accepts 10 &gt;= 10 and 11 &gt;= 11 -&gt; all 3 booked cleanly!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Back-to-back slots: 9-10, 10-11, 11-12&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;slots&quot;,&quot;values&quot;:[&quot;9-10&quot;,&quot;10..&quot;,&quot;11..&quot;],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Inclusive &gt;= accepts 10 &gt;= 10 and 11 &gt;= 11 -&gt; all 3 booked cleanly!&quot;,&quot;values&quot;:[[&quot;9-10&quot;,&quot;10..&quot;,&quot;11..&quot;]],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;with &gt;=&quot;,&quot;value&quot;:&quot;all 3 booked!&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Inclusive &gt;= accepts 10 &gt;= 10 and 11 &gt;= 11 -&gt; all 3 booked cleanly!</figcaption>
+      <ul><li>with &gt;=: all 3 booked!</li></ul>
+    </figure></div></div></details><details><summary>The strict border</summary><div><p>A meeting ending at 10:00 vacates the room at 10:00 — use <code>&gt;=</code> for half-open intervals <code>[Start, End)</code>.</p><div class="cards"><article><strong>iv.Start &gt; end</strong><ul><li>10 &gt; 10 is false</li><li>skips 10-11 meeting</li><li>books only 2 of 3</li></ul><p>booked 2</p></article><article><strong>iv.Start &gt;= end</strong><ul><li>10 &gt;= 10 is true</li><li>touching != overlap</li><li>books all 3 of 3</li></ul><p>booked 3</p></article></div></div></details><details><summary>O(n log n) greedy scheduler</summary><div><p>Notice <code>ordered := append([]Interval(nil), ivs...)</code> clones the slice first so caller order is not mutated.</p><pre><code>import &quot;sort&quot;
+
+type Interval struct{ Start, End int }
+
+// maxNonOverlapping returns the largest set of mutually compatible
+// intervals, always taking the compatible one that finishes earliest.
+func maxNonOverlapping(ivs []Interval) []Interval {
+	ordered := append([]Interval(nil), ivs...)
+	sort.Slice(ordered, func(i, j int) bool {
+		return ordered[i].End &lt; ordered[j].End
+	})
+	chosen := make([]Interval, 0, len(ordered))
+	lastEnd := 0
+	for _, iv := range ordered {
+		if len(chosen) == 0 || iv.Start &gt;= lastEnd { // half-open: end == next start does not clash
+			chosen = append(chosen, iv)
+			lastEnd = iv.End
+		}
+	}
+	return chosen
+}</code></pre><ul><li>return ordered[i].End &lt; ordered[j].End — sort by finish time ascending</li><li>if len(chosen) == 0 || iv.Start &gt;= lastEnd — half-open compatibility check</li><li>lastEnd = iv.End — advance room free-up time</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why sort by end time rather than start time?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Start times may be negative</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Finishing earliest leaves the most room for later intervals</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Sorting by end makes the sweep O(1)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>End times are always unique</span>
+      </label>
+      <p class="answer-note" hidden>The interval that ends first frees the calendar soonest, and the exchange argument shows some optimum contains it.</p></fieldset><fieldset><legend>Meetings [1,3), [3,5), and [2,4). How many can be booked?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>3</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>2</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>1</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>0</span>
+      </label>
+      <p class="answer-note" hidden>Sorted by end: [1,3) books, [2,4) starts before 3 and is skipped, and [3,5) starts exactly at 3, which is allowed.</p></fieldset><fieldset><legend>What extra space does the lesson’s version use, and why?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>O(n²) for a table of overlaps</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>O(n): it copies the input and stores the chosen intervals</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>O(log n) for the recursion stack only</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(1), because it sorts the caller’s slice in place</span>
+      </label>
+      <p class="answer-note" hidden>Copying before sort.Slice leaves the caller’s order intact, and the returned schedule can hold up to n intervals.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/greedy-intervals">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="interval-scheduling.html">Interval Scheduling (Activity Selection)</a></li></ul></section><div class="item-study-controls" data-item-controls="greedy-interval-scheduling" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="greedy-interval-scheduling">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="greedy-interval-scheduling">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="greedy-interval-scheduling">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="greedy-interval-scheduling" hidden>
+      <label for="note-greedy-interval-scheduling">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-greedy-interval-scheduling" rows="4" data-note-input="greedy-interval-scheduling" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="greedy-exchange-argument.html">← When is a greedy choice provably optimal?</a>
+      <a data-next-item href="greedy-scheduling-wrong-heuristics.html">Greedy rules that look right but aren&#39;t →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort, then solve</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-scanning.html">Scanning &amp; windows</a><a href="../topics/patterns-scanning/algorithm-patterns--patterns-scanning.html">Scanning &amp; windows</a><a href="https://linearbits.com/learn/studio?item=pattern-sorting">Open in Learn</a></nav><h1>Sort, then solve</h1><p>Impose order once for O(n log n), and the real question becomes a linear scan.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-hash-map.html">Hash map lookup</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Sort, then solve applies and run its canonical Go version.</li><li>Apply this pattern rule: Sorting scalar values makes duplicates and minimum-gap pairs adjacent; interval merging uses a running block.</li><li>Apply this pattern rule: O(n log n) once, then the downstream pass is usually O(n).</li></ul></section><p>Some problems are secretly about order. For scalar numbers, a closest pair or duplicates become adjacent after sorting. Intervals sorted by start can be merged with a running block. These useful facts often replace an all-pairs scan with one pass after the sort.</p><aside><strong>The invariant</strong><p>After sorting scalar values, a minimum-gap pair is adjacent and duplicates touch. After sorting intervals by start, compare each interval with the running merged block, not just its immediate predecessor.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>sort.Ints(nums)</code></td><td>impose order once: O(n log n)</td></tr><tr><td><code>sort.Slice(s, less)</code></td><td>custom comparator — keep it strict and consistent</td></tr><tr><td><code>nums[i-1], nums[i]</code></td><td>after sorting, &quot;closest&quot; means adjacent</td></tr><tr><td><code>sort.SliceStable</code></td><td>ties keep their original order when it matters</td></tr><tr><td>value + index pairs</td><td>carry original positions through the shuffle</td></tr><tr><td><code>O(n log n) + O(n)</code></td><td>the sort dominates; the scan rides for free</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Sort, then solve · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  nums := []int{38, 7, 23, 5, 29, 24}
+  if len(nums) &lt; 2 {
+    fmt.Println(&quot;need at least two values&quot;)
+    return
+  }
+  sort.Ints(nums)
+  fmt.Println(&quot;sorted:&quot;, nums)
+  bestA, bestB := nums[0], nums[1]
+  for i := 1; i &lt; len(nums); i++ {
+    gap := nums[i] - nums[i-1]
+    fmt.Printf(&quot;gap %d..%d = %d\n&quot;, nums[i-1], nums[i], gap)
+    if gap &lt; bestB-bestA {
+      bestA, bestB = nums[i-1], nums[i]
+    }
+  }
+  fmt.Printf(&quot;closest pair: (%d, %d)\n&quot;, bestA, bestB)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>sorted: [5 7 23 24 29 38]
+gap 5..7 = 2
+gap 7..23 = 16
+gap 23..24 = 1
+gap 24..29 = 5
+gap 29..38 = 9
+closest pair: (23, 24)
+</code></pre></div>
+  </div></div></details>
+        <p>Track the second-closest pair too, in the same single scan.</p></figure><aside><strong>Where this appears</strong><p>Leaderboards, query planners choosing merge joins, dedup pipelines, and nearly every top-k system.</p></aside><h2>Variations you will meet</h2><ul><li>Sort + two pointers — pair sums and 3-sum on the now-sorted array.</li><li>Sort + greedy — intervals, deadlines, meeting rooms.</li><li>Sort by custom key — e.g. concatenation order for &quot;largest number&quot;.</li><li>Counting sort — O(n+k) for integer keys in a range of size k; radix sort also depends on the number of digit passes.</li><li>Heap or quickselect — when you need only the top k, skip the full sort.</li></ul><aside><strong>Watch out</strong><p>Sorting a slice changes its order. If you need the original order, copy it; if you need original indices, sort value+index pairs. A custom comparator must define a consistent ordering.</p></aside><aside><strong>Say it in the interview</strong><p>Say &quot;I will sort first, then X holds&quot; and name X. Mention stability and whether you must preserve original indices before writing the comparator.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Sorting topic: <strong>Sort, scan, and deduplicate</strong>, <strong>Sorting: choose the invariant, not the brand name</strong>.</p></aside><section><h2>Key points</h2><ul><li>Sorting scalar values makes duplicates and minimum-gap pairs adjacent; interval merging uses a running block.</li><li>O(n log n) once, then the downstream pass is usually O(n).</li><li>Need original indices? Sort value+index pairs, not bare values.</li><li>Stability matters when equal elements must keep their order.</li><li>Only need the top k? A heap or quickselect can avoid a full sort, depending on k and output order.</li></ul></section><aside><a href="prep-sorting-the-number-of-weak-characters-in-the-game.html">The Number of Weak Characters in the Game</a><p>Sort by attack descending and defense ascending on ties; one scan with a running max defense finds every weak character.</p></aside><section><h2>ORDER FIRST</h2><ul><li>sort.Ints(nums)</li><li>sort.Slice(items, less)</li><li>gap := nums[i] - nums[i-1]</li></ul></section><details><summary>Anatomy of a sort-then-scan</summary><div><table><tbody><tr><td>sort.Ints(nums)</td><td>pay O(n log n) once</td></tr><tr><td>for i := 1; i &lt; len(nums); i++ {</td><td>then one linear pass</td></tr><tr><td>  gap := nums[i] - nums[i-1]</td><td>closest pair is now adjacent</td></tr><tr><td>  if gap &lt; best {</td><td>neighbors only — no n^2 pairs</td></tr><tr><td>    best = gap</td><td>order made this cheap</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>One sort converts an all-pairs question into a walk along adjacent neighbors.</p></div></details><details><summary>The shuffled indices</summary><div><div class="cards"><article><p>Sorted! Now two pointers will hand me the answer indices in O(n).</p><pre><code>sort.Ints(nums)</code></pre><pre><code>[2 7 11 15]</code></pre></article><article><p>Those are positions in MY order — the sort shuffled the originals away!</p><pre><code>return []int{l, r}</code></pre><pre><code>[0 1], judge wanted [3 1]</code></pre></article></div></div></details><section><h2>Animation</h2><p>In raw <code>[38, 7, 23, 5, 29, 24]</code>, the closest values <code>23</code> and <code>24</code> hide three slots apart. Paying <mark>sort.Ints</mark> once (<code>O(n log n)</code>) arranges <code>[5, 7, 23, 24, 29, 38]</code> so the closest pair <strong>must</strong> sit side by side.</p><p>One <code>O(n)</code> walk checks only <code>5</code> adjacent gaps (<code>2, 16, 1, 5, 9</code>) instead of <code>15</code> all-pairs differences, locking in <mark>(23, 24)</mark> at <code>gap = 1</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Raw input: 23 and 24 sit far apart; checking every pair would take n(n-1)/2 = 15 tests."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Closest pair in [38, 7, 23, 5, 29, 24]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[38,7,23,5,29,24]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Raw input: 23 and 24 sit far apart; checking every pair would take n(n-1)/2 = 15 tests.&quot;,&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;from&quot;:5,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;state&quot;,&quot;value&quot;:&quot;unsorted&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;all pairs&quot;,&quot;value&quot;:&quot;15 checks&quot;}]}]}"></canvas>
+      <figcaption>Raw input: 23 and 24 sit far apart; checking every pair would take n(n-1)/2 = 15 tests.</figcaption>
+      <ul><li>state: unsorted</li><li>all pairs: 15 checks</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="sort.Ints orders [5, 7, 23, 24, 29, 38] in O(n log n); gap 5..7 seeds best = 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Closest pair in [38, 7, 23, 5, 29, 24]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[38,7,23,5,29,24]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;sort.Ints orders [5, 7, 23, 24, 29, 38] in O(n log n); gap 5..7 seeds best = 2.&quot;,&quot;fresh&quot;:true,&quot;values&quot;:[[5,7,23,24,29,38]],&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;label&quot;:&quot;gap = 2&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;gap 5..7&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;(5, 7) = 2&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>sort.Ints orders [5, 7, 23, 24, 29, 38] in O(n log n); gap 5..7 seeds best = 2.</figcaption>
+      <ul><li>gap 5..7: 2</li><li>best: (5, 7) = 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Sweep i=2 (gap 7..23 = 16), then i=3: 23..24 shrinks best gap to 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Closest pair in [38, 7, 23, 5, 29, 24]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[38,7,23,5,29,24]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sweep i=2 (gap 7..23 = 16), then i=3: 23..24 shrinks best gap to 1!&quot;,&quot;values&quot;:[[5,7,23,24,29,38]],&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;i=3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;hops&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;gap = 1!&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;gap 23..24&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;best&quot;,&quot;value&quot;:&quot;(23, 24) = 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Sorting made 23 and 24 immediate neighbors!&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Sweep i=2 (gap 7..23 = 16), then i=3: 23..24 shrinks best gap to 1!</figcaption>
+      <ul><li>gap 23..24: 1</li><li>best: (23, 24) = 1</li><li>Sorting made 23 and 24 immediate neighbors!</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Finish i=4 (24..29 = 5) and i=5 (29..38 = 9): closest pair (23, 24) wins!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Closest pair in [38, 7, 23, 5, 29, 24]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[38,7,23,5,29,24]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Finish i=4 (24..29 = 5) and i=5 (29..38 = 9): closest pair (23, 24) wins!&quot;,&quot;values&quot;:[[5,7,23,24,29,38]],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;adjacent&quot;,&quot;value&quot;:&quot;5 gaps checked&quot;,&quot;tone&quot;:&quot;teal&quot;},{&quot;label&quot;:&quot;winner&quot;,&quot;value&quot;:&quot;(23, 24)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Finish i=4 (24..29 = 5) and i=5 (29..38 = 9): closest pair (23, 24) wins!</figcaption>
+      <ul><li>adjacent: 5 gaps checked</li><li>winner: (23, 24)</li></ul>
+    </figure></div><p>Cue: duplicates, min gap, or order-insensitive grouping. Invariant: on a sorted line, the closest pair must sit in adjacent slots.</p></section><section><h2>How sorting simplifies a scan</h2><p>Pay O(n log n) once so global questions become local neighbor checks</p><details><summary>Order first, then sweep neighbors</summary><div><p><strong>ORDER FIRST</strong> pays <code>O(n log n)</code> up front so duplicates, closest values, and overlapping starts clump together for a trivial <code>O(n)</code> pass.</p><div class="cards"><article><strong>1. Impose order</strong><ul><li>sort.Ints(nums)</li><li>or sort.Slice(a, less)</li><li>O(n log n) once</li></ul></article><article><strong>2. Local scan</strong><ul><li>gap := a[i] - a[i-1]</li><li>adjacent items only</li><li>O(n) downstream</li></ul></article></div></div></details><details><summary>Seed best on nums[0..1], scan from i = 1</summary><div><p>Guard <code>len(nums) &lt; 2</code> first, seed <code>bestA, bestB</code> with <code>nums[0], nums[1]</code>, and compare each <code>nums[i] - nums[i-1]</code> against <code>bestB - bestA</code>.</p><div class="cards"><article><strong>Adjacent diff</strong><ul><li>for i := 1; i &lt; n; i++</li><li>gap := a[i] - a[i-1]</li><li>n - 1 subtractions</li></ul></article><article><strong>Tighten best</strong><ul><li>if gap &lt; bestB-bestA</li><li>bestA, bestB = ...</li><li>keeps winning pair</li></ul></article></div></div></details><details><summary>Keeping original indices when sorting</summary><div><p>When a problem asks for <strong>original positions</strong>, pair each number with its index before sorting so <code>idx</code> rides along with <code>val</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Attach each value to its original slot: 38@0, 7@1, 23@2, 5@3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorting value+index pairs on [38, 7, 23, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[38,7,23,5]},{&quot;label&quot;:&quot;idx&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Attach each value to its original slot: 38@0, 7@1, 23@2, 5@3.&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pairs&quot;,&quot;value&quot;:&quot;(val, origIdx)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Attach each value to its original slot: 38@0, 7@1, 23@2, 5@3.</figcaption>
+      <ul><li>pairs: (val, origIdx)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Sort pairs by val: [5, 7, 23, 38] carries original idx [3, 1, 2, 0] underneath!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorting value+index pairs on [38, 7, 23, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[38,7,23,5]},{&quot;label&quot;:&quot;idx&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Sort pairs by val: [5, 7, 23, 38] carries original idx [3, 1, 2, 0] underneath!&quot;,&quot;fresh&quot;:true,&quot;values&quot;:[[5,7,23,38],[3,1,2,0]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sorted val&quot;,&quot;value&quot;:&quot;[5, 7, 23, 38]&quot;,&quot;tone&quot;:&quot;teal&quot;}]}]}"></canvas>
+      <figcaption>Sort pairs by val: [5, 7, 23, 38] carries original idx [3, 1, 2, 0] underneath!</figcaption>
+      <ul><li>sorted val: [5, 7, 23, 38]</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Closest adjacent values 5 and 7 report their true original indices (3, 1)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Sorting value+index pairs on [38, 7, 23, 5]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;val&quot;,&quot;values&quot;:[38,7,23,5]},{&quot;label&quot;:&quot;idx&quot;,&quot;values&quot;:[0,1,2,3],&quot;showIndex&quot;:false}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Closest adjacent values 5 and 7 report their true original indices (3, 1)!&quot;,&quot;values&quot;:[[5,7,23,38],[3,1,2,0]],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;min gap&quot;,&quot;value&quot;:&quot;7 - 5 = 2&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;orig idx&quot;,&quot;value&quot;:&quot;(3, 1)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Closest adjacent values 5 and 7 report their true original indices (3, 1)!</figcaption>
+      <ul><li>min gap: 7 - 5 = 2</li><li>orig idx: (3, 1)</li></ul>
+    </figure></div></div></details><details><summary>Bare sorting erases original indices</summary><div><p>Calling <code>sort.Ints(nums)</code> in-place scrambles where values came from, returning sorted slots <code>[0, 1]</code> when the judge wanted original slots <code>[3, 1]</code>.</p><div class="cards"><article><strong>Bare sort.Ints</strong><ul><li>overwrites nums order</li><li>returns [0, 1]</li><li>judge wanted [3, 1]!</li></ul></article><article><strong>Sort pairs/map</strong><ul><li>sort {val, idx} slice</li><li>or use hash map O(n)</li><li>original idx intact</li></ul></article></div></div></details><details><summary>Runnable sort-then-scan closest pair</summary><div><p><code>sort.Ints</code> dominates the runtime at <code>O(n log n)</code>, making the linear neighbor walk right below it practically free.</p><pre><code>package main
+
+import (
+  &quot;fmt&quot;
+  &quot;sort&quot;
+)
+
+func main() {
+  nums := []int{38, 7, 23, 5, 29, 24}
+  if len(nums) &lt; 2 {
+    fmt.Println(&quot;need at least two values&quot;)
+    return
+  }
+  sort.Ints(nums)
+  fmt.Println(&quot;sorted:&quot;, nums)
+  bestA, bestB := nums[0], nums[1]
+  for i := 1; i &lt; len(nums); i++ {
+    gap := nums[i] - nums[i-1]
+    fmt.Printf(&quot;gap %d..%d = %d\n&quot;, nums[i-1], nums[i], gap)
+    if gap &lt; bestB-bestA {
+      bestA, bestB = nums[i-1], nums[i]
+    }
+  }
+  fmt.Printf(&quot;closest pair: (%d, %d)\n&quot;, bestA, bestB)
+}</code></pre><ul><li>sort.Ints(nums) — pay O(n log n) once to order values</li><li>gap := nums[i] - nums[i-1] — closest pair is guaranteed adjacent</li><li>if gap &lt; bestB-bestA { — track smallest neighbor gap in O(n)</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>After sorting, why can closest-pair check only neighbors?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Sorting removes duplicates</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Any non-adjacent pair has an element between them, closer to both</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Neighbors share a cache line</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The scan is easier to write</span>
+      </label>
+      <p class="answer-note" hidden>In sorted order an element between two others always tightens the gap.</p></fieldset><fieldset><legend>The answer must report original indices. What do you sort?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The indices alone</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>The bare values — indices survive sorting</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Value+index pairs, so positions travel with their values</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Nothing; sorting is impossible here</span>
+      </label>
+      <p class="answer-note" hidden>Record positions before ordering — the sort will shuffle everything else.</p></fieldset><fieldset><legend>When do you reach for sort.SliceStable over sort.Slice?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>When the comparator uses floats</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>When the slice is very large</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>When equal elements must keep their original relative order</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Always — stable is strictly better</span>
+      </label>
+      <p class="answer-note" hidden>Stability only matters for ties; it costs extra, so ask for it on purpose.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/merge-sort">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="three-sum-core.html">3Sum</a></li><li><a href="merge-intervals-core.html">Merge Intervals</a></li><li><a href="prep-sorting-the-number-of-weak-characters-in-the-game.html">The Number of Weak Characters in the Game</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-sorting" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-sorting">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-sorting">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-sorting">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-sorting" hidden>
+      <label for="note-pattern-sorting">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-sorting" rows="4" data-note-input="pattern-sorting" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-hash-map.html">← Hash map lookup</a>
+      <a data-next-item href="pattern-binary-search.html">Binary search →</a>
+    </nav>
+  </div></main>
+</html>

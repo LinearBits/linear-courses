@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix sums</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-scanning.html">Scanning &amp; windows</a><a href="../topics/patterns-scanning/algorithm-patterns--patterns-scanning.html">Scanning &amp; windows</a><a href="https://linearbits.com/learn/studio?item=pattern-prefix-sum">Open in Learn</a></nav><h1>Prefix sums</h1><p>Pay one O(n) build pass, then answer any range-sum question with a single subtraction.</p></header><aside><strong>Do first</strong><ul><li><a href="pattern-sliding-window.html">Sliding window</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Recognize when Prefix sums applies and run its canonical Go version.</li><li>Apply this pattern rule: Precompute once in O(n); every later range sum is one O(1) subtraction.</li><li>Apply this pattern rule: <code>prefix[0] = 0</code> (the empty sum) is load-bearing — ranges from index 0 need it.</li></ul></section><p>Many range-sum questions over the same array — that is the smell. Build <code>prefix</code> where <code>prefix[i]</code> is the sum of the <strong>first i elements</strong>; any range sum is then one subtraction, <code>prefix[j] - prefix[i]</code>, and with a hashmap the same idea counts subarrays hitting an exact sum in one pass.</p><aside><strong>The invariant</strong><p>With <code>prefix[0] = 0</code> and <code>prefix[i]</code> = sum of the first <code>i</code> elements, <code>prefix[j] - prefix[i]</code> is exactly the sum of <code>nums[i..j-1]</code> — every range question becomes a subtraction of two precomputed cells.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>prefix := make([]int, n+1)</code></td><td>one extra slot so the empty prefix exists</td></tr><tr><td><code>prefix[i+1] = prefix[i] + nums[i]</code></td><td>build in a single O(n) pass</td></tr><tr><td><code>prefix[j] - prefix[i]</code></td><td>sum of <code>nums[i..j-1]</code> in O(1)</td></tr><tr><td><code>count += seen[running-k]</code></td><td>hashmap: how many past prefixes complete sum k</td></tr><tr><td><code>seen[0] = 1</code> seed</td><td>counts the subarrays that start at index 0</td></tr><tr><td><code>P[r2][c2]-P[r1][c2]-P[r2][c1]+P[r1][c1]</code></td><td>2D rectangle sum by inclusion-exclusion</td></tr><tr><td><code>O(n)</code> build and space, <code>O(1)</code> query</td><td>store n+1 prefix values, then answer many ranges</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Prefix sums · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{3, 1, 4, 1, 5, 9}
+  prefix := make([]int, len(nums)+1)
+  for i, v := range nums {
+    prefix[i+1] = prefix[i] + v
+  }
+  fmt.Println(&quot;prefix:&quot;, prefix)
+  fmt.Println(&quot;sum of nums[1:4] =&quot;, prefix[4]-prefix[1])
+  fmt.Println(&quot;sum of nums[2:6] =&quot;, prefix[6]-prefix[2])
+
+  k, count, running := 5, 0, 0
+  seen := map[int]int{0: 1}
+  for _, v := range nums {
+    running += v
+    count += seen[running-k]
+    seen[running]++
+  }
+  fmt.Println(&quot;subarrays summing to&quot;, k, &quot;=&gt;&quot;, count)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>prefix: [0 3 4 8 9 14 23]
+sum of nums[1:4] = 6
+sum of nums[2:6] = 19
+subarrays summing to 5 =&gt; 3
+</code></pre></div>
+  </div></div></details>
+        <p>Change <code>k</code> to 6 and predict the new count — and which subarrays — before re-running.</p></figure><aside><strong>Where this appears</strong><p>Integral images powering box blurs and face detection, cumulative counters in metrics systems, and OLAP engines precomputing aggregates.</p></aside><h2>Variations you will meet</h2><ul><li>Prefix XOR — combine two prefix XORs to recover a range; products need extra care around zeros and division.</li><li>2D prefix (integral image) — rectangle sums by inclusion-exclusion.</li><li>Difference array — the inverse: O(1) range updates, one final rebuild pass.</li><li>Prefix + hashmap — count subarrays with sum exactly k in one pass.</li><li>Prefix min/max — best-single-trade style problems.</li></ul><aside><strong>Watch out</strong><p>The off-by-ones live at the edges: <code>prefix</code> needs <code>n+1</code> slots with <code>prefix[0] = 0</code>, and the count-k hashmap needs <code>seen[0] = 1</code> seeded — drop either and every range touching index 0 quietly disappears.</p></aside><aside><strong>Say it in the interview</strong><p>Define the convention out loud — &quot;prefix[i] is the sum of the first i elements, so prefix[j]-prefix[i] covers i..j-1&quot; — and the off-by-one has nowhere to hide.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Prefix sum topic: <strong>Running sums and remembered history</strong>; and in the Data Structures Hash maps topic: <strong>Counting subarrays with prefix sums</strong>.</p></aside><section><h2>Key points</h2><ul><li>Precompute once in O(n); every later range sum is one O(1) subtraction.</li><li><code>prefix[0] = 0</code> (the empty sum) is load-bearing — ranges from index 0 need it.</li><li>Prefix + hashmap counts sum-k subarrays: look up <code>running - k</code> before storing.</li><li>Related tools include prefix XOR, 2D prefix sums, and difference arrays; each needs its own combine rule.</li></ul></section><aside><a href="subarray-sum-k-core.html">Subarray Sum Equals K</a><p>Count earlier prefixes equal to P - k instead of re-summing each subarray.</p></aside><section><h2>RUNNING TOTAL</h2><ul><li>prefix[i+1] = prefix[i] + v</li><li>prefix[j] - prefix[i]</li><li>count += seen[running-k]</li></ul></section><details><summary>Anatomy of a prefix-sum table</summary><div><table><tbody><tr><td>prefix := make([]int, n+1)</td><td>n+1 slots: the empty sum too</td></tr><tr><td>for i, v := range nums {</td><td>one build pass, O(n)</td></tr><tr><td>  prefix[i+1] = prefix[i] + v</td><td>each cell = total so far</td></tr><tr><td>}</td><td></td></tr><tr><td>sum := prefix[j] - prefix[i]</td><td>nums[i..j-1] in O(1)!</td></tr><tr><td>count += seen[running-k]</td><td>which past prefix completes k?</td></tr><tr><td>seen[running]++</td><td>store after counting</td></tr></tbody></table><p>Pay one O(n) build pass, then every range-sum question costs a single subtraction.</p></div></details><details><summary>A sum inside a sum</summary><div><ol><li>prefix[j] = first j elements</li><li>prefix[i] = first i</li><li>empty prefix 0</li><li>the ring = nums[i..j-1]</li></ol><p>Every prefix contains the shorter ones — subtracting exposes the ring between them.</p></div></details><details><summary>The missing zero</summary><div><div class="cards"><article><p>I trimmed the useless extra slot — who sums zero elements anyway?</p><pre><code>prefix := make([]int, len(nums))</code></pre><pre><code>prefix: [3 4 8 9 14 23]</code></pre></article><article><p>Ranges starting at zero broke — the empty-sum slot was load-bearing!</p><pre><code>first3 := prefix[2] - prefix[0]</code></pre><pre><code>5 (but 3+1+4 = 8)</code></pre></article></div></div></details><section><h2>Animation</h2><p>Build <code>prefix</code> with <strong>n + 1</strong> slots on <code>[3, 1, 4, 1, 5, 9]</code>: <code>prefix[0] = 0</code> anchors the empty sum, and <code>prefix[i+1] = prefix[i] + v</code> writes <code>[0, 3, 4, 8, 9, 14, 23]</code>.</p><p>Now any half-open slice <code>nums[i:j]</code> collapses to <mark>one subtraction</mark> (<code>prefix[j] - prefix[i]</code>): <code>nums[1:4]</code> is <code>9 - 3 = 6</code>, and <code>nums[2:6]</code> is <code>23 - 4 = 19</code> with zero looping.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Allocate n + 1 = 7 slots so pref[0] = 0 represents summing zero items."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [3, 1, 4, 1, 5, 9] and prefix[0..6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;pref&quot;,&quot;values&quot;:[0,0,0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Allocate n + 1 = 7 slots so pref[0] = 0 represents summing zero items.&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:0,&quot;label&quot;:&quot;p[0]&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;pref[0]&quot;,&quot;value&quot;:&quot;0 (empty sum)&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;slots&quot;,&quot;value&quot;:&quot;n + 1 = 7&quot;}]}]}"></canvas>
+      <figcaption>Allocate n + 1 = 7 slots so pref[0] = 0 represents summing zero items.</figcaption>
+      <ul><li>pref[0]: 0 (empty sum)</li><li>slots: n + 1 = 7</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="One O(n) pass fills pref[i+1] = pref[i] + nums[i]: [0, 3, 4, 8, 9, 14, 23]."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [3, 1, 4, 1, 5, 9] and prefix[0..6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;pref&quot;,&quot;values&quot;:[0,0,0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;One O(n) pass fills pref[i+1] = pref[i] + nums[i]: [0, 3, 4, 8, 9, 14, 23].&quot;,&quot;values&quot;:[[3,1,4,1,5,9],[0,3,4,8,9,14,23]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:6,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;build&quot;,&quot;value&quot;:&quot;O(n) pass&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;pref[6]&quot;,&quot;value&quot;:&quot;23 (total)&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>One O(n) pass fills pref[i+1] = pref[i] + nums[i]: [0, 3, 4, 8, 9, 14, 23].</figcaption>
+      <ul><li>build: O(n) pass</li><li>pref[6]: 23 (total)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Query nums[1:4] (1 + 4 + 1): pref[4] - pref[1] = 9 - 3 = 6 in O(1)!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [3, 1, 4, 1, 5, 9] and prefix[0..6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;pref&quot;,&quot;values&quot;:[0,0,0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Query nums[1:4] (1 + 4 + 1): pref[4] - pref[1] = 9 - 3 = 6 in O(1)!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:4,&quot;label&quot;:&quot;j=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:1,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;nums[1:4]&quot;,&quot;value&quot;:&quot;9 - 3 = 6&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;cost&quot;,&quot;value&quot;:&quot;O(1)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Query nums[1:4] (1 + 4 + 1): pref[4] - pref[1] = 9 - 3 = 6 in O(1)!</figcaption>
+      <ul><li>nums[1:4]: 9 - 3 = 6</li><li>cost: O(1)</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Query nums[2:6] (4 + 1 + 5 + 9): pref[6] - pref[2] = 23 - 4 = 19!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;nums = [3, 1, 4, 1, 5, 9] and prefix[0..6]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;pref&quot;,&quot;values&quot;:[0,0,0,0,0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Query nums[2:6] (4 + 1 + 5 + 9): pref[6] - pref[2] = 23 - 4 = 19!&quot;,&quot;pointers&quot;:[{&quot;row&quot;:1,&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;row&quot;:1,&quot;at&quot;:6,&quot;label&quot;:&quot;j=6&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;row&quot;:0,&quot;from&quot;:2,&quot;to&quot;:5,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bracket&quot;},{&quot;row&quot;:1,&quot;from&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;row&quot;:1,&quot;from&quot;:6,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;nums[2:6]&quot;,&quot;value&quot;:&quot;23 - 4 = 19&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;queries&quot;,&quot;value&quot;:&quot;1 subtraction&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Any range sum is now two reads and one minus.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Query nums[2:6] (4 + 1 + 5 + 9): pref[6] - pref[2] = 23 - 4 = 19!</figcaption>
+      <ul><li>nums[2:6]: 23 - 4 = 19</li><li>queries: 1 subtraction</li><li>Any range sum is now two reads and one minus.</li></ul>
+    </figure></div><p>Cue: repeated range sums or exact sum-k subarray counts. Invariant: <code>prefix[k]</code> equals the sum of the first <code>k</code> elements (<code>prefix[0] == 0</code>).</p></section><section><h2>How prefix sums answer ranges</h2><p>Precompute running totals once, then subtract or hash prior prefixes</p><details><summary>Turn range sums into endpoint diffs</summary><div><p><strong>RUNNING TOTAL</strong> stores cumulative sums so every subarray <code>nums[i:j]</code> is the difference between two prefixes — and <code>running - k</code> finds sum-<code>k</code> subarrays even when negatives break sliding window.</p><div class="cards"><article><strong>Static table</strong><ul><li>prefix[0] = 0</li><li>prefix[i+1]=prefix[i]+v</li><li>prefix[j] - prefix[i]</li></ul></article><article><strong>Prefix + map</strong><ul><li>seen := map{0: 1}</li><li>count += seen[run-k]</li><li>seen[run]++</li></ul></article></div></div></details><details><summary>Why slot 0 and lookup order matter</summary><div><p>Both forms rely on the <strong>empty prefix <code>0</code></strong>: <code>prefix[0] = 0</code> lets <code>prefix[j] - prefix[0]</code> start at index <code>0</code>, and <code>seen = {0: 1}</code> counts subarrays that hit <code>k</code> right from the front.</p><div class="cards"><article><strong>n + 1 length</strong><ul><li>make([]int, n+1)</li><li>prefix[0] stays 0</li><li>anchors left edge 0</li></ul></article><article><strong>Count then ++</strong><ul><li>count += seen[run-k]</li><li>seen[running]++</li><li>avoids k=0 self-hit</li></ul></article></div></div></details><details><summary>Counting subarrays summing to k = 5</summary><div><p>Walk <code>[3, 1, 4, 1, 5, 9]</code> with <code>seen = {0: 1}</code>: whenever <code>running - 5</code> is already in <code>seen</code>, the slice since that earlier prefix sums to <strong>5</strong> (<code>[1, 4]</code>, <code>[4, 1]</code>, and <code>[5]</code>).</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="i=0..1: running hits 3 then 4; neither -2 nor -1 is in seen {0:1}."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Prefix + map for k = 5 on [3, 1, 4, 1, 5, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;run&quot;,&quot;values&quot;:[3,4,8,9,14,23]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=0..1: running hits 3 then 4; neither -2 nor -1 is in seen {0:1}.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;i=1&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;seen&quot;,&quot;value&quot;:&quot;{0, 3, 4}&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>i=0..1: running hits 3 then 4; neither -2 nor -1 is in seen {0:1}.</figcaption>
+      <ul><li>seen: {0, 3, 4}</li><li>count: 0</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="i=2 (4): running = 8, and 8 - 5 = 3 is in seen -&gt; [1, 4] hits count = 1!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Prefix + map for k = 5 on [3, 1, 4, 1, 5, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;run&quot;,&quot;values&quot;:[3,4,8,9,14,23]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=2 (4): running = 8, and 8 - 5 = 3 is in seen -&gt; [1, 4] hits count = 1!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;i=2&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;run - 5&quot;,&quot;value&quot;:&quot;8 - 5 = 3 (hit)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i=2 (4): running = 8, and 8 - 5 = 3 is in seen -&gt; [1, 4] hits count = 1!</figcaption>
+      <ul><li>run - 5: 8 - 5 = 3 (hit)</li><li>count: 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="i=3 (1): running = 9, and 9 - 5 = 4 is in seen -&gt; [4, 1] hits count = 2!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Prefix + map for k = 5 on [3, 1, 4, 1, 5, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;run&quot;,&quot;values&quot;:[3,4,8,9,14,23]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=3 (1): running = 9, and 9 - 5 = 4 is in seen -&gt; [4, 1] hits count = 2!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;i=3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:2,&quot;to&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;run - 5&quot;,&quot;value&quot;:&quot;9 - 5 = 4 (hit)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;count&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i=3 (1): running = 9, and 9 - 5 = 4 is in seen -&gt; [4, 1] hits count = 2!</figcaption>
+      <ul><li>run - 5: 9 - 5 = 4 (hit)</li><li>count: 2</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="i=4 (5): 14 - 5 = 9 hits [5] (count = 3); i=5 (23 - 5 = 18) misses."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Prefix + map for k = 5 on [3, 1, 4, 1, 5, 9]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[3,1,4,1,5,9]},{&quot;label&quot;:&quot;run&quot;,&quot;values&quot;:[3,4,8,9,14,23]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;i=4 (5): 14 - 5 = 9 hits [5] (count = 3); i=5 (23 - 5 = 18) misses.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;i=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;run - 5&quot;,&quot;value&quot;:&quot;14 - 5 = 9 (hit)&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;3 subarrays&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>i=4 (5): 14 - 5 = 9 hits [5] (count = 3); i=5 (23 - 5 = 18) misses.</figcaption>
+      <ul><li>run - 5: 14 - 5 = 9 (hit)</li><li>total: 3 subarrays</li></ul>
+    </figure></div></div></details><details><summary>Dropping prefix[0] breaks index-0 ranges</summary><div><p>Without the leading zero (<code>[3, 4, 8, ...]</code>), <code>prefix[2] - prefix[0]</code> computes <code>8 - 3 = 5</code>, accidentally subtracting <code>nums[0]</code> from the first-three sum <code>3 + 1 + 4 = 8</code>!</p><div class="cards"><article><strong>No zero slot</strong><ul><li>pref = [3, 4, 8, ...]</li><li>pref[2] - pref[0] = 5</li><li>dropped nums[0] = 3!</li></ul></article><article><strong>Keep pref[0]=0</strong><ul><li>pref = [0, 3, 4, 8..]</li><li>pref[3] - pref[0] = 8</li><li>every [0..j) works</li></ul></article></div></div></details><details><summary>Runnable prefix table + sum-k map</summary><div><p>The lab runs both halves of the pattern: O(1) slice sums via <code>prefix[j] - prefix[i]</code> and O(n) exact-<code>k</code> counting via <code>seen[running-k]</code>.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{3, 1, 4, 1, 5, 9}
+  prefix := make([]int, len(nums)+1)
+  for i, v := range nums {
+    prefix[i+1] = prefix[i] + v
+  }
+  fmt.Println(&quot;prefix:&quot;, prefix)
+  fmt.Println(&quot;sum of nums[1:4] =&quot;, prefix[4]-prefix[1])
+  fmt.Println(&quot;sum of nums[2:6] =&quot;, prefix[6]-prefix[2])
+
+  k, count, running := 5, 0, 0
+  seen := map[int]int{0: 1}
+  for _, v := range nums {
+    running += v
+    count += seen[running-k]
+    seen[running]++
+  }
+  fmt.Println(&quot;subarrays summing to&quot;, k, &quot;=&gt;&quot;, count)
+}</code></pre><ul><li>prefix := make([]int, len(nums)+1) — slot 0 holds empty sum 0</li><li>prefix[i+1] = prefix[i] + v — one O(n) pass builds all prefixes</li><li>count += seen[running-k] — lookup partner prefix before seen++</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>With prefix[0] = 0, what does prefix[j] - prefix[i] equal?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>The sum of nums[i..j-1]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>The sum of nums[i..j] inclusive</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>nums[j] - nums[i]</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The sum of nums[i+1..j-1]</span>
+      </label>
+      <p class="answer-note" hidden>prefix[j] holds j elements, prefix[i] holds i — subtracting leaves i..j-1.</p></fieldset><fieldset><legend>In the count-subarrays-with-sum-k pass, why seed seen[0] = 1?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>To avoid a nil map panic</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It is an arbitrary convention</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>To make the map non-empty for range</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>So subarrays that start at index 0 are counted</span>
+      </label>
+      <p class="answer-note" hidden>When running == k, the lookup needs the empty prefix to score that subarray.</p></fieldset><fieldset><legend>2D rectangle sum subtracts two prefixes. Why add P[r1][c1] back?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It cancels floating-point error</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The top-left block was subtracted twice</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>To keep the result positive</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Because rows come before columns</span>
+      </label>
+      <p class="answer-note" hidden>Both subtracted strips contain that corner block, so one copy must return.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/prefix-sum">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="subarray-sum-k-core.html">Subarray Sum Equals K</a></li><li><a href="prep-prefix-sum-continuous-subarray-sum.html">Continuous Subarray Sum</a></li><li><a href="imp-81-range-sum-query-2d-immutable.html">Range Sum Query 2D - Immutable</a></li><li><a href="prep-prefix-sum-array-manipulation.html">Array Manipulation</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-prefix-sum" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-prefix-sum">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-prefix-sum">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-prefix-sum">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-prefix-sum" hidden>
+      <label for="note-pattern-prefix-sum">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-prefix-sum" rows="4" data-note-input="pattern-prefix-sum" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-sliding-window.html">← Sliding window</a>
+      <a data-next-item href="pattern-hash-map.html">Hash map lookup →</a>
+    </nav>
+  </div></main>
+</html>

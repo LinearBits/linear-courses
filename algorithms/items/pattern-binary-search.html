@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary search</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="algorithms">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (354)</a><a href="../exam.html" class="suite-link">Mock Exam (802)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (71)</a><a href="../bugs.html" class="suite-link">Bug Clinic (57)</a><a href="../labs.html" class="suite-link">Code Labs (51)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Algorithms</a><a href="../topics/patterns-search-order.html">Search &amp; ordering</a><a href="../topics/patterns-search-order/algorithm-patterns--patterns-search-order.html">Search &amp; ordering</a><a href="https://linearbits.com/learn/studio?item=pattern-binary-search">Open in Learn</a></nav><h1>Binary search</h1><p>Halve a sorted search space each step by discarding the side that cannot hold the answer.</p></header><section><h2>Learning objectives</h2><ul><li>Recognize when Binary search applies and run its canonical Go version.</li><li>Apply this pattern rule: Binary search needs sortedness — or any predicate that flips false to true exactly once.</li><li>Apply this pattern rule: State what [l, r) means (half-open here) and keep every update consistent with that sentence.</li></ul></section><p>The smell: a <strong>sorted</strong> array, or any question that flips from no to yes exactly once — &quot;first version that fails&quot;, &quot;smallest capacity that works&quot;. One probe at the middle tells you which half is now worthless, so you throw it away and repeat: <mark>log n probes</mark> instead of n.</p><aside><strong>The invariant</strong><p>The answer — the first index with <code>nums[i] &gt;= target</code>, possibly <code>len(nums)</code> — always stays in the closed range <code>[l, r]</code>: indices in <code>[l, r)</code> are still unresolved, and every update discards only indices that provably cannot be it.</p></aside><h2>The shape you will recognize</h2><table><tbody><tr><th>Pattern shape</th><th>Meaning</th></tr><tr><td><code>l, r := 0, len(nums)</code></td><td>half-open <code>[l, r)</code> — every candidate index starts inside</td></tr><tr><td><code>for l &lt; r</code></td><td><code>l == r</code> is the lower-bound insertion position, possibly <code>len(nums)</code></td></tr><tr><td><code>m := l + (r-l)/2</code></td><td>overflow-safe midpoint — never <code>(l+r)/2</code> in fixed-width languages</td></tr><tr><td><code>nums[m] &lt; target</code></td><td>true left of the lower bound, false at and to its right</td></tr><tr><td><code>l = m + 1</code></td><td>mid failed, so the answer lies strictly right of <code>m</code></td></tr><tr><td><code>r = m</code></td><td>mid passed, so <code>m</code> itself may still be the answer — keep it in range</td></tr><tr><td><code>O(log n)</code></td><td>the live range halves on every probe; space is O(1)</td></tr></tbody></table><h2>Run the canonical move</h2><figure><figcaption>Binary search · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{1, 3, 5, 7, 9, 11}
+  target := 7
+  l, r := 0, len(nums)
+  for l &lt; r {
+    m := l + (r-l)/2
+    fmt.Printf(&quot;l=%d r=%d m=%d nums[m]=%d\n&quot;, l, r, m, nums[m])
+    if nums[m] &lt; target {
+      l = m + 1
+    } else {
+      r = m
+    }
+  }
+  fmt.Printf(&quot;first index &gt;= %d is %d\n&quot;, target, l)
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>l=0 r=6 m=3 nums[m]=7
+l=0 r=3 m=1 nums[m]=3
+l=2 r=3 m=2 nums[m]=5
+first index &gt;= 7 is 3
+</code></pre></div>
+  </div></div></details>
+        <p>Change the test to <code>nums[m] &lt;= target</code> and confirm the loop now finds the first index strictly greater than 7 (the upper bound).</p></figure><aside><strong>Where this appears</strong><p>Database B-tree lookups, <code>git bisect</code> hunting the first bad commit, and rate-limit or capacity tuning (&quot;smallest threshold that passes&quot;).</p></aside><h2>Variations you will meet</h2><ul><li><strong>Binary search on the answer</strong> — the array is imaginary: search over capacities, speeds, or days, probing a monotonic <code>feasible(mid)</code> predicate.</li><li><strong>Upper bound</strong> — flip <code>&lt;</code> to <code>&lt;=</code> to land one past the last equal element; lower and upper bound together bracket every duplicate run.</li><li><strong>Rotated sorted array</strong> — one half is always sorted; check which one, then test membership against it.</li><li><strong>Unbounded search</strong> — double <code>r</code> until the target is bracketed, then binary search inside <code>[r/2, r]</code>.</li><li><strong>Real-valued search</strong> — stop at the required precision or use an iteration count chosen from the range and error tolerance.</li></ul><aside><strong>Watch out</strong><p>Mixing loop styles is the classic bug: with <code>r = m</code> updates the loop must be <code>l &lt; r</code> — writing <code>l &lt;= r</code> makes <code>l == r == m</code> never shrink, an infinite loop. And compute the midpoint as <code>l + (r-l)/2</code>; <code>(l+r)/2</code> overflows fixed-width integers.</p></aside><aside><strong>Say it in the interview</strong><p>Say out loud what <code>[l, r)</code> means before writing code, then justify each update by that sentence — &quot;m failed, so the answer is right of m&quot;. Interviewers score the invariant, not the memorized template.</p></aside><aside><strong>Taught step by step</strong><p>This card is the quick recognition pass. The full lesson, with practice and a checkpoint, lives in the Algorithms Binary search topic: <strong>Binary search is a predicate, not an array</strong>, <strong>Boundaries without off-by-one</strong>, <strong>Binary search on the answer</strong>.</p></aside><section><h2>Key points</h2><ul><li>Binary search needs sortedness — or any predicate that flips false to true exactly once.</li><li>State what [l, r) means (half-open here) and keep every update consistent with that sentence.</li><li>l + (r-l)/2 avoids the (l+r)/2 overflow; l &lt; r pairs with r = m, while l &lt;= r pairs with r = m - 1.</li><li>For an integer answer range, monotone feasibility takes O(log range) predicate checks.</li></ul></section><aside><a href="imp-53-find-first-and-last-position-of-element-in-sorte.html">Find First and Last Position of Element in Sorted Array</a><p>Two lower-bound searches on [l, r): the first index &gt;= target and the first index &gt; target.</p></aside><section><h2>HALVED INTERVAL</h2><ul><li>for l &lt; r</li><li>m := l + (r-l)/2</li><li>if nums[m] &lt; target { l = m + 1 }</li></ul></section><details><summary>Anatomy of a lower bound</summary><div><table><tbody><tr><td>l, r := 0, len(nums)</td><td>half-open range [l, r)</td></tr><tr><td>for l &lt; r {</td><td>empty range means done</td></tr><tr><td>  m := l + (r-l)/2</td><td>overflow-safe midpoint</td></tr><tr><td>  if nums[m] &lt; target {</td><td>the monotonic test</td></tr><tr><td>    l = m + 1</td><td>m failed — skip past it</td></tr><tr><td>  } else { r = m }</td><td>m may still be the answer</td></tr><tr><td>}</td><td></td></tr></tbody></table><p>Each probe throws away half the range while [l, r) still traps the answer.</p></div></details><details><summary>Where the probe lives</summary><div><ol><li>nums[0:n) whole array</li><li>[l, r) live range</li><li>m := l + (r-l)/2</li><li>discarded halves</li></ol><p>The probe sits inside the live range, which shrinks inside the array every step.</p></div></details><details><summary>The frozen range</summary><div><div class="cards"><article><p>Inclusive bounds, why not — binary search is basically foolproof!</p><pre><code>for l &lt;= r { m := (l+r)/2 … }</code></pre><pre><code>l=2 r=3 m=2</code></pre></article><article><p>l <mark> r </mark> m and r = m again — the range never shrinks. We live here now.</p><pre><code>if nums[m] &gt;= t { r = m }</code></pre><pre><code>l=3 r=3 m=3 l=3 r=3 m=3 ...</code></pre></article></div></div></details><section><h2>Animation</h2><p>Searching <code>[1, 3, 5, 7, 9, 11]</code> for the first index <code>&gt;= 7</code>, half-open <code>[l, r)</code> starts at <code>[0, 6)</code>. Probe <code>m = 3</code> (<code>nums[3] = 7 &gt;= 7</code>): <code>3</code> might already be the first, so <mark>r = m = 3</mark> keeps it valid.</p><p>Next <code>m = 1</code> (<code>3 &lt; 7</code>) sets <mark>l = m + 1 = 2</mark>, and <code>m = 2</code> (<code>5 &lt; 7</code>) sets <code>l = 3</code>. Now <code>l == r == 3</code> closes the trap right on the first <code>&gt;= 7</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="[0, 6) -&gt; m = 3 (nums[3] = 7 &gt;= 7): 3 could be the answer, so pull r to 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;First index &gt;= 7 in [1, 3, 5, 7, 9, 11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[0, 6) -&gt; m = 3 (nums[3] = 7 &gt;= 7): 3 could be the answer, so pull r to 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;l&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;m&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;at&quot;:6,&quot;label&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;[l, r)&quot;,&quot;value&quot;:&quot;[0, 6) -&gt; m=3&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;nums[3]&quot;,&quot;value&quot;:&quot;7 &gt;= 7 -&gt; r=3&quot;,&quot;tone&quot;:&quot;pink&quot;}]}]}"></canvas>
+      <figcaption>[0, 6) -&gt; m = 3 (nums[3] = 7 &gt;= 7): 3 could be the answer, so pull r to 3.</figcaption>
+      <ul><li>[l, r): [0, 6) -&gt; m=3</li><li>nums[3]: 7 &gt;= 7 -&gt; r=3</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="[0, 3) -&gt; m = 1 (nums[1] = 3 &lt; 7): 0..1 are too small, advance l = m + 1 = 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;First index &gt;= 7 in [1, 3, 5, 7, 9, 11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[0, 3) -&gt; m = 1 (nums[1] = 3 &lt; 7): 0..1 are too small, advance l = m + 1 = 2.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;l&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;m&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:4,&quot;to&quot;:5,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;hops&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;label&quot;:&quot;l = m+1&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;[l, r)&quot;,&quot;value&quot;:&quot;[0, 3) -&gt; m=1&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;nums[1]&quot;,&quot;value&quot;:&quot;3 &lt; 7 -&gt; l=2&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>[0, 3) -&gt; m = 1 (nums[1] = 3 &lt; 7): 0..1 are too small, advance l = m + 1 = 2.</figcaption>
+      <ul><li>[l, r): [0, 3) -&gt; m=1</li><li>nums[1]: 3 &lt; 7 -&gt; l=2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="[2, 3) -&gt; m = 2 (nums[2] = 5 &lt; 7): skip 2 as well with l = m + 1 = 3."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;First index &gt;= 7 in [1, 3, 5, 7, 9, 11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[2, 3) -&gt; m = 2 (nums[2] = 5 &lt; 7): skip 2 as well with l = m + 1 = 3.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;l,m&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:3,&quot;label&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:4,&quot;to&quot;:5,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;[l, r)&quot;,&quot;value&quot;:&quot;[2, 3) -&gt; m=2&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;nums[2]&quot;,&quot;value&quot;:&quot;5 &lt; 7 -&gt; l=3&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>[2, 3) -&gt; m = 2 (nums[2] = 5 &lt; 7): skip 2 as well with l = m + 1 = 3.</figcaption>
+      <ul><li>[l, r): [2, 3) -&gt; m=2</li><li>nums[2]: 5 &lt; 7 -&gt; l=3</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="l == r == 3 stops the loop: index 3 (nums[3] = 7) is the lower bound!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;First index &gt;= 7 in [1, 3, 5, 7, 9, 11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;l == r == 3 stops the loop: index 3 (nums[3] = 7) is the lower bound!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;l=r=3&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;to&quot;:5,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;converged&quot;,&quot;value&quot;:&quot;l = r = 3&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;answer&quot;,&quot;value&quot;:&quot;idx 3 (val 7)&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;3 probes found the exact False -&gt; True boundary.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>l <mark> r </mark> 3 stops the loop: index 3 (nums[3] = 7) is the lower bound!</figcaption>
+      <ul><li>converged: l = r = 3</li><li>answer: idx 3 (val 7)</li><li>3 probes found the exact False -&gt; True boundary.</li></ul>
+    </figure></div><p>Cue: sorted slice or False-&gt;True monotonic predicate. Invariant: every index <code>&lt; l</code> is <code>&lt; target</code>, and <code>r</code> (initially <code>n</code>) is <code>&gt;= target</code>.</p></section><section><h2>How lower-bound binary search works</h2><p>State your interval contract once and shrink it on every single probe</p><details><summary>Find the first True in O(log n)</summary><div><p><strong>HALVED INTERVAL</strong> works on any sorted array or monotonic predicate (<code>F, F, ..., T, T</code>): half-open <code>[l, r)</code> starts at <code>[0, n)</code> so even &quot;all False&quot; cleanly returns <code>n</code>.</p><div class="cards"><article><strong>Half-open [l,r)</strong><ul><li>l, r := 0, len(nums)</li><li>for l &lt; r</li><li>m := l + (r-l)/2</li></ul></article><article><strong>Boundary rule</strong><ul><li>nums[m] &lt; t -&gt; l = m+1</li><li>else -&gt; r = m</li><li>ends with l == r</li></ul></article></div></div></details><details><summary>Why l = m + 1 and r = m always terminate</summary><div><p>Whenever <code>l &lt; r</code>, integer division floors <code>m = l + (r-l)/2</code> strictly below <code>r</code> (<code>l &lt;= m &lt; r</code>), so <strong>both</strong> <code>l = m + 1</code> and <code>r = m</code> strictly shrink <code>r - l</code>!</p><div class="cards"><article><strong>Overflow-safe m</strong><ul><li>m := l + (r-l)/2</li><li>always l &lt;= m &lt; r</li><li>never wraps int</li></ul></article><article><strong>Strict shrink</strong><ul><li>l = m + 1 raises l</li><li>r = m lowers r (m&lt;r)</li><li>zero infinite loops</li></ul></article></div></div></details><details><summary>Challenge trace: upper bound (&gt; 7)</summary><div><p>Flip <code>&lt;</code> to <code>&lt;=</code> (<code>if nums[m] &lt;= 7 { l = m + 1 }</code>): the exact same skeleton now finds index <code>4</code> (<code>9</code>), the first element strictly greater than <code>7</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="[0, 6) -&gt; m = 3: nums[3] = 7 &lt;= 7, so skip past 7 with l = 4."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Upper bound (nums[m] &lt;= 7) on [1..11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[0, 6) -&gt; m = 3: nums[3] = 7 &lt;= 7, so skip past 7 with l = 4.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:3,&quot;label&quot;:&quot;m=3&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;at&quot;:6,&quot;label&quot;:&quot;r=6&quot;,&quot;tone&quot;:&quot;pink&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;nums[3]&quot;,&quot;value&quot;:&quot;7 &lt;= 7 -&gt; l=4&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;next&quot;,&quot;value&quot;:&quot;[4, 6)&quot;}]}]}"></canvas>
+      <figcaption>[0, 6) -&gt; m = 3: nums[3] = 7 &lt;= 7, so skip past 7 with l = 4.</figcaption>
+      <ul><li>nums[3]: 7 &lt;= 7 -&gt; l=4</li><li>next: [4, 6)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="[4, 6) -&gt; m = 5: nums[5] = 11 &gt; 7, keep 5 valid with r = 5."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Upper bound (nums[m] &lt;= 7) on [1..11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[4, 6) -&gt; m = 5: nums[5] = 11 &gt; 7, keep 5 valid with r = 5.&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;l=4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:5,&quot;label&quot;:&quot;m=5&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:5,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;nums[5]&quot;,&quot;value&quot;:&quot;11 &gt; 7 -&gt; r=5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next&quot;,&quot;value&quot;:&quot;[4, 5)&quot;}]}]}"></canvas>
+      <figcaption>[4, 6) -&gt; m = 5: nums[5] = 11 &gt; 7, keep 5 valid with r = 5.</figcaption>
+      <ul><li>nums[5]: 11 &gt; 7 -&gt; r=5</li><li>next: [4, 5)</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="[4, 5) -&gt; m = 4: nums[4] = 9 &gt; 7 -&gt; r = 4, converging on index 4!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Upper bound (nums[m] &lt;= 7) on [1..11]&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;nums&quot;,&quot;values&quot;:[1,3,5,7,9,11]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;[4, 5) -&gt; m = 4: nums[4] = 9 &gt; 7 -&gt; r = 4, converging on index 4!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:4,&quot;label&quot;:&quot;l=r=4&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;marks&quot;:[{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;first &gt; 7&quot;,&quot;value&quot;:&quot;idx 4 (val 9)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>[4, 5) -&gt; m = 4: nums[4] = 9 &gt; 7 -&gt; r = 4, converging on index 4!</figcaption>
+      <ul><li>first &gt; 7: idx 4 (val 9)</li></ul>
+    </figure></div></div></details><details><summary>Mixing l &lt;= r with r = m freezes forever</summary><div><p>With <code>for l &lt;= r</code> and <code>r = m</code>, reaching <code>l == r == 3</code> computes <code>m = 3</code> and assigns <code>r = 3</code> forever! Pair <code>l &lt; r</code> with <code>r = m</code>, or <code>l &lt;= r</code> with <code>r = m - 1</code>.</p><div class="cards"><article><strong>l &lt;= r + r = m</strong><ul><li>at l=3, r=3 -&gt; m=3</li><li>sets r = 3 again</li><li>infinite loop!</li></ul></article><article><strong>l &lt; r + r = m</strong><ul><li>stops the instant l==r</li><li>m &lt; r while running</li><li>always terminates</li></ul></article></div></div></details><details><summary>Runnable half-open lower bound</summary><div><p>Six lines of loop body handle empty slices, duplicates, missing targets, and off-the-end insertions uniformly.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+  nums := []int{1, 3, 5, 7, 9, 11}
+  target := 7
+  l, r := 0, len(nums)
+  for l &lt; r {
+    m := l + (r-l)/2
+    fmt.Printf(&quot;l=%d r=%d m=%d nums[m]=%d\n&quot;, l, r, m, nums[m])
+    if nums[m] &lt; target {
+      l = m + 1
+    } else {
+      r = m
+    }
+  }
+  fmt.Printf(&quot;first index &gt;= %d is %d\n&quot;, target, l)
+}</code></pre><ul><li>l, r := 0, len(nums) — half-open [0, n) includes n if all &lt; target</li><li>m := l + (r-l)/2 — overflow-safe midpoint strictly &lt; r</li><li>l = m + 1 — m failed predicate; else r = m keeps m</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>On [1,3,5,7,9,11] with target 7, l=0 r=6 — what is the first probe?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>m=5, nums[m]=11</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>m=2, nums[m]=5</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>m=3, nums[m]=7</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>m=6 — out of range</span>
+      </label>
+      <p class="answer-note" hidden>m = 0 + (6-0)/2 = 3, and nums[3] = 7 is not &lt; 7, so the update is r = 3.</p></fieldset><fieldset><legend>Why write the midpoint as l + (r-l)/2 instead of (l+r)/2?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>It compiles to fewer instructions</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It avoids negative indices on empty input</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>l + r can overflow fixed-width integers</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>It rounds toward r instead of l</span>
+      </label>
+      <p class="answer-note" hidden>The two agree mathematically, but l + r can exceed the int max mid-search.</p></fieldset><fieldset><legend>The loop says l &lt;= r but the shrink step keeps r = m. What happens?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>When l <mark> r </mark> m the range never shrinks — infinite loop</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It always returns -1</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Nothing — both loop styles are interchangeable</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>The last element is silently skipped</span>
+      </label>
+      <p class="answer-note" hidden>With r = m and l <mark> r </mark> m, no update changes anything, so it spins forever.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/binary-search">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="binary-search.html">Binary Search</a></li><li><a href="imp-53-find-first-and-last-position-of-element-in-sorte.html">Find First and Last Position of Element in Sorted Array</a></li><li><a href="imp-46-search-in-rotated-sorted-array.html">Search in Rotated Sorted Array</a></li><li><a href="imp-47-maximum-length-of-ribbon-cut.html">Maximum Length of Ribbon Cut</a></li></ul></section><div class="item-study-controls" data-item-controls="pattern-binary-search" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="pattern-binary-search">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="pattern-binary-search">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="pattern-binary-search">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="pattern-binary-search" hidden>
+      <label for="note-pattern-binary-search">Saved locally in this browser for Algorithms</label>
+      <textarea id="note-pattern-binary-search" rows="4" data-note-input="pattern-binary-search" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="pattern-sorting.html">← Sort, then solve</a>
+      <a data-next-item href="pattern-monotonic-stack.html">Monotonic stack →</a>
+    </nav>
+  </div></main>
+</html>

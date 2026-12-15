@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recalculate the Sheet</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#3776ab"><header><div class="suite-bar" data-course-id="python-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (163)</a><a href="../exam.html" class="suite-link">Mock Exam (239)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (63)</a><a href="../bugs.html" class="suite-link">Bug Clinic (50)</a><a href="../labs.html" class="suite-link">Code Labs (50)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Python (Micro)</a>
+          <a href="../chapters/python-graphs-traversal.html">Graphs &amp; Traversal</a>
+          <a href="https://linearbits.com/learn/studio?item=ext-python-sheet-recalc">Open in Learn</a></nav><h1>Recalculate the Sheet</h1>
+          </header><p>Read n, then n lines of the form NAME = term + term + ..., one cell per line, with a single space on each side of = and of every +. A name is an uppercase letter followed by digits, such as B12, and each term is a nonnegative integer or the name of a cell. Every cell is defined once and every name used is defined. Print each cell&#39;s name and value in input order. A cell that lies on a circular chain of references, or that depends directly or indirectly on such a cell, has no value: print #CYCLE for it. n is at most 300, each formula has at most 20 terms, and every value fits in a signed 64-bit integer.</p><section><h2>Example</h2><div class="example">
+    <div><h3>Input</h3><pre><code>6
+A1 = 4
+B1 = A1 + A1 + 2
+C1 = B1 + D1
+D1 = C1 + 1
+E1 = B1 + 10
+F1 = A1 + D1
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>A1 4
+B1 10
+C1 #CYCLE
+D1 #CYCLE
+E1 20
+F1 #CYCLE
+</code></pre></div>
+  </div></section><section><h2>Replay</h2><details><summary>Parse the formulas</summary><div><p>Starred unpacking splits each line into the name, the = sign and the rest; formula[::2] keeps the terms and drops every plus sign.</p><table><tbody><tr><td>cell</td><td>A1</td><td>B1</td><td>C1</td><td>D1</td><td>E1</td><td>F1</td></tr><tr><td>terms</td><td>1</td><td>3</td><td>2</td><td>2</td><td>2</td><td>2</td></tr></tbody></table></div></details><details><summary>Evaluate in order</summary><div><p>The loop evaluates A1 first: it holds the constant 4 and is marked done. B1 then reads the stored 4 twice, so B1 = 4 + 4 + 2 = 10.</p><table><tbody><tr><td>done</td><td>A1</td><td>B1</td></tr><tr><td>value</td><td>4</td><td>10</td></tr></tbody></table></div></details><details><summary>Meet an active cell</summary><div><p>C1 is marked active and asks for B1, then D1. D1 becomes active and asks for C1, which is still active: that reference closes a cycle, so the call returns None.</p><table><tbody><tr><td>done</td><td>A1</td><td>B1</td></tr><tr><td>active</td><td>C1</td><td>D1</td></tr></tbody></table></div></details><details><summary>Propagate None</summary><div><p>A None term stops the sum, so D1 and then C1 finish as done with None. F1 later reads the stored None from D1, while E1 = 10 + 10 = 20 never touches the cycle.</p><table><tbody><tr><td>cell</td><td>C1</td><td>D1</td><td>E1</td><td>F1</td></tr><tr><td>value</td><td>none</td><td>none</td><td>20</td><td>none</td></tr></tbody></table></div></details><details><summary>Print in input order</summary><div><p>Each cell prints its value, or #CYCLE when its value is None. Every cell was evaluated once, so the work is linear in the number of terms.</p><table><tbody><tr><td>cell</td><td>A1</td><td>B1</td><td>C1</td><td>D1</td><td>E1</td><td>F1</td></tr><tr><td>value</td><td>4</td><td>10</td><td>none</td><td>none</td><td>20</td><td>none</td></tr></tbody></table></div></details></section><section><h2>Recalculate the Sheet</h2><p>Evaluate formula cells by DFS with active and done states to flag cycles.</p><details><summary>Parse the formulas</summary><div><p>Starred unpacking splits each line into the name, the = sign and the rest; formula[::2] keeps the terms and drops every plus sign.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Parse the formulas"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cell&quot;,&quot;values&quot;:[&quot;A1&quot;,&quot;B1&quot;,&quot;C1&quot;,&quot;D1&quot;,&quot;E1&quot;,&quot;F1&quot;]},{&quot;label&quot;:&quot;terms&quot;,&quot;values&quot;:[1,3,2,2,2,2]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Parse the formulas&quot;}]}"></canvas>
+      <figcaption>Parse the formulas</figcaption>
+      
+    </figure></div></div></details><details><summary>Evaluate in order</summary><div><p>The loop evaluates A1 first: it holds the constant 4 and is marked done. B1 then reads the stored 4 twice, so B1 = 4 + 4 + 2 = 10.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Evaluate in order"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;values&quot;:[&quot;A1&quot;,&quot;B1&quot;]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,10]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Evaluate in order&quot;}]}"></canvas>
+      <figcaption>Evaluate in order</figcaption>
+      
+    </figure></div></div></details><details><summary>Meet an active cell</summary><div><p>C1 is marked active and asks for B1, then D1. D1 becomes active and asks for C1, which is still active: that reference closes a cycle, so the call returns None.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Meet an active cell"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;done&quot;,&quot;values&quot;:[&quot;A1&quot;,&quot;B1&quot;]},{&quot;label&quot;:&quot;active&quot;,&quot;values&quot;:[&quot;C1&quot;,&quot;D1&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Meet an active cell&quot;}]}"></canvas>
+      <figcaption>Meet an active cell</figcaption>
+      
+    </figure></div></div></details><details><summary>Propagate None</summary><div><p>A None term stops the sum, so D1 and then C1 finish as done with None. F1 later reads the stored None from D1, while E1 = 10 + 10 = 20 never touches the cycle.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Propagate None"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cell&quot;,&quot;values&quot;:[&quot;C1&quot;,&quot;D1&quot;,&quot;E1&quot;,&quot;F1&quot;]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[&quot;none&quot;,&quot;none&quot;,20,&quot;none&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Propagate None&quot;}]}"></canvas>
+      <figcaption>Propagate None</figcaption>
+      
+    </figure></div></div></details><details><summary>Print in input order</summary><div><p>Each cell prints its value, or #CYCLE when its value is None. Every cell was evaluated once, so the work is linear in the number of terms.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Print in input order"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;cell&quot;,&quot;values&quot;:[&quot;A1&quot;,&quot;B1&quot;,&quot;C1&quot;,&quot;D1&quot;,&quot;E1&quot;,&quot;F1&quot;]},{&quot;label&quot;:&quot;value&quot;,&quot;values&quot;:[4,10,&quot;none&quot;,&quot;none&quot;,20,&quot;none&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Print in input order&quot;}]}"></canvas>
+      <figcaption>Print in input order</figcaption>
+      
+    </figure></div></div></details><details><summary>Read the reference solution</summary><div><p>The reference program reads the sample input and prints A1 4
+B1 10
+C1 #CYCLE
+D1 #CYCLE
+E1 20
+F1 #CYCLE.</p><pre><code>import sys
+
+def main():
+    names = []
+    terms = {}
+    for _ in range(int(sys.stdin.readline())):
+        name, _, *formula = sys.stdin.readline().split()
+        names.append(name)
+        terms[name] = formula[::2]
+    state = {}
+    values = {}
+
+    def evaluate(name):
+        if state.get(name) == &quot;active&quot;:
+            return None
+        if state.get(name) == &quot;done&quot;:
+            return values[name]
+        state[name] = &quot;active&quot;
+        total = 0
+        for term in terms[name]:
+            value = int(term) if term.isdigit() else evaluate(term)
+            if value is None:
+                total = None
+                break
+            total += value
+        state[name] = &quot;done&quot;
+        values[name] = total
+        return total
+
+    for name in names:
+        value = evaluate(name)
+        print(name, &quot;#CYCLE&quot; if value is None else value)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></div></details></section><section><h2>Reference solutions</h2><details><summary>main.py</summary><div><pre><code>import sys
+
+def main():
+    names = []
+    terms = {}
+    for _ in range(int(sys.stdin.readline())):
+        name, _, *formula = sys.stdin.readline().split()
+        names.append(name)
+        terms[name] = formula[::2]
+    state = {}
+    values = {}
+
+    def evaluate(name):
+        if state.get(name) == &quot;active&quot;:
+            return None
+        if state.get(name) == &quot;done&quot;:
+            return values[name]
+        state[name] = &quot;active&quot;
+        total = 0
+        for term in terms[name]:
+            value = int(term) if term.isdigit() else evaluate(term)
+            if value is None:
+                total = None
+                break
+            total += value
+        state[name] = &quot;done&quot;
+        values[name] = total
+        return total
+
+    for name in names:
+        value = evaluate(name)
+        print(name, &quot;#CYCLE&quot; if value is None else value)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></div></details></section><details><summary>Reference test cases</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>2
+A1 = A1 + 1
+B1 = 7
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>A1 #CYCLE
+B1 7
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3
+C3 = B2 + 1
+B2 = A1 + A1
+A1 = 5
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>C3 11
+B2 10
+A1 5
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>4
+A1 = B1
+B1 = C1
+C1 = A1
+D1 = 0 + 0
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>A1 #CYCLE
+B1 #CYCLE
+C1 #CYCLE
+D1 0
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>3
+Z9 = Y9 + 1
+Y9 = X9
+X9 = Y9
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>Z9 #CYCLE
+Y9 #CYCLE
+X9 #CYCLE
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>2
+A1 = 1000000000000000000
+B1 = A1 + 1
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>A1 1000000000000000000
+B1 1000000000000000001
+</code></pre></div>
+  </div><div class="example">
+    <div><h3>Input</h3><pre><code>300
+C0 = C1 + 1
+C1 = C2 + 1
+C2 = C3 + 1
+C3 = C4 + 1
+C4 = C5 + 1
+C5 = C6 + 1
+C6 = C7 + 1
+C7 = C8 + 1
+C8 = C9 + 1
+C9 = C10 + 1
+C10 = C11 + 1
+C11 = C12 + 1
+C12 = C13 + 1
+C13 = C14 + 1
+C14 = C15 + 1
+C15 = C16 + 1
+C16 = C17 + 1
+C17 = C18 + 1
+C18 = C19 + 1
+C19 = C20 + 1
+C20 = C21 + 1
+C21 = C22 + 1
+C22 = C23 + 1
+C23 = C24 + 1
+C24 = C25 + 1
+C25 = C26 + 1
+C26 = C27 + 1
+C27 = C28 + 1
+C28 = C29 + 1
+C29 = C30 + 1
+C30 = C31 + 1
+C31 = C32 + 1
+C32 = C33 + 1
+C33 = C34 + 1
+C34 = C35 + 1
+C35 = C36 + 1
+C36 = C37 + 1
+C37 = C38 + 1
+C38 = C39 + 1
+C39 = C40 + 1
+C40 = C41 + 1
+C41 = C42 + 1
+C42 = C43 + 1
+C43 = C44 + 1
+C44 = C45 + 1
+C45 = C46 + 1
+C46 = C47 + 1
+C47 = C48 + 1
+C48 = C49 + 1
+C49 = C50 + 1
+C50 = C51 + 1
+C51 = C52 + 1
+C52 = C53 + 1
+C53 = C54 + 1
+C54 = C55 + 1
+C55 = C56 + 1
+C56 = C57 + 1
+C57 = C58 + 1
+C58 = C59 + 1
+C59 = C60 + 1
+C60 = C61 + 1
+C61 = C62 + 1
+C62 = C63 + 1
+C63 = C64 + 1
+C64 = C65 + 1
+C65 = C66 + 1
+C66 = C67 + 1
+C67 = C68 + 1
+C68 = C69 + 1
+C69 = C70 + 1
+C70 = C71 + 1
+C71 = C72 + 1
+C72 = C73 + 1
+C73 = C74 + 1
+C74 = C75 + 1
+C75 = C76 + 1
+C76 = C77 + 1
+C77 = C78 + 1
+C78 = C79 + 1
+C79 = C80 + 1
+C80 = C81 + 1
+C81 = C82 + 1
+C82 = C83 + 1
+C83 = C84 + 1
+C84 = C85 + 1
+C85 = C86 + 1
+C86 = C87 + 1
+C87 = C88 + 1
+C88 = C89 + 1
+C89 = C90 + 1
+C90 = C91 + 1
+C91 = C92 + 1
+C92 = C93 + 1
+C93 = C94 + 1
+C94 = C95 + 1
+C95 = C96 + 1
+C96 = C97 + 1
+C97 = C98 + 1
+C98 = C99 + 1
+C99 = C100 + 1
+C100 = C101 + 1
+C101 = C102 + 1
+C102 = C103 + 1
+C103 = C104 + 1
+C104 = C105 + 1
+C105 = C106 + 1
+C106 = C107 + 1
+C107 = C108 + 1
+C108 = C109 + 1
+C109 = C110 + 1
+C110 = C111 + 1
+C111 = C112 + 1
+C112 = C113 + 1
+C113 = C114 + 1
+C114 = C115 + 1
+C115 = C116 + 1
+C116 = C117 + 1
+C117 = C118 + 1
+C118 = C119 + 1
+C119 = C120 + 1
+C120 = C121 + 1
+C121 = C122 + 1
+C122 = C123 + 1
+C123 = C124 + 1
+C124 = C125 + 1
+C125 = C126 + 1
+C126 = C127 + 1
+C127 = C128 + 1
+C128 = C129 + 1
+C129 = C130 + 1
+C130 = C131 + 1
+C131 = C132 + 1
+C132 = C133 + 1
+C133 = C134 + 1
+C134 = C135 + 1
+C135 = C136 + 1
+C136 = C137 + 1
+C137 = C138 + 1
+C138 = C139 + 1
+C139 = C140 + 1
+C140 = C141 + 1
+C141 = C142 + 1
+C142 = C143 + 1
+C143 = C144 + 1
+C144 = C145 + 1
+C145 = C146 + 1
+C146 = C147 + 1
+C147 = C148 + 1
+C148 = C149 + 1
+C149 = C150 + 1
+C150 = C151 + 1
+C151 = C152 + 1
+C152 = C153 + 1
+C153 = C154 + 1
+C154 = C155 + 1
+C155 = C156 + 1
+C156 = C157 + 1
+C157 = C158 + 1
+C158 = C159 + 1
+C159 = C160 + 1
+C160 = C161 + 1
+C161 = C162 + 1
+C162 = C163 + 1
+C163 = C164 + 1
+C164 = C165 + 1
+C165 = C166 + 1
+C166 = C167 + 1
+C167 = C168 + 1
+C168 = C169 + 1
+C169 = C170 + 1
+C170 = C171 + 1
+C171 = C172 + 1
+C172 = C173 + 1
+C173 = C174 + 1
+C174 = C175 + 1
+C175 = C176 + 1
+C176 = C177 + 1
+C177 = C178 + 1
+C178 = C179 + 1
+C179 = C180 + 1
+C180 = C181 + 1
+C181 = C182 + 1
+C182 = C183 + 1
+C183 = C184 + 1
+C184 = C185 + 1
+C185 = C186 + 1
+C186 = C187 + 1
+C187 = C188 + 1
+C188 = C189 + 1
+C189 = C190 + 1
+C190 = C191 + 1
+C191 = C192 + 1
+C192 = C193 + 1
+C193 = C194 + 1
+C194 = C195 + 1
+C195 = C196 + 1
+C196 = C197 + 1
+C197 = C198 + 1
+C198 = C199 + 1
+C199 = C200 + 1
+C200 = C201 + 1
+C201 = C202 + 1
+C202 = C203 + 1
+C203 = C204 + 1
+C204 = C205 + 1
+C205 = C206 + 1
+C206 = C207 + 1
+C207 = C208 + 1
+C208 = C209 + 1
+C209 = C210 + 1
+C210 = C211 + 1
+C211 = C212 + 1
+C212 = C213 + 1
+C213 = C214 + 1
+C214 = C215 + 1
+C215 = C216 + 1
+C216 = C217 + 1
+C217 = C218 + 1
+C218 = C219 + 1
+C219 = C220 + 1
+C220 = C221 + 1
+C221 = C222 + 1
+C222 = C223 + 1
+C223 = C224 + 1
+C224 = C225 + 1
+C225 = C226 + 1
+C226 = C227 + 1
+C227 = C228 + 1
+C228 = C229 + 1
+C229 = C230 + 1
+C230 = C231 + 1
+C231 = C232 + 1
+C232 = C233 + 1
+C233 = C234 + 1
+C234 = C235 + 1
+C235 = C236 + 1
+C236 = C237 + 1
+C237 = C238 + 1
+C238 = C239 + 1
+C239 = C240 + 1
+C240 = C241 + 1
+C241 = C242 + 1
+C242 = C243 + 1
+C243 = C244 + 1
+C244 = C245 + 1
+C245 = C246 + 1
+C246 = C247 + 1
+C247 = C248 + 1
+C248 = C249 + 1
+C249 = C250 + 1
+C250 = C251 + 1
+C251 = C252 + 1
+C252 = C253 + 1
+C253 = C254 + 1
+C254 = C255 + 1
+C255 = C256 + 1
+C256 = C257 + 1
+C257 = C258 + 1
+C258 = C259 + 1
+C259 = C260 + 1
+C260 = C261 + 1
+C261 = C262 + 1
+C262 = C263 + 1
+C263 = C264 + 1
+C264 = C265 + 1
+C265 = C266 + 1
+C266 = C267 + 1
+C267 = C268 + 1
+C268 = C269 + 1
+C269 = C270 + 1
+C270 = C271 + 1
+C271 = C272 + 1
+C272 = C273 + 1
+C273 = C274 + 1
+C274 = C275 + 1
+C275 = C276 + 1
+C276 = C277 + 1
+C277 = C278 + 1
+C278 = C279 + 1
+C279 = C280 + 1
+C280 = C281 + 1
+C281 = C282 + 1
+C282 = C283 + 1
+C283 = C284 + 1
+C284 = C285 + 1
+C285 = C286 + 1
+C286 = C287 + 1
+C287 = C288 + 1
+C288 = C289 + 1
+C289 = C290 + 1
+C290 = C291 + 1
+C291 = C292 + 1
+C292 = C293 + 1
+C293 = C294 + 1
+C294 = C295 + 1
+C295 = C296 + 1
+C296 = C297 + 1
+C297 = C298 + 1
+C298 = C299 + 1
+C299 = 7
+</code></pre></div>
+    <div><h3>Output</h3><pre><code>C0 306
+C1 305
+C2 304
+C3 303
+C4 302
+C5 301
+C6 300
+C7 299
+C8 298
+C9 297
+C10 296
+C11 295
+C12 294
+C13 293
+C14 292
+C15 291
+C16 290
+C17 289
+C18 288
+C19 287
+C20 286
+C21 285
+C22 284
+C23 283
+C24 282
+C25 281
+C26 280
+C27 279
+C28 278
+C29 277
+C30 276
+C31 275
+C32 274
+C33 273
+C34 272
+C35 271
+C36 270
+C37 269
+C38 268
+C39 267
+C40 266
+C41 265
+C42 264
+C43 263
+C44 262
+C45 261
+C46 260
+C47 259
+C48 258
+C49 257
+C50 256
+C51 255
+C52 254
+C53 253
+C54 252
+C55 251
+C56 250
+C57 249
+C58 248
+C59 247
+C60 246
+C61 245
+C62 244
+C63 243
+C64 242
+C65 241
+C66 240
+C67 239
+C68 238
+C69 237
+C70 236
+C71 235
+C72 234
+C73 233
+C74 232
+C75 231
+C76 230
+C77 229
+C78 228
+C79 227
+C80 226
+C81 225
+C82 224
+C83 223
+C84 222
+C85 221
+C86 220
+C87 219
+C88 218
+C89 217
+C90 216
+C91 215
+C92 214
+C93 213
+C94 212
+C95 211
+C96 210
+C97 209
+C98 208
+C99 207
+C100 206
+C101 205
+C102 204
+C103 203
+C104 202
+C105 201
+C106 200
+C107 199
+C108 198
+C109 197
+C110 196
+C111 195
+C112 194
+C113 193
+C114 192
+C115 191
+C116 190
+C117 189
+C118 188
+C119 187
+C120 186
+C121 185
+C122 184
+C123 183
+C124 182
+C125 181
+C126 180
+C127 179
+C128 178
+C129 177
+C130 176
+C131 175
+C132 174
+C133 173
+C134 172
+C135 171
+C136 170
+C137 169
+C138 168
+C139 167
+C140 166
+C141 165
+C142 164
+C143 163
+C144 162
+C145 161
+C146 160
+C147 159
+C148 158
+C149 157
+C150 156
+C151 155
+C152 154
+C153 153
+C154 152
+C155 151
+C156 150
+C157 149
+C158 148
+C159 147
+C160 146
+C161 145
+C162 144
+C163 143
+C164 142
+C165 141
+C166 140
+C167 139
+C168 138
+C169 137
+C170 136
+C171 135
+C172 134
+C173 133
+C174 132
+C175 131
+C176 130
+C177 129
+C178 128
+C179 127
+C180 126
+C181 125
+C182 124
+C183 123
+C184 122
+C185 121
+C186 120
+C187 119
+C188 118
+C189 117
+C190 116
+C191 115
+C192 114
+C193 113
+C194 112
+C195 111
+C196 110
+C197 109
+C198 108
+C199 107
+C200 106
+C201 105
+C202 104
+C203 103
+C204 102
+C205 101
+C206 100
+C207 99
+C208 98
+C209 97
+C210 96
+C211 95
+C212 94
+C213 93
+C214 92
+C215 91
+C216 90
+C217 89
+C218 88
+C219 87
+C220 86
+C221 85
+C222 84
+C223 83
+C224 82
+C225 81
+C226 80
+C227 79
+C228 78
+C229 77
+C230 76
+C231 75
+C232 74
+C233 73
+C234 72
+C235 71
+C236 70
+C237 69
+C238 68
+C239 67
+C240 66
+C241 65
+C242 64
+C243 63
+C244 62
+C245 61
+C246 60
+C247 59
+C248 58
+C249 57
+C250 56
+C251 55
+C252 54
+C253 53
+C254 52
+C255 51
+C256 50
+C257 49
+C258 48
+C259 47
+C260 46
+C261 45
+C262 44
+C263 43
+C264 42
+C265 41
+C266 40
+C267 39
+C268 38
+C269 37
+C270 36
+C271 35
+C272 34
+C273 33
+C274 32
+C275 31
+C276 30
+C277 29
+C278 28
+C279 27
+C280 26
+C281 25
+C282 24
+C283 23
+C284 22
+C285 21
+C286 20
+C287 19
+C288 18
+C289 17
+C290 16
+C291 15
+C292 14
+C293 13
+C294 12
+C295 11
+C296 10
+C297 9
+C298 8
+C299 7
+</code></pre></div>
+  </div></div></details><section><h2>Similar</h2><ul><li><a href="../items/ext-python-workshop-order.html">Choose the Workshop Order</a></li><li><a href="../items/ext-python-nested-box-weights.html">Weigh the Nested Boxes</a></li></ul></section><div class="item-study-controls" data-item-controls="ext-python-sheet-recalc" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="ext-python-sheet-recalc">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="ext-python-sheet-recalc">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="ext-python-sheet-recalc">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="ext-python-sheet-recalc" hidden>
+      <label for="note-ext-python-sheet-recalc">Saved locally in this browser for Python (Micro)</label>
+      <textarea id="note-ext-python-sheet-recalc" rows="4" data-note-input="ext-python-sheet-recalc" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="ext-python-metro-route.html">← Fewest-Stop Metro Route</a>
+      <a data-next-item href="python-graphs-traversal-checkpoint.html">Graphs &amp; Traversal checkpoint →</a>
+    </nav>
+  </div></main>
+</html>

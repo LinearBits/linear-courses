@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SELECT basics: clause order, grouping, and NULL</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/database.html">Database</a><a href="../topics/database/database--database-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=database-select-basics">Open in Learn</a></nav><h1>SELECT basics: clause order, grouping, and NULL</h1><p>Read a query in the order the database evaluates it, group rows with aggregates, and test missing values with IS NULL.</p></header><section><h2>Learning objectives</h2><ul><li>Read a query in logical order: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT.</li><li>Group rows with aggregates and tell COUNT(*) from COUNT(column) and COUNT(DISTINCT column).</li><li>Test missing values with IS NULL and predict how NULL affects =, &lt;&gt;, and NOT IN.</li></ul></section><p>A <code>SELECT</code> query describes the rows you want and leaves the database to decide how to fetch them. It still pays to read it in its <strong>logical order</strong>, the order in which each clause sees the data, which is not the order you write it in. Every example below runs on this five-row <code>employee</code> table, where Eve’s <code>dept</code> is <code>NULL</code>.</p><table><tbody><tr><th>id</th><th>name</th><th>dept</th><th>salary</th></tr><tr><td>1</td><td>Ada</td><td>eng</td><td>120</td></tr><tr><td>2</td><td>Ben</td><td>eng</td><td>120</td></tr><tr><td>3</td><td>Cy</td><td>ops</td><td>100</td></tr><tr><td>4</td><td>Dee</td><td>ops</td><td>90</td></tr><tr><td>5</td><td>Eve</td><td>NULL</td><td>90</td></tr></tbody></table><h2>Filter, sort, and cut</h2><figure><figcaption>Salaries below 120, highest first, ties broken by name, first two rows only.</figcaption>
+        <pre><code>SELECT name, salary
+FROM employee
+WHERE salary &lt; 120
+ORDER BY salary DESC, name
+LIMIT 2;</code></pre>
+        
+        </figure><table><tbody><tr><th>name</th><th>salary</th></tr><tr><td>Cy</td><td>100</td></tr><tr><td>Dee</td><td>90</td></tr></tbody></table><p><code>WHERE</code> keeps the rows whose condition is true, <code>ORDER BY</code> sorts them, and a second sort key breaks ties: Dee and Eve both earn 90, <code>name</code> puts Dee first, and <code>LIMIT 2</code> keeps Dee and drops Eve. Without <code>ORDER BY</code> the row order is not guaranteed, so <code>LIMIT</code> alone returns whichever rows come out first. <code>LIMIT n OFFSET k</code> skips k rows, then keeps n.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Logical order is <code>FROM</code>, <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>SELECT</code>, <code>ORDER BY</code>, <code>LIMIT</code>. Each clause sees only what earlier clauses produced, so a column alias defined in <code>SELECT</code> is visible to <code>ORDER BY</code> but not to <code>WHERE</code>.</p></aside><ol><li><strong>Rows</strong> <code>FROM</code> reads the table, then <code>WHERE</code> keeps the rows whose condition is TRUE.</li><li><strong>Groups</strong> <code>GROUP BY</code> collapses rows into one row per key, then <code>HAVING</code> keeps whole groups.</li><li><strong>Output</strong> <code>SELECT</code> computes the columns and aliases; <code>DISTINCT</code> then removes duplicate rows.</li><li><strong>Present</strong> <code>ORDER BY</code> sorts and may use aliases; <code>LIMIT</code> and <code>OFFSET</code> cut the sorted rows.</li></ol><figure><figcaption>PostgreSQL rejects the first query with <code>column &quot;yearly&quot; does not exist</code>; the second returns the table below.</figcaption>
+        <pre><code>-- Fails: WHERE runs before SELECT defines yearly.
+SELECT name, salary * 12 AS yearly
+FROM employee
+WHERE yearly &gt;= 1200;
+
+-- Works: repeat the expression in WHERE; ORDER BY may use the alias.
+SELECT name, salary * 12 AS yearly
+FROM employee
+WHERE salary * 12 &gt;= 1200
+ORDER BY yearly DESC, name;</code></pre>
+        
+        </figure><table><tbody><tr><th>name</th><th>yearly</th></tr><tr><td>Ada</td><td>1440</td></tr><tr><td>Ben</td><td>1440</td></tr><tr><td>Cy</td><td>1200</td></tr></tbody></table><h2>Aggregates and GROUP BY</h2><p>An aggregate such as <code>COUNT</code>, <code>SUM</code>, <code>MIN</code>, <code>MAX</code>, or <code>AVG</code> folds many rows into one value. With <code>GROUP BY</code> it folds each group separately, and the query returns one row per group. Rows whose key is <code>NULL</code> fall into one group of their own.</p><figure><figcaption>One row per department; the NULL department is a group too, and ORDER BY can use the alias top.</figcaption>
+        <pre><code>SELECT dept, COUNT(*) AS staff, MAX(salary) AS top
+FROM employee
+GROUP BY dept
+ORDER BY top DESC;</code></pre>
+        
+        </figure><table><tbody><tr><th>dept</th><th>staff</th><th>top</th></tr><tr><td>eng</td><td>2</td><td>120</td></tr><tr><td>ops</td><td>2</td><td>100</td></tr><tr><td>NULL</td><td>1</td><td>90</td></tr></tbody></table><p>The portable rule: every column in <code>SELECT</code> that is not inside an aggregate must also appear in <code>GROUP BY</code>. <code>SELECT dept, name, COUNT(*) FROM employee GROUP BY dept</code> asks for one <code>name</code> per department when each department has several. PostgreSQL rejects it; SQLite accepts it and returns a name from an arbitrary row of each group, so the query is wrong even where it runs.</p><figure><figcaption><code>COUNT(*)</code> counts rows, <code>COUNT(dept)</code> counts non-NULL values, and <code>COUNT(DISTINCT dept)</code> counts each value once.</figcaption>
+        <pre><code>SELECT COUNT(*) AS all_rows,
+       COUNT(dept) AS with_dept,
+       COUNT(DISTINCT dept) AS depts
+FROM employee;</code></pre>
+        
+        </figure><table><tbody><tr><th>all_rows</th><th>with_dept</th><th>depts</th></tr><tr><td>5</td><td>4</td><td>2</td></tr></tbody></table><p><code>SELECT DISTINCT</code> removes duplicate output rows after <code>SELECT</code> and before <code>ORDER BY</code>. It matters whenever values tie: the two highest salaries are both 120, so the second row by salary is still 120, while the second distinct salary is 100.</p><figure><figcaption>The same ORDER BY and LIMIT, with and without DISTINCT.</figcaption>
+        <pre><code>-- Second row by salary: Ben’s 120 ties Ada’s.
+SELECT salary FROM employee
+ORDER BY salary DESC
+LIMIT 1 OFFSET 1;
+
+-- Second distinct salary.
+SELECT DISTINCT salary FROM employee
+ORDER BY salary DESC
+LIMIT 1 OFFSET 1;</code></pre>
+        
+        </figure><table><tbody><tr><th>query</th><th>salary</th></tr><tr><td>without <code>DISTINCT</code></td><td>120</td></tr><tr><td>with <code>DISTINCT</code></td><td>100</td></tr></tbody></table><h2>NULL means unknown</h2><p><code>NULL</code> marks a missing value, and any comparison with it, even <code>NULL = NULL</code>, yields <strong>UNKNOWN</strong> rather than TRUE or FALSE. <code>WHERE</code> keeps only rows whose condition is TRUE, so UNKNOWN rows silently disappear. <code>IS NULL</code> and <code>IS NOT NULL</code> are the tests that always answer TRUE or FALSE.</p><figure><figcaption>Four filters on the dept column; only IS NULL finds Eve.</figcaption>
+        <pre><code>SELECT name FROM employee WHERE dept = NULL;
+SELECT name FROM employee WHERE dept IS NULL;
+SELECT name FROM employee WHERE dept &lt;&gt; &#39;eng&#39;;
+SELECT name FROM employee WHERE dept NOT IN (&#39;eng&#39;, NULL);</code></pre>
+        
+        </figure><table><tbody><tr><th>WHERE clause</th><th>rows returned</th></tr><tr><td><code>dept = NULL</code></td><td>none</td></tr><tr><td><code>dept IS NULL</code></td><td>Eve</td></tr><tr><td><code>dept &lt;&gt; &#39;eng&#39;</code></td><td>Cy, Dee</td></tr><tr><td><code>dept NOT IN (&#39;eng&#39;, NULL)</code></td><td>none</td></tr></tbody></table><p><code>dept &lt;&gt; &#39;eng&#39;</code> skips Eve too, because <code>NULL &lt;&gt; &#39;eng&#39;</code> is UNKNOWN; add <code>OR dept IS NULL</code> to keep her. <code>x NOT IN (a, b)</code> means <code>x &lt;&gt; a AND x &lt;&gt; b</code>, and with a <code>NULL</code> in the list the second test is never TRUE, so no row qualifies. When a list or subquery can contain <code>NULL</code>, use <code>NOT EXISTS</code> or filter the <code>NULL</code>s out first.</p><aside><strong>Interview edge</strong><p><code>COUNT(column)</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, and <code>MAX</code> all skip NULL inputs. Over zero rows, <code>COUNT</code> returns 0 while the others return NULL, so a query for a maximum that does not exist yields one NULL row unless you filter it out.</p></aside><aside><strong>Watch out</strong><p>A comparison with NULL, such as dept = NULL, is never TRUE, so WHERE drops every row. Test missing values with IS NULL, and do not use NOT IN over a list that can contain NULL.</p></aside><section><h2>Key points</h2><ul><li>Clauses run <code>FROM</code>, <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>SELECT</code>, <code>ORDER BY</code>, <code>LIMIT</code>; a <code>SELECT</code> alias is visible only from <code>ORDER BY</code> on.</li><li>Break <code>ORDER BY</code> ties explicitly before <code>LIMIT</code>, or the cut is arbitrary.</li><li>Every non-aggregated column in <code>SELECT</code> must appear in <code>GROUP BY</code>.</li><li><code>COUNT(*)</code> counts rows, <code>COUNT(column)</code> counts non-NULL values, and <code>DISTINCT</code> removes duplicate rows before <code>ORDER BY</code>.</li><li>Comparisons with <code>NULL</code> are UNKNOWN: test with <code>IS NULL</code>, and beware <code>NOT IN</code> when the list holds a <code>NULL</code>.</li></ul></section><aside><a href="prep-database-second-highest-distinct-salary.html">Second Highest Distinct Salary</a><p>Ties at the top count once: use DISTINCT, or take the largest salary below the maximum, and return no rows when there is no second value.</p></aside><section><h2>LOGICAL ORDER</h2><ul><li>FROM, WHERE, GROUP BY, HAVING</li><li>SELECT, ORDER BY, LIMIT</li><li>dept IS NULL, never = NULL</li></ul></section><details><summary>Anatomy of a grouped query</summary><div><table><tbody><tr><td>SELECT dept, COUNT(*) AS staff</td><td>5. compute columns and aliases</td></tr><tr><td>FROM employee</td><td>1. read every row</td></tr><tr><td>WHERE salary &gt;= 90</td><td>2. keep rows that are TRUE</td></tr><tr><td>GROUP BY dept</td><td>3. one group per dept, NULL too</td></tr><tr><td>HAVING COUNT(*) &gt; 1</td><td>4. keep whole groups</td></tr><tr><td>ORDER BY staff DESC</td><td>6. the alias is visible here</td></tr><tr><td>LIMIT 2;</td><td>7. cut the sorted rows</td></tr></tbody></table><p>SELECT is written first but runs fifth, which is why its aliases exist for ORDER BY and not for WHERE.</p></div></details><details><summary>Equal to nothing</summary><div><div class="cards"><article><p>Eve has no department, so dept = NULL will find her. Easy!</p><pre><code>SELECT name FROM employee WHERE dept = NULL;</code></pre><pre><code>(0 rows)</code></pre></article><article><p>A comparison with NULL is UNKNOWN, and WHERE keeps only TRUE. Ask IS NULL instead.</p><pre><code>SELECT name FROM employee WHERE dept IS NULL;</code></pre><pre><code>Eve</code></pre></article></div></div></details><section><h2>Animation</h2><p>The query is written <code>SELECT ... FROM ... WHERE ... ORDER BY ... LIMIT</code>, but it runs <strong>FROM</strong> first: all five rows enter, then <code>WHERE salary &lt; 120</code> drops Ada and Ben before <code>SELECT</code> keeps only <code>name</code> and <code>salary</code>.</p><p><code>ORDER BY salary DESC, name</code> puts Cy first and breaks the 90 tie with Dee before Eve, so <code>LIMIT 2</code> returns <code>[[green|Cy 100, Dee 90]]</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="FROM employee: all 5 rows enter; SELECT is written first but runs later"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;salary &lt; 120, sorted, LIMIT 2&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;,&quot;sal&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;,120],[&quot;Ben&quot;,&quot;eng&quot;,120],[&quot;Cy&quot;,&quot;ops&quot;,100],[&quot;Dee&quot;,&quot;ops&quot;,90],[&quot;Eve&quot;,&quot;NULL&quot;,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;FROM employee: all 5 rows enter; SELECT is written first but runs later&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;rows&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Start at FROM, not at SELECT&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>FROM employee: all 5 rows enter; SELECT is written first but runs later</figcaption>
+      <ul><li>rows: 5</li><li>Start at FROM, not at SELECT</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="WHERE salary &lt; 120: Ada and Ben are not below 120, so 3 rows survive"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;salary &lt; 120, sorted, LIMIT 2&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;,&quot;sal&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;,120],[&quot;Ben&quot;,&quot;eng&quot;,120],[&quot;Cy&quot;,&quot;ops&quot;,100],[&quot;Dee&quot;,&quot;ops&quot;,90],[&quot;Eve&quot;,&quot;NULL&quot;,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;WHERE salary &lt; 120: Ada and Ben are not below 120, so 3 rows survive&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;WHERE kept&quot;,&quot;value&quot;:&quot;Cy, Dee, Eve&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>WHERE salary &lt; 120: Ada and Ben are not below 120, so 3 rows survive</figcaption>
+      <ul><li>WHERE kept: Cy, Dee, Eve</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="SELECT name, salary: the dept column is not part of the output"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;salary &lt; 120, sorted, LIMIT 2&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;,&quot;sal&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;,120],[&quot;Ben&quot;,&quot;eng&quot;,120],[&quot;Cy&quot;,&quot;ops&quot;,100],[&quot;Dee&quot;,&quot;ops&quot;,90],[&quot;Eve&quot;,&quot;NULL&quot;,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;SELECT name, salary: the dept column is not part of the output&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:2,&quot;c&quot;:1,&quot;r2&quot;:4,&quot;c2&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:0,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:2,&quot;c&quot;:2,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;columns&quot;,&quot;value&quot;:&quot;name, salary&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>SELECT name, salary: the dept column is not part of the output</figcaption>
+      <ul><li>columns: name, salary</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="ORDER BY salary DESC, name: 100 first, then the 90 tie broken by name"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;salary &lt; 120, sorted, LIMIT 2&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;,&quot;sal&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;,120],[&quot;Ben&quot;,&quot;eng&quot;,120],[&quot;Cy&quot;,&quot;ops&quot;,100],[&quot;Dee&quot;,&quot;ops&quot;,90],[&quot;Eve&quot;,&quot;NULL&quot;,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;ORDER BY salary DESC, name: 100 first, then the 90 tie broken by name&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:2,&quot;c&quot;:2,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:3,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;order&quot;,&quot;items&quot;:[&quot;Cy&quot;,&quot;Dee&quot;,&quot;Eve&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;tie at 90&quot;,&quot;value&quot;:&quot;Dee before Eve&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>ORDER BY salary DESC, name: 100 first, then the 90 tie broken by name</figcaption>
+      <ul><li>tie at 90: Dee before Eve</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="LIMIT 2 keeps the first two sorted rows: Cy 100 and Dee 90"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;salary &lt; 120, sorted, LIMIT 2&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;,&quot;sal&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;,120],[&quot;Ben&quot;,&quot;eng&quot;,120],[&quot;Cy&quot;,&quot;ops&quot;,100],[&quot;Dee&quot;,&quot;ops&quot;,90],[&quot;Eve&quot;,&quot;NULL&quot;,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;LIMIT 2 keeps the first two sorted rows: Cy 100 and Dee 90&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:2,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;r2&quot;:3,&quot;c2&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:4,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;result&quot;,&quot;items&quot;:[&quot;Cy&quot;,&quot;Dee&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;returned&quot;,&quot;value&quot;:&quot;Cy 100, Dee 90&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Without the name tiebreak, Eve could replace Dee&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>LIMIT 2 keeps the first two sorted rows: Cy 100 and Dee 90</figcaption>
+      <ul><li>returned: Cy 100, Dee 90</li><li>Without the name tiebreak, Eve could replace Dee</li></ul>
+    </figure></div><p>Invariant: each clause sees only what the earlier clauses produced.</p></section><section><h2>SELECT Basics</h2><p>Clauses run FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT, and NULL equals nothing.</p><details><summary>Written order is not run order</summary><div><p><strong>LOGICAL ORDER</strong> starts at <code>FROM</code>, filters rows in <code>WHERE</code>, groups and filters groups, and only then computes <code>SELECT</code>. <code>ORDER BY</code> and <code>LIMIT</code> come last, so they are the only clauses that can use a <code>SELECT</code> alias.</p><div class="cards"><article><strong>Written</strong><ul><li>SELECT ... FROM ...</li><li>WHERE ... GROUP BY</li><li>ORDER BY ... LIMIT</li></ul></article><article><strong>Evaluated</strong><ul><li>FROM, WHERE</li><li>GROUP BY, HAVING</li><li>SELECT, ORDER, LIMIT</li></ul></article></div><p>When a query surprises you, re-read it from FROM downward.</p></div></details><details><summary>GROUP BY returns one row per group</summary><div><p><code>GROUP BY dept</code> turns five rows into three groups: <code>eng</code>, <code>ops</code>, and one <code>NULL</code> group. Every selected column must be grouped or aggregated, because a group of two rows has no single <code>name</code>.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Each department becomes one row; Eve alone forms the NULL group"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;GROUP BY dept ORDER BY top DESC&quot;,&quot;colLabels&quot;:[&quot;dept&quot;,&quot;staff&quot;,&quot;top&quot;],&quot;cells&quot;:[[&quot;eng&quot;,2,120],[&quot;ops&quot;,2,100],[&quot;NULL&quot;,1,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Each department becomes one row; Eve alone forms the NULL group&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:1,&quot;c2&quot;:0,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:2,&quot;c&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;groups&quot;,&quot;value&quot;:&quot;3 from 5 rows&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Each department becomes one row; Eve alone forms the NULL group</figcaption>
+      <ul><li>groups: 3 from 5 rows</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="ORDER BY top DESC sorts by the MAX(salary) alias, which exists by now"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;GROUP BY dept ORDER BY top DESC&quot;,&quot;colLabels&quot;:[&quot;dept&quot;,&quot;staff&quot;,&quot;top&quot;],&quot;cells&quot;:[[&quot;eng&quot;,2,120],[&quot;ops&quot;,2,100],[&quot;NULL&quot;,1,90]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;ORDER BY top DESC sorts by the MAX(salary) alias, which exists by now&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:2,&quot;r2&quot;:2,&quot;c2&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;sort key&quot;,&quot;value&quot;:&quot;top = MAX(salary)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>ORDER BY top DESC sorts by the MAX(salary) alias, which exists by now</figcaption>
+      <ul><li>sort key: top = MAX(salary)</li></ul>
+    </figure></div></div></details><details><summary>COUNT(*) counts rows; COUNT(col) values</summary><div><p><code>COUNT(*)</code> counts all 5 rows. <code>COUNT(dept)</code> skips Eve’s <code>NULL</code> and returns 4, and <code>COUNT(DISTINCT dept)</code> counts <code>eng</code> and <code>ops</code> once each, returning 2.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="COUNT(*) counts every row, whatever its values: 5"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Three counts over the same five rows&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;],[&quot;Ben&quot;,&quot;eng&quot;],[&quot;Cy&quot;,&quot;ops&quot;],[&quot;Dee&quot;,&quot;ops&quot;],[&quot;Eve&quot;,&quot;NULL&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;COUNT(*) counts every row, whatever its values: 5&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:1,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;COUNT(*)&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>COUNT(*) counts every row, whatever its values: 5</figcaption>
+      <ul><li>COUNT(*): 5</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="COUNT(dept) counts non-NULL values only, so Eve is skipped: 4"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Three counts over the same five rows&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;],[&quot;Ben&quot;,&quot;eng&quot;],[&quot;Cy&quot;,&quot;ops&quot;],[&quot;Dee&quot;,&quot;ops&quot;],[&quot;Eve&quot;,&quot;NULL&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;COUNT(dept) counts non-NULL values only, so Eve is skipped: 4&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:1,&quot;r2&quot;:3,&quot;c2&quot;:1,&quot;tone&quot;:&quot;purple&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:4,&quot;c&quot;:1,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;COUNT(dept)&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;purple&quot;}]}]}"></canvas>
+      <figcaption>COUNT(dept) counts non-NULL values only, so Eve is skipped: 4</figcaption>
+      <ul><li>COUNT(dept): 4</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="COUNT(DISTINCT dept) counts eng and ops once each: 2"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Three counts over the same five rows&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;dept&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,&quot;eng&quot;],[&quot;Ben&quot;,&quot;eng&quot;],[&quot;Cy&quot;,&quot;ops&quot;],[&quot;Dee&quot;,&quot;ops&quot;],[&quot;Eve&quot;,&quot;NULL&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;COUNT(DISTINCT dept) counts eng and ops once each: 2&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:2,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:4,&quot;c&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;DISTINCT&quot;,&quot;value&quot;:&quot;eng, ops = 2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>COUNT(DISTINCT dept) counts eng and ops once each: 2</figcaption>
+      <ul><li>DISTINCT: eng, ops = 2</li></ul>
+    </figure></div></div></details><details><summary>= NULL matches nothing; IS NULL works</summary><div><p><code>dept = NULL</code> is UNKNOWN for every row, including Eve’s, and <code>WHERE</code> keeps only TRUE rows, so it returns nothing. <code>dept IS NULL</code> is TRUE for Eve. <code>NOT IN (&#39;eng&#39;, NULL)</code> fails the same way and returns no rows.</p><div class="cards"><article><strong>dept = NULL</strong><ul><li>UNKNOWN for every row</li><li>WHERE keeps only TRUE</li><li>returns 0 rows</li></ul></article><article><strong>dept IS NULL</strong><ul><li>TRUE for Eve</li><li>FALSE for the others</li><li>returns Eve</li></ul></article></div></div></details><details><summary>Count and rank departments</summary><div><p><code>FROM</code> reads the rows, <code>GROUP BY</code> forms one group per department, <code>SELECT</code> computes the count and maximum, and <code>ORDER BY</code> sorts by the alias <code>top</code>.</p><pre><code>SELECT dept, COUNT(*) AS staff, MAX(salary) AS top
+FROM employee
+GROUP BY dept
+ORDER BY top DESC;</code></pre><ul><li>FROM employee — 1. every row enters</li><li>GROUP BY dept — 2. one group per dept, NULL included</li><li>SELECT dept, COUNT(*) AS staff, MAX(salary) AS top — 3. one output row per group</li><li>ORDER BY top DESC; — 4. the alias exists by now</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why does WHERE yearly &gt;= 1200 fail when yearly is an alias defined in SELECT?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Aliases may only name aggregate columns such as COUNT(*)</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>WHERE runs before SELECT, so the alias is not defined</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>An alias must be quoted before another clause can use it</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>WHERE may not contain arithmetic such as salary * 12</span>
+      </label>
+      <p class="answer-note" hidden>Logical order runs WHERE before SELECT; only ORDER BY, which runs after SELECT, can see the alias.</p></fieldset><fieldset><legend>employee has 5 rows and dept is NULL in one of them. What do COUNT(*) and COUNT(dept) return?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>5 and 5</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>4 and 5</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>5 and 4</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>4 and 4</span>
+      </label>
+      <p class="answer-note" hidden>COUNT(*) counts every row; COUNT(dept) skips the NULL value.</p></fieldset><fieldset><legend>Which rows does WHERE dept NOT IN (&#39;eng&#39;, NULL) return?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Every row whose dept is not NULL</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>No rows at all</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Every row whose dept is not eng</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only the row whose dept is NULL</span>
+      </label>
+      <p class="answer-note" hidden>dept &lt;&gt; NULL is UNKNOWN for every row, so the AND of the two tests is never TRUE.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/frequency-count">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-database-second-highest-distinct-salary.html">Second Highest Distinct Salary</a></li></ul></section><div class="item-study-controls" data-item-controls="database-select-basics" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="database-select-basics">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="database-select-basics">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="database-select-basics">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="database-select-basics" hidden>
+      <label for="note-database-select-basics">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-database-select-basics" rows="4" data-note-input="database-select-basics" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="matrices-pattern-quest.html">← Matrices Pattern Quest</a>
+      <a data-next-item href="database-ranking-within-groups.html">Ranking within groups with window functions →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walk to the prefix, then collect</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/tries.html">Tries</a><a href="../topics/tries/tries--tries-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=tries-prefix-walk-collect">Open in Learn</a></nav><h1>Walk to the prefix, then collect</h1><p>Autocomplete in two phases: walk the prefix and stop at the first missing edge, then collect every word below with a depth-first walk.</p></header><aside><strong>Do first</strong><ul><li><a href="tries-prefix-counts.html">Prefix counts on trie nodes</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Stop a prefix walk at the first missing edge.</li><li>Collect every word below a prefix node with a depth-first walk.</li><li>Produce suggestions in lexicographic order by visiting children alphabetically.</li></ul></section><p>Autocomplete asks for every stored word that starts with a prefix. A trie answers in two phases. First walk the prefix one edge at a time; a missing edge proves that no stored word has that prefix, so the search stops at once. Otherwise the node you reach is the root of a subtree that holds exactly the matching words, and a depth-first walk over that subtree collects them.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>During collection, <code>path</code> always spells the prefix that the current node represents. A node marked as a word contributes <code>path</code> before any of its descendants, and visiting children from <code>a</code> to <code>z</code> emits words in lexicographic order.</p></aside><ol><li><strong>Walk the prefix</strong> Follow one edge per prefix letter and return nothing at the first missing edge.</li><li><strong>Collect below</strong> Visit the reached subtree depth-first, emitting <code>path</code> at every word marker.</li><li><strong>Order the children</strong> Visit children alphabetically so the suggestions come out sorted.</li></ol><figure><figcaption>The prefix walk prunes in O(P); collection then costs time proportional to the subtree below the prefix.</figcaption>
+        <pre><code>type node struct {
+	children [26]*node
+	word     bool
+}
+
+func suggest(words []string, prefix string) []string {
+	root := &amp;node{}
+	for _, w := range words {
+		n := root
+		for i := 0; i &lt; len(w); i++ {
+			c := w[i] - &#39;a&#39;
+			if n.children[c] == nil {
+				n.children[c] = &amp;node{}
+			}
+			n = n.children[c]
+		}
+		n.word = true
+	}
+	n := root
+	for i := 0; i &lt; len(prefix); i++ {
+		n = n.children[prefix[i]-&#39;a&#39;]
+		if n == nil {
+			return []string{} // no stored word has this prefix
+		}
+	}
+	out := []string{}
+	var collect func(n *node, path []byte)
+	collect = func(n *node, path []byte) {
+		if n.word {
+			out = append(out, string(path))
+		}
+		for c, child := range n.children { // a to z
+			if child != nil {
+				collect(child, append(path, byte(&#39;a&#39;+c)))
+			}
+		}
+	}
+	collect(n, []byte(prefix))
+	return out
+}</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>{&quot;words&quot;:[&quot;card&quot;,&quot;care&quot;,&quot;car&quot;,&quot;cat&quot;,&quot;dog&quot;],&quot;prefix&quot;:&quot;car&quot;}</code></pre></div>
+    <div><h3>Output</h3><pre><code>[&quot;car&quot;,&quot;card&quot;,&quot;care&quot;]</code></pre></div>
+  </div></div></details>
+        <p>Change <code>prefix</code> to &quot;ca&quot; and predict the order of the suggestions before re-running.</p></figure><aside><strong>Interview edge</strong><p><code>append(path, letter)</code> can reuse one backing array across siblings, which is safe here only because <code>string(path)</code> copies the bytes before a later sibling overwrites them. Collection is proportional to the size of the subtree under the prefix, which is why real autocomplete stops after a fixed number of suggestions.</p></aside><aside><strong>Watch out</strong><p>Walk to the prefix node first, then collect its subtree. Collecting from the root visits every word and filters afterward, which is the work the trie exists to avoid.</p></aside><section><h2>Key points</h2><ul><li>A missing edge during the prefix walk proves there are no matches, so stop at once.</li><li>The prefix node’s subtree holds exactly the matching words.</li><li>Alphabetical child order gives sorted suggestions; the cost grows with the subtree size.</li></ul></section><aside><a href="prep-design-dictionary-and-spell.html">Dictionary and Spell</a><p>Walk to the prefix node, then collect the suggestions beneath it depth-first.</p></aside><section><h2>WALK, THEN GATHER</h2><ul><li>n = n.children[prefix[i]-&#39;a&#39;]</li><li>if n == nil { return []string{} }</li><li>collect(child, append(path, letter))</li></ul></section><details><summary>Anatomy of an autocomplete</summary><div><table><tbody><tr><td>for i := 0; i &lt; len(prefix); i++ {</td><td>phase 1: walk the prefix</td></tr><tr><td>  n = n.children[prefix[i]-&#39;a&#39;]</td><td></td></tr><tr><td>  if n == nil { return []string{} }</td><td>missing edge: prune</td></tr><tr><td>}</td><td></td></tr><tr><td>collect = func(n *node, path []byte) {</td><td>phase 2: depth-first</td></tr><tr><td>  if n.word { out = append(out, ...) }</td><td>emit before descendants</td></tr><tr><td>  for c, child := range n.children {</td><td>a to z means sorted output</td></tr></tbody></table><p>The prefix walk costs O(P); everything after it is proportional to the matching subtree.</p></div></details><details><summary>Collecting from the root</summary><div><div class="cards"><article><p>Gather everything, then filter by prefix — nice and simple!</p><pre><code>collect(root, nil) // keep words with the prefix</code></pre><pre><code>5 words visited, 3 kept</code></pre></article><article><p>Walk to the prefix node first. Its subtree is exactly the matches, so nothing else is touched.</p><pre><code>collect(n, []byte(prefix)) // n = prefix node</code></pre><pre><code>3 words visited, 3 kept</code></pre></article></div></div></details><section><h2>Animation</h2><p>For <code>suggest([&quot;card&quot;, &quot;care&quot;, &quot;car&quot;, &quot;cat&quot;, &quot;dog&quot;], &quot;car&quot;)</code>, Phase 1 walks <code>[[blue|rt -&gt; c -&gt; ca -&gt; car]]</code> in <code>3</code> steps, leaving <code>&quot;cat&quot;</code> and <code>&quot;dog&quot;</code> completely untouched!</p><p>Phase 2 runs DFS from <code>car</code>: because <code>car.word</code> is <code>true</code>, it emits <code>&quot;car&quot;</code> first, then loops <code>c = 0..25</code> (<code>a..z</code>) to visit <code>d</code> (<code>&quot;card&quot;</code>) before <code>e</code> (<code>&quot;care&quot;</code>) — sorted for free!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Phase 1: walk &quot;car&quot; in 3 steps; &quot;cat&quot; and &quot;dog&quot; branches are pruned!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(words, \&quot;car\&quot;) -&gt; [car, card, care]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:32},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:76,&quot;y&quot;:32},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:30,&quot;y&quot;:56},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:66,&quot;y&quot;:68},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:30,&quot;y&quot;:80},{&quot;id&quot;:&quot;d&quot;,&quot;x&quot;:12,&quot;y&quot;:98},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:48,&quot;y&quot;:98}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;d&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;e&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Phase 1: walk \&quot;car\&quot; in 3 steps; \&quot;cat\&quot; and \&quot;dog\&quot; branches are pruned!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;visited&quot;,&quot;car&quot;:&quot;current&quot;,&quot;cat&quot;:&quot;dim&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;c&quot;:&quot;blue&quot;,&quot;ca&quot;:&quot;blue&quot;,&quot;car&quot;:&quot;orange&quot;},&quot;labels&quot;:{&quot;car&quot;:&quot;r*&quot;,&quot;cat&quot;:&quot;t*&quot;,&quot;d&quot;:&quot;d*&quot;,&quot;e&quot;:&quot;e*&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;out&quot;,&quot;items&quot;:[]},&quot;board&quot;:[{&quot;label&quot;:&quot;phase 1&quot;,&quot;value&quot;:&quot;walk(\&quot;car\&quot;)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;pruned&quot;,&quot;value&quot;:&quot;cat, dog&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Only the subtrie below car can match prefix \&quot;car\&quot;&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Phase 1: walk &quot;car&quot; in 3 steps; &quot;cat&quot; and &quot;dog&quot; branches are pruned!</figcaption>
+      <ul><li>phase 1: walk(&quot;car&quot;)</li><li>pruned: cat, dog</li><li>Only the subtrie below car can match prefix &quot;car&quot;</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Phase 2 starts at car: car.word is true -&gt; emit &quot;car&quot; before children!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(words, \&quot;car\&quot;) -&gt; [car, card, care]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:32},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:76,&quot;y&quot;:32},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:30,&quot;y&quot;:56},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:66,&quot;y&quot;:68},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:30,&quot;y&quot;:80},{&quot;id&quot;:&quot;d&quot;,&quot;x&quot;:12,&quot;y&quot;:98},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:48,&quot;y&quot;:98}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;d&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;e&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Phase 2 starts at car: car.word is true -&gt; emit \&quot;car\&quot; before children!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;dim&quot;,&quot;c&quot;:&quot;dim&quot;,&quot;ca&quot;:&quot;dim&quot;,&quot;car&quot;:&quot;done&quot;,&quot;d&quot;:&quot;frontier&quot;,&quot;e&quot;:&quot;frontier&quot;,&quot;cat&quot;:&quot;dim&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;car&quot;:&quot;green&quot;,&quot;d&quot;:&quot;orange&quot;,&quot;e&quot;:&quot;orange&quot;},&quot;labels&quot;:{&quot;car&quot;:&quot;r*&quot;,&quot;cat&quot;:&quot;t*&quot;,&quot;d&quot;:&quot;d*&quot;,&quot;e&quot;:&quot;e*&quot;},&quot;strip&quot;:{&quot;label&quot;:&quot;out&quot;,&quot;items&quot;:[&quot;car&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;emit #1&quot;,&quot;value&quot;:&quot;\&quot;car\&quot;&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;self &lt; kids&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Preorder emits shorter prefix word \&quot;car\&quot; before \&quot;card\&quot;&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Phase 2 starts at car: car.word is true -&gt; emit &quot;car&quot; before children!</figcaption>
+      <ul><li>emit #1: &quot;car&quot;</li><li>order: self &lt; kids</li><li>Preorder emits shorter prefix word &quot;car&quot; before &quot;card&quot;</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Loop children a..z: c=3 (&#39;d&#39;) visits d* -&gt; emits &quot;card&quot; second"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(words, \&quot;car\&quot;) -&gt; [car, card, care]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:32},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:76,&quot;y&quot;:32},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:30,&quot;y&quot;:56},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:66,&quot;y&quot;:68},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:30,&quot;y&quot;:80},{&quot;id&quot;:&quot;d&quot;,&quot;x&quot;:12,&quot;y&quot;:98},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:48,&quot;y&quot;:98}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;d&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;e&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Loop children a..z: c=3 (&#39;d&#39;) visits d* -&gt; emits \&quot;card\&quot; second&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;dim&quot;,&quot;c&quot;:&quot;dim&quot;,&quot;ca&quot;:&quot;dim&quot;,&quot;car&quot;:&quot;done&quot;,&quot;d&quot;:&quot;done&quot;,&quot;e&quot;:&quot;frontier&quot;,&quot;cat&quot;:&quot;dim&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;car&quot;:&quot;green&quot;,&quot;d&quot;:&quot;green&quot;,&quot;e&quot;:&quot;orange&quot;},&quot;labels&quot;:{&quot;car&quot;:&quot;r*&quot;,&quot;cat&quot;:&quot;t*&quot;,&quot;d&quot;:&quot;d*&quot;,&quot;e&quot;:&quot;e*&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;d&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;out&quot;,&quot;items&quot;:[&quot;car&quot;,&quot;card&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;emit #2&quot;,&quot;value&quot;:&quot;\&quot;card\&quot;&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;slot&quot;,&quot;value&quot;:&quot;&#39;d&#39; &lt; &#39;e&#39;&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;0..25 child scan guarantees alphabetical order&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>Loop children a..z: c=3 (&#39;d&#39;) visits d* -&gt; emits &quot;card&quot; second</figcaption>
+      <ul><li>emit #2: &quot;card&quot;</li><li>slot: &#39;d&#39; &lt; &#39;e&#39;</li><li>0..25 child scan guarantees alphabetical order</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Next c=4 (&#39;e&#39;) visits e* -&gt; emits &quot;care&quot; -&gt; [&quot;car&quot;, &quot;card&quot;, &quot;care&quot;]!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(words, \&quot;car\&quot;) -&gt; [car, card, care]&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:10},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:30,&quot;y&quot;:32},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:76,&quot;y&quot;:32},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:30,&quot;y&quot;:56},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:66,&quot;y&quot;:68},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:30,&quot;y&quot;:80},{&quot;id&quot;:&quot;d&quot;,&quot;x&quot;:12,&quot;y&quot;:98},{&quot;id&quot;:&quot;e&quot;,&quot;x&quot;:48,&quot;y&quot;:98}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;d&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;e&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Next c=4 (&#39;e&#39;) visits e* -&gt; emits \&quot;care\&quot; -&gt; [\&quot;car\&quot;, \&quot;card\&quot;, \&quot;care\&quot;]!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;dim&quot;,&quot;c&quot;:&quot;dim&quot;,&quot;ca&quot;:&quot;dim&quot;,&quot;car&quot;:&quot;done&quot;,&quot;d&quot;:&quot;done&quot;,&quot;e&quot;:&quot;done&quot;,&quot;cat&quot;:&quot;dim&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;car&quot;:&quot;green&quot;,&quot;d&quot;:&quot;green&quot;,&quot;e&quot;:&quot;green&quot;},&quot;labels&quot;:{&quot;car&quot;:&quot;r*&quot;,&quot;cat&quot;:&quot;t*&quot;,&quot;d&quot;:&quot;d*&quot;,&quot;e&quot;:&quot;e*&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;d&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;car&quot;,&quot;to&quot;:&quot;e&quot;,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;out&quot;,&quot;items&quot;:[&quot;car&quot;,&quot;card&quot;,&quot;care&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;3 sorted hits&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Zero post-sort needed when walking [26]*node preorder&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Next c=4 (&#39;e&#39;) visits e* -&gt; emits &quot;care&quot; -&gt; [&quot;car&quot;, &quot;card&quot;, &quot;care&quot;]!</figcaption>
+      <ul><li>gives: 3 sorted hits</li><li>Zero post-sort needed when walking [26]*node preorder</li></ul>
+    </figure></div><p>Invariant: Phase 2 visits only the subtrie rooted at prefix, in lexicographic pre-order.</p></section><section><h2>Walk to the Prefix, Then Collect</h2><p>Walking the prefix takes O(P); DFS then touches only the matching subtrie.</p><details><summary>Two-phase autocomplete: walk, then DFS</summary><div><p><strong>WALK, THEN GATHER</strong> splits autocomplete cleanly: Phase 1 walks <code>prefix</code> in <code>O(P)</code> (returning <code>[]</code> on any <code>nil</code> edge), and Phase 2 collects only the matching subtrie.</p><div class="cards"><article><strong>1. Prefix walk</strong><ul><li>n = kids[p[i]-&#39;a&#39;]</li><li>if n == nil: return []</li><li>Costs O(|prefix|)</li></ul></article><article><strong>2. Subtree DFS</strong><ul><li>if n.word: emit</li><li>Loop c := 0 .. 25</li><li>Sorted suggestions</li></ul></article></div><p>Preorder + 0..25 child loop produces lexicographically sorted output automatically!</p></div></details><details><summary>Anatomy of an autocomplete collector</summary><div><p>Seed <code>collect(n, []byte(prefix))</code> with the prefix bytes already in <code>path</code>. Checking <code>if n.word</code> <strong>before</strong> the child loop puts <code>&quot;car&quot;</code> ahead of <code>&quot;card&quot;</code>.</p><div class="cards"><article><strong>Emit self first</strong><ul><li>if n.word {</li><li>  out += string(path)</li><li>} // &quot;car&quot; &lt; &quot;card&quot;</li></ul></article><article><strong>Recurse a..z</strong><ul><li>for c, kid := range</li><li>  if kid != nil:</li><li>    collect(kid, &#39;a&#39;+c)</li></ul></article></div></div></details><details><summary>Pruning in O(P) when a prefix edge misses</summary><div><p>Ask for <code>prefix = &quot;cab&quot;</code> on <code>{&quot;car&quot;, &quot;cat&quot;, &quot;dog&quot;}</code>: Phase 1 reaches <code>ca</code>, sees <code>ca.children[&#39;b&#39;-&#39;a&#39;] == nil</code>, and returns <code>[]</code> before Phase 2 ever starts!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Walk &quot;c&quot; then &quot;a&quot;: lands on node ca after 2 steps"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(..., prefix = \&quot;cab\&quot;) -&gt; []&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:14},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:32,&quot;y&quot;:44},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:74,&quot;y&quot;:44},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:32,&quot;y&quot;:76},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:16,&quot;y&quot;:96},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:48,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Walk \&quot;c\&quot; then \&quot;a\&quot;: lands on node ca after 2 steps&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;current&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;c&quot;:&quot;blue&quot;,&quot;ca&quot;:&quot;blue&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;matched&quot;,&quot;value&quot;:&quot;\&quot;ca\&quot;&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Walk &quot;c&quot; then &quot;a&quot;: lands on node ca after 2 steps</figcaption>
+      <ul><li>matched: &quot;ca&quot;</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Next letter &#39;b&#39;: ca.children[1] is nil -&gt; prune immediately!"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(..., prefix = \&quot;cab\&quot;) -&gt; []&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:14},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:32,&quot;y&quot;:44},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:74,&quot;y&quot;:44},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:32,&quot;y&quot;:76},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:16,&quot;y&quot;:96},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:48,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Next letter &#39;b&#39;: ca.children[1] is nil -&gt; prune immediately!&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;visited&quot;,&quot;c&quot;:&quot;visited&quot;,&quot;ca&quot;:&quot;current&quot;,&quot;car&quot;:&quot;dim&quot;,&quot;cat&quot;:&quot;dim&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;ca&quot;:&quot;red&quot;},&quot;tags&quot;:{&quot;ca&quot;:&quot;b=nil&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;kids[&#39;b&#39;]&quot;,&quot;value&quot;:&quot;nil!&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>Next letter &#39;b&#39;: ca.children[1] is nil -&gt; prune immediately!</figcaption>
+      <ul><li>kids[&#39;b&#39;]: nil!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Return []string{} right away — Phase 2 DFS never runs"
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;suggest(..., prefix = \&quot;cab\&quot;) -&gt; []&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;rt&quot;,&quot;x&quot;:50,&quot;y&quot;:14},{&quot;id&quot;:&quot;c&quot;,&quot;x&quot;:32,&quot;y&quot;:44},{&quot;id&quot;:&quot;dog&quot;,&quot;x&quot;:74,&quot;y&quot;:44},{&quot;id&quot;:&quot;ca&quot;,&quot;x&quot;:32,&quot;y&quot;:76},{&quot;id&quot;:&quot;car&quot;,&quot;x&quot;:16,&quot;y&quot;:96},{&quot;id&quot;:&quot;cat&quot;,&quot;x&quot;:48,&quot;y&quot;:96}],&quot;edges&quot;:[{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;c&quot;},{&quot;from&quot;:&quot;rt&quot;,&quot;to&quot;:&quot;dog&quot;},{&quot;from&quot;:&quot;c&quot;,&quot;to&quot;:&quot;ca&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;car&quot;},{&quot;from&quot;:&quot;ca&quot;,&quot;to&quot;:&quot;cat&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Return []string{} right away — Phase 2 DFS never runs&quot;,&quot;nodes&quot;:{&quot;rt&quot;:&quot;dim&quot;,&quot;c&quot;:&quot;dim&quot;,&quot;ca&quot;:&quot;done&quot;,&quot;car&quot;:&quot;dim&quot;,&quot;cat&quot;:&quot;dim&quot;,&quot;dog&quot;:&quot;dim&quot;},&quot;tones&quot;:{&quot;ca&quot;:&quot;orange&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;[]&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;DFS calls&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Return []string{} right away — Phase 2 DFS never runs</figcaption>
+      <ul><li>gives: []</li><li>DFS calls: 0</li></ul>
+    </figure></div></div></details><details><summary>Root DFS wastes time on unrelated words</summary><div><p>Calling <code>collect(root, nil)</code> and filtering by <code>strings.HasPrefix</code> visits every single word in the trie, throwing away the trie’s <code>O(P)</code> pruning advantage!</p><div class="cards"><article><strong>collect(root)</strong><ul><li>Walks all N words</li><li>5 visited, 3 kept</li><li>Wastes whole trie!</li></ul></article><article><strong>From prefix n</strong><ul><li>O(P) walk to &quot;car&quot;</li><li>3 visited, 3 kept</li><li>Output-sensitive</li></ul></article></div></div></details><details><summary>Two-phase trie autocomplete in Go</summary><div><p>Phase 1 walks <code>prefix</code> and prunes on <code>nil</code>; Phase 2 collects sorted words below <code>n</code>.</p><pre><code>type node struct {
+	children [26]*node
+	word     bool
+}
+
+func suggest(words []string, prefix string) []string {
+	root := &amp;node{}
+	for _, w := range words {
+		n := root
+		for i := 0; i &lt; len(w); i++ {
+			c := w[i] - &#39;a&#39;
+			if n.children[c] == nil {
+				n.children[c] = &amp;node{}
+			}
+			n = n.children[c]
+		}
+		n.word = true
+	}
+	n := root
+	for i := 0; i &lt; len(prefix); i++ {
+		n = n.children[prefix[i]-&#39;a&#39;]
+		if n == nil {
+			return []string{} // no stored word has this prefix
+		}
+	}
+	out := []string{}
+	var collect func(n *node, path []byte)
+	collect = func(n *node, path []byte) {
+		if n.word {
+			out = append(out, string(path))
+		}
+		for c, child := range n.children { // a to z
+			if child != nil {
+				collect(child, append(path, byte(&#39;a&#39;+c)))
+			}
+		}
+	}
+	collect(n, []byte(prefix))
+	return out
+}</code></pre><ul><li>if n == nil { — missing prefix edge prunes in O(P)</li><li>if n.word { — emit shorter exact match before extensions</li><li>for c, child := range n.children — 0..25 child order yields sorted output</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>The prefix walk finds a nil child at the second letter. What is the result?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>A panic</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>The words that match the first letter</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>An empty list: no stored word has the prefix</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Every stored word</span>
+      </label>
+      <p class="answer-note" hidden>A missing edge proves the prefix path does not exist, so the matching subtree is empty.</p></fieldset><fieldset><legend>Why do the suggestions come out sorted?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>collect sorts the output slice just before it returns</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The trie also keeps a separate sorted list of every stored word</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>Children are visited a to z, and a node’s word is emitted before its descendants</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Insert places each new word at its sorted position among its siblings</span>
+      </label>
+      <p class="answer-note" hidden>Preorder over alphabetically ordered children is exactly lexicographic order.</p></fieldset><fieldset><legend>Once the prefix node is found, what does collection cost?</legend><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>Time proportional to the size of the subtree under the prefix node</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>O(P) for the prefix length P, however many words match</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>O(1) per suggestion, independent of the trie’s shape</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>O(n) for n stored words, since every word is checked</span>
+      </label>
+      <p class="answer-note" hidden>The walk visits every node below the prefix and nothing else.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/path-dfs">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="prep-design-dictionary-and-spell.html">Dictionary and Spell</a></li><li><a href="trie-methods-core.html">Implement Trie (Prefix Tree)</a></li><li><a href="prep-tries-find-distinct-palindromic-sub.html">Find Distinct Palindromic Substrings</a></li></ul></section><div class="item-study-controls" data-item-controls="tries-prefix-walk-collect" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="tries-prefix-walk-collect">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="tries-prefix-walk-collect">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="tries-prefix-walk-collect">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="tries-prefix-walk-collect" hidden>
+      <label for="note-tries-prefix-walk-collect">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-tries-prefix-walk-collect" rows="4" data-note-input="tries-prefix-walk-collect" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="tries-prefix-counts.html">← Prefix counts on trie nodes</a>
+      <a data-next-item href="trie-methods-core.html">Implement Trie (Prefix Tree) →</a>
+    </nav>
+  </div></main>
+</html>

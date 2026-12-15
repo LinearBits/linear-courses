@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design In-Memory File System</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="design">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--prep-design-all.html">Design</a><a href="https://linearbits.com/learn/studio?item=prep-design-design-in-memory-file-system">Open in Learn</a></nav><h1>Design In-Memory File System</h1><p>Model directories as trie nodes and support path lookup, mkdir, file append, and lexicographically sorted listing.</p></header><p><a href="https://linearbits.com/learn/studio?item=prep-design-design-in-memory-file-system">Open the shared problem in Learn</a></p><section><h2>Animation</h2><p><a href="https://linearbits.com/learn/studio?item=prep-design-design-in-memory-file-system&amp;anim=prep-design-design-in-memory-file-system">Play the replay in Learn</a></p></section><section><h2>Design diagrams</h2><details><summary>Structure</summary><div><p>A trie of FsNodes maps each path segment to a child node.</p><div class="cards"><article><strong>root /</strong><ul><li>children: map[string]FsNode</li></ul></article><article><strong>dir node</strong><ul><li>isFile=false</li><li>children: map</li></ul></article><article><strong>file node</strong><ul><li>isFile=true</li><li>content: string</li></ul></article></div><ul><li>root / → dir node · children[&#39;a&#39;]</li><li>root / → file node · children[&#39;b&#39;]</li></ul></div></details><details><summary>Operations</summary><div><p>ensureDir creates missing nodes on write; find walks read-only.</p><div class="cards"><article><strong>mkdir(path)</strong></article><article><strong>addContent(path, c)</strong></article><article><strong>ls(path)</strong></article><article><strong>readContent(path)</strong></article><article><strong>ensureDir()</strong><ul><li>create missing nodes</li></ul></article><article><strong>find()</strong><ul><li>walk, return null if miss</li></ul></article></div><ul><li>mkdir(path) → ensureDir()</li><li>addContent(path, c) → ensureDir()</li><li>ls(path) → find()</li><li>readContent(path) → find()</li></ul></div></details><details><summary>Complexity</summary><div><p>Every op walks only its own path (p = path length); ls adds a sort of the k entries, file ops the content length c.</p><div class="cards"><article><strong>mkdir / addContent</strong><ul><li>O(p) / O(p + c)</li></ul></article><article><strong>ls / readContent</strong><ul><li>O(p + k log k) / O(p + c)</li><li>k = entries listed</li></ul></article><article><strong>Space</strong><ul><li>O(path segments + content)</li></ul></article></div></div></details></section><section><h2>Mermaid blueprints</h2><details><summary>Structure</summary><div><p>A trie of FsNodes — each path segment maps to a child, and one node type serves both dirs and files.</p><pre><code>classDiagram
+  direction LR
+  class FileSystem {
+    -root FsNode
+    +FileSystem()
+    +ls(path) string[]
+    +mkdir(path) void
+    +addContentToFile(path, content) void
+    +readContentFromFile(path) string
+  }
+  class FsNode {
+    +children map segment to FsNode
+    +content string
+    +isFile bool
+  }
+  FileSystem *-- FsNode : root
+  FsNode *-- FsNode : children
+  note for FsNode &quot;one type — isFile flips a dir into a file&quot;</code></pre></div></details><details><summary>walk flow</summary><div><p>One shared walk drives every operation — create mode mints missing nodes, read mode returns null on the first miss.</p><pre><code>flowchart TD
+  s([&quot;walk(path, create)&quot;]) --&gt; init[&quot;node = root&quot;]
+  init --&gt; loop{&quot;next segment ?&quot;}
+  loop -- none --&gt; done([&quot;return node&quot;])
+  loop -- seg --&gt; has{&quot;seg in children ?&quot;}
+  has -- yes --&gt; desc[&quot;node = children[seg]&quot;]
+  has -- no --&gt; cr{&quot;create mode ?&quot;}
+  cr -- no --&gt; nul([&quot;return null&quot;])
+  cr -- yes --&gt; mk[&quot;children[seg] = new FsNode&quot;]
+  mk --&gt; desc
+  desc --&gt; loop</code></pre></div></details><details><summary>Example trace</summary><div><p>mkdir and add walk in create mode; ls and read walk read-only and each append grows the file content.</p><pre><code>sequenceDiagram
+  autonumber
+  participant C as Client
+  participant F as FileSystem
+  C-&gt;&gt;F: mkdir /a/b
+  F--&gt;&gt;C: created a then b
+  C-&gt;&gt;F: addContentToFile /a/b/c hello
+  F--&gt;&gt;C: file c now holds hello
+  C-&gt;&gt;F: addContentToFile /a/b/c space world
+  F--&gt;&gt;C: append — hello world
+  C-&gt;&gt;F: ls /a/b
+  F--&gt;&gt;C: [c]
+  C-&gt;&gt;F: readContentFromFile /a/b/c
+  F--&gt;&gt;C: hello world</code></pre></div></details></section><section><h2>Design jigsaw</h2><p>Fit each design move to the clue in the API that forces it.</p><details><summary>Every method takes one slash-path string like /a/b/c</summary><div><p>Split the path and descend one map level per segment</p><p>Slash-separated segments are exactly a trie descent — children[part] walks from root to target with no parsing beyond a split.</p></div></details><details><summary>mkdir must create every missing directory on its path, and addContentToFile creates the file</summary><div><p>The write walk mints an empty node wherever a child is missing</p><p>A mutating walk conjures children[part] on absence, so every intermediate directory appears implicitly as you descend.</p></div></details><details><summary>ls and readContentFromFile on a missing segment must not create anything</summary><div><p>The read walk is pure find — return null at the first absent child</p><p>find never mints a child, so the first missing segment aborts the walk and reads never leave phantom directories behind.</p></div></details><details><summary>A path may resolve to a directory to list or a file with content</summary><div><p>One FsNode type carries an isFile flag plus content — no File or Dir subclasses</p><p>Dir versus file is a single boolean on the same node, so the descent is identical until the last segment decides which response to give.</p></div></details><details><summary>One hash map keyed by the full path string</summary><div><p>Exact reads are O(1), but ls must enumerate a directory&#39;s children and a flat map has no hierarchy — it has to scan every key to find a prefix.</p></div></details><details><summary>Copy-on-write snapshot of the tree on every write</summary><div><p>Nothing ever reads an old version — the API has no time-travel, so each snapshot is memory paid for a question no caller ever asks.</p></div></details><details><summary>Solution insight</summary><div><p>You are not parsing file paths — you are walking a trie one segment at a time.</p><pre><code>walk(path, create):
+  node = root
+  for seg in split(path, /):
+    if seg == &quot;&quot;: continue     # &quot;/&quot; is the root itself
+    if seg not in node.children and not create: return null
+    node = node.children.setdefault(seg, FsNode())
+  return node</code></pre><p>walk · O(p) time, ls adds O(k log k) · O(segments + content) space</p></div></details></section><section><h2>Memory card</h2><p>Given ls, mkdir, addContentToFile and readContentFromFile calls on absolute paths, return each ls (a file&#39;s own name, or a directory&#39;s entries in lexicographic order) and each read&#39;s content; add creates the file or appends to it. Slash-split paths signal a trie.</p><p><strong>One segment, one drawer; ls sorts, add appends.</strong></p><p>Each node is one path segment, so every path is exactly one walk from the root; a node becomes a file once content is written to it, and it keeps every appended piece in order.</p><ul><li>Split the path on &quot;/&quot; and skip empty pieces, so &quot;/&quot; is the root itself; walk one child per segment.</li><li>mkdir and addContentToFile walk in create mode, making missing nodes; add then appends its content to the last node and marks it a file.</li><li>ls walks to the node: a file returns [its name], a directory its child names sorted; read returns the file&#39;s content.</li></ul><p>Listing a file node&#39;s own children: ls(&quot;/docs/readme&quot;) returns [] instead of [&quot;readme&quot;]. Overwriting instead of appending turns &quot;hello&quot; + &quot; world&quot; into &quot; world&quot;.</p><ul><li>ls(&quot;/&quot;) on a fresh system returns [], an empty list rather than null.</li><li>mkdir on a path that already exists changes nothing and keeps the subtree beneath it.</li><li>An empty file still lists its own name: addContentToFile(&quot;/a/b/c&quot;, &quot;&quot;) then ls(&quot;/a/b/c&quot;) returns [&quot;c&quot;].</li><li>Entries created as zoo, apple, m list as [&quot;apple&quot;, &quot;m&quot;, &quot;zoo&quot;].</li></ul><p>O(p + k log k) per ls, O(p) per mkdir, O(p + L) per add or read (L = file length) · O(path segments + content) space</p><p>A cabinet opened one path segment at a time: missing drawers are cut on the way, new pages slide in behind old ones, a folder lists its labels alphabetically, and a lone sheet lists only itself.</p></section><section><h2>Memory Room</h2><p>Link follows a trail of nested family drawers and slips a new recipe page behind the old pages.</p><p><a href="https://linearbits.com/learn/studio?item=prep-design-design-in-memory-file-system&amp;memroom=prep-design-design-in-memory-file-system">Open the room in Learn</a></p></section><section><h2>Practice quiz</h2><form data-quiz data-pass="100">
+    <fieldset><legend>mkdir /a/b, then append &quot;hello&quot; and &quot; world&quot; to /a/b/c. What do ls /a/b and the read return?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>[]. A file is not a child of its directory</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>&quot;hello&quot;. The second append replaces the text</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>[&quot;c&quot;], then &quot;hello world&quot;</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>[&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]. The listing includes every ancestor</span>
+      </label>
+      <p class="answer-note" hidden>The second append adds &quot; world&quot; onto &quot;hello&quot;. /a/b has one child, the file c.</p></fieldset><fieldset><legend>On a fresh file system, mkdir /a/b runs. What do ls / and ls /a return?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>[], then []. mkdir creates only the last directory</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>[&quot;/a/b&quot;], then []. The full path is stored as one key</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>[&quot;a&quot;, &quot;b&quot;], then [&quot;b&quot;]. ls / lists every directory below the root</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>[&quot;a&quot;], then [&quot;b&quot;]</span>
+      </label>
+      <p class="answer-note" hidden>mkdir creates every missing directory on its path, and ls on a directory lists only its direct children.</p></fieldset><fieldset><legend>Just after the second append to /a/b/c, what is stored?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>&quot;hello&quot; and &quot; world&quot; are two children of /a/b</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>The file text is &quot;hello world&quot;, and /a/b has the child c</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>c was not created. add does not create a missing file</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>Only &quot; world&quot; is stored. The first append is overwritten</span>
+      </label>
+      <p class="answer-note" hidden>add creates the file if it is missing, marks it as a file, and appends. The parent directory keeps c as a child.</p></fieldset><fieldset><legend>Two separate systems: in one, /docs holds readme and img; in the other, the root entries zoo, apple, and m were created in that order. A buggy ls returns the parent listing for a file and keeps creation order. What is missed?</legend><label>
+        <input type="radio" required name="question-3" value="1" data-correct="false">
+        <span>Nothing. [&quot;img&quot;, &quot;readme&quot;] is the right listing for the file path</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="3" data-correct="false">
+        <span>Root listings keep creation order: [&quot;zoo&quot;, &quot;apple&quot;, &quot;m&quot;]</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="2" data-correct="false">
+        <span>A file has no children, so the listing is []</span>
+      </label><label>
+        <input type="radio" required name="question-3" value="0" data-correct="true">
+        <span>ls on the file returns [&quot;readme&quot;]; ls / returns [&quot;apple&quot;, &quot;m&quot;, &quot;zoo&quot;]</span>
+      </label>
+      <p class="answer-note" hidden>A file path lists only the last segment. A directory lists child names sorted, not in the order they were created.</p></fieldset><fieldset><legend>Each path is walked once, and a directory listing is sorted once. What is the cost?</legend><label>
+        <input type="radio" required name="question-4" value="0" data-correct="true">
+        <span>O(p + k log k) ls, O(p) mkdir, O(p + L) I/O, and O(stored data) space</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="1" data-correct="false">
+        <span>O(n²) time and O(1) space — rescan every path without storing a trie</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="2" data-correct="false">
+        <span>O(1) time and O(1) space — only the last segment is stored</span>
+      </label><label>
+        <input type="radio" required name="question-4" value="3" data-correct="false">
+        <span>O(p) time and O(1) space — listings are not sorted</span>
+      </label>
+      <p class="answer-note" hidden>Walking a path is proportional to its length. Sorting k child names adds the log factor, and the stored text is kept.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar problems</h2><ul><li><a href="prep-design-phone-directory.html">Phone Directory</a></li><li><a href="prep-design-snapshot-array.html">Snapshot Array</a></li><li><a href="prep-design-dictionary-and-spell.html">Dictionary and Spell</a></li><li><a href="prep-design-version-control-snapshot.html">Version Control Snapshot</a></li><li><a href="prep-design-detect-squares.html">Detect Squares</a></li></ul></section><div class="item-study-controls" data-item-controls="prep-design-design-in-memory-file-system" data-item-kind="problem">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="prep-design-design-in-memory-file-system">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="prep-design-design-in-memory-file-system">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="prep-design-design-in-memory-file-system">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="prep-design-design-in-memory-file-system" hidden>
+      <label for="note-prep-design-design-in-memory-file-system">Saved locally in this browser for Design</label>
+      <textarea id="note-prep-design-design-in-memory-file-system" rows="4" data-note-input="prep-design-design-in-memory-file-system" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="prep-design-design-an-expression-tree-with-evaluate-function.html">← Design an Expression Tree With Evaluate Function</a>
+      <a data-next-item href="prep-design-design-parking-system.html">Design Parking System →</a>
+    </nav>
+  </div></main>
+</html>

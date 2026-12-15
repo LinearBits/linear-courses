@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared state needs synchronized, atomics, or concurrent maps</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#f59e0b"><header><div class="suite-bar" data-course-id="java-micro-coding">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (156)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (60)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Java (Micro)</a>
+          <a href="../chapters/java-streams-generics-concurrency.html">Streams, Generics &amp; Concurrency</a>
+          <a href="https://linearbits.com/learn/studio?item=java-micro-synchronized-concurrent-maps">Open in Learn</a></nav><h1>Shared state needs synchronized, atomics, or concurrent maps</h1>
+          <p>Guard a counter with synchronized, count with AtomicInteger, and update a ConcurrentHashMap atomically with merge.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/java-micro-executor-futures.html">Thread pools run tasks and futures return results in order</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Shared state needs synchronized, atomics, or concurrent maps”.</li><li>count++ is a read-modify-write, so concurrent increments can be lost without a guard.</li><li>synchronized methods on one object run one thread at a time; AtomicInteger updates without a lock.</li></ul></section><p><code>count++</code> is three steps: read, add, write. When several threads interleave those steps, updates are lost. A <code>synchronized</code> method lets one thread at a time run it on the same object, <code>AtomicInteger</code> performs the whole update as one atomic step, and <code>ConcurrentHashMap.merge</code> updates one key atomically without locking the whole map.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Java shape</th><th>Meaning</th></tr><tr><td><code>synchronized void increment() { value++; }</code></td><td>Allow one thread at a time per object.</td></tr><tr><td><code>AtomicInteger atomic = new AtomicInteger();</code></td><td>Create a lock-free counter.</td></tr><tr><td><code>atomic.incrementAndGet()</code></td><td>Add one atomically and return the new value.</td></tr><tr><td><code>hits.merge(page, 1, Integer::sum)</code></td><td>Insert 1 or add 1 to a key atomically.</td></tr><tr><td><code>pool.execute(() -&gt; { ... })</code></td><td>Run a task that returns no value.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Shared state needs synchronized, atomics, or concurrent maps · runnable Java</figcaption>
+        <pre><code>import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class Main {
+    static final class Counter {
+        private int value;
+
+        synchronized void increment() {
+            value++;
+        }
+
+        synchronized int get() {
+            return value;
+        }
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        Counter counter = new Counter();
+        AtomicInteger atomic = new AtomicInteger();
+        ConcurrentHashMap&lt;String, Integer&gt; hits = new ConcurrentHashMap&lt;&gt;();
+        String[] pages = {&quot;home&quot;, &quot;docs&quot;, &quot;home&quot;, &quot;blog&quot;};
+
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        for (int worker = 0; worker &lt; 4; worker++) {
+            pool.execute(() -&gt; {
+                for (int round = 0; round &lt; 1000; round++) {
+                    counter.increment();
+                    atomic.incrementAndGet();
+                }
+                for (String page : pages) hits.merge(page, 1, Integer::sum);
+            });
+        }
+        pool.shutdown();
+        System.out.println(pool.awaitTermination(5, TimeUnit.SECONDS));
+
+        System.out.println(counter.get() + &quot; &quot; + atomic.get());
+        System.out.println(new TreeMap&lt;&gt;(hits));
+    }
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>true
+4000 4000
+{blog=4, docs=4, home=8}
+</code></pre></div>
+  </div></div></details>
+        <p>Remove <code>synchronized</code> from <code>increment</code>, run the lab a few times, and explain why the first number can drop below 4000.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in request counters, rate limiters, shared caches, concurrent word counts, and progress tracking in worker pools.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a <code>synchronized (lock) { ... }</code> block to guard only the lines that touch shared state.</li><li>Use <code>LongAdder</code> instead of <code>AtomicLong</code> when many threads update one counter very often.</li><li>Use <code>computeIfAbsent(key, k -&gt; new ConcurrentLinkedQueue&lt;&gt;())</code> to group values per key from several threads.</li></ul><aside><strong>Semantic trap</strong><p>A check-then-act sequence such as <code>hits.put(page, hits.get(page) + 1)</code> is still a race on a ConcurrentHashMap, because two threads can read the same old value. Use <code>merge</code> or <code>compute</code> so the read and the write happen as one step.</p></aside><section><h2>Key points</h2><ul><li>count++ is a read-modify-write, so concurrent increments can be lost without a guard.</li><li>synchronized methods on one object run one thread at a time; AtomicInteger updates without a lock.</li><li>ConcurrentHashMap.merge updates one key atomically; separate get and put calls do not.</li></ul></section><section><h2>THREAD-SAFE UPDATE</h2><ul><li>synchronized void increment()</li><li>atomic.incrementAndGet()</li><li>hits.merge(page, 1, Integer::sum)</li></ul></section><details><summary>Anatomy of three safe counters</summary><div><table><tbody><tr><td>synchronized void increment() {</td><td>one thread at a time</td></tr><tr><td>  value++;</td><td>read, add, write</td></tr><tr><td>}</td><td></td></tr><tr><td>atomic.incrementAndGet();</td><td>one atomic step</td></tr><tr><td>hits.merge(page, 1, Integer::sum);</td><td>atomic per key</td></tr><tr><td>pool.awaitTermination(5, TimeUnit.SECONDS);</td><td>wait, then read</td></tr></tbody></table><p>Every shared update is either locked, atomic, or a single map operation.</p></div></details><details><summary>The vanishing page views</summary><div><div class="cards"><article><p>ConcurrentHashMap is thread-safe, so get then put must be safe too.</p><pre><code>hits.put(page, hits.getOrDefault(page, 0) + 1);</code></pre><pre><code>{blog=3, docs=4, home=7}</code></pre></article><article><p>Two threads read the same old count. merge does read and write as one step.</p><pre><code>hits.merge(page, 1, Integer::sum);</code></pre><pre><code>{blog=4, docs=4, home=8}</code></pre></article></div></div></details><section><h2>Animation</h2><p>Each worker visits home, docs, home and blog. <code>hits.merge(page, 1, Integer::sum)</code> reads and writes one key as a <strong>single atomic step</strong>.</p><p>A separate get and put can interleave, so two workers write the same count and a view is lost.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="One worker merges home, docs, home and blog: home reaches 2."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Views per page after each worker&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;hits&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;One worker merges home, docs, home and blog: home reaches 2.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[2,1,1]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;workers done&quot;,&quot;value&quot;:&quot;1 of 4&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>One worker merges home, docs, home and blog: home reaches 2.</figcaption>
+      <ul><li>workers done: 1 of 4</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Race: two workers read home = 4 with get and both put 5. One view is lost."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Views per page after each worker&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;hits&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Race: two workers read home = 4 with get and both put 5. One view is lost.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[5,2,2]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;get then put is two steps another thread can split.&quot;,&quot;tone&quot;:&quot;red&quot;}}]}"></canvas>
+      <figcaption>Race: two workers read home = 4 with get and both put 5. One view is lost.</figcaption>
+      <ul><li>get then put is two steps another thread can split.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="With merge, every update lands: home 8, docs 4, blog 4 after four workers."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Views per page after each worker&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;page&quot;,&quot;values&quot;:[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;]},{&quot;label&quot;:&quot;hits&quot;,&quot;values&quot;:[0,0,0]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;With merge, every update lands: home 8, docs 4, blog 4 after four workers.&quot;,&quot;values&quot;:[[&quot;home&quot;,&quot;docs&quot;,&quot;blog&quot;],[8,4,4]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;to&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;counter&quot;,&quot;value&quot;:&quot;4000&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;atomic&quot;,&quot;value&quot;:&quot;4000&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Locked, atomic, or one map call: no update is lost.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>With merge, every update lands: home 8, docs 4, blog 4 after four workers.</figcaption>
+      <ul><li>counter: 4000</li><li>atomic: 4000</li><li>Locked, atomic, or one map call: no update is lost.</li></ul>
+    </figure></div><p>ConcurrentHashMap makes each call safe, not a sequence of calls.</p></section><section><h2>Shared state needs synchronized…</h2><p>Every shared update is either locked, atomic, or a single map operation.</p><details><summary>Recognize the pattern</summary><div><p>Guard a counter with synchronized, count with AtomicInteger, and update a ConcurrentHashMap atomically with merge.</p><div class="cards"><article><strong>Concept</strong><ul><li>THREAD-SAFE UPDATE</li></ul></article><article><strong>Examples</strong><ul><li>synchronized void i…</li><li>atomic.incrementAnd…</li><li>hits.merge(page, 1,…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>one thread at a time</p><p>read, add, write</p><div class="cards"><article><strong>Line 1</strong><ul><li>synchronized void i…</li><li>one thread at a time</li></ul></article><article><strong>Line 2</strong><ul><li>value++;</li><li>read, add, write</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>ConcurrentHashMap is thread-safe, so get then put must be safe too.</p><p>Two threads read the same old count. merge does read and write as one step.</p><div class="cards"><article><strong>First example</strong><ul><li>hits.put(page, hits…</li><li>{blog=3, docs=4, ho…</li></ul></article><article><strong>Second example</strong><ul><li>hits.merge(page, 1,…</li><li>{blog=4, docs=4, ho…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Remove <code>synchronized</code> from <code>increment</code>, run the lab a few times, and explain why the first number can drop below 4000.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>true</li><li>4000 4000</li><li>{blog=4, docs=4, ho…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class Main {
+    static final class Counter {
+        private int value;
+
+        synchronized void increment() {
+            value++;
+        }
+
+        synchronized int get() {
+            return value;
+        }
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        Counter counter = new Counter();
+        AtomicInteger atomic = new AtomicInteger();
+        ConcurrentHashMap&lt;String, Integer&gt; hits = new ConcurrentHashMap&lt;&gt;();
+        String[] pages = {&quot;home&quot;, &quot;docs&quot;, &quot;home&quot;, &quot;blog&quot;};
+
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        for (int worker = 0; worker &lt; 4; worker++) {
+            pool.execute(() -&gt; {
+                for (int round = 0; round &lt; 1000; round++) {
+                    counter.increment();
+                    atomic.incrementAndGet();
+                }
+                for (String page : pages) hits.merge(page, 1, Integer::sum);
+            });
+        }
+        pool.shutdown();
+        System.out.println(pool.awaitTermination(5, TimeUnit.SECONDS));
+
+        System.out.println(counter.get() + &quot; &quot; + atomic.get());
+        System.out.println(new TreeMap&lt;&gt;(hits));
+    }
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Why can an unguarded value++ lose updates across threads?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only static fields are visible to other threads</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Java caches ints per thread forever</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>The ++ operator is not allowed in lambdas</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>It is a read, an add and a write that can interleave</span>
+      </label>
+      <p class="answer-note" hidden>Two threads can both read 5 and both write 6, so one increment disappears.</p></fieldset><fieldset><legend>Which update of a ConcurrentHashMap&lt;String, Integer&gt; is atomic for one key?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>if (!map.containsKey(k)) map.put(k, 1)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>map.put(k, map.getOrDefault(k, 0) + 1)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>map.put(k, map.get(k) + 1)</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>map.merge(k, 1, Integer::sum)</span>
+      </label>
+      <p class="answer-note" hidden>merge reads and writes the key in one operation; the other three read first and write later, so another thread can update the key in between.</p></fieldset><fieldset><legend>Four workers each call increment() 1000 times on one synchronized Counter. What does get() return after awaitTermination?</legend><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>4</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Anywhere from 1000 to 4000</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>1000</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="true">
+        <span>4000</span>
+      </label>
+      <p class="answer-note" hidden>synchronized lets one thread at a time run increment, so no update is lost.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-java-length-buckets.html">Word Length Buckets</a></li><li><a href="../items/ext-java-shard-sums.html">Parallel Shard Sums</a></li><li><a href="../items/ext-java-tag-tally.html">Concurrent Tag Tally</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/hash-map">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="java-micro-synchronized-concurrent-maps" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="java-micro-synchronized-concurrent-maps">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="java-micro-synchronized-concurrent-maps">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="java-micro-synchronized-concurrent-maps">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="java-micro-synchronized-concurrent-maps" hidden>
+      <label for="note-java-micro-synchronized-concurrent-maps">Saved locally in this browser for Java (Micro)</label>
+      <textarea id="note-java-micro-synchronized-concurrent-maps" rows="4" data-note-input="java-micro-synchronized-concurrent-maps" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="java-micro-executor-futures.html">← Thread pools run tasks and futures return results in order</a>
+      <a data-next-item href="ext-java-length-buckets.html">Word Length Buckets →</a>
+    </nav>
+  </div></main>
+</html>

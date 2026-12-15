@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>context tells goroutines when to stop</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-concurrency-testing.html">Concurrency &amp; Testing</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-context-cancellation">Open in Learn</a></nav><h1>context tells goroutines when to stop</h1>
+          <p>Pass a context.Context first, select on ctx.Done(), return ctx.Err(), and stop work with WithCancel and WithTimeout.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-mutex-shared-state.html">A mutex guards state that goroutines share</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “context tells goroutines when to stop”.</li><li>Apply this Go rule: <code>ctx.Done()</code> closes when the context is cancelled or its deadline passes, and <code>ctx.Err()</code> then reports which.</li><li>Apply this Go rule: Cancellation flows from a context to every context derived from it, never up to its parent.</li></ul></section><p>Every goroutine you start needs a way to stop. A <code>context.Context</code> carries that signal: <code>ctx.Done()</code> is a channel that closes when the work should end, and <code>ctx.Err()</code> then says why, <code>context.Canceled</code> or <code>context.DeadlineExceeded</code>. Functions take the context as their first parameter and include <code>case &lt;-ctx.Done():</code> in every select that could otherwise wait forever. Cancelling a context also cancels every context derived from it.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>func worker(ctx context.Context, jobs &lt;-chan int, results chan&lt;- int) error</code></td><td>The context comes first.</td></tr><tr><td><code>ctx, cancel := context.WithCancel(context.Background())</code></td><td>Derive a context you stop by calling <code>cancel</code>.</td></tr><tr><td><code>context.WithTimeout(parent, 20*time.Millisecond)</code></td><td>Derive a context that cancels itself after a duration.</td></tr><tr><td><code>case &lt;-ctx.Done(): return ctx.Err()</code></td><td>Stop waiting as soon as the context ends.</td></tr><tr><td><code>errors.Is(err, context.Canceled)</code></td><td>Tell a cancellation from a deadline or a real failure.</td></tr><tr><td><code>defer stop()</code></td><td>Release the context’s timer when the function returns.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>context tells goroutines when to stop · runnable Go</figcaption>
+        <pre><code>package main
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;time&quot;
+)
+
+func worker(ctx context.Context, jobs &lt;-chan int, results chan&lt;- int) error {
+	for {
+		select {
+		case &lt;-ctx.Done():
+			return ctx.Err()
+		case job, ok := &lt;-jobs:
+			if !ok {
+				return nil
+			}
+			select {
+			case results &lt;- job * 10:
+			case &lt;-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+}
+
+func slowLookup(ctx context.Context) (string, error) {
+	select {
+	case &lt;-time.After(time.Second):
+		return &quot;found&quot;, nil
+	case &lt;-ctx.Done():
+		return &quot;&quot;, ctx.Err()
+	}
+}
+
+func main() {
+	ctx, cancel := context.WithCancel(context.Background())
+	jobs := make(chan int)
+	results := make(chan int)
+	done := make(chan error, 1)
+	go func() { done &lt;- worker(ctx, jobs, results) }()
+
+	for job := 1; job &lt;= 2; job++ {
+		jobs &lt;- job
+		fmt.Println(&quot;result&quot;, &lt;-results)
+	}
+	cancel()
+	err := &lt;-done
+	fmt.Println(err, errors.Is(err, context.Canceled))
+
+	timed, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer stop()
+	_, err = slowLookup(timed)
+	fmt.Println(err, errors.Is(err, context.DeadlineExceeded))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>result 10
+result 20
+context canceled true
+context deadline exceeded true
+</code></pre></div>
+  </div></div></details>
+        <p>Raise the timeout to 2 seconds and predict the last line; then explain why the worker still returns context canceled.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in HTTP handlers, database queries, RPC clients, worker pools, retries under a deadline, and graceful shutdown.</p></aside><h2>Variations in the solution bank</h2><ul><li>Check <code>if err := ctx.Err(); err != nil { return err }</code> before starting expensive work.</li><li><code>context.WithDeadline</code> takes an absolute time; <code>WithTimeout</code> is shorthand for now plus a duration.</li><li>Go 1.20+ adds <code>context.WithCancelCause</code> and Go 1.21+ adds <code>context.AfterFunc</code>; neither is runnable in Linear Pad (Go 1.16 runner).</li><li>Use <code>context.WithValue</code> sparingly, for request-scoped metadata such as a request ID, never for optional parameters.</li></ul><aside><strong>Semantic trap</strong><p>Always call the cancel function, usually with <code>defer cancel()</code>, even when the work finishes first: until then the context and its timer stay alive, and <code>go vet</code> reports the lost cancel. Do not store a context in a struct for later; pass it to each call that needs it.</p></aside><section><h2>Key points</h2><ul><li><code>ctx.Done()</code> closes when the context is cancelled or its deadline passes, and <code>ctx.Err()</code> then reports which.</li><li>Cancellation flows from a context to every context derived from it, never up to its parent.</li><li>A goroutine that waits on channels also selects on <code>ctx.Done()</code> so it can always stop.</li></ul></section><section><h2>CONTEXT</h2><ul><li>ctx, cancel := context.WithCancel(parent)</li><li>case &lt;-ctx.Done(): return ctx.Err()</li><li>context.WithTimeout(ctx, time.Second)</li></ul></section><details><summary>Anatomy of a cancellable worker</summary><div><table><tbody><tr><td>func worker(ctx context.Context, …) error {</td><td>the context comes first</td></tr><tr><td>  select { // in a for loop</td><td></td></tr><tr><td>  case &lt;-ctx.Done():</td><td>closes on cancel or deadline</td></tr><tr><td>    return ctx.Err()</td><td>Canceled or DeadlineExceeded</td></tr><tr><td>  case job, ok := &lt;-jobs:</td><td>the ordinary work</td></tr><tr><td>ctx, cancel := context.WithTimeout(ctx, d)</td><td>Done closes by itself</td></tr><tr><td>defer cancel()</td><td>always release the timer</td></tr></tbody></table><p>Any wait that could last forever shares its select with ctx.Done(), and every cancel is called.</p></div></details><details><summary>The goroutines that never left</summary><div><div class="cards"><article><p>The handler returned, so the worker will tidy itself up.</p><pre><code>go func() {
+  for job := range jobs { work(job) }
+}()</code></pre><pre><code>request finished</code></pre></article><article><p>Nobody closed jobs or cancelled a context, so every worker still waits. Select on ctx.Done()!</p><pre><code>runtime.NumGoroutine()</code></pre><pre><code>1042</code></pre></article></div></div></details><section><h2>Animation</h2><p>The worker waits in one <code>select</code> on two things: the next job and <mark>ctx.Done()</mark>. Jobs keep it busy; cancellation ends it.</p><p>A <code>WithTimeout</code> context closes Done by itself, so the slow lookup returns <mark>context.DeadlineExceeded</mark> instead of waiting a full second.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="The worker waits in select on ctx.Done() and on jobs; neither is ready yet."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;worker(ctx, jobs, results)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[1,2]},{&quot;label&quot;:&quot;results&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;The worker waits in select on ctx.Done() and on jobs; neither is ready yet.&quot;,&quot;board&quot;:[{&quot;label&quot;:&quot;ctx&quot;,&quot;value&quot;:&quot;active&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>The worker waits in select on ctx.Done() and on jobs; neither is ready yet.</figcaption>
+      <ul><li>ctx: active</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="main sends job 1, the jobs case runs, and the worker sends back 10."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;worker(ctx, jobs, results)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[1,2]},{&quot;label&quot;:&quot;results&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;main sends job 1, the jobs case runs, and the worker sends back 10.&quot;,&quot;values&quot;:[[1,2],[10,&quot;-&quot;]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;ctx&quot;,&quot;value&quot;:&quot;active&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>main sends job 1, the jobs case runs, and the worker sends back 10.</figcaption>
+      <ul><li>ctx: active</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Job 2 comes back as 20, and the worker loops back to wait in select."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;worker(ctx, jobs, results)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[1,2]},{&quot;label&quot;:&quot;results&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Job 2 comes back as 20, and the worker loops back to wait in select.&quot;,&quot;values&quot;:[[1,2],[10,20]],&quot;marks&quot;:[{&quot;row&quot;:1,&quot;from&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}]}]}"></canvas>
+      <figcaption>Job 2 comes back as 20, and the worker loops back to wait in select.</figcaption>
+      
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="cancel() closes ctx.Done(), so that case wins and the worker returns ctx.Err()."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;worker(ctx, jobs, results)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[1,2]},{&quot;label&quot;:&quot;results&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;cancel() closes ctx.Done(), so that case wins and the worker returns ctx.Err().&quot;,&quot;values&quot;:[[1,2],[10,20]],&quot;board&quot;:[{&quot;label&quot;:&quot;ctx&quot;,&quot;value&quot;:&quot;canceled&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;err&quot;,&quot;value&quot;:&quot;context.Canceled&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Cancellation ends the wait at once.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>cancel() closes ctx.Done(), so that case wins and the worker returns ctx.Err().</figcaption>
+      <ul><li>ctx: canceled</li><li>err: context.Canceled</li><li>Cancellation ends the wait at once.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A 20 ms WithTimeout beats the 1 s lookup, so ctx.Err() is DeadlineExceeded."
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;worker(ctx, jobs, results)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;jobs&quot;,&quot;values&quot;:[1,2]},{&quot;label&quot;:&quot;results&quot;,&quot;values&quot;:[&quot;-&quot;,&quot;-&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A 20 ms WithTimeout beats the 1 s lookup, so ctx.Err() is DeadlineExceeded.&quot;,&quot;values&quot;:[[1,2],[10,20]],&quot;board&quot;:[{&quot;label&quot;:&quot;deadline&quot;,&quot;value&quot;:&quot;20 ms&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;err&quot;,&quot;value&quot;:&quot;DeadlineExceeded&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The deadline cancels the context for you.&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>A 20 ms WithTimeout beats the 1 s lookup, so ctx.Err() is DeadlineExceeded.</figcaption>
+      <ul><li>deadline: 20 ms</li><li>err: DeadlineExceeded</li><li>The deadline cancels the context for you.</li></ul>
+    </figure></div><p>Every select that can wait forever also selects on ctx.Done().</p></section><section><h2>context tells goroutines when to stop</h2><p>Any wait that could last forever shares its select with ctx.Done(), and every…</p><details><summary>Recognize the pattern</summary><div><p>Pass a context.Context first, select on ctx.Done(), return ctx.Err(), and stop work with WithCancel and WithTimeout.</p><div class="cards"><article><strong>Concept</strong><ul><li>CONTEXT</li></ul></article><article><strong>Examples</strong><ul><li>ctx, cancel := cont…</li><li>case &lt;-ctx.Done():…</li><li>context.WithTimeout…</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>the context comes first</p><p>closes on cancel or deadline</p><div class="cards"><article><strong>Line 1</strong><ul><li>func worker(ctx con…</li><li>the context comes…</li></ul></article><article><strong>Line 2</strong><ul><li>case &lt;-ctx.Done():</li><li>closes on cancel…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>The handler returned, so the worker will tidy itself up.</p><p>Nobody closed jobs or cancelled a context, so every worker still waits. Select on ctx.Done()!</p><div class="cards"><article><strong>First example</strong><ul><li>go func() { for job…</li><li>request finished</li></ul></article><article><strong>Second example</strong><ul><li>runtime.NumGoroutin…</li><li>1042</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Raise the timeout to 2 seconds and predict the last line; then explain why the worker still returns context canceled.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>result 10</li><li>result 20</li><li>context canceled tr…</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;time&quot;
+)
+
+func worker(ctx context.Context, jobs &lt;-chan int, results chan&lt;- int) error {
+	for {
+		select {
+		case &lt;-ctx.Done():
+			return ctx.Err()
+		case job, ok := &lt;-jobs:
+			if !ok {
+				return nil
+			}
+			select {
+			case results &lt;- job * 10:
+			case &lt;-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+}
+
+func slowLookup(ctx context.Context) (string, error) {
+	select {
+	case &lt;-time.After(time.Second):
+		return &quot;found&quot;, nil
+	case &lt;-ctx.Done():
+		return &quot;&quot;, ctx.Err()
+	}
+}
+
+func main() {
+	ctx, cancel := context.WithCancel(context.Background())
+	jobs := make(chan int)
+	results := make(chan int)
+	done := make(chan error, 1)
+	go func() { done &lt;- worker(ctx, jobs, results) }()
+
+	for job := 1; job &lt;= 2; job++ {
+		jobs &lt;- job
+		fmt.Println(&quot;result&quot;, &lt;-results)
+	}
+	cancel()
+	err := &lt;-done
+	fmt.Println(err, errors.Is(err, context.Canceled))
+
+	timed, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer stop()
+	_, err = slowLookup(timed)
+	fmt.Println(err, errors.Is(err, context.DeadlineExceeded))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>child, cancel := context.WithCancel(parent); cancel(). What happens to parent?</legend><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>It is cancelled too</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>It panics</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Nothing: cancellation never flows upward</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>It gets a new deadline</span>
+      </label>
+      <p class="answer-note" hidden>Cancelling a context stops it and everything derived from it, never its parent.</p></fieldset><fieldset><legend>What does ctx.Err() return after a WithTimeout deadline passes?</legend><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>context.Canceled</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>nil</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>io.EOF</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>context.DeadlineExceeded</span>
+      </label>
+      <p class="answer-note" hidden>An expired deadline reports context.DeadlineExceeded; an explicit cancel reports context.Canceled.</p></fieldset><fieldset><legend>Why call cancel even when the work finished first?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>It releases the context and its timer</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It is optional and does nothing</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It closes the parent context</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>It restarts the work</span>
+      </label>
+      <p class="answer-note" hidden>Until cancel runs, the context stays registered with its parent and its timer stays alive.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-bounded-mailbox.html">Bounded Mailbox</a></li><li><a href="../items/ext-go-word-tally-workers.html">Word Tally Workers</a></li><li><a href="../items/ext-go-cancel-cascade.html">Cancel Cascade</a></li><li><a href="../items/ext-go-subtest-names.html">Subtest Names</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/design-lab">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-context-cancellation" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-context-cancellation">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-context-cancellation">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-context-cancellation">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-context-cancellation" hidden>
+      <label for="note-go-tiny-context-cancellation">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-context-cancellation" rows="4" data-note-input="go-tiny-context-cancellation" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-mutex-shared-state.html">← A mutex guards state that goroutines share</a>
+      <a data-next-item href="go-tiny-table-driven-tests.html">Table-driven tests with the testing package →</a>
+    </nav>
+  </div></main>
+</html>

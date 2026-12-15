@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>String scans and two-pointer invariants</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/strings.html">Strings</a><a href="../topics/strings/strings--strings-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=strings-two-pointer-invariant">Open in Learn</a></nav><h1>String scans and two-pointer invariants</h1><p>Normalize only what you compare, then shrink the unchecked range from both ends.</p></header><section><h2>Learning objectives</h2><ul><li>Normalize characters without losing the positions needed by the algorithm.</li><li>Maintain a two-pointer invariant while skipping irrelevant characters.</li><li>Explain the linear-time and constant-space bounds of a palindrome scan.</li></ul></section><p>String problems become easier when you separate <strong>representation rules</strong> from the scan itself. For this ASCII palindrome exercise, punctuation and case do not matter, but character order does. Two pointers let you enforce that rule without allocating a second string.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Before each comparison, every relevant pair outside <code>[left, right]</code> already matches. Skipping a non-alphanumeric character preserves that fact because skipped characters are outside the problem’s comparison domain.</p></aside><ol><li><strong>Skip</strong> Advance each pointer past characters the comparison ignores.</li><li><strong>Compare</strong> Compare the normalized boundary characters and stop on the first mismatch.</li><li><strong>Shrink</strong> Move both pointers inward after a successful comparison.</li></ol><figure><figcaption>Each pointer moves only inward, so the scan is linear.</figcaption>
+        <pre><code>func isPalindrome(s string) bool {
+	l, r := 0, len(s)-1
+	for l &lt; r {
+		for l &lt; r &amp;&amp; !isAlphaNum(s[l]) { l++ }
+		for l &lt; r &amp;&amp; !isAlphaNum(s[r]) { r-- }
+		if lower(s[l]) != lower(s[r]) { return false }
+		l++
+		r--
+	}
+	return true
+}</code></pre>
+        
+        </figure><aside><strong>Interview edge</strong><p>This byte-indexed Go sample assumes ASCII input. For Unicode text, define normalization and character boundaries first. Normalizing at comparison time preserves O(1) auxiliary space for this exercise.</p></aside><aside><strong>Watch out</strong><p>Keep l &lt; r inside the skip loops. Input made only of punctuation has no letter to stop on, and an unbounded skip runs off the end of the string.</p></aside><section><h2>Key points</h2><ul><li>Write the normalization rule before writing the pointer loop.</li><li>The unchecked region shrinks after every skip or comparison.</li><li>Two inward-only pointers give O(n) time and O(1) extra space.</li></ul></section><aside><a href="valid-palindrome-core.html">Valid Palindrome</a><p>Apply the skip, compare, shrink sequence to a complete implementation.</p></aside><section><h2>SKIP, COMPARE, SHRINK</h2><ul><li>for l &lt; r &amp;&amp; !isAlphaNum(s[l]) { l++ }</li><li>lower(s[l]) != lower(s[r])</li><li>l++; r--</li></ul></section><details><summary>Anatomy of a palindrome scan</summary><div><table><tbody><tr><td>l, r := 0, len(s)-1</td><td>outermost pair first</td></tr><tr><td>for l &lt; r {</td><td>stop when the range is empty</td></tr><tr><td>  for l &lt; r &amp;&amp; !isAlphaNum(s[l]) { l++ }</td><td>skip ignored characters</td></tr><tr><td>  for l &lt; r &amp;&amp; !isAlphaNum(s[r]) { r-- }</td><td></td></tr><tr><td>  if lower(s[l]) != lower(s[r]) {</td><td>compare normalized ends</td></tr><tr><td>    return false</td><td>the first mismatch decides</td></tr><tr><td>  }</td><td></td></tr><tr><td>  l++; r--</td><td>pair matched: shrink</td></tr></tbody></table><p>Everything outside [l, r] already matches, and both pointers only move inward: O(n) time, O(1) space.</p></div></details><details><summary>The skip that ran off the end</summary><div><div class="cards"><article><p>Skip junk until a letter shows up — there is always one, right?</p><pre><code>for !isAlphaNum(s[l]) { l++ }</code></pre><pre><code>isPalindrome(&quot;.,&quot;) → panic: index out of range</code></pre></article><article><p>Punctuation-only input has no letter to find. Keep l &lt; r in the skip loop.</p><pre><code>for l &lt; r &amp;&amp; !isAlphaNum(s[l]) { l++ }</code></pre><pre><code>isPalindrome(&quot;.,&quot;) = true</code></pre></article></div></div></details><section><h2>Animation</h2><p>Checking <code>&quot;A,b!a&quot;</code> in place keeps the invariant that everything <strong>outside</strong> <code>[l, r]</code> already matches. At <code>l = 0, r = 4</code>, <code>lower(&#39;A&#39;) == lower(&#39;a&#39;)</code> matches, so shrink to <code>[1, 3]</code>.</p><p>Inner loops skip <code>&quot;,&quot;</code> (<code>l = 1 -&gt; 2</code>) and <code>&quot;!&quot;</code> (<code>r = 3 -&gt; 2</code>) while guarding <code>[[orange|l &lt; r]]</code>. At <code>l == r == 2</code>, <code>&#39;b&#39;</code> matches itself, then <code>l = 3 &gt; r = 1</code> ends the scan and returns <code>true</code> in <code>O(1)</code> space!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="l=0 (&quot;A&quot;), r=4 (&quot;a&quot;): both alphanum, lower(&quot;A&quot;) == &quot;a&quot; -&gt; l++, r--"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;isPalindrome(\&quot;A,b!a\&quot;) in O(1) space&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;chars&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;,&quot;,&quot;b&quot;,&quot;!&quot;,&quot;a&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;l=0 (\&quot;A\&quot;), r=4 (\&quot;a\&quot;): both alphanum, lower(\&quot;A\&quot;) == \&quot;a\&quot; -&gt; l++, r--&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;l&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:4,&quot;label&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;from&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;compare&quot;,&quot;value&quot;:&quot;&#39;a&#39; == &#39;a&#39;&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;next&quot;,&quot;value&quot;:&quot;l=1, r=3&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Normalize on the fly instead of copying the string&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>l=0 (&quot;A&quot;), r=4 (&quot;a&quot;): both alphanum, lower(&quot;A&quot;) == &quot;a&quot; -&gt; l++, r--</figcaption>
+      <ul><li>compare: &#39;a&#39; == &#39;a&#39;</li><li>next: l=1, r=3</li><li>Normalize on the fly instead of copying the string</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Skip non-alphanum &quot;,&quot; at l=1 -&gt; l=2, and skip &quot;!&quot; at r=3 -&gt; r=2"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;isPalindrome(\&quot;A,b!a\&quot;) in O(1) space&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;chars&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;,&quot;,&quot;b&quot;,&quot;!&quot;,&quot;a&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Skip non-alphanum \&quot;,\&quot; at l=1 -&gt; l=2, and skip \&quot;!\&quot; at r=3 -&gt; r=2&quot;,&quot;pointers&quot;:[{&quot;at&quot;:2,&quot;label&quot;:&quot;l=r&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:1,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;from&quot;:3,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;skipped&quot;,&quot;value&quot;:&quot;\&quot;,\&quot; and \&quot;!\&quot;&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;l, r&quot;,&quot;value&quot;:&quot;2, 2&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;l &lt; r stops both skip loops at index 2&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>Skip non-alphanum &quot;,&quot; at l=1 -&gt; l=2, and skip &quot;!&quot; at r=3 -&gt; r=2</figcaption>
+      <ul><li>skipped: &quot;,&quot; and &quot;!&quot;</li><li>l, r: 2, 2</li><li>l &lt; r stops both skip loops at index 2</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="&quot;b&quot; matches itself, then l++, r-- gives l=3 &gt; r=1 -&gt; loop exits, return true!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;isPalindrome(\&quot;A,b!a\&quot;) in O(1) space&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;chars&quot;,&quot;values&quot;:[&quot;A&quot;,&quot;,&quot;,&quot;b&quot;,&quot;!&quot;,&quot;a&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;b\&quot; matches itself, then l++, r-- gives l=3 &gt; r=1 -&gt; loop exits, return true!&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:4,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;l &lt; r&quot;,&quot;value&quot;:&quot;false (done)&quot;,&quot;tone&quot;:&quot;purple&quot;},{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Middle char \&quot;b\&quot; pairs with itself automatically&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>&quot;b&quot; matches itself, then l++, r-- gives l=3 &gt; r=1 -&gt; loop exits, return true!</figcaption>
+      <ul><li>l &lt; r: false (done)</li><li>gives: true</li><li>Middle char &quot;b&quot; pairs with itself automatically</li></ul>
+    </figure></div><p>Invariant: ignored chars are skipped and all mirrored pairs outside [l, r] matched.</p></section><section><h2>String Two-Pointer Invariants</h2><p>Outside [l, r] already matches, and both pointers move inward in O(n), O(1).</p><details><summary>Normalize in place without copying</summary><div><p>Building a cleaned lowercase string allocates <code>O(n)</code> memory. <strong>SKIP, COMPARE, SHRINK</strong> filters and lowercases one byte at a time as <code>l</code> and <code>r</code> converge.</p><div class="cards"><article><strong>Copy &amp; reverse</strong><ul><li>Allocate clean buf</li><li>Reverse into buf2</li><li>O(n) extra memory</li></ul></article><article><strong>In-place scan</strong><ul><li>Skip !isAlphaNum</li><li>lower(s[l])==lower(s[r])</li><li>O(n) time, O(1) RAM</li></ul></article></div><p>Every inner step either skips an ignored byte or retires a matched pair.</p></div></details><details><summary>Anatomy of a palindrome scan</summary><div><p>Notice <code>l &lt; r</code> appears in the outer loop <strong>and</strong> both inner skip loops so neither pointer ever crosses the other or steps out of <code>[0, len(s)-1]</code>.</p><div class="cards"><article><strong>1. Guarded skip</strong><ul><li>for l&lt;r &amp;&amp; !alnum(l)</li><li>  l++</li><li>for l&lt;r &amp;&amp; !alnum(r)</li></ul></article><article><strong>2. Compare ends</strong><ul><li>if lower(l)!=lower(r)</li><li>  return false</li><li>l++; r--</li></ul></article></div></div></details><details><summary>Guarding punctuation-only input &quot;.,&quot;</summary><div><p>On <code>s = &quot;.,&quot;</code> (<code>l = 0, r = 1</code>), <code>s[0] = &#39;.&#39;</code> fails <code>isAlphaNum</code>, advancing <code>l</code> to <code>1</code>. Immediately <code>l &lt; r</code> (<code>1 &lt; 1</code>) stops the skip, <code>lower(&#39;,&#39;) == lower(&#39;,&#39;)</code> passes, and <code>true</code> returns safely!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Start l = 0 (&quot;.&quot;), r = 1 (&quot;,&quot;): l &lt; r is true"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edge case: isPalindrome(\&quot;.,\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;s&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;,&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Start l = 0 (\&quot;.\&quot;), r = 1 (\&quot;,\&quot;): l &lt; r is true&quot;,&quot;pointers&quot;:[{&quot;at&quot;:0,&quot;label&quot;:&quot;l&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;at&quot;:1,&quot;label&quot;:&quot;r&quot;,&quot;tone&quot;:&quot;purple&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;l &lt; r&quot;,&quot;value&quot;:&quot;0 &lt; 1 (true)&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Start l = 0 (&quot;.&quot;), r = 1 (&quot;,&quot;): l &lt; r is true</figcaption>
+      <ul><li>l &lt; r: 0 &lt; 1 (true)</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="&quot;.&quot; is not alphanum -&gt; l++ to 1; now l &lt; r is 1 &lt; 1 (false), skip stops!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edge case: isPalindrome(\&quot;.,\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;s&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;,&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;\&quot;.\&quot; is not alphanum -&gt; l++ to 1; now l &lt; r is 1 &lt; 1 (false), skip stops!&quot;,&quot;pointers&quot;:[{&quot;at&quot;:1,&quot;label&quot;:&quot;l=r&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;marks&quot;:[{&quot;from&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;guard&quot;,&quot;value&quot;:&quot;1 &lt; 1 stops!&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>&quot;.&quot; is not alphanum -&gt; l++ to 1; now l &lt; r is 1 &lt; 1 (false), skip stops!</figcaption>
+      <ul><li>guard: 1 &lt; 1 stops!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="s[1] == s[1] matches, l=2 &gt; r=0 exits outer loop -&gt; returns true!"
+        data-scene="{&quot;kind&quot;:&quot;array&quot;,&quot;headline&quot;:&quot;Edge case: isPalindrome(\&quot;.,\&quot;)&quot;,&quot;rows&quot;:[{&quot;label&quot;:&quot;s&quot;,&quot;values&quot;:[&quot;.&quot;,&quot;,&quot;]}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;s[1] == s[1] matches, l=2 &gt; r=0 exits outer loop -&gt; returns true!&quot;,&quot;marks&quot;:[{&quot;from&quot;:0,&quot;to&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;gives&quot;,&quot;value&quot;:&quot;true (no panic)&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>s[1] == s[1] matches, l=2 &gt; r=0 exits outer loop -&gt; returns true!</figcaption>
+      <ul><li>gives: true (no panic)</li></ul>
+    </figure></div></div></details><details><summary>Unguarded skip loops walk off the slice</summary><div><p>Writing <code>for !isAlphaNum(s[l]) { l++ }</code> assumes at least one letter exists — on <code>&quot;.,&quot;</code>, <code>l</code> marches to <code>2 == len(s)</code> and panics!</p><div class="cards"><article><strong>No l &lt; r check</strong><ul><li>for !isAlphaNum(s[l])</li><li>l hits 2 on &quot;.,&quot;</li><li>Index out of range!</li></ul></article><article><strong>Keep l &lt; r</strong><ul><li>for l&lt;r &amp;&amp; !alnum(l)</li><li>Stops cleanly at r</li><li>isPalindrome=true</li></ul></article></div></div></details><details><summary>In-place alphanumeric palindrome scan</summary><div><p>Each byte is visited at most once as <code>l</code> rises and <code>r</code> falls.</p><pre><code>func isPalindrome(s string) bool {
+	l, r := 0, len(s)-1
+	for l &lt; r {
+		for l &lt; r &amp;&amp; !isAlphaNum(s[l]) { l++ }
+		for l &lt; r &amp;&amp; !isAlphaNum(s[r]) { r-- }
+		if lower(s[l]) != lower(s[r]) { return false }
+		l++
+		r--
+	}
+	return true
+}</code></pre><ul><li>for l &lt; r &amp;&amp; !isAlphaNum(s[l]) — skip ignored bytes without crossing r</li><li>if lower(s[l]) != lower(s[r]) — first normalized mismatch rejects</li><li>return true — crossed pointers prove full symmetry</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>What is known about the characters outside [l, r] before each comparison?</legend><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>They were copied into a second string</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>They are sorted</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>They are all punctuation</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="true">
+        <span>Every relevant pair among them already matches</span>
+      </label>
+      <p class="answer-note" hidden>The invariant records finished matching work and leaves only the inner range open.</p></fieldset><fieldset><legend>Why lowercase only the two compared characters instead of the whole string?</legend><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The loop would not terminate otherwise</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>It gives a different answer for uppercase input</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>Go has no function that lowercases a string</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="true">
+        <span>It keeps O(1) extra space by normalizing only what is compared</span>
+      </label>
+      <p class="answer-note" hidden>Normalizing at comparison time avoids allocating a second, lowercased string.</p></fieldset><fieldset><legend>For &quot;race a car&quot;, where does the scan stop?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>At the very first comparison, r against r</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>After every pair matches, returning true</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>At e against a, returning false</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It panics on the spaces</span>
+      </label>
+      <p class="answer-note" hidden>r/r, a/a, and c/c match after skipping spaces; the fourth pair, e and a, differs.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/two-pointers">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="valid-palindrome-core.html">Valid Palindrome</a></li></ul></section><div class="item-study-controls" data-item-controls="strings-two-pointer-invariant" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="strings-two-pointer-invariant">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="strings-two-pointer-invariant">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="strings-two-pointer-invariant">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="strings-two-pointer-invariant" hidden>
+      <label for="note-strings-two-pointer-invariant">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-strings-two-pointer-invariant" rows="4" data-note-input="strings-two-pointer-invariant" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="arrays-pattern-quest.html">← Arrays Pattern Quest</a>
+      <a data-next-item href="strings-frequency-signatures.html">Frequency signatures for anagrams →</a>
+    </nav>
+  </div></main>
+</html>

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction deltas make grid traversal ordinary graph traversal</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-graphs-traversal.html">Graphs &amp; Traversal</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-grid-directions-flood-fill">Open in Learn</a></nav><h1>Direction deltas make grid traversal ordinary graph traversal</h1>
+          <p>Generate four neighbors, reject out-of-bounds cells, and mark each cell before enqueueing it.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-multi-source-bfs.html">Single-source, level, and multi-source BFS</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Direction deltas make grid traversal ordinary graph traversal”.</li><li>Apply this Go rule: Direction tables separate neighbor generation from traversal logic.</li><li>Apply this Go rule: Short-circuit bounds checks make indexing safe even for empty or uneven rows.</li></ul></section><p>A grid is an implicit graph: every valid cell is a node and direction deltas generate its candidate edges. Check bounds before indexing, reject blocked or visited cells, and mark a cell at enqueue time so it enters the frontier once.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>[4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}</code></td><td>Store the four orthogonal direction deltas.</td></tr><tr><td><code>nextRow := row + delta[0]</code></td><td>Apply one row offset.</td></tr><tr><td><code>nextCol := col + delta[1]</code></td><td>Apply one column offset.</td></tr><tr><td><code>col &lt; len(grid[row])</code></td><td>Use the actual row length after proving the row is valid.</td></tr><tr><td><code>grid[nextRow][nextCol] = 0</code></td><td>Mark a discovered cell before enqueueing it.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Direction deltas make grid traversal ordinary graph traversal · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func inBounds(grid [][]int, row, col int) bool {
+	return row &gt;= 0 &amp;&amp; row &lt; len(grid) &amp;&amp; col &gt;= 0 &amp;&amp; col &lt; len(grid[row])
+}
+
+func floodSize(grid [][]int, startRow, startCol int) int {
+	if !inBounds(grid, startRow, startCol) || grid[startRow][startCol] != 1 {
+		return 0
+	}
+
+	directions := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	queue := [][2]int{{startRow, startCol}}
+	grid[startRow][startCol] = 0
+	size := 0
+
+	for head := 0; head &lt; len(queue); head++ {
+		cell := queue[head]
+		size++
+		for _, delta := range directions {
+			nextRow := cell[0] + delta[0]
+			nextCol := cell[1] + delta[1]
+			if !inBounds(grid, nextRow, nextCol) || grid[nextRow][nextCol] != 1 {
+				continue
+			}
+			grid[nextRow][nextCol] = 0
+			queue = append(queue, [2]int{nextRow, nextCol})
+		}
+	}
+	return size
+}
+
+func main() {
+	grid := [][]int{
+		{1, 1, 0, 0},
+		{0, 1, 1, 0},
+		{1, 0, 1, 0},
+	}
+	fmt.Println(floodSize(grid, 0, 0))
+	fmt.Println(grid)
+	fmt.Println(floodSize(nil, 0, 0))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>5
+[[0 0 0 0] [0 0 0 0] [1 0 0 0]]
+0
+</code></pre></div>
+  </div></div></details>
+        <p>Keep the input unchanged by cloning every row before the flood, then count the separate component starting at (2,0).</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in number-of-islands, word search, flood fill, shortest grid paths, connected regions, and multi-source distance waves.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use eight deltas when diagonal movement is allowed.</li><li>Replace the queue with a recursive closure or explicit stack when distance is irrelevant.</li><li>Keep a separate <code>[][]bool</code> visited matrix when the input must remain unchanged.</li></ul><aside><strong>Semantic trap</strong><p>Bounds checks must occur before any grid index. Mark at discovery time, not removal time, or several neighbors can enqueue the same cell.</p></aside><section><h2>Key points</h2><ul><li>Direction tables separate neighbor generation from traversal logic.</li><li>Short-circuit bounds checks make indexing safe even for empty or uneven rows.</li><li>In-place marking removes the need for a separate visited set when mutation is allowed.</li></ul></section><section><h2>DIRECTION DELTAS</h2><ul><li>[4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}</li><li>nextRow := row + delta[0]</li><li>col &lt; len(grid[row])</li></ul></section><details><summary>Anatomy of a flood fill</summary><div><table><tbody><tr><td>directions := [4][2]int{{-1, 0}, …}</td><td>four orthogonal deltas</td></tr><tr><td>grid[startRow][startCol] = 0</td><td>mark the seed first!</td></tr><tr><td>for head := 0; head &lt; len(queue); head++</td><td></td></tr><tr><td>  nextRow := cell[0] + delta[0]</td><td>delta makes a neighbor</td></tr><tr><td>  if !inBounds(grid, nextRow, nextCol)</td><td>bounds before any index!</td></tr><tr><td>  grid[nextRow][nextCol] = 0</td><td>mark at discovery time</td></tr><tr><td>  queue = append(queue, …)</td><td></td></tr></tbody></table><p>Deltas generate the neighbors; bounds checks and early marking keep the queue honest.</p></div></details><details><summary>The index-first trap</summary><div><div class="cards"><article><p>Bounds first, then index — the short-circuit protects me!</p><pre><code>inBounds(g, r, c) &amp;&amp; g[r][c] == 1</code></pre><pre><code>floodSize → 5</code></pre></article><article><p>I indexed before checking… row -1 doesn&#39;t exist!</p><pre><code>g[r][c] == 1 &amp;&amp; inBounds(g, r, c)</code></pre><pre><code>panic: index out of range [-1]</code></pre></article></div></div></details><section><h2>Animation</h2><p>A grid is a graph: each land cell (<strong>1</strong>) is a node, and the pairs <mark>up, down, left, right</mark> generate its neighbors. Check bounds first, then check for land.</p><p>Turn a cell to <strong>0</strong> the moment it is claimed, so no other neighbor can claim it again. Flooding from (0,0) sinks one island of <strong>5</strong> cells.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Land is 1, water is 0. Start the flood at (0,0)."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Land is 1, water is 0. Start the flood at (0,0).&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;directions&quot;,&quot;value&quot;:&quot;up down left right&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Land is 1, water is 0. Start the flood at (0,0).</figcaption>
+      <ul><li>directions: up down left right</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="Claim (0,0): set it to 0 and queue it. Size so far: 0."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Claim (0,0): set it to 0 and queue it. Size so far: 0.&quot;,&quot;values&quot;:[[0,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0,0&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Claim (0,0): set it to 0 and queue it. Size so far: 0.</figcaption>
+      <ul><li>size: 0</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Pop (0,0): size 1. Up and left are off the grid, down is water, right is land."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (0,0): size 1. Up and left are off the grid, down is water, right is land.&quot;,&quot;values&quot;:[[0,0,0,0],[0,1,1,0],[1,0,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:0,&quot;tone&quot;:&quot;faint&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[0,0],&quot;to&quot;:[0,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;right&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;0,1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;1&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Pop (0,0): size 1. Up and left are off the grid, down is water, right is land.</figcaption>
+      <ul><li>size: 1</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="Pop (0,1): size 2. Only down, (1,1), is land, so claim it."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (0,1): size 2. Only down, (1,1), is land, so claim it.&quot;,&quot;values&quot;:[[0,0,0,0],[0,0,1,0],[1,0,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[0,1],&quot;to&quot;:[1,1],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;down&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1,1&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;2&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Pop (0,1): size 2. Only down, (1,1), is land, so claim it.</figcaption>
+      <ul><li>size: 2</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="Pop (1,1): size 3. Up is already 0, down and left are water; right (1,2) is land."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (1,1): size 3. Up is already 0, down and left are water; right (1,2) is land.&quot;,&quot;values&quot;:[[0,0,0,0],[0,0,0,0],[1,0,1,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[1,1],&quot;to&quot;:[1,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;right&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;1,2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;3&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Pop (1,1): size 3. Up is already 0, down and left are water; right (1,2) is land.</figcaption>
+      <ul><li>size: 3</li></ul>
+    </figure><figure class="scene" data-frame="5">
+      <canvas width="660" height="320" role="img" aria-label="Pop (1,2): size 4. Down, (2,2), is the last land cell it can reach."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (1,2): size 4. Down, (2,2), is the last land cell it can reach.&quot;,&quot;values&quot;:[[0,0,0,0],[0,0,0,0],[1,0,0,0]],&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:0,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:1,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:1,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:2,&quot;c&quot;:2,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;arrows&quot;:[{&quot;from&quot;:[1,2],&quot;to&quot;:[2,2],&quot;tone&quot;:&quot;green&quot;,&quot;label&quot;:&quot;down&quot;}],&quot;strip&quot;:{&quot;label&quot;:&quot;queue&quot;,&quot;items&quot;:[&quot;2,2&quot;]},&quot;board&quot;:[{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;4&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>Pop (1,2): size 4. Down, (2,2), is the last land cell it can reach.</figcaption>
+      <ul><li>size: 4</li></ul>
+    </figure><figure class="scene" data-frame="6">
+      <canvas width="660" height="320" role="img" aria-label="Pop (2,2): size 5, no land around it. The queue is empty; the island is gone."
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Flood from (0,0); four directions&quot;,&quot;cells&quot;:[[1,1,0,0],[0,1,1,0],[1,0,1,0]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Pop (2,2): size 5, no land around it. The queue is empty; the island is gone.&quot;,&quot;values&quot;:[[0,0,0,0],[0,0,0,0],[1,0,0,0]],&quot;path&quot;:{&quot;cells&quot;:[[0,0],[0,1],[1,1],[1,2],[2,2]],&quot;tone&quot;:&quot;green&quot;},&quot;marks&quot;:[{&quot;r&quot;:2,&quot;c&quot;:0,&quot;tone&quot;:&quot;orange&quot;,&quot;style&quot;:&quot;ring&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;5&quot;,&quot;tone&quot;:&quot;green&quot;},{&quot;label&quot;:&quot;left over&quot;,&quot;value&quot;:&quot;(2,0): a new island&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Diagonals are not neighbors with four directions.&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Pop (2,2): size 5, no land around it. The queue is empty; the island is gone.</figcaption>
+      <ul><li>size: 5</li><li>left over: (2,0): a new island</li><li>Diagonals are not neighbors with four directions.</li></ul>
+    </figure></div><p>The 1 left at (2,0) is a separate island: a fresh flood from it counts it.</p></section><section><h2>Direction deltas make grid traversal…</h2><p>Deltas generate the neighbors; bounds checks and early marking keep the queue…</p><details><summary>Recognize the pattern</summary><div><p>Generate four neighbors, reject out-of-bounds cells, and mark each cell before enqueueing it.</p><div class="cards"><article><strong>Concept</strong><ul><li>DIRECTION DELTAS</li></ul></article><article><strong>Examples</strong><ul><li>[4][2]int{{-1, 0},…</li><li>nextRow := row + de…</li><li>col &lt; len(grid[row])</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>four orthogonal deltas</p><p>mark the seed first!</p><div class="cards"><article><strong>Line 1</strong><ul><li>directions := [4][2…</li><li>four orthogonal…</li></ul></article><article><strong>Line 2</strong><ul><li>grid[startRow][star…</li><li>mark the seed first!</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Bounds first, then index — the short-circuit protects me!</p><p>I indexed before checking… row -1 doesn&#39;t exist!</p><div class="cards"><article><strong>First example</strong><ul><li>inBounds(g, r, c) &amp;…</li><li>floodSize → 5</li></ul></article><article><strong>Second example</strong><ul><li>g[r][c] == 1 &amp;&amp; inB…</li><li>panic: index out of…</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Keep the input unchanged by cloning every row before the flood, then count the separate component starting at (2,0).</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>5</li><li>[[0 0 0 0] [0 0 0 0…</li><li>0</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func inBounds(grid [][]int, row, col int) bool {
+	return row &gt;= 0 &amp;&amp; row &lt; len(grid) &amp;&amp; col &gt;= 0 &amp;&amp; col &lt; len(grid[row])
+}
+
+func floodSize(grid [][]int, startRow, startCol int) int {
+	if !inBounds(grid, startRow, startCol) || grid[startRow][startCol] != 1 {
+		return 0
+	}
+
+	directions := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	queue := [][2]int{{startRow, startCol}}
+	grid[startRow][startCol] = 0
+	size := 0
+
+	for head := 0; head &lt; len(queue); head++ {
+		cell := queue[head]
+		size++
+		for _, delta := range directions {
+			nextRow := cell[0] + delta[0]
+			nextCol := cell[1] + delta[1]
+			if !inBounds(grid, nextRow, nextCol) || grid[nextRow][nextCol] != 1 {
+				continue
+			}
+			grid[nextRow][nextCol] = 0
+			queue = append(queue, [2]int{nextRow, nextCol})
+		}
+	}
+	return size
+}
+
+func main() {
+	grid := [][]int{
+		{1, 1, 0, 0},
+		{0, 1, 1, 0},
+		{1, 0, 1, 0},
+	}
+	fmt.Println(floodSize(grid, 0, 0))
+	fmt.Println(grid)
+	fmt.Println(floodSize(nil, 0, 0))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>When must bounds be checked in grid traversal?</legend><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>After reading the cell value</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Never — Go clamps out-of-range indexes</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>Only for the start cell</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>Before every grid index</span>
+      </label>
+      <p class="answer-note" hidden>Indexing an invalid row or column panics; short-circuit checks make it safe.</p></fieldset><fieldset><legend>What happens if cells are marked when leaving the queue instead of at discovery?</legend><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>Several neighbors can enqueue the same cell</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>The queue empties too early</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>Nothing — the result is identical</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>The flood misses diagonal cells</span>
+      </label>
+      <p class="answer-note" hidden>Marking at enqueue time guarantees each cell enters the frontier once.</p></fieldset><fieldset><legend>Why can in-place marking (setting cells to 0) replace a visited set?</legend><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>Because grids are always tiny</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It cannot; a visited set is mandatory</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>BFS never revisits nodes anyway</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="true">
+        <span>Zeroed cells fail the == 1 check later</span>
+      </label>
+      <p class="answer-note" hidden>Mutating the grid works when allowed; otherwise keep a separate visited matrix.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-streetlight-hops.html">Streetlight Signal Hops</a></li><li><a href="../items/ext-go-pond-count.html">Count the Ponds</a></li><li><a href="../items/ext-go-wifi-reach.html">Office Wi-Fi Reach</a></li><li><a href="../items/ext-go-deployment-waves.html">Deployment Waves</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/word-search">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-grid-directions-flood-fill" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-grid-directions-flood-fill">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-grid-directions-flood-fill">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-grid-directions-flood-fill">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-grid-directions-flood-fill" hidden>
+      <label for="note-go-tiny-grid-directions-flood-fill">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-grid-directions-flood-fill" rows="4" data-note-input="go-tiny-grid-directions-flood-fill" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-multi-source-bfs.html">← Single-source, level, and multi-source BFS</a>
+      <a data-next-item href="go-tiny-dfs-topological-variants.html">DFS closures and topological variants →</a>
+    </nav>
+  </div></main>
+</html>

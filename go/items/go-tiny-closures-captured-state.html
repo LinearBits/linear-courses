@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closures carry behavior and state</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main style="--accent:#00add8"><header><div class="suite-bar" data-course-id="golang-tiny">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (158)</a><a href="../exam.html" class="suite-link">Mock Exam (227)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (62)</a><a href="../bugs.html" class="suite-link">Bug Clinic (48)</a><a href="../labs.html" class="suite-link">Code Labs (48)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Go (Micro)</a>
+          <a href="../chapters/go-functions-recursion.html">Functions &amp; Recursion</a>
+          <a href="https://linearbits.com/learn/studio?item=go-tiny-closures-captured-state">Open in Learn</a></nav><h1>Closures carry behavior and state</h1>
+          <p>Define function literals, pass them as values, and deliberately retain captured variables.</p></header><aside><strong>Do first</strong><ul><li><a href="../items/go-tiny-signatures-multi-return-slices.html">Function signatures state the whole contract</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Predict, then verify, the output of the runnable example in “Closures carry behavior and state”.</li><li>Apply this Go rule: A function type lists its parameters and results just like a declaration does.</li><li>Apply this Go rule: Each <code>makeCounter</code> call creates a distinct captured <code>total</code> variable.</li></ul></section><p>Functions are ordinary values in Go. A function literal can be passed into a helper, returned to its caller, and keep using variables from the environment where it was created.</p><h2>Syntax you will recognize</h2><table><tbody><tr><th>Go shape</th><th>Meaning</th></tr><tr><td><code>func(value int) int { ... }</code></td><td>Create an anonymous function with a concrete type.</td></tr><tr><td><code>return func(delta int) int { ... }</code></td><td>Return behavior from another function.</td></tr><tr><td><code>transform(value)</code></td><td>Call a function received through a parameter.</td></tr><tr><td><code>total += delta</code></td><td>Read and mutate a captured variable.</td></tr></tbody></table><h2>Run the smallest complete version</h2><figure><figcaption>Closures carry behavior and state · runnable Go</figcaption>
+        <pre><code>package main
+
+import &quot;fmt&quot;
+
+func makeCounter(start int) func(int) int {
+	total := start
+	return func(delta int) int {
+		total += delta
+		return total
+	}
+}
+
+func mapValues(values []int, transform func(int) int) []int {
+	result := make([]int, len(values))
+	for index, value := range values {
+		result[index] = transform(value)
+	}
+	return result
+}
+
+func main() {
+	counter := makeCounter(10)
+	first := counter(3)
+	second := counter(-2)
+	fmt.Println(first, second)
+
+	factor := 3
+	scale := func(value int) int {
+		return factor * value
+	}
+	fmt.Println(mapValues([]int{1, 2, 3}, scale))
+
+	factor = 4
+	fmt.Println(scale(2))
+}
+</code></pre>
+        <details><summary>Lab input and expected output</summary><div><div class="example">
+    <div><h3>Input</h3><pre><code>No input</code></pre></div>
+    <div><h3>Output</h3><pre><code>13 11
+[3 6 9]
+8
+</code></pre></div>
+  </div></div></details>
+        <p>Write <code>makeRunningMaximum</code> so each call returns the largest value seen by that closure.</p></figure><aside><strong>Where this appears</strong><p>This exact family of lines recurs in custom traversal callbacks, comparator helpers, configurable transforms, counters, and memoized inner solvers.</p></aside><h2>Variations in the solution bank</h2><ul><li>Use a named top-level function when no environment needs to be captured.</li><li>Return several independent closures from separate factory calls to give each one private state.</li><li>Accept a predicate <code>func(T) bool</code> to separate filtering policy from collection traversal.</li></ul><aside><strong>Semantic trap</strong><p>Closures capture variables, not frozen snapshots. Later mutation is visible, and shared captured state needs synchronization when used concurrently.</p></aside><section><h2>Key points</h2><ul><li>A function type lists its parameters and results just like a declaration does.</li><li>Each <code>makeCounter</code> call creates a distinct captured <code>total</code> variable.</li><li>Passing behavior into a helper keeps traversal mechanics separate from the operation applied.</li></ul></section><section><h2>CLOSURES</h2><ul><li>func(value int) int { ... }</li><li>return func(delta int) int { ... }</li><li>total += delta</li></ul></section><details><summary>Anatomy of a closure factory</summary><div><table><tbody><tr><td>func makeCounter(start int) func(int) int {</td><td>a factory returning behavior</td></tr><tr><td>  total := start</td><td>private state per call</td></tr><tr><td>  return func(delta int) int {</td><td>the closure is born</td></tr><tr><td>    total += delta</td><td>reaches out and mutates!</td></tr><tr><td>    return total</td><td>state survives the call</td></tr><tr><td>  }</td><td></td></tr><tr><td>}</td><td></td></tr></tbody></table><p>The returned function keeps total alive long after makeCounter returns.</p></div></details><details><summary>What a closure holds</summary><div><ol><li>makeCounter(10)</li><li>func(delta)</li><li>captured total</li><li>caller holds ref</li></ol><p>Each factory call wraps a fresh total inside a brand-new closure.</p></div></details><details><summary>No frozen snapshots</summary><div><div class="cards"><article><p>Locked in factor 3 the moment I created scale!</p><pre><code>factor := 3; fmt.Println(scale(2))</code></pre><pre><code>6</code></pre></article><article><p>It captured the VARIABLE — my snapshot never existed!</p><pre><code>factor = 4; fmt.Println(scale(2))</code></pre><pre><code>8</code></pre></article></div></div></details><section><h2>Animation</h2><p><mark>make</mark> creates a variable <strong>total = 10</strong> and returns a small function <mark>add</mark> that reads and updates it. When make finishes, total does not disappear: add still holds it.</p><p>Every call to add changes that same total: +3 gives 13, then -2 gives 11. A second make call builds a separate total.</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="make(10) runs and creates total = 10 inside its own scope."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;make(10) runs and creates total = 10 inside its own scope.&quot;,&quot;hide&quot;:[&quot;cl&quot;,&quot;fn&quot;,&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;current&quot;,&quot;tot&quot;:&quot;frontier&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;tot&quot;:&quot;10&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;},&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;10&quot;,&quot;tone&quot;:&quot;orange&quot;}]}]}"></canvas>
+      <figcaption>make(10) runs and creates total = 10 inside its own scope.</figcaption>
+      <ul><li>total: 10</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="make returns add, a function that still points at total. make is finished; total lives on."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;make returns add, a function that still points at total. make is finished; total lives on.&quot;,&quot;hide&quot;:[&quot;cl&quot;,&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;done&quot;,&quot;fn&quot;:&quot;current&quot;,&quot;tot&quot;:&quot;visited&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;10&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;The call ended; the captured total did not.&quot;,&quot;tone&quot;:&quot;pink&quot;}}]}"></canvas>
+      <figcaption>make returns add, a function that still points at total. make is finished; total lives on.</figcaption>
+      <ul><li>The call ended; the captured total did not.</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="counter(3): add bumps the captured total from 10 to 13 and returns 13."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;counter(3): add bumps the captured total from 10 to 13 and returns 13.&quot;,&quot;hide&quot;:[&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;dim&quot;,&quot;cl&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;cl&quot;:&quot;+3&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;13&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;tones&quot;:{&quot;tot&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;10 + 3 = 13&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;13&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>counter(3): add bumps the captured total from 10 to 13 and returns 13.</figcaption>
+      <ul><li>total: 10 + 3 = 13</li><li>returns: 13</li></ul>
+    </figure><figure class="scene" data-frame="3">
+      <canvas width="660" height="320" role="img" aria-label="counter(-2): the same total, still remembered, drops from 13 to 11."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;counter(-2): the same total, still remembered, drops from 13 to 11.&quot;,&quot;hide&quot;:[&quot;fn2&quot;,&quot;tot2&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;dim&quot;,&quot;cl&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;current&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;cl&quot;:&quot;-2&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;11&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;},&quot;tones&quot;:{&quot;tot&quot;:&quot;orange&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;total&quot;,&quot;value&quot;:&quot;13 − 2 = 11&quot;,&quot;tone&quot;:&quot;orange&quot;},{&quot;label&quot;:&quot;returns&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;blue&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;State survives between calls: 13, then 11.&quot;,&quot;tone&quot;:&quot;orange&quot;}}]}"></canvas>
+      <figcaption>counter(-2): the same total, still remembered, drops from 13 to 11.</figcaption>
+      <ul><li>total: 13 − 2 = 11</li><li>returns: 11</li><li>State survives between calls: 13, then 11.</li></ul>
+    </figure><figure class="scene" data-frame="4">
+      <canvas width="660" height="320" role="img" aria-label="A second make(0) builds a brand-new total. The two counters never share state."
+        data-scene="{&quot;kind&quot;:&quot;graph&quot;,&quot;headline&quot;:&quot;counter = make(10)&quot;,&quot;directed&quot;:true,&quot;nodes&quot;:[{&quot;id&quot;:&quot;mk&quot;,&quot;x&quot;:10,&quot;y&quot;:50},{&quot;id&quot;:&quot;cl&quot;,&quot;x&quot;:10,&quot;y&quot;:10},{&quot;id&quot;:&quot;fn&quot;,&quot;x&quot;:45,&quot;y&quot;:25},{&quot;id&quot;:&quot;tot&quot;,&quot;x&quot;:82,&quot;y&quot;:25},{&quot;id&quot;:&quot;fn2&quot;,&quot;x&quot;:45,&quot;y&quot;:80},{&quot;id&quot;:&quot;tot2&quot;,&quot;x&quot;:82,&quot;y&quot;:80}],&quot;edges&quot;:[{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn&quot;},{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;},{&quot;from&quot;:&quot;cl&quot;,&quot;to&quot;:&quot;fn&quot;,&quot;hidden&quot;:true},{&quot;from&quot;:&quot;mk&quot;,&quot;to&quot;:&quot;fn2&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;}],&quot;frames&quot;:[{&quot;hint&quot;:&quot;A second make(0) builds a brand-new total. The two counters never share state.&quot;,&quot;hide&quot;:[&quot;cl&quot;],&quot;nodes&quot;:{&quot;mk&quot;:&quot;current&quot;,&quot;fn&quot;:&quot;visited&quot;,&quot;tot&quot;:&quot;done&quot;,&quot;fn2&quot;:&quot;current&quot;,&quot;tot2&quot;:&quot;frontier&quot;},&quot;labels&quot;:{&quot;mk&quot;:&quot;make&quot;,&quot;fn&quot;:&quot;add&quot;,&quot;tot&quot;:&quot;11&quot;,&quot;fn2&quot;:&quot;add&quot;,&quot;tot2&quot;:&quot;0&quot;},&quot;tags&quot;:{&quot;tot&quot;:&quot;total&quot;,&quot;fn&quot;:&quot;ctr&quot;,&quot;fn2&quot;:&quot;ctr2&quot;,&quot;tot2&quot;:&quot;total&quot;},&quot;edges&quot;:[{&quot;from&quot;:&quot;fn&quot;,&quot;to&quot;:&quot;tot&quot;,&quot;tone&quot;:&quot;pink&quot;,&quot;style&quot;:&quot;bold&quot;},{&quot;from&quot;:&quot;fn2&quot;,&quot;to&quot;:&quot;tot2&quot;,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;bold&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;ctr total&quot;,&quot;value&quot;:&quot;11&quot;,&quot;tone&quot;:&quot;pink&quot;},{&quot;label&quot;:&quot;ctr2 total&quot;,&quot;value&quot;:&quot;0&quot;,&quot;tone&quot;:&quot;teal&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;One factory call, one private total.&quot;,&quot;tone&quot;:&quot;teal&quot;}}]}"></canvas>
+      <figcaption>A second make(0) builds a brand-new total. The two counters never share state.</figcaption>
+      <ul><li>ctr total: 11</li><li>ctr2 total: 0</li><li>One factory call, one private total.</li></ul>
+    </figure></div><p>A closure captures the variable itself, not a snapshot of its value.</p></section><section><h2>Closures carry behavior and state</h2><p>The returned function keeps total alive long after makeCounter returns.</p><details><summary>Recognize the pattern</summary><div><p>Define function literals, pass them as values, and deliberately retain captured variables.</p><div class="cards"><article><strong>Concept</strong><ul><li>CLOSURES</li></ul></article><article><strong>Examples</strong><ul><li>func(value int) int…</li><li>return func(delta i…</li><li>total += delta</li></ul></article></div></div></details><details><summary>Read the important lines</summary><div><p>a factory returning behavior</p><p>private state per call</p><div class="cards"><article><strong>Line 1</strong><ul><li>func makeCounter(st…</li><li>a factory returning…</li></ul></article><article><strong>Line 2</strong><ul><li>total := start</li><li>private state per…</li></ul></article></div></div></details><details><summary>Compare the two examples</summary><div><p>Locked in factor 3 the moment I created scale!</p><p>It captured the VARIABLE — my snapshot never existed!</p><div class="cards"><article><strong>First example</strong><ul><li>factor := 3; fmt.Pr…</li><li>6</li></ul></article><article><strong>Second example</strong><ul><li>factor = 4; fmt.Pri…</li><li>8</li></ul></article></div></div></details><details><summary>Predict the lab output</summary><div><p>Write <code>makeRunningMaximum</code> so each call returns the largest value seen by that closure.</p><div class="cards"><article><strong>Input</strong><ul><li>Built into the lab</li></ul></article><article><strong>Expected output</strong><ul><li>13 11</li><li>[3 6 9]</li><li>8</li></ul></article></div></div></details><details><summary>Read the complete lab</summary><div><p>Find the pattern from the earlier steps in the runnable program.</p><pre><code>package main
+
+import &quot;fmt&quot;
+
+func makeCounter(start int) func(int) int {
+	total := start
+	return func(delta int) int {
+		total += delta
+		return total
+	}
+}
+
+func mapValues(values []int, transform func(int) int) []int {
+	result := make([]int, len(values))
+	for index, value := range values {
+		result[index] = transform(value)
+	}
+	return result
+}
+
+func main() {
+	counter := makeCounter(10)
+	first := counter(3)
+	second := counter(-2)
+	fmt.Println(first, second)
+
+	factor := 3
+	scale := func(value int) int {
+		return factor * value
+	}
+	fmt.Println(mapValues([]int{1, 2, 3}, scale))
+
+	factor = 4
+	fmt.Println(scale(2))
+}
+</code></pre></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>Do two counters from separate makeCounter calls share state?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="true">
+        <span>No — each call captures its own total</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="false">
+        <span>Yes — total is effectively global</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>Only when both start values match</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>Only until garbage collection runs</span>
+      </label>
+      <p class="answer-note" hidden>Every makeCounter call creates a distinct captured total variable.</p></fieldset><fieldset><legend>factor is 3 when scale is created, then set to 4. scale(2)?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>6</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>It fails to compile</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="false">
+        <span>12</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="true">
+        <span>8</span>
+      </label>
+      <p class="answer-note" hidden>Closures see the live variable, so the mutation to 4 is visible.</p></fieldset><fieldset><legend>Why pass transform func(int) int into mapValues?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="false">
+        <span>Go loops require callbacks</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="true">
+        <span>It separates the operation from traversal</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It avoids allocating the result slice</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>Named functions cannot be passed</span>
+      </label>
+      <p class="answer-note" hidden>The helper owns iteration while callers plug in the behavior.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Similar</h2><ul><li><a href="../items/ext-go-packet-halves.html">Halve the Packet</a></li><li><a href="../items/ext-go-amplifier-chain.html">Amplifier Chain</a></li><li><a href="../items/ext-go-batch-checksums.html">Parallel Batch Checksums</a></li></ul></section><section><h2>Practice game</h2><a href="https://linearbits.com/learn/dojo#g/state-machine">Open the game in Learn</a></section><div class="item-study-controls" data-item-controls="go-tiny-closures-captured-state" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="go-tiny-closures-captured-state">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="go-tiny-closures-captured-state">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="go-tiny-closures-captured-state">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="go-tiny-closures-captured-state" hidden>
+      <label for="note-go-tiny-closures-captured-state">Saved locally in this browser for Go (Micro)</label>
+      <textarea id="note-go-tiny-closures-captured-state" rows="4" data-note-input="go-tiny-closures-captured-state" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="go-tiny-signatures-multi-return-slices.html">← Function signatures state the whole contract</a>
+      <a data-next-item href="go-tiny-waitgroup-fan-in.html">Coordinate workers with WaitGroup and buffered channels →</a>
+    </nav>
+  </div></main>
+</html>

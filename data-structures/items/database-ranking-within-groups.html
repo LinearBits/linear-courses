@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking within groups with window functions</title>
+<link rel="stylesheet" href="../assets/course.css">
+
+<script src="../assets/course-data.js" defer></script>
+<script src="../assets/course.js" defer></script>
+<main><header><div class="suite-bar" data-course-id="data-structures">
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (286)</a><a href="../exam.html" class="suite-link">Mock Exam (645)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (49)</a><a href="../bugs.html" class="suite-link">Bug Clinic (35)</a><a href="../labs.html" class="suite-link">Code Labs (28)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <div class="suite-actions">
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
+      <small class="suite-progress" data-progress-pill>0% mastered</small>
+    </div>
+  </div><nav><a href="../index.html">Data Structures</a><a href="../topics/database.html">Database</a><a href="../topics/database/database--database-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=database-ranking-within-groups">Open in Learn</a></nav><h1>Ranking within groups with window functions</h1><p>Compute department-local ranks without collapsing employee rows.</p></header><section><h2>Learning objectives</h2><ul><li>Partition a window function by the group being ranked.</li><li>Use dense rank when equal values must share a rank.</li><li>Filter a computed window rank through a subquery or common table expression.</li></ul></section><p>Window functions compute values across related rows while keeping each source row visible. To find the top three distinct salaries per department, rank inside each department and then filter the calculated rank.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>Every employee receives a salary rank relative only to employees in the same department. Equal salaries share a rank, and the next distinct salary advances by one.</p></aside><ol><li><strong>Partition</strong> Restart the ranking independently for each department.</li><li><strong>Order</strong> Rank salary from highest to lowest with <code>DENSE_RANK</code>.</li><li><strong>Filter outside</strong> Use a CTE because a window result is not available in <code>WHERE</code>.</li></ol><figure><figcaption>Dense rank keeps salary ties in the same top-three band.</figcaption>
+        <pre><code>WITH ranked AS (
+  SELECT
+    e.department_id,
+    e.name,
+    e.salary,
+    DENSE_RANK() OVER (
+      PARTITION BY e.department_id
+      ORDER BY e.salary DESC
+    ) AS salary_rank
+  FROM employee AS e
+)
+SELECT department_id, name, salary
+FROM ranked
+WHERE salary_rank &lt;= 3;</code></pre>
+        
+        </figure><aside><strong>Interview edge</strong><p><code>ROW_NUMBER</code> ranks individual rows; <code>RANK</code> leaves gaps after ties; <code>DENSE_RANK</code> gives consecutive ranks to distinct salary values.</p></aside><aside><strong>Complexity</strong><p>Database cost depends on indexes, partition sizes, and the chosen execution plan. For n ranked rows, a sort-backed plan performs O(n log n) comparison work and can require O(n) working space; inspect EXPLAIN instead of assuming that bound for every engine and index layout.</p></aside><aside><strong>Watch out</strong><p>Window functions run after WHERE, so a rank cannot be filtered in the same SELECT. Compute the rank in a CTE or subquery and filter it outside.</p></aside><section><h2>Key points</h2><ul><li>Partition defines the group within which the rank restarts.</li><li>Dense rank is the right contract when ties share a distinct-value rank.</li><li>Compute a window value first, then filter it in an outer query.</li></ul></section><aside><a href="department-salaries-core.html">Department Top Three Salaries</a><p>Rank employees by department and verify tie behavior explicitly.</p></aside><section><h2>RANK PER PARTITION</h2><ul><li>DENSE_RANK() OVER (…)</li><li>PARTITION BY department_id</li><li>ORDER BY salary DESC</li></ul></section><details><summary>Anatomy of a grouped ranking</summary><div><table><tbody><tr><td>WITH ranked AS (</td><td>compute first, filter later</td></tr><tr><td>  SELECT department_id, name, salary,</td><td></td></tr><tr><td>    DENSE_RANK() OVER (</td><td>ties share a rank</td></tr><tr><td>      PARTITION BY department_id</td><td>restart per department</td></tr><tr><td>      ORDER BY salary DESC</td><td>the highest salary ranks 1</td></tr><tr><td>    ) AS salary_rank</td><td></td></tr><tr><td>  FROM employee)</td><td></td></tr><tr><td>SELECT * FROM ranked WHERE salary_rank &lt;= 3;</td><td>filter in the outer query</td></tr></tbody></table><p>The window keeps every employee row; the outer query decides which ranks survive.</p></div></details><details><summary>The window in WHERE</summary><div><div class="cards"><article><p>Rank and filter in one query — why bother with a CTE?</p><pre><code>SELECT … WHERE DENSE_RANK() OVER (…) &lt;= 3</code></pre><pre><code>ERROR: window functions are not allowed in WHERE</code></pre></article><article><p>WHERE runs before window functions exist. Rank in a CTE, then filter the finished rank outside.</p><pre><code>WITH ranked AS (…) SELECT … WHERE salary_rank &lt;= 3</code></pre><pre><code>the top three salary bands of each department</code></pre></article></div></div></details><section><h2>Animation</h2><p>In <code>employee</code>, <code>DENSE_RANK() OVER (PARTITION BY department_id ORDER BY salary DESC)</code> keeps every employee row: in <code>D1</code>, tied <code>90</code>s share rank <code>[[blue|1]]</code>, <code>80</code> gets <code>2</code>, <code>70</code> gets <code>3</code>, and <code>50</code> gets <code>4</code> — while <code>D2</code> restarts at <code>[[green|1]]</code>!</p><p>Because <code>WHERE</code> runs <strong>before</strong> window functions exist, the CTE computes <code>salary_rank</code> first and the outer <code>WHERE salary_rank &lt;= 3</code> drops only <code>Eve</code> (<code>rnk = 4</code>).</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="PARTITION BY dept splits D1 (rows 0..4) from D2 (row 5), sorted by sal DESC"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;WITH ranked AS (...) WHERE salary_rank &lt;= 3&quot;,&quot;colLabels&quot;:[&quot;dept&quot;,&quot;name&quot;,&quot;sal&quot;,&quot;rnk&quot;],&quot;cells&quot;:[[&quot;D1&quot;,&quot;Ada&quot;,90,&quot;-&quot;],[&quot;D1&quot;,&quot;Bob&quot;,90,&quot;-&quot;],[&quot;D1&quot;,&quot;Cy&quot;,80,&quot;-&quot;],[&quot;D1&quot;,&quot;Dan&quot;,70,&quot;-&quot;],[&quot;D1&quot;,&quot;Eve&quot;,50,&quot;-&quot;],[&quot;D2&quot;,&quot;Fay&quot;,65,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;PARTITION BY dept splits D1 (rows 0..4) from D2 (row 5), sorted by sal DESC&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:2,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;},{&quot;r&quot;:5,&quot;c&quot;:0,&quot;r2&quot;:5,&quot;c2&quot;:2,&quot;tone&quot;:&quot;teal&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;partitions&quot;,&quot;value&quot;:&quot;D1 (5), D2 (1)&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;order&quot;,&quot;value&quot;:&quot;salary DESC&quot;,&quot;tone&quot;:&quot;orange&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Window functions rank rows without collapsing groups&quot;,&quot;tone&quot;:&quot;blue&quot;}}]}"></canvas>
+      <figcaption>PARTITION BY dept splits D1 (rows 0..4) from D2 (row 5), sorted by sal DESC</figcaption>
+      <ul><li>partitions: D1 (5), D2 (1)</li><li>order: salary DESC</li><li>Window functions rank rows without collapsing groups</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="DENSE_RANK in D1: 90 &amp; 90 tie at 1, 80 -&gt; 2 (no gap!), 70 -&gt; 3, 50 -&gt; 4; D2 -&gt; 1"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;WITH ranked AS (...) WHERE salary_rank &lt;= 3&quot;,&quot;colLabels&quot;:[&quot;dept&quot;,&quot;name&quot;,&quot;sal&quot;,&quot;rnk&quot;],&quot;cells&quot;:[[&quot;D1&quot;,&quot;Ada&quot;,90,&quot;-&quot;],[&quot;D1&quot;,&quot;Bob&quot;,90,&quot;-&quot;],[&quot;D1&quot;,&quot;Cy&quot;,80,&quot;-&quot;],[&quot;D1&quot;,&quot;Dan&quot;,70,&quot;-&quot;],[&quot;D1&quot;,&quot;Eve&quot;,50,&quot;-&quot;],[&quot;D2&quot;,&quot;Fay&quot;,65,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;DENSE_RANK in D1: 90 &amp; 90 tie at 1, 80 -&gt; 2 (no gap!), 70 -&gt; 3, 50 -&gt; 4; D2 -&gt; 1&quot;,&quot;values&quot;:[[&quot;D1&quot;,&quot;Ada&quot;,90,1],[&quot;D1&quot;,&quot;Bob&quot;,90,1],[&quot;D1&quot;,&quot;Cy&quot;,80,2],[&quot;D1&quot;,&quot;Dan&quot;,70,3],[&quot;D1&quot;,&quot;Eve&quot;,50,4],[&quot;D2&quot;,&quot;Fay&quot;,65,1]],&quot;fresh&quot;:true,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:1,&quot;c2&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;ring&quot;},{&quot;r&quot;:5,&quot;c&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;D1 ranks&quot;,&quot;value&quot;:&quot;1, 1, 2, 3, 4&quot;,&quot;tone&quot;:&quot;blue&quot;},{&quot;label&quot;:&quot;D2 restart&quot;,&quot;value&quot;:&quot;Fay -&gt; 1&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;DENSE_RANK never skips 2 after a tie at 1&quot;,&quot;tone&quot;:&quot;purple&quot;}}]}"></canvas>
+      <figcaption>DENSE_RANK in D1: 90 &amp; 90 tie at 1, 80 -&gt; 2 (no gap!), 70 -&gt; 3, 50 -&gt; 4; D2 -&gt; 1</figcaption>
+      <ul><li>D1 ranks: 1, 1, 2, 3, 4</li><li>D2 restart: Fay -&gt; 1</li><li>DENSE_RANK never skips 2 after a tie at 1</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="Outer query WHERE salary_rank &lt;= 3 drops Eve (4) and keeps 5 winners!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;WITH ranked AS (...) WHERE salary_rank &lt;= 3&quot;,&quot;colLabels&quot;:[&quot;dept&quot;,&quot;name&quot;,&quot;sal&quot;,&quot;rnk&quot;],&quot;cells&quot;:[[&quot;D1&quot;,&quot;Ada&quot;,90,&quot;-&quot;],[&quot;D1&quot;,&quot;Bob&quot;,90,&quot;-&quot;],[&quot;D1&quot;,&quot;Cy&quot;,80,&quot;-&quot;],[&quot;D1&quot;,&quot;Dan&quot;,70,&quot;-&quot;],[&quot;D1&quot;,&quot;Eve&quot;,50,&quot;-&quot;],[&quot;D2&quot;,&quot;Fay&quot;,65,&quot;-&quot;]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Outer query WHERE salary_rank &lt;= 3 drops Eve (4) and keeps 5 winners!&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:0,&quot;r2&quot;:3,&quot;c2&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;},{&quot;r&quot;:4,&quot;c&quot;:0,&quot;r2&quot;:4,&quot;c2&quot;:3,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;},{&quot;r&quot;:5,&quot;c&quot;:0,&quot;r2&quot;:5,&quot;c2&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;dropped&quot;,&quot;value&quot;:&quot;Eve (rnk 4)&quot;,&quot;tone&quot;:&quot;red&quot;},{&quot;label&quot;:&quot;kept&quot;,&quot;value&quot;:&quot;top 3 bands/dept&quot;,&quot;tone&quot;:&quot;green&quot;}],&quot;say&quot;:{&quot;text&quot;:&quot;Compute window column in CTE, filter in outer SELECT&quot;,&quot;tone&quot;:&quot;green&quot;}}]}"></canvas>
+      <figcaption>Outer query WHERE salary_rank &lt;= 3 drops Eve (4) and keeps 5 winners!</figcaption>
+      <ul><li>dropped: Eve (rnk 4)</li><li>kept: top 3 bands/dept</li><li>Compute window column in CTE, filter in outer SELECT</li></ul>
+    </figure></div><p>Invariant: DENSE_RANK assigns 1..k without gaps per partition while preserving every tied row.</p></section><section><h2>Ranking Within Groups in SQL</h2><p>The window keeps every row; the outer WHERE filters finished ranks.</p><details><summary>Windows rank rows without collapsing</summary><div><p><code>GROUP BY</code> collapses each department into a single row. <strong>RANK PER PARTITION</strong> computes <code>DENSE_RANK() OVER (PARTITION BY ...)</code> alongside every individual employee row!</p><div class="cards"><article><strong>Window spec</strong><ul><li>DENSE_RANK() OVER</li><li>PARTITION BY dept</li><li>ORDER BY sal DESC</li></ul></article><article><strong>Two-stage SQL</strong><ul><li>1. WITH ranked AS</li><li>2. Outer SELECT</li><li>WHERE rnk &lt;= 3</li></ul></article></div><p>Choose DENSE<em>RANK (1,1,2) for top-N distinct values, RANK (1,1,3) for headcount gaps, ROW</em>NUMBER (1,2,3) for arbitrary single winners.</p></div></details><details><summary>Anatomy of a grouped ranking</summary><div><p>Name the window expression <code>AS salary_rank</code> inside <code>WITH ranked AS (...)</code>, then project <code>department_id, name, salary</code> with <code>WHERE salary_rank &lt;= 3</code> outside.</p><div class="cards"><article><strong>Inner CTE</strong><ul><li>WITH ranked AS (</li><li>  SELECT ...,</li><li>  DENSE_RANK() ...)</li></ul></article><article><strong>Outer filter</strong><ul><li>SELECT dept, name,</li><li>  salary FROM ranked</li><li>WHERE rnk &lt;= 3;</li></ul></article></div></div></details><details><summary>DENSE_RANK keeps the 3rd distinct band</summary><div><p>Compare <code>DENSE_RANK</code> vs <code>RANK</code> on salaries <code>[90, 90, 80, 70]</code>: <code>RANK</code> jumps <code>1, 1, 3, 4</code> (dropping <code>70</code> under <code>&lt;= 3</code>!), whereas <code>DENSE_RANK</code> assigns <code>1, 1, 2, 3</code>!</p><div class="frames"><figure class="scene" data-frame="0">
+      <canvas width="660" height="320" role="img" aria-label="Ada and Bob tie at top salary 90 -&gt; both get 1 in RANK and DENSE_RANK"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Salaries [90, 90, 80, 70]: RANK vs DENSE_RANK&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;sal&quot;,&quot;RANK&quot;,&quot;DENS&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,90,1,1],[&quot;Bob&quot;,90,1,1],[&quot;Cy&quot;,80,3,2],[&quot;Dan&quot;,70,4,3]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;Ada and Bob tie at top salary 90 -&gt; both get 1 in RANK and DENSE_RANK&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:2,&quot;r2&quot;:1,&quot;c2&quot;:3,&quot;tone&quot;:&quot;blue&quot;,&quot;style&quot;:&quot;fill&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;90 tie&quot;,&quot;value&quot;:&quot;rank 1 in both&quot;,&quot;tone&quot;:&quot;blue&quot;}]}]}"></canvas>
+      <figcaption>Ada and Bob tie at top salary 90 -&gt; both get 1 in RANK and DENSE_RANK</figcaption>
+      <ul><li>90 tie: rank 1 in both</li></ul>
+    </figure><figure class="scene" data-frame="1">
+      <canvas width="660" height="320" role="img" aria-label="RANK skips 2 -&gt; Cy gets 3 and Dan (3rd distinct band 70!) gets 4!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Salaries [90, 90, 80, 70]: RANK vs DENSE_RANK&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;sal&quot;,&quot;RANK&quot;,&quot;DENS&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,90,1,1],[&quot;Bob&quot;,90,1,1],[&quot;Cy&quot;,80,3,2],[&quot;Dan&quot;,70,4,3]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;RANK skips 2 -&gt; Cy gets 3 and Dan (3rd distinct band 70!) gets 4!&quot;,&quot;marks&quot;:[{&quot;r&quot;:3,&quot;c&quot;:2,&quot;tone&quot;:&quot;red&quot;,&quot;style&quot;:&quot;cross&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;RANK &lt;= 3&quot;,&quot;value&quot;:&quot;drops Dan (70)!&quot;,&quot;tone&quot;:&quot;red&quot;}]}]}"></canvas>
+      <figcaption>RANK skips 2 -&gt; Cy gets 3 and Dan (3rd distinct band 70!) gets 4!</figcaption>
+      <ul><li>RANK &lt;= 3: drops Dan (70)!</li></ul>
+    </figure><figure class="scene" data-frame="2">
+      <canvas width="660" height="320" role="img" aria-label="DENSE_RANK has no gap: Cy=2, Dan=3 -&gt; all top-3 salary bands survive!"
+        data-scene="{&quot;kind&quot;:&quot;grid&quot;,&quot;headline&quot;:&quot;Salaries [90, 90, 80, 70]: RANK vs DENSE_RANK&quot;,&quot;colLabels&quot;:[&quot;name&quot;,&quot;sal&quot;,&quot;RANK&quot;,&quot;DENS&quot;],&quot;cells&quot;:[[&quot;Ada&quot;,90,1,1],[&quot;Bob&quot;,90,1,1],[&quot;Cy&quot;,80,3,2],[&quot;Dan&quot;,70,4,3]],&quot;frames&quot;:[{&quot;hint&quot;:&quot;DENSE_RANK has no gap: Cy=2, Dan=3 -&gt; all top-3 salary bands survive!&quot;,&quot;marks&quot;:[{&quot;r&quot;:0,&quot;c&quot;:3,&quot;r2&quot;:3,&quot;c2&quot;:3,&quot;tone&quot;:&quot;green&quot;,&quot;style&quot;:&quot;done&quot;}],&quot;board&quot;:[{&quot;label&quot;:&quot;DENSE &lt;= 3&quot;,&quot;value&quot;:&quot;keeps 90, 80, 70&quot;,&quot;tone&quot;:&quot;green&quot;}]}]}"></canvas>
+      <figcaption>DENSE_RANK has no gap: Cy=2, Dan=3 -&gt; all top-3 salary bands survive!</figcaption>
+      <ul><li>DENSE &lt;= 3: keeps 90, 80, 70</li></ul>
+    </figure></div></div></details><details><summary>Window functions are illegal inside WHERE</summary><div><p>SQL evaluates <code>FROM -&gt; WHERE -&gt; GROUP BY -&gt; HAVING -&gt; WINDOW -&gt; SELECT</code>. Putting <code>DENSE_RANK() OVER (...) &lt;= 3</code> inside <code>WHERE</code> fails immediately because windows have not run yet!</p><div class="cards"><article><strong>Window in WHERE</strong><ul><li>WHERE DENSE_RANK()</li><li>Runs before OVER!</li><li>SQL error: not allowed</li></ul></article><article><strong>CTE then WHERE</strong><ul><li>WITH ranked AS (...)</li><li>SELECT FROM ranked</li><li>WHERE rnk &lt;= 3 ok</li></ul></article></div></div></details><details><summary>Top-3 salary bands per department</summary><div><p>Rank per <code>department_id</code> in <code>ranked</code>, then filter <code>salary_rank &lt;= 3</code> in the outer query.</p><pre><code>WITH ranked AS (
+  SELECT
+    e.department_id,
+    e.name,
+    e.salary,
+    DENSE_RANK() OVER (
+      PARTITION BY e.department_id
+      ORDER BY e.salary DESC
+    ) AS salary_rank
+  FROM employee AS e
+)
+SELECT department_id, name, salary
+FROM ranked
+WHERE salary_rank &lt;= 3;</code></pre><ul><li>DENSE_RANK() OVER ( — ties share a rank without skipping numbers</li><li>PARTITION BY e.department_id — restart rank at 1 for each department</li><li>WHERE salary_rank &lt;= 3; — filter finished window values outside CTE</li></ul></div></details></section><section><h2>Check your knowledge</h2><form data-quiz>
+    <fieldset><legend>One department’s salaries are 90, 90, 80, 70. What does DENSE_RANK assign?</legend><label>
+        <input type="radio" required name="question-0" value="2" data-correct="false">
+        <span>1, 1, 3, 4</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="3" data-correct="false">
+        <span>1, 1, 2, 2</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="0" data-correct="true">
+        <span>1, 1, 2, 3</span>
+      </label><label>
+        <input type="radio" required name="question-0" value="1" data-correct="false">
+        <span>1, 2, 3, 4</span>
+      </label>
+      <p class="answer-note" hidden>Ties share rank 1, and the next distinct salary gets the next consecutive rank, 2.</p></fieldset><fieldset><legend>With RANK instead of DENSE_RANK on 90, 90, 80, 70, what are the ranks?</legend><label>
+        <input type="radio" required name="question-1" value="0" data-correct="false">
+        <span>1, 1, 2, 3</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="1" data-correct="false">
+        <span>1, 2, 3, 4</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="3" data-correct="false">
+        <span>1, 1, 2, 2</span>
+      </label><label>
+        <input type="radio" required name="question-1" value="2" data-correct="true">
+        <span>1, 1, 3, 4</span>
+      </label>
+      <p class="answer-note" hidden>RANK skips a position after each tie, so 80 is ranked third.</p></fieldset><fieldset><legend>What does PARTITION BY department_id change in the window?</legend><label>
+        <input type="radio" required name="question-2" value="1" data-correct="true">
+        <span>It restarts the ranking inside each department while keeping every row</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="3" data-correct="false">
+        <span>It drops departments whose salaries contain ties</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="2" data-correct="false">
+        <span>It sorts the final result set by department</span>
+      </label><label>
+        <input type="radio" required name="question-2" value="0" data-correct="false">
+        <span>It collapses each department into one summary row</span>
+      </label>
+      <p class="answer-note" hidden>Unlike GROUP BY, a window partition keeps each row and only scopes the calculation.</p></fieldset><button type="submit">Check answers</button>
+    <p role="status" class="quiz-result"></p>
+  </form></section><section><h2>Game</h2><p><a href="https://linearbits.com/learn/dojo#g/heap">Open in Game Dojo</a></p></section><section><h2>Related practice</h2><ul><li><a href="department-salaries-core.html">Department Top Three Salaries</a></li></ul></section><div class="item-study-controls" data-item-controls="database-ranking-within-groups" data-item-kind="lesson">
+    <div class="item-study-row">
+      <button type="button" class="suite-btn" data-toggle-done="database-ranking-within-groups">Mark completed</button>
+      <button type="button" class="suite-btn" data-toggle-bookmark="database-ranking-within-groups">Bookmark</button>
+      <button type="button" class="suite-btn" data-toggle-notes="database-ranking-within-groups">Personal notes</button>
+    </div>
+    <div class="item-notes-drawer" data-notes-drawer="database-ranking-within-groups" hidden>
+      <label for="note-database-ranking-within-groups">Saved locally in this browser for Data Structures</label>
+      <textarea id="note-database-ranking-within-groups" rows="4" data-note-input="database-ranking-within-groups" placeholder="Write key invariants, edge cases, or reminders…"></textarea>
+    </div>
+    <nav class="item-seq-nav" aria-label="Course sequence">
+      <a data-prev-item href="database-select-basics.html">← SELECT basics: clause order, grouping, and NULL</a>
+      <a data-next-item href="database-joins-and-anti-joins.html">Inner joins, left joins, and anti-joins →</a>
+    </nav>
+  </div></main>
+</html>
