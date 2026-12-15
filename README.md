@@ -4,7 +4,7 @@
 
 # LinearBits Courses
 
-[Discussions](https://github.com/LinearBits/linear-courses-oss/discussions) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+[Discussions](https://github.com/LinearBits/linear-courses/discussions) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
 **Seven LinearBits curriculum packs with open-source tooling, notebook lessons, runnable labs, interactive animations, workbenches, flashcards, Pattern Quests, and graded checkpoints.** See the [license map](LICENSE-MAP.md) for lesson and artwork terms and earlier releases.
 
@@ -12,11 +12,11 @@
 ![7 courses](https://img.shields.io/badge/courses-7-0ea5e9)
 ![Node 24.19+](https://img.shields.io/badge/node-%3E%3D24.19.0-16a34a)
 
-[**Browse the seven courses**](https://linearbits.github.io/linear-courses-oss/) · [Learn](https://linearbits.com/learn/map) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses-oss/releases/tag/release/2026-12-15-oss)
+[**Browse the seven courses**](https://linearbits.github.io/linear-courses/) · [Learn](https://linearbits.com/learn/map) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses/releases/tag/release/2026-12-15-oss)
 
-[Algorithms syllabus](https://linearbits.github.io/linear-courses-oss/algorithms/index.html) · [Mobile screenshot](docs/screenshots/algorithms-mobile.png) · [KaTeX notice](https://linearbits.github.io/linear-courses-oss/math/assets/KaTeX-LICENSE.txt)
+[Algorithms syllabus](https://linearbits.github.io/linear-courses/algorithms/index.html) · [Mobile screenshot](docs/screenshots/algorithms-mobile.png) · [KaTeX notice](https://linearbits.github.io/linear-courses/math/assets/KaTeX-LICENSE.txt)
 
-[![Algorithms course with its study tools and searchable syllabus](docs/screenshots/algorithms.png)](https://linearbits.github.io/linear-courses-oss/algorithms/index.html)
+[![Algorithms course with its study tools and searchable syllabus](docs/screenshots/algorithms.png)](https://linearbits.github.io/linear-courses/algorithms/index.html)
 
 [Courses](#courses) · [Quick Start](#quick-start) · [Workspace Commands](#workspace-commands) · [Repository Architecture](#repository-architecture) · [Contributing](CONTRIBUTING.md)
 
@@ -24,7 +24,7 @@
 
 ## Courses
 
-Each directory under `courses/` is an independently versioned `@linearbits/course-*` npm package built against `@linearbits/sdk` (`packages/sdk` in `LinearBits/linear-bits-oss`).
+Each directory under `courses/` is an independently versioned `@linearbits/course-*` npm package built against `@linearbits/sdk` (`packages/sdk` in `LinearBits/linear-bits`).
 
 | Course | Package | Version | Format | Online | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -39,14 +39,14 @@ Each directory under `courses/` is an independently versioned `@linearbits/cours
 ## Quick Start
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 npm ci
 ```
 
-`npm ci` runs `prepare:sources`. Without a sibling host, it downloads the [MIT SDK bundle](https://github.com/LinearBits/linear-courses-oss/releases/download/release%2F2026-12-15-oss/linearbits-course-sdk.bundle) with curl, verifies SHA-256 and the pinned package trees, then builds locally. Node 24.19+, Git and curl are required. No GitHub credentials are needed. For offline source setup, set `LINEARBITS_SOURCE_BUNDLE` to the downloaded file before installing.
+`npm ci` runs `prepare:sources`. Without a sibling host, it downloads the [MIT SDK bundle](https://github.com/LinearBits/linear-courses/releases/download/release%2F2026-12-15-oss/linearbits-course-sdk.bundle) with curl, verifies SHA-256 and the pinned package trees, then builds locally. Node 24.19+, Git and curl are required. No GitHub credentials are needed. For offline source setup, set `LINEARBITS_SOURCE_BUNDLE` to the downloaded file before installing.
 
-An existing `../linear-bits-oss` checkout takes precedence. Its SDK, animation runtime and architecture tools must match the pinned paths and be built. See [Contributing](CONTRIBUTING.md) for updating the pin and testing local changes.
+An existing `../linear-bits` checkout takes precedence. Its SDK, animation runtime and architecture tools must match the pinned paths and be built. See [Contributing](CONTRIBUTING.md) for updating the pin and testing local changes.
 
 Run the full verification suite (architecture boundaries, TypeScript checks, unit + runnable-lab tests, static preview hub, and course audits):
 
@@ -66,7 +66,7 @@ Run commands across the whole monorepo from the root, or scope any command to on
 
 | Command | What it runs |
 | --- | --- |
-| `npm run prepare:sources` | Links `@linearbits/{sdk,runtime,arch-tools}` from `../linear-bits-oss` or `.sources/linear-bits/`. |
+| `npm run prepare:sources` | Links `@linearbits/{sdk,runtime,arch-tools}` from `../linear-bits` or `.sources/linear-bits/`. |
 | `npm run clean` | Cleans compiled `dist/` artifacts across TypeScript course workspaces. |
 | `npm run arch` | Enforces package metadata, version parity, `LICENSE` parity, zero cross-course imports, and zero circular imports (`scripts/check-arch.mjs`). |
 | `npm run typecheck` | Runs `tsc --noEmit` on all TypeScript courses (`go`, `java`, `math`, `python`). |
@@ -127,7 +127,7 @@ linear-courses/
 
 ### Integration with `linear-bits`
 
-`linear-bits` mounts `../linear-courses-oss` as a sibling repository (configured in `scripts/workspace/manifest.json`, `.github/workspace-revisions.json`, and `linear-bits.code-workspace`) and links `courses/*` directly into Learn and `@linear-anim/animations`.
+`linear-bits` mounts `../linear-courses` as a sibling repository (configured in `scripts/workspace/manifest.json`, `.github/workspace-revisions.json`, and `linear-bits.code-workspace`) and links `courses/*` directly into Learn and `@linear-anim/animations`.
 
 ## Licensing and governance
 

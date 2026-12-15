@@ -86,11 +86,11 @@ test('planCoursePack scaffolds an @linearbits/sdk course pack with PackLessonBoo
   assert.equal(pkg.version, '0.2.0');
   assert.deepEqual(pkg.repository, {
     type: 'git',
-    url: 'git+https://github.com/LinearBits/linear-courses-oss.git',
+    url: 'git+https://github.com/LinearBits/linear-courses.git',
     directory: 'courses/rust-basics',
   });
   assert.deepEqual(pkg.bugs, {
-    url: 'https://github.com/LinearBits/linear-courses-oss/issues',
+    url: 'https://github.com/LinearBits/linear-courses/issues',
   });
   assert.deepEqual(pkg.linearPad, { pack: true });
   assert.deepEqual(Object.keys(pkg.exports), ['.', './curriculum', './navigation', './review']);

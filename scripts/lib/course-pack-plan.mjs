@@ -55,10 +55,10 @@ export function planCoursePack(
         private: false,
         repository: {
           type: 'git',
-          url: 'git+https://github.com/LinearBits/linear-courses-oss.git',
+          url: 'git+https://github.com/LinearBits/linear-courses.git',
           directory: `courses/${id}`,
         },
-        bugs: { url: 'https://github.com/LinearBits/linear-courses-oss/issues' },
+        bugs: { url: 'https://github.com/LinearBits/linear-courses/issues' },
         type: 'module',
         linearbits: { kind: 'plugin', pack: true },
         linearPad: { pack: true },

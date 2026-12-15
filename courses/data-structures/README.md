@@ -165,8 +165,8 @@ npm run --silent cli -- audit
 You need Node.js 24.19 or later.
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 # Workspace path: courses/data-structures (@linearbits/course-data-structures)
 npm ci
 npm run pages:build

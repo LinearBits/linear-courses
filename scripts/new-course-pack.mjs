@@ -93,7 +93,7 @@ function main() {
     if (inMonorepo) {
       console.log(`\nNext steps for @linearbits/course-${id} inside courses/${id}:
   1. npm install && npm run docs:build -w @linearbits/course-${id} && npm test -w @linearbits/course-${id}
-  2. From ../linear-bits-oss: npm run sync:content && npm --prefix web run build-pack-catalog && npm --prefix web run check:course-review`);
+  2. From ../linear-bits: npm run sync:content && npm --prefix web run build-pack-catalog && npm --prefix web run check:course-review`);
     } else {
       console.log(`\nNext steps for @linearbits/course-${id}:
   1. cd ${outDir} && npm install && npm run docs:build && npm test`);

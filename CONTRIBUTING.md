@@ -14,7 +14,7 @@ Open an issue with the **Content error** template. Select the course, name the l
    - Go on `PATH` for `courses/go` (CI uses Go `1.16.2`, matching the LinearBits judge; set `LINEAR_COURSE_RUNNER_GO_ROOT` to test a second Go installation alongside `PATH`)
    - JDK 15+ (`javac --release 15` / `java`) for `courses/java`
    - Python `3.12`+ for `courses/python` and `courses/math`
-3. Run `npm ci` at the repository root. `scripts/source-revisions.json` pins the LinearBits commit whose `@linearbits/{sdk,runtime,arch-tools}` sources the packs build against. A `../linear-bits-oss` checkout beside this repo is used when its pinned paths match that commit (build its packages there first with `npm run build:workspaces`; set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1` to build against a different one). Otherwise `postinstall` fetches the pinned sources into `.sources/linear-bits/`. `npm run pin:linear-bits` moves the pin to the sibling's `HEAD`.
+3. Run `npm ci` at the repository root. `scripts/source-revisions.json` pins the LinearBits commit whose `@linearbits/{sdk,runtime,arch-tools}` sources the packs build against. A `../linear-bits` checkout beside this repo is used when its pinned paths match that commit (build its packages there first with `npm run build:workspaces`; set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1` to build against a different one). Otherwise `postinstall` fetches the pinned sources into `.sources/linear-bits/`. `npm run pin:linear-bits` moves the pin to the sibling's `HEAD`.
 4. Edit sources under `courses/<course>/`, or scaffold a new course pack with `npm run new-course-pack -- <pack-id> "Display Name" --lang python`. Each course's `README.md` documents its authoring structure.
 5. Run verification for the course you changed (or the full repository):
    - Single course: `npm run test -w @linearbits/course-<slug> && npm run pages:build -w @linearbits/course-<slug>`
@@ -30,7 +30,7 @@ Open an issue with the **Content error** template. Select the course, name the l
 - Write original explanations, examples, and questions. Do not copy text from books, other courses, or problem sites.
 - Patch-bump a lesson's `contentVersion` when correcting its text. Bump a checkpoint's `contentVersion` only when its questions or answers change, since learners' recorded grades belong to the previous version.
 - Never import across sibling courses under `courses/*` or reach into host internals (`@/`, `@erp/`, `@job/`). `npm run arch` enforces workspace boundaries.
-- Packs are not published to npm. LinearBits builds them from a `linear-courses-oss` commit pinned in its `.github/workspace-revisions.json`, so a change reaches learners once LinearBits moves that pin and releases.
+- Packs are not published to npm. LinearBits builds them from a `linear-courses` commit pinned in its `.github/workspace-revisions.json`, so a change reaches learners once LinearBits moves that pin and releases.
 
 ## Contributor agreement and license
 

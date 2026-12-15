@@ -21,7 +21,7 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function writeSiteNotices(destination, courses) {
   const rev = revision();
-  const repo = 'https://github.com/LinearBits/linear-courses-oss';
+  const repo = 'https://github.com/LinearBits/linear-courses';
   const source = rev ? `${repo}/tree/${rev}` : repo;
   const manifest = { siteRevision: rev, noticeRevision: rev, source, sha256: {} };
   for (const file of files) {

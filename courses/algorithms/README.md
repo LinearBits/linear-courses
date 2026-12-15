@@ -170,8 +170,8 @@ Shared practice problems keep their canonical Learn pages; this course owns thei
 You need Node.js 24.19 or later.
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 # Workspace path: courses/algorithms (@linearbits/course-algorithms)
 npm ci
 npm test

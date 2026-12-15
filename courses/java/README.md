@@ -162,8 +162,8 @@ The web app bundles only the browser entry. The API reads `./curriculum` when it
 You need Node.js 24.19 or later and a JDK. CI pins Java 15, the version Linear Pad runs; `JAVA_HOME`, Homebrew `openjdk` or `PATH` all work.
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 # Workspace path: courses/java (@linearbits/course-java)
 npm ci
 npm test
