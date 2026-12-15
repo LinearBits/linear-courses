@@ -90,6 +90,7 @@ test('every pack ships byte-identical copies of the root legal files', () => {
       );
     }
     assert.equal(course.pkg.publishConfig, undefined, `${course.relDir} is distributed by sibling pin, not npm`);
+    assert.ok(course.pkg.files.includes('src'), `${course.relDir} must include the source for its packaged code`);
     const sdkPeer = course.pkg.peerDependencies?.['@linearbits/sdk'];
     if (sdkPeer) assert.equal(sdkPeer, '>=1.1.0 <2', `${course.relDir} bounds the SDK peer to its major`);
   }

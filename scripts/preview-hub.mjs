@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { MONOREPO_ROOT, discoverCourses } from './lib/courses.mjs';
 import { renderHubHtml } from './lib/preview-html.mjs';
+import { writeSiteNotices } from './site-notices.mjs';
 
 const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const HUB_DIR = join(MONOREPO_ROOT, 'preview');
@@ -71,7 +72,8 @@ export function installPreviewHub(courses, destination) {
         throw new Error(`Missing course preview: ${course.slug}`);
       }
     }
-    writeFileSync(join(stage, 'index.html'), renderHubHtml(courses), 'utf8');
+    const source = writeSiteNotices(stage, courses);
+    writeFileSync(join(stage, 'index.html'), renderHubHtml(courses, { source }), 'utf8');
     if (existsSync(destination)) {
       if (!lstatSync(destination).isDirectory()) throw new Error('Expected a preview directory');
       previous = mkdtempSync(join(parent, '.preview-old-'));

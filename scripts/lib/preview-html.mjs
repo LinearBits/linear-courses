@@ -22,7 +22,10 @@ export function escapeHtml(text) {
     .replaceAll('"', '&quot;');
 }
 
-export function renderHubHtml(courses, { hasPreviewPage = (course, file) => existsSync(join(course.dir, 'preview', file)) } = {}) {
+export function renderHubHtml(courses, {
+  hasPreviewPage = (course, file) => existsSync(join(course.dir, 'preview', file)),
+  source = 'https://github.com/LinearBits/linear-courses-oss',
+} = {}) {
   const cards = courses
     .map((course) => {
       const title = course.title ?? DISPLAY_TITLES[course.slug] ?? course.slug;
@@ -131,8 +134,9 @@ export function renderHubHtml(courses, { hasPreviewPage = (course, file) => exis
 ${cards}
     </section>
     <footer>
-      <a class="secondary" href="https://github.com/LinearBits/linear-courses-oss">LinearBits Courses source</a>
-      · <a class="secondary" href="https://github.com/LinearBits/linear-courses-oss/blob/main/LICENSE-MAP.md">Code, lesson and artwork licenses</a>
+      <a class="secondary" href="${escapeHtml(source)}">LinearBits Courses source</a>
+      · <a class="secondary" href="LICENSE-MAP.md">Code, lesson and artwork licenses</a>
+      · <a class="secondary" href="NOTICE">Attribution</a>
     </footer>
   </main>
 </body>
