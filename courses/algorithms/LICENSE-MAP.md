@@ -18,6 +18,6 @@ A file-level SPDX header or notice overrides this table for that file.
 
 ## Earlier releases
 
-The [earlier public tree](https://github.com/LinearBits/linear-courses/tree/a207251e1c9d88586f67e4f0a845647702651ae8) identified the repository as AGPL-3.0-or-later. This map does not withdraw any rights granted in that release. Check the version and provenance of the material you use. A package rename or SDK import change does not erase earlier grants.
+The earlier public release of `LinearBits/linear-courses` at commit `a207251e1c9d88586f67e4f0a845647702651ae8` identified the repository as AGPL-3.0-or-later. The original repository is now private. This map does not withdraw any rights granted in that release. Check the version and provenance of the material you use. A package rename or SDK import change does not erase earlier grants.
 
 Keep executable code separate from lesson text when reusing a mixed file. If you cannot establish which permissions cover a particular component, contact licensing@linearbits.com with the path and revision.

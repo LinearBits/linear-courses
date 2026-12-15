@@ -4,7 +4,7 @@ The [license map](LICENSE-MAP.md) identifies the public grants. No proprietary s
 
 For community software, you may sell copies, support or hosted access under the [AGPL-3.0-or-later license](LICENSE) if you comply with the applicable terms. You do not owe LinearBits a fee just because you run a business or compete with us.
 
-You may sell services built with the AGPL tooling. The [earlier release](https://github.com/LinearBits/linear-courses/tree/a207251e1c9d88586f67e4f0a845647702651ae8) offered AGPL terms. Check which version and rights you already have before requesting additional permissions.
+You may sell services built with the AGPL tooling. The [earlier release identified in the license map](LICENSE-MAP.md) offered AGPL terms. Check which version and rights you already have before requesting additional permissions.
 
 ## Bundling with a proprietary application
 
