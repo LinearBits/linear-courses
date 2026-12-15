@@ -12,11 +12,11 @@
 ![7 courses](https://img.shields.io/badge/courses-7-0ea5e9)
 ![Node 24.19+](https://img.shields.io/badge/node-%3E%3D24.19.0-16a34a)
 
-[**Browse the seven courses**](https://linearbits.github.io/linear-courses/) · [Learn](https://linearbits.com/learn/map) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses/releases/tag/release/2026-12-15-oss)
+[**Browse the seven courses**](https://courses.linearbits.com/) · [Learn](https://linearbits.com/learn/map) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses/releases/tag/release/2026-12-15-oss)
 
-[Algorithms syllabus](https://linearbits.github.io/linear-courses/algorithms/index.html) · [Mobile screenshot](docs/screenshots/algorithms-mobile.png) · [KaTeX notice](https://linearbits.github.io/linear-courses/math/assets/KaTeX-LICENSE.txt)
+[Algorithms syllabus](https://courses.linearbits.com/algorithms/index.html) · [Mobile screenshot](docs/screenshots/algorithms-mobile.png) · [KaTeX notice](https://courses.linearbits.com/math/assets/KaTeX-LICENSE.txt)
 
-[![Algorithms course with its study tools and searchable syllabus](docs/screenshots/algorithms.png)](https://linearbits.github.io/linear-courses/algorithms/index.html)
+[![Algorithms course with its study tools and searchable syllabus](docs/screenshots/algorithms.png)](https://courses.linearbits.com/algorithms/index.html)
 
 [Courses](#courses) · [Quick Start](#quick-start) · [Workspace Commands](#workspace-commands) · [Repository Architecture](#repository-architecture) · [Contributing](CONTRIBUTING.md)
 
