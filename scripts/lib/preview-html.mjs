@@ -61,44 +61,36 @@ export function renderHubHtml(courses, { hasPreviewPage = (course, file) => exis
   <style>
     :root {
       color-scheme: light dark;
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #475569;
-      --accent: #0f766e;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0b1120;
-        --surface: #111827;
-        --border: #1e293b;
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --accent: #2dd4bf;
-      }
+      --bg: light-dark(#fcfcfc, #171717);
+      --surface: light-dark(#ffffff, #1f1f1f);
+      --border: light-dark(#e6e6e6, #2e2e2e);
+      --text: light-dark(#171717, #ededed);
+      --muted: light-dark(#5c5c5c, #a8a8a8);
+      --accent: light-dark(#087852, #3ecf8e);
+      --accent-ink: light-dark(#ffffff, #14231c);
+      --accent-hover: light-dark(#066746, #6cdda8);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
     main { max-width: 1120px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
     header { margin-bottom: 2rem; }
-    header h1 { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 3vw, 2.35rem); letter-spacing: -0.02em; }
+    header h1 { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 3vw, 2.35rem); font-weight: 650; letter-spacing: -0.035em; }
     header p { margin: 0; color: var(--muted); max-width: 68ch; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
       gap: 1.25rem;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 8px;
       padding: 1.25rem;
       display: flex;
       flex-direction: column;
@@ -121,10 +113,12 @@ export function renderHubHtml(courses, { hasPreviewPage = (course, file) => exis
       text-decoration: none;
     }
     .pill:hover { border-color: var(--accent); color: var(--accent); }
-    .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding-top: 0.4rem; border-top: 1px solid var(--border); font-size: 0.88rem; }
-    .primary { color: var(--accent); font-weight: 600; text-decoration: none; }
-    .secondary { color: var(--muted); text-decoration: none; }
-    .primary:hover, .secondary:hover { text-decoration: underline; }
+    .card-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.7rem; border-top: 1px solid var(--border); font-size: 0.88rem; }
+    .primary { background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 0.3rem 0.65rem; font-weight: 600; text-decoration: none; }
+    .primary:hover { background: var(--accent-hover); }
+    .secondary { color: var(--muted); text-decoration: underline; text-underline-offset: 0.18em; }
+    .secondary:hover { color: var(--accent); }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   </style>
 </head>
 <body>
