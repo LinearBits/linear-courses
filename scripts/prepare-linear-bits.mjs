@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -20,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  checkHostCheckout, gitEnv, readLinearBitsSource, sourceDrift, verifySourceObjects,
+  checkHostCheckout, gitEnv, installBundle, readLinearBitsSource, sourceDrift, verifySourceObjects,
 } from './lib/linear-bits-source.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,24 +43,6 @@ function ensureSymlink(linkPath, targetDir) {
     unlinkSync(linkPath);
   }
   symlinkSync(desired, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
-}
-
-function installBundle(source, stage, git, environment) {
-  const { url, sha256, commit } = source.bundle;
-  const local = environment.LINEARBITS_SOURCE_BUNDLE;
-  const bytes = local ? readFileSync(local) : execFileSync('curl', [
-    '--disable', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
-    '--retry', '2', '--max-time', '90', url,
-  ], { maxBuffer: 8 * 1024 * 1024 });
-  if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
-    throw new Error('Unexpected LinearBits SDK bundle checksum.');
-  }
-  const file = join(stage, '.git', 'sdk.bundle');
-  writeFileSync(file, bytes);
-  git('bundle', 'unbundle', file);
-  writeFileSync(join(stage, '.git', 'info', 'exclude'), '/packages/*/dist/\n');
-  git('checkout', '--quiet', '--detach', commit);
-  rmSync(file);
 }
 
 function fetchSparseLinearBits(source, target, environment) {

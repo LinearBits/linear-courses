@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export const SOURCE_REVISIONS = new URL('../source-revisions.json', import.meta.url);
 export const ALLOW_UNPINNED = 'LINEARBITS_ALLOW_UNPINNED_SIBLINGS';
@@ -99,4 +101,22 @@ export function checkHostCheckout(directory, source, environment = process.env, 
     return;
   }
   throw new Error(message);
+}
+
+export function installBundle(source, stage, git, environment) {
+  const { url, sha256, commit } = source.bundle;
+  const local = environment.LINEARBITS_SOURCE_BUNDLE;
+  const bytes = local ? readFileSync(local) : execFileSync('curl', [
+    '--disable', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
+    '--retry', '2', '--max-time', '90', url,
+  ], { maxBuffer: 8 * 1024 * 1024 });
+  if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
+    throw new Error('Unexpected LinearBits SDK bundle checksum.');
+  }
+  const file = join(stage, '.git', 'sdk.bundle');
+  writeFileSync(file, bytes);
+  git('bundle', 'unbundle', file);
+  writeFileSync(join(stage, '.git', 'info', 'exclude'), '/packages/*/dist/\n');
+  git('checkout', '--quiet', '--detach', commit);
+  rmSync(file);
 }
