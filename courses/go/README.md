@@ -152,8 +152,8 @@ The web app bundles only the browser entry. The API reads `./curriculum` when it
 You need Node.js 24.19 or later and Go on your `PATH`. CI pins Go 1.16.2, the version Linear Pad runs, and every lab also runs on current Go.
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 # Workspace path: courses/go (@linearbits/course-go)
 npm ci
 npm test

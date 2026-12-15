@@ -41,7 +41,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const { values } = parseArgs({
     options: { from: { type: 'string' }, revision: { type: 'string' } },
   });
-  const from = resolve(values.from?.trim() || fileURLToPath(new URL('../../linear-bits-oss', import.meta.url)));
+  const from = resolve(values.from?.trim() || fileURLToPath(new URL('../../linear-bits', import.meta.url)));
   const pinned = pinLinearBits({ from, ...(values.revision ? { revision: values.revision.trim() } : {}) });
   console.log(`✓ pinned linear-bits ${pinned.revision}. Push that commit before merging this pin.`);
 }

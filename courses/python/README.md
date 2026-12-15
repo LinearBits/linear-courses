@@ -170,8 +170,8 @@ The web app bundles only the browser entry. The API reads `./curriculum` when it
 You need Node.js 24.19 or later and Python 3.10 or later as `python3` (CI uses 3.12).
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 # Workspace path: courses/python (@linearbits/course-python)
 npm ci
 npm test

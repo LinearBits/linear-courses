@@ -17,8 +17,8 @@ import { PACK_LEGAL_FILES, discoverCourses } from './courses.mjs';
 
 export { extractSpecifiers, findImportCycles };
 
-const EXPECTED_REPO_URL = 'git+https://github.com/LinearBits/linear-courses-oss.git';
-const EXPECTED_BUGS_URL = 'https://github.com/LinearBits/linear-courses-oss/issues';
+const EXPECTED_REPO_URL = 'git+https://github.com/LinearBits/linear-courses.git';
+const EXPECTED_BUGS_URL = 'https://github.com/LinearBits/linear-courses/issues';
 const MAX_ROOT_SCRIPT_LOC = 300;
 
 function checkCourseMetadata(course, { rootLicense, lockfile, violations }) {

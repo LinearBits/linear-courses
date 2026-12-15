@@ -116,10 +116,10 @@ test('checkMonorepoArchitecture detects boundary, cycle, metadata, license, vers
         linearbits: { kind: 'plugin', pack: true },
         repository: {
           type: 'git',
-          url: 'git+https://github.com/LinearBits/linear-courses-oss.git',
+          url: 'git+https://github.com/LinearBits/linear-courses.git',
           directory: 'courses/alpha',
         },
-        bugs: { url: 'https://github.com/LinearBits/linear-courses-oss/issues' },
+        bugs: { url: 'https://github.com/LinearBits/linear-courses/issues' },
         devDependencies: { '@linearbits/plugin-sdk': 'file:dev-packs/sdk.tgz' },
       }),
     );

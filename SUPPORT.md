@@ -1,10 +1,10 @@
 # Getting help with LinearBits Courses
 
-Which course, lesson and exercise are you working through? Ask in [Discussions](https://github.com/LinearBits/linear-courses-oss/discussions) for setup help, usage questions and early ideas.
+Which course, lesson and exercise are you working through? Ask in [Discussions](https://github.com/LinearBits/linear-courses/discussions) for setup help, usage questions and early ideas.
 
 ## Report a problem
 
-Search [existing issues](https://github.com/LinearBits/linear-courses-oss/issues) first. If the problem is new, [choose a report type](https://github.com/LinearBits/linear-courses-oss/issues/new/choose) and include the following.
+Search [existing issues](https://github.com/LinearBits/linear-courses/issues) first. If the problem is new, [choose a report type](https://github.com/LinearBits/linear-courses/issues/new/choose) and include the following.
 
 - A lesson slug, exercise name and the smallest input that shows the problem.
 - Steps someone else can repeat, the actual result and what you expected.
@@ -14,4 +14,4 @@ Use synthetic examples. Remove credentials, personal information and private URL
 
 ## Sensitive reports
 
-Report potential vulnerabilities through [private reporting](https://github.com/LinearBits/linear-courses-oss/security/advisories/new). Follow the [security policy](SECURITY.md) and keep details out of issues. For harassment or other conduct concerns, see the [code of conduct](CODE_OF_CONDUCT.md).
+Report potential vulnerabilities through [private reporting](https://github.com/LinearBits/linear-courses/security/advisories/new). Follow the [security policy](SECURITY.md) and keep details out of issues. For harassment or other conduct concerns, see the [code of conduct](CODE_OF_CONDUCT.md).

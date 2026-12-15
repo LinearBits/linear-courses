@@ -24,7 +24,7 @@ export function escapeHtml(text) {
 
 export function renderHubHtml(courses, {
   hasPreviewPage = (course, file) => existsSync(join(course.dir, 'preview', file)),
-  source = 'https://github.com/LinearBits/linear-courses-oss',
+  source = 'https://github.com/LinearBits/linear-courses',
 } = {}) {
   const cards = courses
     .map((course) => {

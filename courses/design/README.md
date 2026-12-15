@@ -157,8 +157,8 @@ Each Atlas problem's quiz bank has its own package export, so a Learn problem lo
 You need Node.js 24.19 or later.
 
 ```bash
-git clone https://github.com/LinearBits/linear-courses-oss.git
-cd linear-courses-oss
+git clone https://github.com/LinearBits/linear-courses.git
+cd linear-courses
 # Workspace path: courses/design (@linearbits/course-design)
 npm ci
 npm run pages:build
