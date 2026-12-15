@@ -170,7 +170,7 @@ test('ships compiled cheatsheet, flashcards, and glossary JSON exports', () => {
   assert.ok(cheatsheet.referenceDecks.length >= 1);
   assert.ok(Array.isArray(flashcards) && flashcards.length >= 140);
   assert.ok(Array.isArray(glossary) && glossary.length >= 50);
-  assert.equal(pack.version, '2.3.2');
+  assert.equal(pack.version, '2.4.0');
 });
 
 test('generates interactive study suite preview pages and runs CLI commands', () => {

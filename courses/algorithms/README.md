@@ -5,7 +5,7 @@
 **Graphs, dynamic programming, backtracking, binary search, greedy and 24 reusable algorithm patterns, taught as notebook lessons with animations, replays, quests and graded checkpoints.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
-[![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-0f766e)](package.json)
+[![Version 1.6.0](https://img.shields.io/badge/version-1.6.0-0f766e)](package.json)
 ![13 topics](https://img.shields.io/badge/topics-13-0ea5e9)
 ![57 lessons](https://img.shields.io/badge/lessons-57-f59e0b)
 ![180 practice problems](https://img.shields.io/badge/practice%20problems-180-7c3aed)

@@ -217,7 +217,7 @@ test('every lesson lab and practice reference compiles cleanly under javac --rel
 
 test('exports synthesized cheatsheet, flashcards, and glossary JSON artifacts', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '2.3.2');
+  assert.equal(pkg.version, '2.4.0');
   for (const subpath of ['./toolkit', './cheatsheet', './flashcards', './glossary']) {
     assert.ok(pkg.exports[subpath], `Missing export ${subpath}`);
   }

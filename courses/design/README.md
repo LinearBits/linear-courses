@@ -5,7 +5,7 @@
 **Design data structures and APIs that keep their promises: LRU caches, rate limiters, versioned state, iterators and interval sets, then carry the same invariants to locks, caches, hash rings, replicas, retries and SLOs, taught as notebook lessons and practiced on the 30-problem Design Atlas.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
-[![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-0f766e)](package.json)
+[![Version 1.6.0](https://img.shields.io/badge/version-1.6.0-0f766e)](package.json)
 ![25 lessons](https://img.shields.io/badge/lessons-25-f59e0b)
 ![30 Atlas problems](https://img.shields.io/badge/Design%20Atlas-30%20problems-7c3aed)
 ![2 checkpoints, 24 questions](https://img.shields.io/badge/checkpoints-2%20%C2%B7%2024%20questions-16a34a)

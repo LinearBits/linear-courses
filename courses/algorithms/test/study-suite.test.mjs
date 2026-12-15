@@ -139,7 +139,7 @@ test('courseTrackPages generates all 8 companion study pages and course-data.js'
 });
 
 test('published JSON exports match compiled study suite and package.json declarations', () => {
-  assert.equal(pkg.version, '1.5.1');
+  assert.equal(pkg.version, '1.6.0');
   assert.equal(pkg.exports['./toolkit'], './src/toolkit.json');
   assert.equal(pkg.exports['./cheatsheet'], './src/cheatsheet.json');
   assert.equal(pkg.exports['./flashcards'], './src/flashcards.json');

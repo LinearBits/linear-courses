@@ -24,8 +24,8 @@ const studyData = compileTrackStudySuite(input);
 const pages = courseTrackPages(input);
 
 test('package metadata agrees with the lockfile and exposes study assets', () => {
-  assert.equal(pkg.version, '1.5.2');
-  assert.equal(lockfile.packages['courses/design']?.version, '1.5.2');
+  assert.equal(pkg.version, '1.6.0');
+  assert.equal(lockfile.packages['courses/design']?.version, '1.6.0');
   assert.equal(pkg.exports['./toolkit'], './src/toolkit.json');
   assert.equal(pkg.exports['./cheatsheet'], './src/cheatsheet.json');
   assert.equal(pkg.exports['./flashcards'], './src/flashcards.json');

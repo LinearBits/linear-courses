@@ -206,7 +206,7 @@ test('generates all 8 interactive study suite pages and embeds workbench & study
 });
 
 test('package.json exports match compiled study artifacts at version 1.4.1', () => {
-  assert.equal(pkg.version, '1.4.1');
+  assert.equal(pkg.version, '1.5.0');
   assert.equal(pkg.exports['./toolkit'], './src/toolkit.json');
   assert.equal(pkg.exports['./cheatsheet'], './src/cheatsheet.json');
   assert.equal(pkg.exports['./flashcards'], './src/flashcards.json');

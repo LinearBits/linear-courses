@@ -49,7 +49,7 @@ const curriculum: PackCurriculum = {
       id: COURSE_ID,
       title: 'Calculus',
       summary:
-        "Single-variable calculus for CS and ML: limits, derivatives, optimization, integrals, series, Taylor polynomials, Newton's method, plus the discrete math and probability behind algorithms.",
+        "Calculus for CS and ML: limits, derivatives, integrals and series, plus the discrete math and probability behind algorithms.",
       topics: [limitsTopic, derivativesTopic, integralsTopic, seriesTopic, discreteTopic, capstoneTopic].map(withCatalogMetadata),
     },
   ],

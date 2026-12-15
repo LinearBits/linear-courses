@@ -5,7 +5,7 @@
 **Single-variable calculus, plus the discrete math and probability behind algorithms, for computer science and machine learning, taught as notebook lessons with runnable Python labs, animated plots and graded checkpoints.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
-[![Version 2.2.1](https://img.shields.io/badge/version-2.2.1-0f766e)](package.json)
+[![Version 2.3.0](https://img.shields.io/badge/version-2.3.0-0f766e)](package.json)
 ![20 lessons](https://img.shields.io/badge/lessons-20-f59e0b)
 ![20 Python labs](https://img.shields.io/badge/Python%20labs-20-3776ab)
 ![26 practice problems](https://img.shields.io/badge/practice%20problems-26-ea580c)
@@ -91,7 +91,7 @@ Calculus shows up all over computing: in growth rates and Big-O, in gradients an
 
 ## Syllabus
 
-v2.2.1 · 20 lessons · 20 runnable labs · 26 practice problems · 6 graded checkpoints
+v2.3.0 · 20 lessons · 20 runnable labs · 26 practice problems · 6 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |

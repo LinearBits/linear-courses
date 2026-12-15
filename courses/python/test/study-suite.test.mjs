@@ -96,7 +96,7 @@ test('validates the Python Data-Model & Stdlib Workbench toolkit and item links'
 });
 
 test('emits populated JSON study exports for cheatsheet, flashcards, and glossary', () => {
-  assert.equal(pack.version, '2.3.2');
+  assert.equal(pack.version, '2.4.0');
   assert.equal(cheatsheet.courseId, 'python-micro-coding');
   assert.equal(cheatsheet.sections.length, 14);
   assert.ok(cheatsheet.referenceDecks.length >= 1);

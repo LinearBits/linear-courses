@@ -5,7 +5,7 @@
 **The small Python code shapes that combine into full algorithms and data structures, one runnable lab at a time.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
-[![Version 2.3.2](https://img.shields.io/badge/version-2.3.2-0f766e)](package.json)
+[![Version 2.4.0](https://img.shields.io/badge/version-2.4.0-0f766e)](package.json)
 ![50 lessons](https://img.shields.io/badge/lessons-50-f59e0b)
 ![50 Python labs](https://img.shields.io/badge/Python%20labs-50-3776AB?logo=python&logoColor=white)
 ![46 practice problems](https://img.shields.io/badge/practice%20problems-46-7c3aed)
@@ -128,7 +128,7 @@ Building the static review site (`npm run pages:build` or `npm run preview`) com
 
 ## Syllabus
 
-v2.3.2 · 50 lessons · 50 runnable labs · 46 practice problems · 15 graded checkpoints
+v2.4.0 · 50 lessons · 50 runnable labs · 46 practice problems · 15 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |

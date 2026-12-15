@@ -5,7 +5,7 @@
 **Arrays, strings, hash maps, linked lists, stacks and queues, trees, tries, heaps, matrices and SQL, taught as notebook lessons with animations, Memory Cards, quests and graded checkpoints.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
-[![Version 1.4.1](https://img.shields.io/badge/version-1.4.1-0f766e)](package.json)
+[![Version 1.5.0](https://img.shields.io/badge/version-1.5.0-0f766e)](package.json)
 ![10 topics](https://img.shields.io/badge/topics-10-0ea5e9)
 ![35 lessons](https://img.shields.io/badge/lessons-35-f59e0b)
 ![172 practice problems](https://img.shields.io/badge/practice%20problems-172-7c3aed)

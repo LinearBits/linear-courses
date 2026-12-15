@@ -9659,20 +9659,20 @@
       "title": "A crash costs a redelivery, not a message",
       "tone": "orange",
       "body": [
-        "Three messages wait. The worker receives `pay-1`, which leases it for `3` ticks, applies `+50` with its idempotency record, then [[red|crashes before the ack]].",
-        "At `t=3` the lease expires and `pay-1` arrives again; the record says it is done, so the worker only acks. `bad-3` fails twice and moves to the dead-letter queue."
+        "Three messages wait. The worker receives `p1`, which leases it for `3` ticks, applies `+50` with its idempotency record, then [[red|crashes before the ack]].",
+        "At `t=3` the lease expires and `p1` arrives again; the record says it is done, so the worker only acks. `b3` fails twice and moves to the dead-letter queue."
       ],
       "note": "Invariant: only an ack deletes a message, so every message is delivered at least once.",
       "scene": {
         "kind": "array",
-        "headline": "Queue with visibility timeout 3 and at most 2 receives",
+        "headline": "Visibility timeout 3, at most 2 receives",
         "rows": [
           {
             "label": "message",
             "values": [
-              "pay-1",
-              "pay-2",
-              "bad-3"
+              "p1",
+              "p2",
+              "b3"
             ],
             "showIndex": false
           },
@@ -9688,21 +9688,21 @@
           {
             "label": "state",
             "values": [
-              "ready",
-              "ready",
-              "ready"
+              "open",
+              "open",
+              "open"
             ],
             "showIndex": false
           }
         ],
         "frames": [
           {
-            "hint": "t=0: the worker leases pay-1, applies +50, and crashes before acking",
+            "hint": "t=0: the worker leases p1, applies +50, and crashes before acking",
             "values": [
               [
-                "pay-1",
-                "pay-2",
-                "bad-3"
+                "p1",
+                "p2",
+                "b3"
               ],
               [
                 1,
@@ -9710,9 +9710,9 @@
                 0
               ],
               [
-                "leased",
-                "ready",
-                "ready"
+                "held",
+                "open",
+                "open"
               ]
             ],
             "marks": [
@@ -9741,12 +9741,12 @@
             }
           },
           {
-            "hint": "t=1: pay-2 succeeds and is acked; t=2: bad-3 fails with no ack",
+            "hint": "t=1: p2 succeeds and is acked; t=2: b3 fails with no ack",
             "values": [
               [
-                "pay-1",
-                "pay-2",
-                "bad-3"
+                "p1",
+                "p2",
+                "b3"
               ],
               [
                 1,
@@ -9754,9 +9754,9 @@
                 1
               ],
               [
-                "leased",
-                "acked",
-                "leased"
+                "held",
+                "done",
+                "held"
               ]
             ],
             "marks": [
@@ -9786,12 +9786,12 @@
             }
           },
           {
-            "hint": "t=3: pay-1's lease expires; receive 2 finds it applied, so the worker only acks",
+            "hint": "t=3: p1's lease expires; receive 2 finds it applied, so the worker only acks",
             "values": [
               [
-                "pay-1",
-                "pay-2",
-                "bad-3"
+                "p1",
+                "p2",
+                "b3"
               ],
               [
                 2,
@@ -9799,9 +9799,9 @@
                 1
               ],
               [
-                "acked",
-                "acked",
-                "leased"
+                "done",
+                "done",
+                "held"
               ]
             ],
             "marks": [
@@ -9819,7 +9819,7 @@
                 "tone": "green"
               },
               {
-                "label": "pay-1",
+                "label": "p1",
                 "value": "repeat skipped",
                 "tone": "blue"
               }
@@ -9830,12 +9830,12 @@
             }
           },
           {
-            "hint": "t=5: bad-3 fails again; at t=8 it has 2 receives and moves to the DLQ",
+            "hint": "t=5: b3 fails again; at t=8 it has 2 receives and moves to the DLQ",
             "values": [
               [
-                "pay-1",
-                "pay-2",
-                "bad-3"
+                "p1",
+                "p2",
+                "b3"
               ],
               [
                 2,
@@ -9843,9 +9843,9 @@
                 2
               ],
               [
-                "acked",
-                "acked",
-                "dead"
+                "done",
+                "done",
+                "DLQ"
               ]
             ],
             "marks": [
@@ -9864,7 +9864,7 @@
               },
               {
                 "label": "DLQ",
-                "value": "bad-3",
+                "value": "b3",
                 "tone": "orange"
               }
             ],
@@ -9915,7 +9915,7 @@
                 ]
               }
             ],
-            "footer": "Delivery is at least once; the consumer makes the effect happen once."
+            "footer": "Delivery is at least once; consumers apply effects once."
           }
         },
         {
@@ -10165,7 +10165,7 @@
       "note": "Invariant: each key lives on exactly one shard, computed the same way by every router.",
       "scene": {
         "kind": "array",
-        "headline": "1,000 order ids on 4 shards, by range and by hash",
+        "headline": "1,000 ids on 4 shards, by range and by hash",
         "rows": [
           {
             "label": "shard",
@@ -10180,20 +10180,20 @@
           {
             "label": "range",
             "values": [
-              "0-249",
-              "250-499",
-              "500-749",
-              "750-999"
+              "<250",
+              "<500",
+              "<750",
+              "<1k"
             ],
             "showIndex": false
           },
           {
             "label": "hash",
             "values": [
-              "h%4=0",
-              "h%4=1",
-              "h%4=2",
-              "h%4=3"
+              "%4=0",
+              "%4=1",
+              "%4=2",
+              "%4=3"
             ],
             "showIndex": false
           }
@@ -10890,7 +10890,7 @@
                 ]
               },
               {
-                "title": "Choose per partition",
+                "title": "Choose per op",
                 "icon": "scale",
                 "tone": "purple",
                 "wins": true,
@@ -11621,7 +11621,7 @@
             ],
             "cost": {
               "time": "O(1) per vote request or fenced write",
-              "space": "currentTerm and votedFor per node, kept on disk; one token in storage"
+              "space": "term and vote per node on disk; top token in storage"
             }
           }
         }
@@ -12276,7 +12276,7 @@
               }
             ],
             "cost": {
-              "time": "put: a log append plus O(log m) in the memtable; get: one search per SSTable the bloom filter cannot rule out",
+              "time": "put: log append + O(log m); get: 1 search per unfiltered SST",
               "space": "O(keys), plus old versions and tombstones until compaction"
             }
           }
@@ -12297,7 +12297,7 @@
       "note": "A versioned URL never needs a purge: new bytes get a new URL, and old URLs simply age out.",
       "scene": {
         "kind": "array",
-        "headline": "Requests at t = 0, 20, 40, 70; v2 deployed at t = 30",
+        "headline": "Requests at t=0, 20, 40, 70; v2 ships at t=30",
         "rows": [
           {
             "label": "t",
@@ -12869,8 +12869,8 @@
               }
             ],
             "cost": {
-              "time": "O(1) API work per upload and per URL; the bytes never pass through the API",
-              "space": "one small row per object; the bytes live in object storage and edge caches"
+              "time": "O(1) API work per upload; the bytes bypass the API",
+              "space": "one row per object; bytes sit in blob storage and caches"
             }
           }
         }
@@ -13047,8 +13047,8 @@
                 "icon": "scroll",
                 "tone": "blue",
                 "lines": [
-                  "create and redirect",
-                  "no edits or analytics",
+                  "create + redirect",
+                  "no edits or stats",
                   "p99 under 50 ms"
                 ]
               },
@@ -13057,7 +13057,7 @@
                 "icon": "chart",
                 "tone": "orange",
                 "lines": [
-                  "35k redirects/s peak",
+                  "35k redirects/s",
                   "9.1 TB in 5 years",
                   "100 GB hot set"
                 ]
@@ -13068,7 +13068,7 @@
                 "tone": "green",
                 "lines": [
                   "a cache for reads",
-                  "10 shards for storage",
+                  "10 storage shards",
                   "3 replicas each"
                 ]
               }
@@ -13093,8 +13093,7 @@
                 "icon": "key",
                 "tone": "orange",
                 "lines": [
-                  "token bucket",
-                  "idempotency key",
+                  "rate limit + idempotency key",
                   "leased id, base 62",
                   "write W = 2 of 3"
                 ]
@@ -13362,8 +13361,8 @@
               }
             ],
             "cost": {
-              "time": "O(1) per create and per redirect; a cache miss adds one quorum read",
-              "space": "about 500 bytes per link, 9.1 TB over five years before replication"
+              "time": "O(1) per create or redirect; a miss adds one quorum read",
+              "space": "~500 B per link: 9.1 TB in 5 years before replication"
             }
           }
         }

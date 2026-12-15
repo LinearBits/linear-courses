@@ -5,7 +5,7 @@
 **The small Go code shapes that combine into full algorithms and data structures, one runnable lab at a time.**
 
 [![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](#license)
-[![Version 2.3.2](https://img.shields.io/badge/version-2.3.2-0f766e)](package.json)
+[![Version 2.4.0](https://img.shields.io/badge/version-2.4.0-0f766e)](package.json)
 ![48 lessons](https://img.shields.io/badge/lessons-48-f59e0b)
 ![48 Go labs](https://img.shields.io/badge/Go%20labs-48-00ADD8?logo=go&logoColor=white)
 ![44 practice problems](https://img.shields.io/badge/practice%20problems-44-7c3aed)
@@ -98,7 +98,7 @@ Solving algorithm problems in Go comes down to a handful of small code shapes us
 
 ## Syllabus
 
-v2.3.2 · 48 lessons · 48 runnable labs · 44 practice problems · 14 graded checkpoints
+v2.4.0 · 48 lessons · 48 runnable labs · 44 practice problems · 14 graded checkpoints
 
 | Chapter | Lessons | Labs | Practice problems | Checkpoints |
 | --- | ---: | ---: | ---: | ---: |
@@ -121,7 +121,7 @@ v2.3.2 · 48 lessons · 48 runnable labs · 44 practice problems · 14 graded ch
 
 ## Interactive Study Suite & Go Workbench
 
-Alongside the Linear Pad curriculum, v2.3.2 ships a standalone **Study Suite** (`npm run preview` / `npm run pages:build`) and a bespoke **Go Runtime & Idiom Workbench** exported at `@linearbits/course-go/toolkit`:
+Alongside the Linear Pad curriculum, v2.4.0 ships a standalone **Study Suite** (`npm run preview` / `npm run pages:build`) and a bespoke **Go Runtime & Idiom Workbench** exported at `@linearbits/course-go/toolkit`:
 
 - **Go Shape Decision Wizard** — 11-node decision tree choosing `[N]T` vs `make([]T, 0, n)` vs `s[:n:n]`, `map[K]struct{}` vs struct keys, value vs pointer receivers, `strings.Builder`, `sync.Mutex` vs channels, and `context` / `errors.Is`.
 - **Go Slice Growth & Aliasing Simulator** — interactive `append` / `initialCap` capacity calculator modeling `<1024` doubling, `~1.25x` large growth, backing-array copy counts, and `s[:len:len]` aliasing safety.
