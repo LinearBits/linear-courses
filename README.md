@@ -1,6 +1,10 @@
 <div align="center">
 
+<img src=".github/icon.svg" width="84" height="84" alt="A golden graduation cap above an open blue book">
+
 # LinearBits Courses
+
+[Discussions](https://github.com/LinearBits/linear-courses-oss/discussions) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
 **Seven LinearBits curriculum packs with open-source tooling, notebook lessons, runnable labs, interactive animations, workbenches, flashcards, Pattern Quests, and graded checkpoints.** See the [license map](LICENSE-MAP.md) for lesson and artwork terms and earlier releases.
 
