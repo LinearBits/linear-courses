@@ -393,7 +393,7 @@ func main() {
 
 import "testing"
 
-func TestClamp(t *testing.T) {
+func TestClampTable(t *testing.T) {
 	tests := []struct {
 		name             string
 		value, low, high int
@@ -407,8 +407,8 @@ func TestClamp(t *testing.T) {
 		tc := tc // Go 1.21 and earlier share one loop variable
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := Clamp(tc.value, tc.low, tc.high); got != tc.want {
-				t.Errorf("Clamp(%d, %d, %d) = %d; want %d", tc.value, tc.low, tc.high, got, tc.want)
+			if got := clamp(tc.value, tc.low, tc.high); got != tc.want {
+				t.Errorf("clamp(%d, %d, %d) = %d; want %d", tc.value, tc.low, tc.high, got, tc.want)
 			}
 		})
 	}
