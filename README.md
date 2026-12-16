@@ -1,26 +1,77 @@
-<div align="center">
+# ![LinearBits Courses](docs/showcase/cover.svg)
 
-<img src=".github/icon.svg" width="84" height="84" alt="A golden graduation cap above an open blue book">
+**Move a secant line until it becomes a tangent.** In the calculus workbench, choose Interactive Simulators, shrink the step size and compare the slope with the exact derivative.
 
-# LinearBits Courses
+[**Try the calculus workbench**](https://courses.linearbits.com/math/workbench.html#calculators) · [Features](#features) · [First contribution](#first-contribution) · [Run locally](#quick-start)
 
-[Discussions](https://github.com/LinearBits/linear-courses/discussions) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+<a href="https://courses.linearbits.com/math/workbench.html#calculators">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/showcase/narrow.png">
+    <img src="docs/showcase/plot.png" alt="Calculus workbench with the secant step, exact derivative, midpoint sum and a plot of the function" width="100%">
+  </picture>
+</a>
 
-**Seven LinearBits curriculum packs with open-source tooling, notebook lessons, runnable labs, interactive animations, workbenches, flashcards, Pattern Quests, and graded checkpoints.** See the [license map](LICENSE-MAP.md) for lesson and artwork terms and earlier releases.
+## Features
 
-[![Software under AGPL-3.0-or-later](https://img.shields.io/badge/software-AGPL--3.0--or--later-2563eb)](LICENSE)
-![7 courses](https://img.shields.io/badge/courses-7-0ea5e9)
-![Node 24.19+](https://img.shields.io/badge/node-%3E%3D24.19.0-16a34a)
+- <img src="docs/showcase/book.svg" width="22" height="22" alt=""> **Choose a path.** Browse [seven courses](https://courses.linearbits.com/) in algorithms, data structures, design, programming and calculus.
+- <img src="docs/showcase/code.svg" width="22" height="22" alt=""> **Predict before running.** Trace a program, enter its output and compare your reasoning with the [lab](https://courses.linearbits.com/algorithms/labs.html).
+- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Experiment visually.** Change a parameter in a simulator, compare trade-offs or trace how state changes.
+- <img src="docs/showcase/check.svg" width="22" height="22" alt=""> **Check your recall.** Practice with flashcards, mock exams, review questions and graded checkpoints.
 
-[**Browse the seven courses**](https://courses.linearbits.com/) · [Learn](https://linearbits.com/learn/map) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses/releases/tag/release/2026-12-15-oss)
+<a href="docs/showcase/workflow.svg">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/showcase/steps.svg">
+    <img src="docs/showcase/workflow.svg" alt="Read a lesson → Predict output → Check the result" width="100%">
+  </picture>
+</a>
 
-[Algorithms syllabus](https://courses.linearbits.com/algorithms/index.html) · [Mobile screenshot](docs/screenshots/algorithms-mobile.png) · [KaTeX notice](https://courses.linearbits.com/math/assets/KaTeX-LICENSE.txt)
+<details>
+<summary><strong>Study tools and course formats</strong></summary>
 
-[![Algorithms course with its study tools and searchable syllabus](docs/screenshots/algorithms.png)](https://courses.linearbits.com/algorithms/index.html)
+- Search the syllabus, follow a roadmap and mark what you have mastered. Review key terms in a glossary or revisit a cheat sheet.
+- Read notebook lessons with animations and replays. Work through Pattern Quests, practice sets and Bug Clinic exercises where the pack includes them.
+- Use a decision wizard, compare idioms and trade-offs, trace state and memory or try a refactoring drill and a production case study.
+- Study in the standalone preview or open the [Learn course map](https://linearbits.com/learn/map). Available tools vary by course.
 
-[Courses](#courses) · [Quick Start](#quick-start) · [Workspace Commands](#workspace-commands) · [Repository Architecture](#repository-architecture) · [Contributing](CONTRIBUTING.md)
+</details>
 
-</div>
+<details>
+<summary><strong>What the seven packs teach</strong></summary>
+
+- [Algorithms](courses/algorithms/README.md) covers patterns such as binary search, backtracking and dynamic programming. [Data Structures](courses/data-structures/README.md) adds practice and memory cards.
+- [System Design](courses/design/README.md) explores systems and object-oriented design with a problem atlas.
+- Work through small programs and labs in [Go](courses/go/README.md), [Java](courses/java/README.md) or [Python](courses/python/README.md).
+- [Calculus](courses/math/README.md) pairs mathematical notation with Python exercises and visual experiments.
+
+</details>
+
+<details>
+<summary><strong>See the runtime simulator</strong></summary>
+
+In the [algorithm simulator](https://courses.linearbits.com/algorithms/workbench.html#calculators), change the input size and see which growth rates fit the time budget.
+
+![In the algorithm simulator, change the input size and see which growth rates fit the time budget.](docs/showcase/algo.png)
+
+</details>
+
+## First contribution
+
+Compare one [Algorithms flashcard](courses/algorithms/src/flashcards.json) with its lesson. If the answer is ambiguous, [report a content error](https://github.com/LinearBits/linear-courses/issues/new?template=content-error.yml) or send a corrected example. After [setup](#quick-start), run just that course’s tests.
+
+```sh
+npm test -w @linearbits/course-algorithms
+```
+
+[Contributing](CONTRIBUTING.md) · [Open an issue](https://github.com/LinearBits/linear-courses/issues/new/choose) · [Discussions](https://github.com/LinearBits/linear-courses/discussions) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [License map](LICENSE-MAP.md)
+
+<details>
+<summary><strong>Setup help</strong></summary>
+
+If `prepare:sources` reports a mismatch, compare the sibling host with [the pinned package trees](scripts/source-revisions.json). The standalone setup below works in a directory without a sibling host.
+
+</details>
+
+[Algorithms syllabus](https://courses.linearbits.com/algorithms/index.html) · [Study on a phone](docs/screenshots/algorithms-mobile.png) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses/releases/tag/release/2026-12-15-oss) · [KaTeX notice](https://courses.linearbits.com/math/assets/KaTeX-LICENSE.txt)
 
 ## Courses
 
@@ -28,13 +79,13 @@ Each directory under `courses/` is an independently versioned `@linearbits/cours
 
 | Course | Package | Version | Format | Online | Source |
 | --- | --- | --- | --- | --- | --- |
-| **Algorithms** | `@linearbits/course-algorithms` | `1.5.1` | JSON curriculum + study suite | [linearbits.com/learn/map/algorithms](https://linearbits.com/learn/map/algorithms) | [`courses/algorithms`](courses/algorithms/README.md) |
-| **Data Structures** | `@linearbits/course-data-structures` | `1.4.1` | JSON curriculum + memory cards | [linearbits.com/learn/map/data-structures](https://linearbits.com/learn/map/data-structures) | [`courses/data-structures`](courses/data-structures/README.md) |
-| **System Design** | `@linearbits/course-design` | `1.5.2` | JSON curriculum + 30-problem Atlas | [linearbits.com/learn/map/design](https://linearbits.com/learn/map/design) | [`courses/design`](courses/design/README.md) |
-| **Go (Micro)** | `@linearbits/course-go` | `2.3.2` | TypeScript Plugin SDK + Go labs | [linearbits.com/learn/map/golang-tiny](https://linearbits.com/learn/map/golang-tiny) | [`courses/go`](courses/go/README.md) |
-| **Java (Micro)** | `@linearbits/course-java` | `2.3.2` | TypeScript Plugin SDK + Java labs | [linearbits.com/learn/map/java-micro-coding](https://linearbits.com/learn/map/java-micro-coding) | [`courses/java`](courses/java/README.md) |
-| **Calculus (Mathematics)** | `@linearbits/course-math` | `2.2.1` | TypeScript Plugin SDK + Python/KaTeX labs | [linearbits.com/learn/map/ext-math-calculus](https://linearbits.com/learn/map/ext-math-calculus) | [`courses/math`](courses/math/README.md) |
-| **Python (Micro)** | `@linearbits/course-python` | `2.3.2` | TypeScript Plugin SDK + Python labs | [linearbits.com/learn/map/python-micro-coding](https://linearbits.com/learn/map/python-micro-coding) | [`courses/python`](courses/python/README.md) |
+| **Algorithms** | `@linearbits/course-algorithms` | [Manifest](courses/algorithms/package.json) | JSON curriculum + study suite | [linearbits.com/learn/map/algorithms](https://linearbits.com/learn/map/algorithms) | [`courses/algorithms`](courses/algorithms/README.md) |
+| **Data Structures** | `@linearbits/course-data-structures` | [Manifest](courses/data-structures/package.json) | JSON curriculum + memory cards | [linearbits.com/learn/map/data-structures](https://linearbits.com/learn/map/data-structures) | [`courses/data-structures`](courses/data-structures/README.md) |
+| **System Design** | `@linearbits/course-design` | [Manifest](courses/design/package.json) | JSON curriculum + 30-problem Atlas | [linearbits.com/learn/map/design](https://linearbits.com/learn/map/design) | [`courses/design`](courses/design/README.md) |
+| **Go (Micro)** | `@linearbits/course-go` | [Manifest](courses/go/package.json) | TypeScript Plugin SDK + Go labs | [linearbits.com/learn/map/golang-tiny](https://linearbits.com/learn/map/golang-tiny) | [`courses/go`](courses/go/README.md) |
+| **Java (Micro)** | `@linearbits/course-java` | [Manifest](courses/java/package.json) | TypeScript Plugin SDK + Java labs | [linearbits.com/learn/map/java-micro-coding](https://linearbits.com/learn/map/java-micro-coding) | [`courses/java`](courses/java/README.md) |
+| **Calculus (Mathematics)** | `@linearbits/course-math` | [Manifest](courses/math/package.json) | TypeScript Plugin SDK + Python/KaTeX labs | [linearbits.com/learn/map/ext-math-calculus](https://linearbits.com/learn/map/ext-math-calculus) | [`courses/math`](courses/math/README.md) |
+| **Python (Micro)** | `@linearbits/course-python` | [Manifest](courses/python/package.json) | TypeScript Plugin SDK + Python labs | [linearbits.com/learn/map/python-micro-coding](https://linearbits.com/learn/map/python-micro-coding) | [`courses/python`](courses/python/README.md) |
 
 ## Quick Start
 
