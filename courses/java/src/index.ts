@@ -8,7 +8,7 @@ const pack: LinearPadPluginPack = {
   apiVersion: 1,
   problems: coursePracticeAnimations(practice),
   version: PACK_VERSION,
-  displayName: 'Java (Micro)',
+  displayName: 'Java',
   trackSection: 'Programming languages',
 };
 
