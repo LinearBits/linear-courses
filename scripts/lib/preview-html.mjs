@@ -133,7 +133,7 @@ export function renderHubHtml(courses, {
   <main>
     <header>
       <h1>LinearBits Courses — Preview Hub</h1>
-      <p>Static Study Suites, interactive workbenches, flashcards, mock exams, and runnable labs built from <code>linear-courses</code> (${courses.length} courses).</p>
+      <p>Static Study Suites, interactive workbenches, flashcards, mock exams, and runnable labs built from <code>linear-courses</code> (${courses.length} courses). <a class="secondary" href="${escapeHtml(process.env.LINEAR_COURSES_APP_ORIGIN || 'https://linearbits.com')}/learn" target="_blank" rel="noreferrer">Open LinearBits Learn ↗</a></p>
     </header>
     <section class="grid">
 ${cards}
