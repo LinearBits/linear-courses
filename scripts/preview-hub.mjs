@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { MONOREPO_ROOT, discoverCourses } from './lib/courses.mjs';
 import { renderHubHtml } from './lib/preview-html.mjs';
+import { writeCourseSiteSeoArtifacts } from './lib/preview-seo.mjs';
 import { writeSiteNotices } from './site-notices.mjs';
 
 const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -27,6 +28,8 @@ const MIME_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
@@ -74,6 +77,7 @@ export function installPreviewHub(courses, destination) {
     }
     const source = writeSiteNotices(stage, courses);
     writeFileSync(join(stage, 'index.html'), renderHubHtml(courses, { source }), 'utf8');
+    writeCourseSiteSeoArtifacts(stage, courses);
     if (existsSync(destination)) {
       if (!lstatSync(destination).isDirectory()) throw new Error('Expected a preview directory');
       previous = mkdtempSync(join(parent, '.preview-old-'));

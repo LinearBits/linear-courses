@@ -25,7 +25,44 @@ export function escapeHtml(text) {
 export function renderHubHtml(courses, {
   hasPreviewPage = (course, file) => existsSync(join(course.dir, 'preview', file)),
   source = 'https://github.com/LinearBits/linear-courses',
+  siteOrigin = (process.env.LINEAR_COURSES_PUBLIC_URL || 'https://courses.linearbits.com').replace(/\/+$/, ''),
+  appOrigin = (process.env.LINEAR_COURSES_APP_ORIGIN || 'https://linearbits.com').replace(/\/+$/, ''),
 } = {}) {
+  const hubUrl = `${siteOrigin}/`;
+  const hubDescription = `Open-source LinearBits course study suites across ${courses.length} tracks: syllabi, roadmaps, flashcards, mock exams, cheat sheets, glossaries, and runnable labs.`;
+  const hubJsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${hubUrl}#organization`,
+        name: 'LinearBits',
+        url: `${appOrigin}/`,
+        logo: `${appOrigin}/assets/logo-icon-256.webp`,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${hubUrl}#webpage`,
+        name: 'LinearBits Courses',
+        description: hubDescription,
+        url: hubUrl,
+        inLanguage: 'en',
+        publisher: { '@id': `${hubUrl}#organization` },
+      },
+      {
+        '@type': 'ItemList',
+        name: 'LinearBits Courses',
+        numberOfItems: courses.length,
+        itemListElement: courses.map((course, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: course.title ?? DISPLAY_TITLES[course.slug] ?? course.slug,
+          url: `${siteOrigin}/${encodeURIComponent(course.slug)}/index.html`,
+          description: course.description,
+        })),
+      },
+    ],
+  }).replace(/</g, '\\u003C');
   const cards = courses
     .map((course) => {
       const title = course.title ?? DISPLAY_TITLES[course.slug] ?? course.slug;
@@ -61,7 +98,24 @@ export function renderHubHtml(courses, {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <title>LinearBits Courses — Preview Hub</title>
+  <meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
+  <title>LinearBits Courses — Study Suites &amp; Open Curriculum</title>
+  <meta name="description" content="${escapeHtml(hubDescription)}" />
+  <meta name="robots" content="index,follow" />
+  <link rel="canonical" href="${escapeHtml(hubUrl)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="LinearBits Courses" />
+  <meta property="og:url" content="${escapeHtml(hubUrl)}" />
+  <meta property="og:title" content="LinearBits Courses — Study Suites &amp; Open Curriculum" />
+  <meta property="og:description" content="${escapeHtml(hubDescription)}" />
+  <meta property="og:image" content="https://linearbits.com/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LinearBits Courses — Study Suites &amp; Open Curriculum" />
+  <meta name="twitter:description" content="${escapeHtml(hubDescription)}" />
+  <meta name="twitter:image" content="https://linearbits.com/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="https://linearbits.com/favicon.svg" />
+  <script type="application/ld+json">${hubJsonLd}</script>
   <style>
     :root {
       color-scheme: light dark;
@@ -132,8 +186,8 @@ export function renderHubHtml(courses, {
 <body>
   <main>
     <header>
-      <h1>LinearBits Courses — Preview Hub</h1>
-      <p>Static Study Suites, interactive workbenches, flashcards, mock exams, and runnable labs built from <code>linear-courses</code> (${courses.length} courses). <a class="secondary" href="${escapeHtml(process.env.LINEAR_COURSES_APP_ORIGIN || 'https://linearbits.com')}/learn" target="_blank" rel="noreferrer">Open LinearBits Learn ↗</a></p>
+      <h1>LinearBits Courses</h1>
+      <p>Static Study Suites, interactive workbenches, flashcards, mock exams, and runnable labs built from <code>linear-courses</code> (${courses.length} courses). <a class="secondary" href="${escapeHtml(appOrigin)}/learn" target="_blank" rel="noreferrer">Open LinearBits Learn ↗</a></p>
     </header>
     <section class="grid">
 ${cards}
