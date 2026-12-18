@@ -8,6 +8,10 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { installPreviewHub, previewServer } from '../scripts/preview-hub.mjs';
 import { planCoursePack } from '../scripts/new-course-pack.mjs';
+import { prepackBuildScriptForCourse } from '../scripts/pack-tarballs.mjs';
+import { auditCourses } from '../scripts/run-audit.mjs';
+import { runJsonTrackPages } from '../scripts/lib/course-runners.mjs';
+import { pathToFileURL } from 'node:url';
 
 test('bad or partial selections never start a pack', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'selection-'));
@@ -110,4 +114,101 @@ test('linked previews cannot expose content outside the hub through a directory 
     assert.equal(reply.status, 404);
   }
   assert.throws(() => installPreviewHub([{ dir, slug: 'math' }], join(dir, 'hub')), /Linked preview/);
+});
+
+test('prepackBuildScriptForCourse skips redundant pre-loop build when prepack already runs npm run build', () => {
+  assert.equal(
+    prepackBuildScriptForCourse({
+      pkg: { scripts: { build: 'tsc -p tsconfig.json', prepack: 'npm run build' } },
+    }),
+    null,
+  );
+  assert.equal(
+    prepackBuildScriptForCourse({
+      pkg: { scripts: { build: 'tsc -p tsconfig.json' } },
+    }),
+    'build',
+  );
+  assert.equal(
+    prepackBuildScriptForCourse({
+      pkg: { scripts: { 'study:build': 'node scripts/build-study-exports.mjs' } },
+    }),
+    'study:build',
+  );
+});
+
+test('auditCourses counts only courses that define scripts.cli', () => {
+  const logs = [];
+  const commands = [];
+  const result = auditCourses(
+    [
+      { packageName: '@linearbits/course-a', isTs: true, pkg: { scripts: { cli: 'node scripts/cli.mjs' } } },
+      { packageName: '@linearbits/course-b', isTs: false, pkg: { scripts: {} } },
+      { packageName: '@linearbits/course-c', isTs: false, pkg: { scripts: { cli: 'node scripts/cli.mjs' } } },
+    ],
+    {
+      hasBuiltDist: () => true,
+      runNpm: (args) => commands.push(args),
+      log: (msg) => logs.push(msg),
+    },
+  );
+  assert.deepEqual(result, { audited: 2, skipped: 1 });
+  assert.equal(commands.length, 2);
+  assert.match(logs.at(-1), /✓ Audited 2 course\(s\) \(1 skipped without scripts\.cli\)\./);
+});
+
+test('runJsonTrackPages reuses compiled preview course-data in build mode instead of compiling study suite twice', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'json-track-single-compile-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'src'), { recursive: true });
+  mkdirSync(join(root, 'preview', 'assets'), { recursive: true });
+
+  const compiledSuite = {
+    cheatsheet: { sections: [{ topicTitle: 'Graphs' }] },
+    flashcards: [{ id: 'fc-1', front: 'BFS <!-- note -->', back: 'Queue </script>' }],
+    glossary: [{ id: 'bfs', term: 'BFS' }],
+  };
+
+  let buildStudyExportsCalls = 0;
+  let prepareCalls = 0;
+  const summaries = [];
+  const prevArgv1 = process.argv[1];
+  const fakeScript = join(root, 'course-pages.mjs');
+  writeFileSync(fakeScript, '');
+  process.argv[1] = fakeScript;
+  t.after(() => {
+    process.argv[1] = prevArgv1;
+  });
+
+  runJsonTrackPages(
+    pathToFileURL(fakeScript).href,
+    {
+      root,
+      loadTrackReview: () => ({ track: { id: 'algorithms', title: 'Algorithms' } }),
+      buildStudyExports: () => {
+        buildStudyExportsCalls += 1;
+        return compiledSuite;
+      },
+      logStudyExportSummary: (data) => summaries.push(data),
+      prepareTrackPages: ({ mode }) => {
+        prepareCalls += 1;
+        assert.equal(mode, 'site');
+        const payload = JSON.stringify(compiledSuite)
+          .replaceAll('</', '<\\/')
+          .replaceAll('<!--', '<\\!--');
+        writeFileSync(
+          join(root, 'preview', 'assets', 'course-data.js'),
+          `window.__LINEAR_COURSE_DATA__ = ${payload};\n`,
+        );
+      },
+    },
+    'build',
+  );
+
+  assert.equal(prepareCalls, 1);
+  assert.equal(buildStudyExportsCalls, 0, 'must not compile study exports a second time');
+  assert.equal(summaries.length, 1);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'src', 'flashcards.json'), 'utf8')), compiledSuite.flashcards);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'src', 'glossary.json'), 'utf8')), compiledSuite.glossary);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'src', 'cheatsheet.json'), 'utf8')), compiledSuite.cheatsheet);
 });

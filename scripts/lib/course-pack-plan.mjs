@@ -75,6 +75,8 @@ export function planCoursePack(
           'docs:build': 'npm run build && node scripts/course-pages.mjs docs',
           'pages:build': 'npm run build && node scripts/course-pages.mjs site',
           preview: 'npm run build && node scripts/course-pages.mjs preview',
+          precli: 'tsc -p tsconfig.json',
+          cli: 'node scripts/cli.mjs',
           test: 'npm run build && node --test test/*.test.mjs && node scripts/course-pages.mjs check',
           prepack: 'npm run build',
         },
@@ -198,6 +200,20 @@ export default definePluginPack({
   displayName: PACK_DISPLAY_NAME,
   trackSection: PACK_TRACK_SECTION,
   problems: coursePracticeAnimations(practice),
+});
+`,
+    'scripts/cli.mjs': `import { runCoursePackCli } from '@linearbits/sdk/course-cli';
+import pack from '../dist/index.js';
+import curriculum from '../dist/curriculum.js';
+import { presentation } from '../dist/presentation.js';
+import { practice } from '../dist/practice.js';
+
+process.exitCode = runCoursePackCli({
+  pack,
+  curriculum,
+  presentation,
+  practice,
+  icon: 'Code2',
 });
 `,
     'scripts/course-pages.mjs': `import { fileURLToPath } from 'node:url';
