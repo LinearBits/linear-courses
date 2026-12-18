@@ -13,8 +13,8 @@ This repository owns the LinearBits curriculum packs: each directory under `cour
 
 ## Verification
 
-- During iteration run the smallest focused test, then `npm run typecheck`, `npm test` and `npm run build` before handoff (`npm run check` runs the full set).
-- Use Node 24.19 or later.
+- During iteration run the smallest focused test, then `npm run typecheck`, `npm test` and `npm run build` before handoff (`make check` / `npm run check` runs the full set; `make help` lists all root targets). See [`docs/README.md`](docs/README.md).
+- Use Node 24.19 or later (`.nvmrc`).
 
 ## Git hygiene
 
