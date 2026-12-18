@@ -96,6 +96,9 @@ test('planCoursePack scaffolds an @linearbits/sdk course pack with PackLessonBoo
   assert.deepEqual(Object.keys(pkg.exports), ['.', './curriculum', './navigation', './review']);
   assert.equal(pkg.exports['./navigation'].import, './dist/navigation.js');
   assert.equal(pkg.exports['./review'], './dist/course-review.json');
+  assert.equal(pkg.scripts.precli, 'tsc -p tsconfig.json');
+  assert.equal(pkg.scripts.cli, 'node scripts/cli.mjs');
+  assert.match(files['scripts/cli.mjs'], /runCoursePackCli/);
 
   assert.match(files['src/books/intro.ts'], /keyword:/);
   assert.match(files['src/books/intro.ts'], /anatomy:/);
@@ -149,9 +152,15 @@ test('scaffolded course pack compiles, builds syllabus/review pages, and passes 
       ['--test', 'test/course.test.mjs'],
       ['scripts/course-pages.mjs', 'check'],
       ['scripts/course-pages.mjs', 'site'],
+      ['scripts/cli.mjs', 'stats', '--json'],
     ]) {
       const res = spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' });
       assert.equal(res.status, 0, `${args.join(' ')} failed:\n${res.stderr}\n${res.stdout}`);
+      if (args[0] === 'scripts/cli.mjs') {
+        const stats = JSON.parse(res.stdout);
+        assert.ok(stats.lessons >= 1);
+        assert.ok(stats.flashcards >= 1);
+      }
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
