@@ -1,20 +1,49 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Caching reads and invalidating on writes</title>
+<title>Caching reads and invalidating on writes · LinearBits Courses</title>
+<meta name="description" content="Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.">
+<link rel="canonical" href="https://courses.linearbits.com/design/items/design-cache-invalidation.html">
+<meta property="og:url" content="https://courses.linearbits.com/design/items/design-cache-invalidation.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LinearBits Courses">
+<meta property="og:title" content="Caching reads and invalidating on writes · LinearBits Courses">
+<meta property="og:description" content="Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Caching reads and invalidating on writes · LinearBits Courses">
+<meta name="twitter:description" content="Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.">
+<link rel="icon" type="image/svg+xml" href="https://linearbits.com/favicon.svg">
+<meta name="color-scheme" content="light dark">
+<script data-course-theme-id="design">
+  try {
+    const key = 'linearbits:course-study:' + document.currentScript.dataset.courseThemeId;
+    const base = JSON.parse(localStorage.getItem(key)) || {};
+    const entry = key + ':entry:' + (base.revision || '') + ':' + JSON.stringify(['theme', '']);
+    const theme = JSON.parse(localStorage.getItem(entry)) ?? base.theme;
+    if (['light', 'dark', 'calm'].includes(theme)) document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
 <link rel="stylesheet" href="../assets/course.css">
 
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Caching reads and invalidating on writes","description":"Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.","url":"https://courses.linearbits.com/design/items/design-cache-invalidation.html","learningResourceType":"lesson","inLanguage":"en","provider":{"@type":"Organization","name":"LinearBits","url":"https://linearbits.com"}}</script>
 <script src="../assets/course-data.js" defer></script>
 <script src="../assets/course.js" defer></script>
+</head>
+<body>
 <main><header><div class="suite-bar" data-course-id="design">
-    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link">Syllabus</a><a href="../roadmap.html" class="suite-link">Roadmap</a><a href="../flashcards.html" class="suite-link">Flashcards (119)</a><a href="../exam.html" class="suite-link">Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link">Cheat Sheet</a><a href="../glossary.html" class="suite-link">Glossary (39)</a><a href="../bugs.html" class="suite-link">Bug Clinic (25)</a><a href="../labs.html" class="suite-link">Code Labs (13)</a><a href="../workbench.html" class="suite-link">Workbench</a></nav>
+    <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h1m5 0h12M3 12h1m5 0h12M3 19h1m5 0h12"></path></svg>Syllabus</a><a href="../roadmap.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M7 17l3-7 7-3-3 7z"></path></svg>Roadmap</a><a href="../flashcards.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h16v13H3zM6 4h16v14M7 13h8M7 17h4"></path></svg>Flashcards (119)</a><a href="../exam.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 12l3 3 5-6"></path></svg>Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 11h6M9 15h6M9 19h3"></path></svg>Cheat Sheet</a><a href="../glossary.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1zM12 5v16"></path></svg>Glossary (39)</a><a href="../bugs.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10h12v5a6 6 0 0 1-12 0zM8 10V8a4 4 0 0 1 8 0v2M8 5 6 3m10 2 2-2M2 14h4m12 0h4M3 7l3 3m12 0 3-3M3 21l4-4m10 0 4 4M12 14v7"></path></svg>Bug Clinic (25)</a><a href="../labs.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18"></path></svg>Code Labs (13)</a><a href="../workbench.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v16H2zM2 9h20M9 9v11"></path></svg>Workbench</a></nav>
+    <details class="suite-menu">
+      <summary>Study tools</summary>
+      <nav class="suite-nav" aria-label="Course study tools"><a href="../index.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h1m5 0h12M3 12h1m5 0h12M3 19h1m5 0h12"></path></svg>Syllabus</a><a href="../roadmap.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M7 17l3-7 7-3-3 7z"></path></svg>Roadmap</a><a href="../flashcards.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h16v13H3zM6 4h16v14M7 13h8M7 17h4"></path></svg>Flashcards (119)</a><a href="../exam.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 12l3 3 5-6"></path></svg>Mock Exam (99)</a><a href="../cheatsheet.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 11h6M9 15h6M9 19h3"></path></svg>Cheat Sheet</a><a href="../glossary.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1zM12 5v16"></path></svg>Glossary (39)</a><a href="../bugs.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10h12v5a6 6 0 0 1-12 0zM8 10V8a4 4 0 0 1 8 0v2M8 5 6 3m10 2 2-2M2 14h4m12 0h4M3 7l3 3m12 0 3-3M3 21l4-4m10 0 4 4M12 14v7"></path></svg>Bug Clinic (25)</a><a href="../labs.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18"></path></svg>Code Labs (13)</a><a href="../workbench.html" class="suite-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v16H2zM2 9h20M9 9v11"></path></svg>Workbench</a></nav>
+    </details>
     <div class="suite-actions">
-      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search ⌘K</button>
-      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme">Theme</button>
-      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)">?</button>
-      <small class="suite-progress" data-progress-pill>0% mastered</small>
+      <button type="button" class="suite-btn" data-open-palette title="Quick jump (Cmd/Ctrl+K)">Search<span class="suite-shortcut-key" aria-hidden="true"> ⌘K</span></button>
+      <button type="button" class="suite-btn" data-cycle-theme title="Switch theme" aria-label="Switch theme, Auto"><span data-theme-label>Theme</span><span class="suite-theme-icon" aria-hidden="true">◐</span></button>
+      <button type="button" class="suite-btn" data-open-shortcuts title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     </div>
+    <small class="suite-progress" data-progress-pill>0% mastered</small>
   </div><nav><a href="../index.html">Design</a><a href="../topics/design.html">System Design</a><a href="../topics/design/design--design-foundation.html">Foundation</a><a href="https://linearbits.com/learn/studio?item=design-cache-invalidation">Open in Learn</a></nav><h1>Caching reads and invalidating on writes</h1><p>Serve reads from a cache, delete the cached copy after each committed write, and let a TTL bound whatever slips through.</p></header><aside><strong>Do first</strong><ul><li><a href="design-capacity-estimates.html">Back-of-the-envelope capacity estimates</a></li></ul></aside><section><h2>Learning objectives</h2><ul><li>Read through a cache with cache-aside: return a hit, or load a miss from the source and fill it with a TTL.</li><li>Invalidate by deleting the cached key after the source write commits, and bound leftover staleness with a TTL.</li><li>Stop stampedes on hot keys by letting one caller load a missing key while the others wait for its result.</li></ul></section><p>An LRU cache decides which entries to keep. A cache in front of a database must also decide when an entry is wrong. With cache-aside, readers check the cache first and fill it from the database on a miss; writers update the database and then delete the cached key, so the next reader loads the new value. Data that never changes, such as an issued Tiny URL link, can be cached with no invalidation at all.</p><h2>The invariant</h2><aside><strong>Keep this true</strong><p>A cached value is either absent or a value the database committed, and every committed write deletes its key after the commit. A TTL caps how long any entry the delete missed can stay stale.</p></aside><ol><li><strong>Read</strong> Look up the key in the cache; on a hit, return it without touching the database.</li><li><strong>Miss</strong> Load the value from the database, store it with a TTL, and return it. Never cache a failed load.</li><li><strong>Write</strong> Commit the new value to the database first, then delete the key from the cache.</li><li><strong>Expire</strong> When the TTL passes, the entry disappears and the next read reloads it.</li></ol><figure><figcaption>Deleting after the commit sends the next reader to the committed value; the TTL bounds the rare race that slips past.</figcaption>
         <pre><code>get(key):
   v = cache.get(key)
@@ -215,4 +244,5 @@ update(key, v):
       <a data-next-item href="design-consistent-hashing.html">Partitioning keys with consistent hashing →</a>
     </nav>
   </div></main>
+</body>
 </html>
