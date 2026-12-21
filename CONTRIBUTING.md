@@ -14,23 +14,25 @@ Open an issue with the **Content error** template. Select the course, name the l
    - Go on `PATH` for `courses/go` (CI uses Go `1.16.2`, matching the LinearBits judge; set `LINEAR_COURSE_RUNNER_GO_ROOT` to test a second Go installation alongside `PATH`)
    - JDK 15+ (`javac --release 15` / `java`) for `courses/java`
    - Python `3.12`+ for `courses/python` and `courses/math`
-3. Run `npm ci` at the repository root. `scripts/source-revisions.json` pins the LinearBits commit whose `@linearbits/{sdk,runtime,arch-tools}` sources the packs build against. A `../linear-bits` checkout beside this repo is used when its pinned paths match that commit (build its packages there first with `npm run build:workspaces`; set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1` to build against a different one). Otherwise `postinstall` fetches the pinned sources into `.sources/linear-bits/`. `npm run pin:linear-bits` moves the pin to the sibling's `HEAD`.
-4. Edit sources under `courses/<course>/`, or scaffold a new course pack with `npm run new-course-pack -- <pack-id> "Display Name" --lang python`. Each course's `README.md` documents its authoring structure.
+3. Run `npm ci` at the repository root. It installs the dependencies and prepares the pinned LinearBits SDK. In a clone on its own, that is all you need. If you keep a `../linear-bits` checkout beside this one, read [Work beside a LinearBits checkout](docs/DEVELOPMENT.md#work-beside-a-linearbits-checkout) first, because the packs then build against it.
+4. Edit sources under `courses/<course>/`, or scaffold a new course pack with `npm run new-course-pack -- <pack-id> "Display Name" --lang python`. [Author a course](docs/AUTHORING.md) shows which file to change for a lesson, lab, quiz, problem or flashcard, and each course's `README.md` describes its own structure.
 5. Run verification for the course you changed (or the full repository):
    - Single course: `npm run test -w @linearbits/course-<slug> && npm run pages:build -w @linearbits/course-<slug>`
    - Full repository: `npm run check`
    - Live local preview hub: `npm run preview` (or `npm run preview -w @linearbits/course-<slug>`)
 6. Open a pull request that states what changed, why, and how you verified it.
 
+If a command fails, look for its message in [Troubleshooting](docs/DEVELOPMENT.md#troubleshooting).
+
 ## Ground rules
 
-- Keep published course, topic, lesson, practice, checkpoint, and Pattern Quest IDs stable. Learner progress and deep links are stored against them. To rename a released lesson or checkpoint, add a `rename-items` migration in the pack's `src/migrations/` mapping the old ID to the new one; the API moves learner progress to it. Problem and course IDs are permanent. A released ID that disappears without such a migration fails the LinearBits catalog build, which the `host-consumer-checks` job runs on pushes when `LINEARBITS_HOST_CHECKS` is enabled with host access.
+- Keep published course, topic, lesson, practice, checkpoint, and Pattern Quest IDs stable. Learner progress and deep links are stored against them. To rename a released lesson or checkpoint, add a `rename-items` migration in the pack's `courses/<course>/src/migrations/` directory, mapping the old ID to the new one; the API moves learner progress to it. [IDs and versions](docs/ARCHITECTURE.md#ids-and-versions) lists the steps. Problem and course IDs are permanent. A released ID that disappears without such a migration fails the LinearBits catalog build, which the `host-consumer-checks` job runs on pushes when `LINEARBITS_HOST_CHECKS` is enabled with host access.
 - Every runnable lab must print its exact `expectedStdout`. Run it and paste real output; never invent output by hand.
 - Keep every number true: animation frames, plots, complexity bounds, and traces must come from real runs or code.
 - Write original explanations, examples, and questions. Do not copy text from books, other courses, or problem sites.
 - Patch-bump a lesson's `contentVersion` when correcting its text. Bump a checkpoint's `contentVersion` only when its questions or answers change, since learners' recorded grades belong to the previous version.
 - Never import across sibling courses under `courses/*` or reach into host internals (`@/`, `@erp/`, `@job/`). `npm run arch` enforces workspace boundaries.
-- Packs are not published to npm. LinearBits builds them from a `linear-courses` commit pinned in its `.github/workspace-revisions.json`, so a change reaches learners once LinearBits moves that pin and releases.
+- Packs are not published to npm. LinearBits builds them from a `linear-courses` commit pinned in its [`workspace-revisions.json`](https://github.com/LinearBits/linear-bits/blob/main/.github/workspace-revisions.json), so a change reaches learners once LinearBits moves that pin and releases.
 
 ## Contributor agreement and license
 
@@ -44,7 +46,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report s
 
 ## Publishing the standalone SDK
 
-After a host revision change, run `node scripts/bundle-course-sdk.mjs /tmp/linearbits-course-sdk.bundle` from this checkout with the pinned host beside it. The bundle contains one root commit with only the three MIT package trees and their licenses. Copy the printed commit ID and SHA-256 and the intended GitHub Release download URL into `bundle` in `scripts/source-revisions.json`. Check a clean standalone install with `LINEARBITS_SOURCE_BUNDLE=/tmp/linearbits-course-sdk.bundle npm ci`, then attach that exact bundle to the release. Coordinate the pin with the Encyclopedia.
+Maintainers do this after they [move the SDK pin](docs/ARCHITECTURE.md#move-the-pin). After a host revision change, run `node scripts/bundle-course-sdk.mjs /tmp/linearbits-course-sdk.bundle` from this checkout with the pinned host beside it. The bundle contains one root commit with only the three MIT package trees and their licenses. Copy the printed commit ID and SHA-256 and the intended GitHub Release download URL into `bundle` in `scripts/source-revisions.json`. Check a clean standalone install with `LINEARBITS_SOURCE_BUNDLE=/tmp/linearbits-course-sdk.bundle npm ci`, then attach that exact bundle to the release. Coordinate the pin with the Encyclopedia.
 
 ## Review and merge
 

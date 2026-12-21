@@ -103,6 +103,8 @@ Running `npm run pages:build` compiles the full **21+ feature Study Suite & Algo
 
 Query, practice, export decks, and audit course health straight from the terminal:
 
+Run these from `courses/algorithms`, or add `-w @linearbits/course-algorithms` after `cli` at the repository root.
+
 ```bash
 npm run --silent cli -- stats                  # Course & study-suite metrics (--json supported)
 npm run --silent cli -- search "binary"        # Fuzzy search across lessons, problems, and tools (--json)
@@ -152,11 +154,11 @@ npm run --silent cli -- audit                  # Verify lessons, flashcards, glo
 
 ## How the course reaches learners
 
-This repository is a course pack for [Linear Pad](https://linearbits.com), the learning platform behind LinearBits. It publishes the npm package `@linearbits/course-algorithms`, whose JSON exports Linear Pad installs at a pinned version when it builds a release.
+This directory is a course pack for [LinearBits](https://linearbits.com). The package `@linearbits/course-algorithms` is not on npm. LinearBits pins a commit of this repository and reads the pack's JSON exports when it builds a release. [Architecture](../../docs/ARCHITECTURE.md#how-linearbits-reads-the-packs) describes that step.
 
 ```mermaid
 flowchart LR
-  A["src/*.json<br>navigation, lessons, checkpoints,<br>quests, notebooks, practice"] -->|"npm package<br>@linearbits/course-algorithms"| B["Linear Pad build"]
+  A["src/*.json<br>navigation, lessons, checkpoints,<br>quests, notebooks, practice"] -->|"pinned commit<br>@linearbits/course-algorithms"| B["LinearBits build"]
   B --> C["content seed<br>courses, lessons, checkpoints"]
   B --> D["web app<br>lesson books, replays, games"]
   C --> E(["linearbits.com/learn"])
@@ -172,11 +174,12 @@ You need Node.js 24.19 or later.
 ```bash
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
-# Workspace path: courses/algorithms (@linearbits/course-algorithms)
 npm ci
-npm test
-npm run pages:build
+npm run preview -w @linearbits/course-algorithms
+npm test -w @linearbits/course-algorithms
 ```
+
+Run these from the repository root. The preview serves the course at `http://127.0.0.1:4173`. Inside `courses/algorithms`, leave out `-w @linearbits/course-algorithms`. [Development](../../docs/DEVELOPMENT.md) covers prerequisites, settings and error messages.
 
 `npm run pages:build` writes a standalone review site to `preview/`; open `preview/index.html`, or run `npm run preview` to serve it on loopback. The review site includes every topic, lesson and checkpoint with its complete question bank, and shared practice pages link to their Learn problems.
 
@@ -224,7 +227,7 @@ node scripts/authoring/patternStudioLessons.mjs ./pattern-lesson.json
 
 Add its output to `entries` in `src/lessons.json`, give its ID an `order`, and add it to the matching lesson group (such as `patternsScanningLessons`). Register the lesson in its topic in `src/navigation.json`, add its notebook, study set, game and `src/review.json` row, then run the tests and the review build.
 
-When you change graded content, bump the `contentVersion` of that checkpoint or quest: learners' recorded results belong to the old version. Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters).
+When you change graded content, bump the `contentVersion` of that checkpoint or quest: learners' recorded results belong to the old version. Animation and doodle text must fit LinearBits' doodle layout limits (for example, hints up to 90 characters).
 
 ## Quality checks
 

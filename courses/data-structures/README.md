@@ -102,11 +102,11 @@ Every topic also ends in its own checkpoint and Pattern Quest.
 
 ## How the course reaches learners
 
-This repository is a course pack for [Linear Pad](https://linearbits.com), the learning platform behind LinearBits. It publishes the npm package `@linearbits/course-data-structures`, whose JSON exports Linear Pad installs at a pinned version when it builds a release.
+This directory is a course pack for [LinearBits](https://linearbits.com). The package `@linearbits/course-data-structures` is not on npm. LinearBits pins a commit of this repository and reads the pack's JSON exports when it builds a release. [Architecture](../../docs/ARCHITECTURE.md#how-linearbits-reads-the-packs) describes that step.
 
 ```mermaid
 flowchart LR
-  A["src/*.json<br>navigation, lessons, checkpoints,<br>quests, notebooks, practice"] -->|"npm package<br>@linearbits/course-data-structures"| B["Linear Pad build"]
+  A["src/*.json<br>navigation, lessons, checkpoints,<br>quests, notebooks, practice"] -->|"pinned commit<br>@linearbits/course-data-structures"| B["LinearBits build"]
   B --> C["content seed<br>courses, lessons, checkpoints"]
   B --> D["web app<br>lesson books, replays, games"]
   C --> E(["linearbits.com/learn"])
@@ -117,7 +117,7 @@ Shared practice problems keep their canonical Learn pages; this course owns thei
 
 ## Interactive Study Suite & Engineering Workbench
 
-Release `1.4.1` expands the standalone review site, npm exports, and developer tooling with **22 interactive study, simulation, and CLI capabilities**:
+The standalone review site, the package exports and the command line add **22 interactive study, simulation, and CLI capabilities**:
 
 ### Study Suite Pages & Learner Controls
 
@@ -150,6 +150,8 @@ Release `1.4.1` expands the standalone review site, npm exports, and developer t
 21. **Published Study JSON Exports** — `@linearbits/course-data-structures/toolkit`, `./cheatsheet`, `./flashcards`, and `./glossary` generated deterministically via `npm run study:build`.
 22. **Headless Study & Audit CLI (`npm run cli`)** — Inspect metrics, search content, export Anki/Markdown study artifacts, generate practice quizzes, and audit curriculum health from the terminal:
 
+Run these from `courses/data-structures`, or add `-w @linearbits/course-data-structures` after `cli` at the repository root.
+
 ```bash
 npm run --silent cli -- stats
 npm run --silent cli -- search "sliding window"
@@ -167,14 +169,14 @@ You need Node.js 24.19 or later.
 ```bash
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
-# Workspace path: courses/data-structures (@linearbits/course-data-structures)
 npm ci
-npm run pages:build
-npm test
-npm run --silent cli -- audit
+npm run preview -w @linearbits/course-data-structures
+npm test -w @linearbits/course-data-structures
 ```
 
-`npm run pages:build` compiles the structured study exports (`src/cheatsheet.json`, `src/flashcards.json`, `src/glossary.json`) and writes the 284-page standalone review site and interactive study suite to `preview/`; open `preview/index.html` or `preview/workbench.html`, or run `npm run preview` to serve it on loopback. The review site includes every topic, lesson and checkpoint with its complete question bank, and shared practice pages link to their Learn problems.
+Run these from the repository root. The preview serves the course at `http://127.0.0.1:4173`. Inside `courses/data-structures`, leave out `-w @linearbits/course-data-structures`. [Development](../../docs/DEVELOPMENT.md) covers prerequisites, settings and error messages.
+
+`npm run pages:build` compiles the structured study exports (`src/cheatsheet.json`, `src/flashcards.json`, `src/glossary.json`) and writes the standalone review site and interactive study suite to `preview/`; open `preview/index.html` or `preview/workbench.html`, or run `npm run preview` to serve it on loopback. The review site includes every topic, lesson and checkpoint with its complete question bank, and shared practice pages link to their Learn problems.
 
 ## Repository layout
 
@@ -209,7 +211,7 @@ Every lesson ships a notebook study set in `src/notebooks.json` (definition, ana
 
 `src/review.json` records the lessons, checkpoints and verified practice features. `preview-references.json` supplies the shared practice placements for standalone review, and `src/practice/library-references.json` resolves their labels, related links and replay IDs. A lesson can also link to practice from another track. Memory Room records live in `src/practice/memory-rooms/`; Learn renders them with its room renderer and asset catalog.
 
-When you change graded content, bump the `contentVersion` of that checkpoint or quest: learners' recorded results belong to the old version. Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters).
+When you change graded content, bump the `contentVersion` of that checkpoint or quest: learners' recorded results belong to the old version. Animation and doodle text must fit LinearBits' doodle layout limits (for example, hints up to 90 characters).
 
 ## Quality checks
 
