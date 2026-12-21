@@ -62,7 +62,7 @@ Solving algorithm problems in Go comes down to a handful of small code shapes us
 | **48 Go labs** | One complete program per lesson, with its exact expected output and a change to try. |
 | **44 practice problems** | Three or four per chapter (24 Easy, 19 Medium, 1 Hard). Each has a statement, a sample, a step-by-step replay and a reference solution checked against extra test cases. |
 | **14 graded checkpoints** | 83 questions: one checkpoint per chapter and a 15-question final. |
-| **Go Workbench & Study Suite** | 8 bespoke interactive Go runtime tools, 158 spaced-repetition flashcards, a 229-question mock exam simulator, 48 bug-hunt drills, a 62-term glossary, a printable cheat sheet, and a terminal study CLI. |
+| **Go Workbench & Study Suite** | 8 bespoke interactive Go runtime tools, 158 spaced-repetition flashcards, a 227-question mock exam simulator, 48 bug-hunt drills, a 62-term glossary, a printable cheat sheet, and a terminal study CLI. |
 | **Lesson extras** | A definition card, annotated code, a two-panel mistake-and-fix comic, a quiz, an animated scene, a doodle walkthrough and a Dojo mini-game for every lesson. |
 
 ## A tour of the course
@@ -121,7 +121,7 @@ v2.4.0 · 48 lessons · 48 runnable labs · 44 practice problems · 14 graded ch
 
 ## Interactive Study Suite & Go Workbench
 
-Alongside the Linear Pad curriculum, v2.4.0 ships a standalone **Study Suite** (`npm run preview` / `npm run pages:build`) and a bespoke **Go Runtime & Idiom Workbench** exported at `@linearbits/course-go/toolkit`:
+Alongside the LinearBits curriculum, v2.4.0 ships a standalone **Study Suite** (`npm run preview` / `npm run pages:build`) and a bespoke **Go Runtime & Idiom Workbench** exported at `@linearbits/course-go/toolkit`:
 
 - **Go Shape Decision Wizard** — 11-node decision tree choosing `[N]T` vs `make([]T, 0, n)` vs `s[:n:n]`, `map[K]struct{}` vs struct keys, value vs pointer receivers, `strings.Builder`, `sync.Mutex` vs channels, and `context` / `errors.Is`.
 - **Go Slice Growth & Aliasing Simulator** — interactive `append` / `initialCap` capacity calculator modeling `<1024` doubling, `~1.25x` large growth, backing-array copy counts, and `s[:len:len]` aliasing safety.
@@ -134,13 +134,13 @@ Alongside the Linear Pad curriculum, v2.4.0 ships a standalone **Study Suite** (
 
 ## How the course reaches learners
 
-This repository is a course pack for [Linear Pad](https://linearbits.com), the learning platform behind LinearBits. It publishes the npm package `@linearbits/course-go`. Linear Pad installs a pinned version of the package when it builds a release, so the course can change on its own schedule.
+This directory is a course pack for [LinearBits](https://linearbits.com). The package `@linearbits/course-go` is not on npm. LinearBits pins a commit of this repository and builds the pack from it, so the course can change on its own schedule. [Architecture](../../docs/ARCHITECTURE.md#how-linearbits-reads-the-packs) describes that step.
 
 ```mermaid
 flowchart LR
   A["src/<br>lessons, labs, notebooks,<br>practice, checkpoints"] -->|npm run build| B["dist/<br>@linearbits/course-go"]
-  B -->|"browser entry (.)"| C["Linear Pad web app<br>lesson books, replays"]
-  B -->|"./curriculum"| D["Linear Pad API catalog<br>checkpoints are graded here"]
+  B -->|"browser entry (.)"| C["LinearBits web app<br>lesson books, replays"]
+  B -->|"./curriculum"| D["LinearBits API catalog<br>checkpoints are graded here"]
   C --> E(["linearbits.com/learn"])
   D --> E
 ```
@@ -149,19 +149,21 @@ The web app bundles only the browser entry. The API reads `./curriculum` when it
 
 ## Run it locally
 
-You need Node.js 24.19 or later and Go on your `PATH`. CI pins Go 1.16.2, the version Linear Pad runs, and every lab also runs on current Go.
+You need Node.js 24.19 or later and Go on your `PATH`. CI pins Go 1.16.2, the version LinearBits runs, and every lab also runs on current Go.
 
 ```bash
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
-# Workspace path: courses/go (@linearbits/course-go)
 npm ci
-npm test
+npm run preview -w @linearbits/course-go
+npm test -w @linearbits/course-go
 ```
+
+Run these from the repository root. The preview serves the course at `http://127.0.0.1:4173`. Inside `courses/go`, leave out `-w @linearbits/course-go`. [Development](../../docs/DEVELOPMENT.md) covers prerequisites, settings and error messages.
 
 `npm test` builds the pack, runs the practice reference solutions against their test cases, and checks the course rules listed under [Quality checks](#quality-checks).
 
-Run `npm run preview` to browse the course in a standalone review site: the course, chapters, lessons, practice problems and checkpoints, with notebook figures, Doodles, solutions and answer keys. `npm run pages:build` writes the same pages to `preview/`; set `LINEAR_COURSE_APP_ORIGIN` to point its links at another Linear Pad origin.
+Run `npm run preview` to browse the course in a standalone review site: the course, chapters, lessons, practice problems and checkpoints, with notebook figures, Doodles, solutions and answer keys. `npm run pages:build` writes the same pages to `preview/`; set `LINEAR_COURSE_APP_ORIGIN` to point its links at another LinearBits origin.
 
 ## Repository layout
 
@@ -189,12 +191,12 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 - Edit lesson specs in `src/lessons/`, notebook panels in `src/notebooks/`, animations and doodles in `src/lessonStudy/`, and chapter descriptions and colors in `src/presentation.ts`. Chapters follow the course order, and new ones enter the syllabus automatically.
 - Every lab is `gofmt`-clean and prints byte-for-byte its `expectedStdout`. Copy the output from a real run.
 - Edit practice prompts, example replays and related problems in `src/practice/`; the reference programs and their test cases live in `src/practiceReferences/`.
-- Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. Linear Pad shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
-- **Checkpoint pass policy.** Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
-- **Runtime.** Linear Pad builds and runs every lab and practice solution with Go 1.16.2. Keep runnable code on Go 1.16: no generics or `any`, no `slices` or `maps` packages, and no `min`, `max` or `clear` builtins. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Go 1.16 runner)" and show the Go 1.16 spelling beside it.
+- Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. LinearBits shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
+- **Checkpoint pass policy.** LinearBits grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
+- **Runtime.** LinearBits builds and runs every lab and practice solution with Go 1.16.2. Keep runnable code on Go 1.16: no generics or `any`, no `slices` or `maps` packages, and no `min`, `max` or `clear` builtins. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Go 1.16 runner)" and show the Go 1.16 spelling beside it.
 - Keep published IDs stable: learner progress is stored against them.
 - Patch-bump a lesson's content version in `src/course.ts` when you correct its text. Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
-- Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); Linear Pad rejects a pack that breaks them when it builds its catalog.
+- Animation and doodle text must fit LinearBits' doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); LinearBits rejects a pack that breaks them when it builds its catalog.
 - For a release, update the version in `package.json`, `package-lock.json` and `src/version.ts`, run `npm run docs:build` to refresh the syllabus above, and run `npm test`.
 
 ## Quality checks

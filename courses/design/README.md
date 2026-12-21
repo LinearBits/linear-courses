@@ -139,11 +139,11 @@ Building `preview/` (`npm run pages:build`) compiles 21+ interactive study featu
 
 ## How the course reaches learners
 
-This repository is a course pack for [Linear Pad](https://linearbits.com), the learning platform behind LinearBits. It publishes the npm package `@linearbits/course-design`, whose JSON exports Linear Pad installs at a pinned version when it builds a release.
+This directory is a course pack for [LinearBits](https://linearbits.com). The package `@linearbits/course-design` is not on npm. LinearBits pins a commit of this repository and reads the pack's JSON exports when it builds a release. [Architecture](../../docs/ARCHITECTURE.md#how-linearbits-reads-the-packs) describes that step.
 
 ```mermaid
 flowchart LR
-  A["src/*.json<br>navigation, lessons, checkpoint,<br>notebooks, Design Atlas"] -->|"npm package<br>@linearbits/course-design"| B["Linear Pad build"]
+  A["src/*.json<br>navigation, lessons, checkpoint,<br>notebooks, Design Atlas"] -->|"pinned commit<br>@linearbits/course-design"| B["LinearBits build"]
   B --> C["content seed<br>course, lessons, checkpoint"]
   B --> D["web app<br>lesson books, replays, Memory Rooms"]
   C --> E(["linearbits.com/learn"])
@@ -159,17 +159,20 @@ You need Node.js 24.19 or later.
 ```bash
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
-# Workspace path: courses/design (@linearbits/course-design)
 npm ci
-npm run pages:build
-npm test
+npm run preview -w @linearbits/course-design
+npm test -w @linearbits/course-design
 ```
+
+Run these from the repository root. The preview serves the course at `http://127.0.0.1:4173`. Inside `courses/design`, leave out `-w @linearbits/course-design`. [Development](../../docs/DEVELOPMENT.md) covers prerequisites, settings and error messages.
 
 `npm run pages:build` compiles the JSON study exports (`src/cheatsheet.json`, `src/flashcards.json`, `src/glossary.json`) and writes the standalone review site + interactive Study Suite (`roadmap.html`, `flashcards.html`, `exam.html`, `cheatsheet.html`, `glossary.html`, `bugs.html`, `workbench.html`) to `preview/`; open `preview/index.html`, or run `npm run preview` to serve it on loopback. Each of the 30 Atlas pages includes its diagrams, Mermaid blueprints, puzzle, Memory Card, practice quiz, replay link and Memory Room link; the six Atlas problems also taught in other courses appear under **Design Atlas across courses**.
 
 ## Course CLI & Study Exports
 
 Query, audit, and export course study materials directly from the terminal with `npm run cli`:
+
+Run these from `courses/design`, or add `-w @linearbits/course-design` after `cli` at the repository root.
 
 ```bash
 npm run --silent cli -- stats                   # Summary counts, workbench tools & estimated study hours
@@ -210,9 +213,9 @@ Edit the curriculum layout in `src/navigation.json` and its lesson and checkpoin
 
 A new lesson goes in `entries` in `src/lessons.json`, with an `order` and an ID in the `foundationTopicLessons` group, and as a `reading` item in the `design-foundation` topic of `src/navigation.json`. Give it a notebook study set in `src/notebooks.json`, an animation and doodle explainer in `src/practice/lesson-study.json`, a Dojo game ID in `src/practice/lesson-games.json`, and a row in `src/review.json` whose `assets` name what the lesson has and whose `similarIds` match its `problemRef` blocks. The tests check that these files agree.
 
-The course has no Pattern Quest yet. Learn registers each Pattern Quest by its group name, so a Design quest also needs a matching registration in Linear Pad.
+The course has no Pattern Quest yet. Learn registers each Pattern Quest by its group name, so a Design quest also needs a matching registration in LinearBits.
 
-A new checkpoint goes in `entries` in `src/checkpoints.json` with an `order` and an ID in the `foundationTopicCheckpoints` group, as a `quiz` item in the `design-assessment` topic, and in the review inventory's `checkpoints`. When you change a checkpoint's questions or answers, bump its `contentVersion`: learners' recorded results belong to the old version, so prefer a new checkpoint for new material. Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters), and each lesson keeps exactly one `warn` callout for its notebook comic.
+A new checkpoint goes in `entries` in `src/checkpoints.json` with an `order` and an ID in the `foundationTopicCheckpoints` group, as a `quiz` item in the `design-assessment` topic, and in the review inventory's `checkpoints`. When you change a checkpoint's questions or answers, bump its `contentVersion`: learners' recorded results belong to the old version, so prefer a new checkpoint for new material. Animation and doodle text must fit LinearBits' doodle layout limits (for example, hints up to 90 characters), and each lesson keeps exactly one `warn` callout for its notebook comic.
 
 ## Quality checks
 
@@ -220,7 +223,7 @@ A new checkpoint goes in `entries` in `src/checkpoints.json` with an `order` and
 
 - Lessons follow the Learn lesson contract, link existing practice, and have the full study set the review inventory records.
 - Each Design checkpoint has one correct answer per question, unique question IDs, and its published pass score.
-- Lesson books fit Linear Pad's doodle and notebook limits (for example, at most 8 anatomy lines and three four-choice quiz questions), keep one warn callout for the notebook comic, and end their doodles on one of the lesson's code blocks.
+- Lesson books fit LinearBits' doodle and notebook limits (for example, at most 8 anatomy lines and three four-choice quiz questions), keep one warn callout for the notebook comic, and end their doodles on one of the lesson's code blocks.
 - Every Design simulation has study assets and a complete practice quiz.
 - The review inventory matches primary placement and keeps lesson and Similar links.
 - Every topic and authored lesson is reachable in the standalone review, and shared practice pages keep canonical Learn links.

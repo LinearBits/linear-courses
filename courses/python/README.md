@@ -83,7 +83,7 @@ Building the static review site (`npm run pages:build` or `npm run preview`) com
 ### Study Suite Pages & Terminal CLI
 
 - **Study pages (`preview/*.html`)**: `roadmap.html` (daily pace planner + progress export), `flashcards.html` (spaced-repetition flip deck + Anki `.tsv` export), `exam.html` (timed mock exam simulator), `cheatsheet.html` (printable/Markdown cheat sheet), `glossary.html` (searchable A–Z index), `bugs.html` (50 comic bug drills), `labs.html` (50 Predict-the-Output labs + Type-Along WPM trainer), and `⌘K` quick jump.
-- **Terminal CLI (`npm run --silent cli -- <cmd>`)**:
+- **Terminal CLI (`npm run --silent cli -- <cmd>`)**. Run it from `courses/python`, or add `-w @linearbits/course-python` after `cli` at the repository root:
   ```bash
   npm run --silent cli -- stats               # Course, flashcard, exam-bank, and workbench counts (--json supported)
   npm run --silent cli -- search "heapreplace" # Search lessons, problems, chapters, and workbench tools
@@ -152,13 +152,13 @@ v2.4.0 · 50 lessons · 50 runnable labs · 46 practice problems · 15 graded ch
 
 ## How the course reaches learners
 
-This repository is a course pack for [Linear Pad](https://linearbits.com), the learning platform behind LinearBits. It publishes the npm package `@linearbits/course-python`. Linear Pad installs a pinned version of the package when it builds a release, so the course can change on its own schedule.
+This directory is a course pack for [LinearBits](https://linearbits.com). The package `@linearbits/course-python` is not on npm. LinearBits pins a commit of this repository and builds the pack from it, so the course can change on its own schedule. [Architecture](../../docs/ARCHITECTURE.md#how-linearbits-reads-the-packs) describes that step.
 
 ```mermaid
 flowchart LR
   A["src/<br>lessons, labs, notebooks,<br>practice, checkpoints"] -->|npm run build| B["dist/<br>@linearbits/course-python"]
-  B -->|"browser entry (.)"| C["Linear Pad web app<br>lesson books, replays"]
-  B -->|"./curriculum"| D["Linear Pad API catalog<br>checkpoints are graded here"]
+  B -->|"browser entry (.)"| C["LinearBits web app<br>lesson books, replays"]
+  B -->|"./curriculum"| D["LinearBits API catalog<br>checkpoints are graded here"]
   C --> E(["linearbits.com/learn"])
   D --> E
 ```
@@ -172,14 +172,16 @@ You need Node.js 24.19 or later and Python 3.10 or later as `python3` (CI uses 3
 ```bash
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
-# Workspace path: courses/python (@linearbits/course-python)
 npm ci
-npm test
+npm run preview -w @linearbits/course-python
+npm test -w @linearbits/course-python
 ```
+
+Run these from the repository root. The preview serves the course at `http://127.0.0.1:4173`. Inside `courses/python`, leave out `-w @linearbits/course-python`. [Development](../../docs/DEVELOPMENT.md) covers prerequisites, settings and error messages.
 
 `npm test` builds the pack, runs the practice reference solutions against their test cases, and checks the course rules listed under [Quality checks](#quality-checks).
 
-Run `npm run preview` to browse the course in a standalone review site: the course, chapters, lessons, practice problems and checkpoints, with notebook figures, Doodles, solutions and answer keys. `npm run pages:build` writes the same pages to `preview/`; set `LINEAR_COURSE_APP_ORIGIN` to point its links at another Linear Pad origin.
+Run `npm run preview` to browse the course in a standalone review site: the course, chapters, lessons, practice problems and checkpoints, with notebook figures, Doodles, solutions and answer keys. `npm run pages:build` writes the same pages to `preview/`; set `LINEAR_COURSE_APP_ORIGIN` to point its links at another LinearBits origin.
 
 ## Repository layout
 
@@ -207,12 +209,12 @@ Run `npm run preview` to browse the course in a standalone review site: the cour
 - Edit lesson specs in `src/lessons/`, notebook panels in `src/notebooks/`, animations and doodles in `src/lessonStudy/`, and chapter descriptions and colors in `src/presentation.ts`. Chapters follow the course order, and new ones enter the syllabus automatically.
 - Every lab is standard-library Python and prints exactly its `expectedStdout`. Copy the output from a real run.
 - Edit practice prompts, example replays and related problems in `src/practice/`; the reference programs and their test cases live in `src/practiceReferences/`.
-- Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. Linear Pad shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
-- **Checkpoint pass policy.** Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
-- **Runtime.** Linear Pad runs every lab and practice solution on Python 3.12. Keep runnable code within Python 3.12 and the standard library. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Python 3.12 runner)".
+- Each chapter's checkpoint lives in `src/checkpoints/` and follows the chapter's last lesson; the final checkpoint lives in `src/checkpoint.ts` and `src/checkpointMeta.ts`. LinearBits shows checkpoint prompts, choices and explanations as plain text, so write code inline without Markdown.
+- **Checkpoint pass policy.** LinearBits grades every checkpoint on the server and passes it only when every question is answered correctly (100%). Chapter checkpoints therefore author no `passPct`; the final checkpoint keeps `passPct: 100` only because the SDK's checkpoint metadata type requires the field. The tests check both, so a lower authored threshold can't creep back in.
+- **Runtime.** LinearBits runs every lab and practice solution on Python 3.12. Keep runnable code within Python 3.12 and the standard library. When a lesson mentions a newer feature, label it "not runnable in Linear Pad (Python 3.12 runner)".
 - Keep published IDs stable: learner progress is stored against them.
 - Patch-bump a lesson's content version in `src/course.ts` when you correct its text. Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
-- Animation and doodle text must fit Linear Pad's doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); Linear Pad rejects a pack that breaks them when it builds its catalog.
+- Animation and doodle text must fit LinearBits' doodle layout limits (for example, hints up to 90 characters and node IDs up to 4); LinearBits rejects a pack that breaks them when it builds its catalog.
 - For a release, update the version in `package.json`, `package-lock.json` and `src/version.ts`, run `npm run docs:build` to refresh the syllabus above, and run `npm test`.
 
 ## Quality checks

@@ -113,6 +113,8 @@ Alongside the syllabus, `npm run pages:build` and `npm run preview` compile a fu
 - **Active-Recall Flashcards, Mock Exam & Lab Predictors** — `flashcards.html` (54 cards with 1–4 scheduling and Anki TSV download), `exam.html` (timed mock exams drawn from 134 questions), `cheatsheet.html` (print/Markdown master reference), `glossary.html` (34 searchable terms), `bugs.html` (20 mistake-and-fix drills), `labs.html` (20 predict-stdout Python labs), and `roadmap.html` (daily pace planner).
 - **Command-Line Study & Audit Tool (`npm run cli`)** — Inspect stats, search items, export Anki decks or Markdown cheat sheets, draw practice quizzes, and audit completeness straight from the terminal:
 
+Run these from `courses/math`, or add `-w @linearbits/course-math` after `cli` at the repository root.
+
 ```bash
 npm run --silent cli -- stats
 npm run --silent cli -- search "squeeze"
@@ -124,18 +126,18 @@ npm run --silent cli -- audit
 
 ## How the course reaches learners
 
-This repository is a course pack for [Linear Pad](https://linearbits.com), the learning platform behind LinearBits. It publishes the npm package `@linearbits/course-math`. Linear Pad installs a pinned version of the package when it builds a release, so the course can change on its own schedule.
+This directory is a course pack for [LinearBits](https://linearbits.com). The package `@linearbits/course-math` is not on npm. LinearBits pins a commit of this repository and builds the pack from it, so the course can change on its own schedule. [Architecture](../../docs/ARCHITECTURE.md#how-linearbits-reads-the-packs) describes that step.
 
 ```mermaid
 flowchart LR
   A["src/<br>lessons, labs, practice,<br>checkpoints"] -->|npm run build| B["dist/<br>@linearbits/course-math"]
-  B -->|"browser entry (.)"| C["Linear Pad web app<br>lesson books, replays"]
-  B -->|"./curriculum"| D["Linear Pad API catalog<br>checkpoints are graded here"]
+  B -->|"browser entry (.)"| C["LinearBits web app<br>lesson books, replays"]
+  B -->|"./curriculum"| D["LinearBits API catalog<br>checkpoints are graded here"]
   C --> E(["linearbits.com/learn"])
   D --> E
 ```
 
-The web app bundles only the browser entry. The API reads `./curriculum` when it builds its course catalog and grades checkpoints on the server. Progress from Linear Pad's original built-in Calculus course carries over through `./continuity`.
+The web app bundles only the browser entry. The API reads `./curriculum` when it builds its course catalog and grades checkpoints on the server. Progress from LinearBits' original built-in Calculus course carries over through `./continuity`.
 
 ## Run it locally
 
@@ -144,10 +146,12 @@ You need Node.js 24.19 or later and Python 3.12 as `python3`.
 ```bash
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
-# Workspace path: courses/math (@linearbits/course-math)
 npm ci
-npm test
+npm run preview -w @linearbits/course-math
+npm test -w @linearbits/course-math
 ```
+
+Run these from the repository root. The preview serves the course at `http://127.0.0.1:4173`. Inside `courses/math`, leave out `-w @linearbits/course-math`. [Development](../../docs/DEVELOPMENT.md) covers prerequisites, settings and error messages.
 
 `npm test` builds the pack, runs every lab and reference solution, and checks the course rules listed under [Quality checks](#quality-checks).
 
@@ -182,27 +186,27 @@ Run `npm run preview` to browse the course in a standalone review site: search t
 
 ### The lesson book
 
-Linear Pad opens every lesson as a two-page notebook book, like a problem: the left page is the lesson's text, the right page its code. Each lesson follows the same shape:
+LinearBits opens every lesson as a two-page notebook book, like a problem: the left page is the lesson's text, the right page its code. Each lesson follows the same shape:
 
 1. **Text page.** The teaching blocks. The first `prose` paragraph reads as the definition of the lesson's core term.
-2. **Practice.** The lesson ends with a level-2 heading that starts with "Practice", then one runnable `python` `code` block (`id: "lab"`), then the `keyPoints` block. The lab is short, standard-library only, deterministic and runs on Python 3.12, the version Linear Pad runs; `run.expectedStdout` is its exact output, copied from a real `python3` run, and `run.challenge` suggests one change to try.
+2. **Practice.** The lesson ends with a level-2 heading that starts with "Practice", then one runnable `python` `code` block (`id: "lab"`), then the `keyPoints` block. The lab is short, standard-library only, deterministic and runs on Python 3.12, the version LinearBits runs; `run.expectedStdout` is its exact output, copied from a real `python3` run, and `run.challenge` suggests one change to try.
 3. **`book` extras** for the study row, all typed by `PackLessonBook` from `@linearbits/sdk/plugin`:
    - `definition`: the keyword and 1–4 short examples (≤ 32 characters, no `$`).
    - `quiz`: 3–6 questions with 2–4 choices; vary where the answer sits.
    - `animation`: one doodle step with a framed scene. Every lesson uses a `plot` scene (the discrete lessons plot counts, distributions and remainder cycles); sample curves in TypeScript with `sample()` from `src/books/helpers.ts` and keep every frame's numbers true.
    - `doodles`: a 5–12 step explainer (story, the naive idea vs the right one, framed walks) whose last and only `code` step shows the Practice lab verbatim.
-   - `game` (a Linear Pad Dojo game ID), `similar` (other lesson IDs) and an optional two-panel `comic` drawn over the lesson's `warn` callout.
+   - `game` (a LinearBits Dojo game ID), `similar` (other lesson IDs) and an optional two-panel `comic` drawn over the lesson's `warn` callout.
 
-Doodle text follows Linear Pad's doodle voice and layout limits; Linear Pad rejects a pack whose book breaks them when it builds the pack catalog.
+Doodle text follows LinearBits' doodle voice and layout limits; LinearBits rejects a pack whose book breaks them when it builds the pack catalog.
 
 ### Versions
 
 - Patch-bump a lesson's `contentVersion` when you change it.
 - Bump a checkpoint's `contentVersion` only when its questions or answers change: learners' recorded grades belong to the old version.
-- Linear Pad grades every checkpoint on the server and passes it only when every question is answered correctly (100%), so checkpoints author no `passPct`.
+- LinearBits grades every checkpoint on the server and passes it only when every question is answered correctly (100%), so checkpoints author no `passPct`.
 - For a release, bump `version` in `package.json`, `package-lock.json` and `PACK_VERSION` in `src/version.ts` together, then run `npm run docs:build` to refresh the syllabus above.
 
-To target a newer LinearBits SDK, update the `@linearbits/sdk` version in `package.json`.
+To build against a newer LinearBits SDK, [move the source pin](../../docs/ARCHITECTURE.md#move-the-pin). Change the `@linearbits/sdk` range in `package.json` only when the pack needs a new minimum version.
 
 ## Quality checks
 

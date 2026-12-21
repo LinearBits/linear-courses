@@ -1,8 +1,11 @@
 # ![LinearBits Courses](docs/showcase/cover.svg)
 
-**Move a secant line until it becomes a tangent.** In the calculus workbench, choose Interactive Simulators, shrink the step size and compare the slope with the exact derivative.
+Seven open courses in algorithms, data structures, system design, Go, Java, Python and calculus, for people who learn by predicting what a program does and then running it.
 
-[**Try the calculus workbench**](https://courses.linearbits.com/math/workbench.html#calculators) · [Features](#features) · [First contribution](#first-contribution) · [Run locally](#quick-start)
+[**Browse the courses online**](https://courses.linearbits.com/) · [Features](#features) · [Courses](#courses) · [Run locally](#quick-start) · [How it works](#how-it-works) · [Documentation](#documentation) · [First contribution](#first-contribution)
+
+[![License: AGPL-3.0-or-later code, CC BY-NC-SA 4.0 content](https://img.shields.io/badge/license-AGPL--3.0%20code%20%7C%20CC%20BY--NC--SA%204.0%20content-2563eb)](LICENSE-MAP.md)
+[![Node.js 24.19 or later](https://img.shields.io/badge/node-%3E%3D24.19-5fa04e)](.nvmrc)
 
 <a href="https://courses.linearbits.com/math/workbench.html#calculators">
   <picture>
@@ -10,6 +13,12 @@
     <img src="docs/showcase/plot.png" alt="Calculus workbench with the secant step, exact derivative, midpoint sum and a plot of the function" width="100%">
   </picture>
 </a>
+
+**Move a secant line until it becomes a tangent.** In the [calculus workbench](https://courses.linearbits.com/math/workbench.html#calculators), choose Interactive Simulators, shrink the step size and compare the slope with the exact derivative.
+
+Reading a solution is easy, and rebuilding it a week later is not. The lessons here are short. Most end in a program whose output you predict before you run it, and all of them feed flashcards, quizzes and practice problems for the days after.
+
+This repository holds the course content and the tools that build and test it. [LinearBits](https://github.com/LinearBits/linear-bits), a source-available learning and business platform, reads the same packs into its [Learn](https://linearbits.com/learn/map) app, where it runs your code, grades checkpoints and saves your progress. You can study in the standalone preview without an account.
 
 ## Features
 
@@ -31,6 +40,7 @@
 - Search the syllabus, follow a roadmap and mark what you have mastered. Review key terms in a glossary or revisit a cheat sheet.
 - Read notebook lessons with animations and replays. Work through Pattern Quests, practice sets and Bug Clinic exercises where the pack includes them.
 - Use a decision wizard, compare idioms and trade-offs, trace state and memory or try a refactoring drill and a production case study.
+- Search a course, print its cheat sheet or export its flashcards to Anki from the [command line](docs/DEVELOPMENT.md#course-cli).
 - Study in the standalone preview or open the [Learn course map](https://linearbits.com/learn/map). Available tools vary by course.
 
 </details>
@@ -54,131 +64,155 @@ In the [algorithm simulator](https://courses.linearbits.com/algorithms/workbench
 
 </details>
 
-## First contribution
-
-Compare one [Algorithms flashcard](courses/algorithms/src/flashcards.json) with its lesson. If the answer is ambiguous, [report a content error](https://github.com/LinearBits/linear-courses/issues/new?template=content-error.yml) or send a corrected example. After [setup](#quick-start), run just that course’s tests.
-
-```sh
-npm test -w @linearbits/course-algorithms
-```
-
-[Contributing](CONTRIBUTING.md) · [Open an issue](https://github.com/LinearBits/linear-courses/issues/new/choose) · [Discussions](https://github.com/LinearBits/linear-courses/discussions) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [License map](LICENSE-MAP.md)
-
-<details>
-<summary><strong>Setup help</strong></summary>
-
-If `prepare:sources` reports a mismatch, compare the sibling host with [the pinned package trees](scripts/source-revisions.json). The standalone setup below works in a directory without a sibling host.
-
-</details>
-
-[Algorithms syllabus](https://courses.linearbits.com/algorithms/index.html) · [Study on a phone](docs/screenshots/algorithms-mobile.png) · [Release and standalone SDK](https://github.com/LinearBits/linear-courses/releases/tag/release/2026-12-15-oss) · [KaTeX notice](https://courses.linearbits.com/math/assets/KaTeX-LICENSE.txt)
-
 ## Courses
 
-Each directory under `courses/` is an independently versioned `@linearbits/course-*` npm package built against `@linearbits/sdk` (`packages/sdk` in `LinearBits/linear-bits`).
+| Course | Lessons | Runnable labs | Practice problems | Checkpoints | Flashcards | Mock exam questions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Algorithms](courses/algorithms/README.md) | 57 | 49 | 180 | 13 | 354 | 802 |
+| [Data Structures](courses/data-structures/README.md) | 35 | 32 | 172 | 10 | 286 | 645 |
+| [System Design](courses/design/README.md) | 25 | 13 | 30 | 2 | 119 | 99 |
+| [Go (Micro)](courses/go/README.md) | 48 | 48 | 44 | 14 | 158 | 227 |
+| [Java (Micro)](courses/java/README.md) | 48 | 48 | 43 | 14 | 156 | 227 |
+| [Calculus](courses/math/README.md) | 20 | 20 | 26 | 6 | 54 | 134 |
+| [Python (Micro)](courses/python/README.md) | 50 | 50 | 46 | 15 | 163 | 239 |
 
-| Course | Package | Version | Format | Online | Source |
-| --- | --- | --- | --- | --- | --- |
-| **Algorithms** | `@linearbits/course-algorithms` | [Manifest](courses/algorithms/package.json) | JSON curriculum + study suite | [linearbits.com/learn/map/algorithms](https://linearbits.com/learn/map/algorithms) | [`courses/algorithms`](courses/algorithms/README.md) |
-| **Data Structures** | `@linearbits/course-data-structures` | [Manifest](courses/data-structures/package.json) | JSON curriculum + memory cards | [linearbits.com/learn/map/data-structures](https://linearbits.com/learn/map/data-structures) | [`courses/data-structures`](courses/data-structures/README.md) |
-| **System Design** | `@linearbits/course-design` | [Manifest](courses/design/package.json) | JSON curriculum + 30-problem Atlas | [linearbits.com/learn/map/design](https://linearbits.com/learn/map/design) | [`courses/design`](courses/design/README.md) |
-| **Go (Micro)** | `@linearbits/course-go` | [Manifest](courses/go/package.json) | TypeScript Plugin SDK + Go labs | [linearbits.com/learn/map/golang-tiny](https://linearbits.com/learn/map/golang-tiny) | [`courses/go`](courses/go/README.md) |
-| **Java (Micro)** | `@linearbits/course-java` | [Manifest](courses/java/package.json) | TypeScript Plugin SDK + Java labs | [linearbits.com/learn/map/java-micro-coding](https://linearbits.com/learn/map/java-micro-coding) | [`courses/java`](courses/java/README.md) |
-| **Calculus (Mathematics)** | `@linearbits/course-math` | [Manifest](courses/math/package.json) | TypeScript Plugin SDK + Python/KaTeX labs | [linearbits.com/learn/map/ext-math-calculus](https://linearbits.com/learn/map/ext-math-calculus) | [`courses/math`](courses/math/README.md) |
-| **Python (Micro)** | `@linearbits/course-python` | [Manifest](courses/python/package.json) | TypeScript Plugin SDK + Python labs | [linearbits.com/learn/map/python-micro-coding](https://linearbits.com/learn/map/python-micro-coding) | [`courses/python`](courses/python/README.md) |
+Algorithms and Data Structures also have Pattern Quests, 11 and 10 banks of 48 questions. The [course CLI](docs/DEVELOPMENT.md#course-cli) prints similar totals with `stats`. For those two courses it adds the Pattern Quests to the checkpoints and counts at most one lab per lesson, and for Algorithms it includes two lessons shared from other courses. Practice problems in the first three courses come from the LinearBits problem library, so you solve them in Learn; the other four courses include their own.
 
-## Quick Start
+| Course | What it teaches | Lab language | Open in Learn |
+| --- | --- | --- | --- |
+| Algorithms | Graphs, dynamic programming, backtracking, binary search, greedy choices and 24 patterns | Go | [Course map](https://linearbits.com/learn/map/algorithms) |
+| Data Structures | Arrays, strings, hash maps, linked lists, stacks, queues, trees, tries, heaps, matrices and SQL | Go | [Course map](https://linearbits.com/learn/map/data-structures) |
+| System Design | Class and system design: LRU caches, rate limiters, locks, hash rings, replicas, retries and service goals, with a 30-problem atlas | Go | [Course map](https://linearbits.com/learn/map/design) |
+| Go (Micro) | The small Go code shapes behind larger programs, from slices to channels and tests | Go | [Course map](https://linearbits.com/learn/map/golang-tiny) |
+| Java (Micro) | The same idea in Java: collections, comparators, streams and concurrency | Java | [Course map](https://linearbits.com/learn/map/java-micro-coding) |
+| Calculus | Limits, derivatives, integrals and series, with discrete math and probability | Python | [Course map](https://linearbits.com/learn/map/ext-math-calculus) |
+| Python (Micro) | Python code shapes for algorithms and everyday scripts | Python | [Course map](https://linearbits.com/learn/map/python-micro-coding) |
 
-```bash
+Each course is an independently versioned package named `@linearbits/course-<slug>`. The packages are not on npm; LinearBits builds them from this repository.
+
+## Quick start
+
+You need Node.js 24.19.0 or later, Git and curl. You do not need a GitHub account, a database or the LinearBits app.
+
+```sh
 git clone https://github.com/LinearBits/linear-courses.git
 cd linear-courses
 npm ci
-```
-
-`npm ci` runs `prepare:sources`. Without a sibling host, it downloads the [MIT SDK bundle](https://github.com/LinearBits/linear-courses/releases/download/release%2F2026-12-21-course-sdk/linearbits-course-sdk.bundle) with curl, verifies SHA-256 and the pinned package trees, then builds locally. Node 24.19+, Git and curl are required. No GitHub credentials are needed. For offline source setup, set `LINEARBITS_SOURCE_BUNDLE` to the downloaded file before installing.
-
-An existing `../linear-bits` checkout takes precedence. Its SDK, animation runtime and architecture tools must match the pinned paths and be built. See [Contributing](CONTRIBUTING.md) for updating the pin and testing local changes.
-
-Run the full verification suite (architecture boundaries, TypeScript checks, unit + runnable-lab tests, static preview hub, and course audits):
-
-```bash
-npm run check
-```
-
-Build and browse all 7 course Study Suites in one local preview hub:
-
-```bash
 npm run preview
 ```
 
-## Workspace Commands
+`npm ci` downloads a checksum-verified copy of the MIT-licensed LinearBits SDK and builds it. `npm run preview` builds all seven courses and then prints:
 
-Run commands across the whole monorepo from the root, or scope any command to one course with `-w @linearbits/course-<slug>`:
+```text
+LinearBits Courses Preview Hub listening at http://127.0.0.1:4173/
+```
 
-| Command | What it runs |
-| --- | --- |
-| `npm run prepare:sources` | Links `@linearbits/{sdk,runtime,arch-tools}` from `../linear-bits` or `.sources/linear-bits/`. |
-| `npm run clean` | Cleans compiled `dist/` artifacts across TypeScript course workspaces. |
-| `npm run arch` | Enforces package metadata, version parity, `LICENSE` parity, zero cross-course imports, and zero circular imports (`scripts/check-arch.mjs`). |
-| `npm run typecheck` | Runs `tsc --noEmit` on all TypeScript courses (`go`, `java`, `math`, `python`). |
-| `npm run build` | Builds all TypeScript courses and compiles JSON study exports (`toolkit`, `cheatsheet`, `flashcards`, `glossary`). |
-| `npm run docs:build` | Rebuilds generated README syllabus tables for TypeScript courses. |
-| `npm run test:monorepo` | Runs root monorepo tooling, scaffold, & architecture unit tests (`test/*.test.mjs`). |
-| `npm test` | Runs `test:monorepo` plus every course's test suite, including Go, Java (`--release 15`), and Python runnable lab verification. |
-| `npm run pages:build` | Builds every course's standalone `preview/` site plus the unified hub at `preview/index.html` (also published by [Courses Preview Pages](.github/workflows/pages.yml)). |
-| `npm run preview` | Builds and serves the unified preview hub locally. |
-| `npm run audit` | Runs `cli -- audit` for every course pack. |
-| `npm run new-course-pack -- <id> "Title"` | Scaffolds a new `@linearbits/course-<id>` package under `courses/<id>/`. |
-| `npm run pack:tarballs` | Builds and packs all `@linearbits/course-*.tgz` tarballs into `.local/tarballs/` (pass `-- --out <dir>` to customize output). |
-| `npm run check` | Runs `arch`, `typecheck`, `test`, `pages:build`, and `audit` end to end. |
+Open that address and pick a course. To build and open one course only, name its package:
 
-### Single-course examples
-
-```bash
-npm run test -w @linearbits/course-go
+```sh
 npm run preview -w @linearbits/course-math
+```
+
+Running the tests also needs the language a course teaches: Go, a JDK (15 or later) or Python 3.12 or later. If you already have a `linear-bits` checkout beside this one, the packs build against it and it must match the pinned version. [Development](docs/DEVELOPMENT.md) covers both cases, offline installs and every setting.
+
+## How it works
+
+```mermaid
+flowchart LR
+    SRC["Course sources<br/>lessons, notebooks, practice"] --> BUILD["Build and compile<br/>study exports"]
+    SDK["Pinned LinearBits SDK<br/>types, validators, pages"] --> BUILD
+    BUILD --> TEST["Tests<br/>run every lab, compare output"]
+    BUILD --> PAGES["Static preview<br/>courses.linearbits.com"]
+    BUILD --> CLI["Course CLI<br/>search, quiz, Anki"]
+    BUILD --> HOST["LinearBits Learn<br/>judge, grading, progress"]
+```
+
+You write a lesson once. The build turns its definition, annotated code, two-panel comic and quiz into flashcards, a glossary, a cheat sheet, Bug Clinic drills and mock exam questions, so the study tools cannot drift from the lesson. The tests run each lab and reference solution and compare the output with the text in the lesson.
+
+Three courses store their content as JSON and use problems from the LinearBits library. The other four are TypeScript packs that carry their own problems and solutions. LinearBits pins one commit of this repository and builds every pack from it, so a change reaches learners when that pin moves. See [Architecture](docs/ARCHITECTURE.md) for the pack contract, the SDK pin and the host side.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run preview` | Build every course site and serve the hub on port 4173. |
+| `npm test` | Test the tooling and every course, including all labs. |
+| `npm test -w @linearbits/course-<slug>` | Test one course. |
+| `npm run build` | Compile the TypeScript packs and refresh the study files. |
+| `npm run docs:build` | Regenerate the syllabus tables in the course READMEs. |
+| `npm run audit` | Check that every course is complete. |
+| `npm run arch` | Check package metadata, imports, legal files and links. |
+| `npm run check` | Run every gate that CI runs on a pull request. |
+| `npm run new-course-pack -- <id> "Title"` | Scaffold a new course. |
+| `npm run pin:linear-bits` | Move the SDK pin to a sibling checkout's `HEAD`. |
+| `npm run pack:tarballs` | Pack the courses into `.local/tarballs/`. |
+
+The [full list](docs/DEVELOPMENT.md#commands) includes the source and cleanup commands, and [Configuration](docs/DEVELOPMENT.md#configuration) lists the environment variables. Each course also has a CLI:
+
+```sh
 npm run --silent cli -w @linearbits/course-algorithms -- stats --json
 npm run --silent cli -w @linearbits/course-python -- search "heap" --json
 ```
 
-## Repository Architecture
+## Repository layout
 
-```text
-linear-courses/
-├── courses/
-│   ├── algorithms/       # @linearbits/course-algorithms (JSON track)
-│   ├── data-structures/  # @linearbits/course-data-structures (JSON track)
-│   ├── design/           # @linearbits/course-design (JSON track)
-│   ├── go/               # @linearbits/course-go (TypeScript Plugin SDK)
-│   ├── java/             # @linearbits/course-java (TypeScript Plugin SDK)
-│   ├── math/             # @linearbits/course-math (TypeScript Plugin SDK + KaTeX)
-│   └── python/           # @linearbits/course-python (TypeScript Plugin SDK)
-├── scripts/
-│   ├── lib/
-│   │   ├── arch-checks.mjs
-│   │   ├── cli-helpers.mjs
-│   │   ├── course-pack-books.mjs
-│   │   ├── course-pack-plan.mjs
-│   │   ├── course-pack-templates.mjs
-│   │   ├── course-runners.mjs
-│   │   ├── courses.mjs
-│   │   └── preview-html.mjs
-│   ├── check-arch.mjs
-│   ├── new-course-pack.mjs
-│   ├── pack-tarballs.mjs
-│   ├── prepare-linear-bits.mjs
-│   ├── preview-hub.mjs
-│   ├── run-audit.mjs
-│   └── source-revisions.json
-├── test/
-│   ├── monorepo.test.mjs
-│   └── new-course-pack.test.mjs
-└── tsconfig.base.json
+| Path | Contents |
+| --- | --- |
+| [`courses/`](courses/README.md) | One directory per course, with its sources, tests, CLI and README. |
+| `courses/{algorithms,data-structures,design}/src/` | JSON lessons, notebooks, checkpoints, quests and study files. |
+| `courses/{go,java,math,python}/src/` | TypeScript lessons, notebooks, practice problems and reference solutions. |
+| [`scripts/`](scripts/README.md) | Source preparation, checks, the scaffold, the preview hub and packaging. |
+| `scripts/lib/`, `scripts/vendor/` | Shared helpers, and copies of portable helpers from linear-bits. |
+| [`scripts/source-revisions.json`](scripts/source-revisions.json) | The pinned LinearBits SDK sources. |
+| `test/` | Tests for the tooling and the rules every pack must follow. |
+| [`docs/`](docs/README.md) | Guides, screenshots and showcase images. |
+| `tsconfig.base.json` | Compiler options shared by the TypeScript packs. |
+
+## Documentation
+
+| Guide | Read it to |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | Understand the pack contract, the two formats, the SDK pin and how LinearBits reads packs. |
+| [Development](docs/DEVELOPMENT.md) | Set up, run commands, configure tools and fix errors. |
+| [Author a course](docs/AUTHORING.md) | Create a pack or add a lesson, lab, problem, quiz or flashcard. |
+| [Contributing](CONTRIBUTING.md) | Report a mistake or propose a change. |
+| [Documentation index](docs/README.md) | Find every document, including the seven course READMEs. |
+
+## Testing
+
+```sh
+npm test -w @linearbits/course-go
+npm run check
 ```
 
-### Integration with `linear-bits`
+The first command tests one course. The second runs the same gates as CI: architecture rules, types, every lab and reference solution, the preview sites and the content audits. Labs run with real toolchains, so install Go, a JDK and Python before the full check.
 
-`linear-bits` mounts `../linear-courses` as a sibling repository (configured in `scripts/workspace/manifest.json`, `.github/workspace-revisions.json`, and `linear-bits.code-workspace`) and links `courses/*` directly into Learn and `@linear-anim/animations`.
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `prepare:sources` reports that a checkout does not match the pinned sources | Your `../linear-bits` checkout has a different SDK. Check out the pinned commit, or set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1` to use it as it is. |
+| `Missing typescript compiler` | Run `npm ci` before any other command. |
+| `README syllabus is stale` | Run `npm run docs:build` and commit the regenerated table. |
+| Port 4173 is in use | Run `npm run preview -- --port 4180`. |
+| Lab tests fail to start | Check that Go, Java or Python is on your `PATH`. |
+
+[Development](docs/DEVELOPMENT.md#troubleshooting) lists the other error messages with their causes.
+
+## First contribution
+
+Compare one [Algorithms flashcard](https://courses.linearbits.com/algorithms/flashcards.html) with its lesson. If the answer is ambiguous, [report a content error](https://github.com/LinearBits/linear-courses/issues/new?template=content-error.yml) or correct the [lesson notebook](courses/algorithms/src/notebooks.json) that the card is compiled from. After [setup](#quick-start), rebuild the study files and run that course's tests.
+
+```sh
+npm run study:build -w @linearbits/course-algorithms
+npm test -w @linearbits/course-algorithms
+```
+
+Lesson IDs are permanent, and every number and output must come from a real run. [Contributing](CONTRIBUTING.md) has the full rules.
+
+[Contributing](CONTRIBUTING.md) · [Open an issue](https://github.com/LinearBits/linear-courses/issues/new/choose) · [Discussions](https://github.com/LinearBits/linear-courses/discussions) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [License map](LICENSE-MAP.md)
+
+[Algorithms syllabus](https://courses.linearbits.com/algorithms/index.html) · [Study on a phone](docs/screenshots/algorithms-mobile.png) · [Releases and the standalone SDK](https://github.com/LinearBits/linear-courses/releases) · [KaTeX notice](https://courses.linearbits.com/math/assets/KaTeX-LICENSE.txt)
 
 ## Licensing and governance
 
