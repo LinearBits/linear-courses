@@ -95,7 +95,7 @@ cd linear-courses
 npm ci
 ```
 
-`npm ci` runs `prepare:sources`. Without a sibling host, it downloads the [MIT SDK bundle](https://github.com/LinearBits/linear-courses/releases/download/release%2F2026-12-15-oss/linearbits-course-sdk.bundle) with curl, verifies SHA-256 and the pinned package trees, then builds locally. Node 24.19+, Git and curl are required. No GitHub credentials are needed. For offline source setup, set `LINEARBITS_SOURCE_BUNDLE` to the downloaded file before installing.
+`npm ci` runs `prepare:sources`. Without a sibling host, it downloads the [MIT SDK bundle](https://github.com/LinearBits/linear-courses/releases/download/release%2F2026-12-21-course-sdk/linearbits-course-sdk.bundle) with curl, verifies SHA-256 and the pinned package trees, then builds locally. Node 24.19+, Git and curl are required. No GitHub credentials are needed. For offline source setup, set `LINEARBITS_SOURCE_BUNDLE` to the downloaded file before installing.
 
 An existing `../linear-bits` checkout takes precedence. Its SDK, animation runtime and architecture tools must match the pinned paths and be built. See [Contributing](CONTRIBUTING.md) for updating the pin and testing local changes.
 
