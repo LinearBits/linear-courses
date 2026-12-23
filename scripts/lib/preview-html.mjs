@@ -109,12 +109,12 @@ export function renderHubHtml(courses, {
   <meta property="og:url" content="${escapeHtml(hubUrl)}" />
   <meta property="og:title" content="LinearBits Courses — Study Suites &amp; Open Curriculum" />
   <meta property="og:description" content="${escapeHtml(hubDescription)}" />
-  <meta property="og:image" content="https://linearbits.com/og-image.png" />
+  <meta property="og:image" content="${escapeHtml(appOrigin)}/og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="LinearBits Courses — Study Suites &amp; Open Curriculum" />
   <meta name="twitter:description" content="${escapeHtml(hubDescription)}" />
-  <meta name="twitter:image" content="https://linearbits.com/og-image.png" />
-  <link rel="icon" type="image/svg+xml" href="https://linearbits.com/favicon.svg" />
+  <meta name="twitter:image" content="${escapeHtml(appOrigin)}/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="${escapeHtml(appOrigin)}/favicon.svg" />
   <script type="application/ld+json">${hubJsonLd}</script>
   <style>
     :root {

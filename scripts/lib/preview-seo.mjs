@@ -37,8 +37,12 @@ function listHtmlFiles(dir, base = dir) {
   return files.sort();
 }
 
+function encodeRelPath(relPath) {
+  return relPath.split('/').map(encodeURIComponent).join('/');
+}
+
 function enhanceCourseHtmlSeo(rawHtml, relPath, course) {
-  const canonicalUrl = `${SITE_ORIGIN}/${relPath}`;
+  const canonicalUrl = `${SITE_ORIGIN}/${encodeRelPath(relPath)}`;
   const titleMatch = /<title>([\s\S]*?)<\/title>/i.exec(rawHtml);
   const rawTitle = stripTags(titleMatch?.[1] ?? course.title ?? course.slug);
   const fullTitle = /LinearBits/i.test(rawTitle) ? rawTitle : `${rawTitle} · LinearBits Courses`;
@@ -59,7 +63,7 @@ function enhanceCourseHtmlSeo(rawHtml, relPath, course) {
     needsDescription ? `<meta name="description" content="${escapeHtml(description)}">` : '',
     needsCanonical ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '',
     needsOg
-      ? `<meta property="og:type" content="website">\n<meta property="og:site_name" content="LinearBits Courses">\n<meta property="og:url" content="${escapeHtml(canonicalUrl)}">\n<meta property="og:title" content="${escapeHtml(fullTitle)}">\n<meta property="og:description" content="${escapeHtml(description)}">\n<meta name="twitter:card" content="summary">\n<meta name="twitter:title" content="${escapeHtml(fullTitle)}">\n<meta name="twitter:description" content="${escapeHtml(description)}">\n<link rel="icon" type="image/svg+xml" href="https://linearbits.com/favicon.svg">`
+      ? `<meta property="og:type" content="website">\n<meta property="og:site_name" content="LinearBits Courses">\n<meta property="og:url" content="${escapeHtml(canonicalUrl)}">\n<meta property="og:title" content="${escapeHtml(fullTitle)}">\n<meta property="og:description" content="${escapeHtml(description)}">\n<meta name="twitter:card" content="summary">\n<meta name="twitter:title" content="${escapeHtml(fullTitle)}">\n<meta name="twitter:description" content="${escapeHtml(description)}">\n<link rel="icon" type="image/svg+xml" href="${escapeHtml(APP_ORIGIN)}/favicon.svg">`
       : '',
     needsLd
       ? `<script type="application/ld+json">${JSON.stringify(

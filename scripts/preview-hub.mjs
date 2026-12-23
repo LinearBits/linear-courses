@@ -54,7 +54,7 @@ export function buildPreviewHub() {
   console.log(`\n✓ Built unified preview hub for ${courses.length} courses at ${HUB_DIR}`);
 }
 
-const SHARED_COURSE_JS_RE = /<script\s+src="[^"]*assets\/course\.js"(\s+defer)?\s*><\/script>/g;
+const SHARED_COURSE_JS_RE = /<script\s+src="(?:\.\.?\/)*assets\/course\.js"(\s+defer)?\s*><\/script>/g;
 
 function walkHtmlFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -162,7 +162,8 @@ export function previewServer(root = HUB_DIR) {
       if (!insidePreview(root, file)) throw new Error();
       if (statSync(file).isDirectory()) {
         if (!route.endsWith('/')) {
-          const search = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+          const reqUrl = req.url ?? '';
+          const search = reqUrl.includes('?') ? reqUrl.slice(reqUrl.indexOf('?')) : '';
           res.writeHead(308, { Location: './' + encodeURIComponent(route.split('/').at(-1)) + '/' + search });
           return res.end();
         }
