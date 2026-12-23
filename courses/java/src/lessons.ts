@@ -1,1 +1,5 @@
-export * from './javaMicroCoding.js';
+export {
+  JAVA_MICRO_CODING_TOPICS,
+  javaMicroCodingLessons,
+  javaMicroCodingLessonSpecs,
+} from './javaMicroCoding.js';

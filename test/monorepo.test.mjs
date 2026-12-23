@@ -129,9 +129,15 @@ test('checkMonorepoArchitecture detects boundary, cycle, metadata, license, vers
     writeFileSync(join(courseDir, 'src', 'version.ts'), "export const PACK_VERSION = '0.9.0';\n");
     writeFileSync(
       join(courseDir, 'src', 'a.ts'),
-      "import './b.js';\nimport '@linearbits/course-beta';\nimport '@/shell/bad';\n",
+      "import './b.js';\nimport '@linearbits/course-beta';\nimport '@/shell/bad';\nexport * from './b.js';\n",
     );
     writeFileSync(join(courseDir, 'src', 'b.ts'), "import './a.js';\n");
+    writeFileSync(join(courseDir, 'src', 'huge.ts'), `${'export const x = 1;\n'.repeat(605)}`);
+    mkdirSync(join(courseDir, 'src', 'lessonStudy'), { recursive: true });
+    writeFileSync(
+      join(courseDir, 'src', 'lessonStudy', 'data.ts'),
+      `${'export const d = 1;\n'.repeat(650)}`,
+    );
 
     const { violations } = checkMonorepoArchitecture(fixture);
     assert.ok(violations.some((v) => v.includes('[deps]')), 'expected local file dep violation');
@@ -145,6 +151,9 @@ test('checkMonorepoArchitecture detects boundary, cycle, metadata, license, vers
     assert.ok(violations.some((v) => v.includes('[cross-course]')), 'expected cross-course violation');
     assert.ok(violations.some((v) => v.includes('[host-leak]')), 'expected host-leak violation');
     assert.ok(violations.some((v) => v.includes('[cycle]')), 'expected circular import violation');
+    assert.ok(violations.some((v) => v.includes('[wildcard-export]')), 'expected wildcard-export violation');
+    assert.ok(violations.some((v) => v.includes('[file-size]') && v.includes('huge.ts')), 'expected file-size violation');
+    assert.ok(!violations.some((v) => v.includes('lessonStudy/data.ts')), 'lessonStudy data must be excluded from file-size ceiling');
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
