@@ -4,7 +4,9 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   renameSync,
   readFileSync,
@@ -52,6 +54,41 @@ export function buildPreviewHub() {
   console.log(`\n✓ Built unified preview hub for ${courses.length} courses at ${HUB_DIR}`);
 }
 
+const SHARED_COURSE_JS_RE = /<script\s+src="[^"]*assets\/course\.js"(\s+defer)?\s*><\/script>/g;
+
+function walkHtmlFiles(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const abs = join(dir, entry.name);
+    if (entry.isDirectory()) walkHtmlFiles(abs, out);
+    else if (entry.name.endsWith('.html')) out.push(abs);
+  }
+  return out;
+}
+
+function deduplicateSharedCourseJs(stage, courses) {
+  if (courses.length < 2) return;
+  const assetPaths = courses.map((course) => join(stage, course.slug, 'assets', 'course.js'));
+  if (!assetPaths.every((path) => existsSync(path) && statSync(path).isFile())) return;
+  const firstBytes = readFileSync(assetPaths[0]);
+  if (!assetPaths.slice(1).every((path) => firstBytes.equals(readFileSync(path)))) return;
+
+  const sharedPath = join(stage, 'assets', 'course.js');
+  mkdirSync(dirname(sharedPath), { recursive: true });
+  writeFileSync(sharedPath, firstBytes);
+  for (const course of courses) {
+    for (const htmlPath of walkHtmlFiles(join(stage, course.slug))) {
+      const html = readFileSync(htmlPath, 'utf8');
+      const sharedRel = relative(dirname(htmlPath), sharedPath).split(sep).join('/');
+      const updated = html.replace(
+        SHARED_COURSE_JS_RE,
+        (_, deferAttr = '') => `<script src="${sharedRel}"${deferAttr}></script>`,
+      );
+      if (updated !== html) writeFileSync(htmlPath, updated, 'utf8');
+    }
+  }
+  for (const path of assetPaths) rmSync(path);
+}
+
 export function installPreviewHub(courses, destination) {
   if (!courses.length) throw new Error('No course previews to publish');
   const parent = dirname(destination);
@@ -75,6 +112,7 @@ export function installPreviewHub(courses, destination) {
         throw new Error(`Missing course preview: ${course.slug}`);
       }
     }
+    deduplicateSharedCourseJs(stage, courses);
     const source = writeSiteNotices(stage, courses);
     writeFileSync(join(stage, 'index.html'), renderHubHtml(courses, { source }), 'utf8');
     writeCourseSiteSeoArtifacts(stage, courses);

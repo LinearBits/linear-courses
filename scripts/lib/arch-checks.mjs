@@ -14,12 +14,37 @@ import {
   isProhibitedHostImport,
 } from '@linearbits/arch-tools/monorepo';
 import { PACK_LEGAL_FILES, discoverCourses } from './courses.mjs';
+import { FILE_SIZE_RATCHET, MAX_PRODUCTION_FILE_LINES } from '../fileSizeRatchet.mjs';
 
 export { extractSpecifiers, findImportCycles };
 
 const EXPECTED_REPO_URL = 'git+https://github.com/LinearBits/linear-courses.git';
 const EXPECTED_BUGS_URL = 'https://github.com/LinearBits/linear-courses/issues';
 const MAX_ROOT_SCRIPT_LOC = 300;
+const AUTHORED_DATA_RE =
+  /^courses\/[^/]+\/src\/(?:lessonStudy|notebooks)\/|^courses\/math\/src\/topics\//;
+const WILDCARD_EXPORT_RE = /^\s*export\s+\*(?:\s+as\s+\w+)?\s+from\s+['"]/m;
+
+function checkLogicFileHygiene(rootDir, files, { maxLines, ratchet, oversized, violations }) {
+  for (const file of files) {
+    const rel = toPosix(relative(rootDir, file));
+    const src = readFileSync(file, 'utf8');
+    if (WILDCARD_EXPORT_RE.test(src)) {
+      violations.push(`[wildcard-export] ${rel} uses 'export *'; use explicit named exports`);
+    }
+    if (AUTHORED_DATA_RE.test(rel)) continue;
+    const lines = src.split('\n').length;
+    if (lines > maxLines) {
+      oversized.set(rel, lines);
+      const ceiling = ratchet[rel];
+      if (ceiling === undefined) {
+        violations.push(`[file-size] ${rel} is ${lines} LOC (> ${maxLines})`);
+      } else if (lines > ceiling) {
+        violations.push(`[file-size] ${rel} grew to ${lines} LOC (ceiling ${ceiling})`);
+      }
+    }
+  }
+}
 
 function checkCourseMetadata(course, { rootLicense, lockfile, violations }) {
   const { slug, dir, relDir, version } = course;
@@ -102,8 +127,15 @@ function checkCourseImports(rootDir, course, violations) {
   return srcFiles.length;
 }
 
-export function checkMonorepoArchitecture(rootDir) {
+export function checkMonorepoArchitecture(
+  rootDir,
+  {
+    maxProductionFileLines = MAX_PRODUCTION_FILE_LINES,
+    fileSizeRatchet = FILE_SIZE_RATCHET,
+  } = {},
+) {
   const violations = [];
+  const oversized = new Map();
   const courses = discoverCourses(rootDir);
   if (courses.length === 0) {
     violations.push('[workspace] no course packages discovered under courses/*');
@@ -129,6 +161,12 @@ export function checkMonorepoArchitecture(rootDir) {
   checkMarkdownLinks(rootDir, 'CONTRIBUTING.md', violations);
   checkMarkdownLinks(rootDir, 'LICENSE-MAP.md', violations);
   checkRootScriptLoc(rootDir, { maxLoc: MAX_ROOT_SCRIPT_LOC, violations });
+  checkLogicFileHygiene(rootDir, walkSources(join(rootDir, 'scripts')), {
+    maxLines: maxProductionFileLines,
+    ratchet: fileSizeRatchet,
+    oversized,
+    violations,
+  });
 
   let totalSourceFiles = 0;
   for (const course of courses) {
@@ -144,8 +182,29 @@ export function checkMonorepoArchitecture(rootDir) {
     }
     checkMarkdownLinks(rootDir, `${course.relDir}/README.md`, violations);
     checkMarkdownLinks(rootDir, `${course.relDir}/LICENSE-MAP.md`, violations);
+    checkLogicFileHygiene(
+      rootDir,
+      [
+        ...walkSources(join(course.dir, 'src')),
+        ...walkSources(join(course.dir, 'scripts')),
+      ],
+      {
+        maxLines: maxProductionFileLines,
+        ratchet: fileSizeRatchet,
+        oversized,
+        violations,
+      },
+    );
     totalSourceFiles += checkCourseImports(rootDir, course, violations);
   }
 
-  return { courses, totalSourceFiles, violations };
+  for (const rel of Object.keys(fileSizeRatchet)) {
+    if (!oversized.has(rel)) {
+      violations.push(
+        `[ratchet-stale] remove ${rel} from scripts/fileSizeRatchet.mjs (now <= ${maxProductionFileLines} LOC or removed)`,
+      );
+    }
+  }
+
+  return { courses, totalSourceFiles, oversized, violations };
 }

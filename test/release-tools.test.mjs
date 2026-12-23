@@ -212,3 +212,25 @@ test('runJsonTrackPages reuses compiled preview course-data in build mode instea
   assert.deepEqual(JSON.parse(readFileSync(join(root, 'src', 'glossary.json'), 'utf8')), compiledSuite.glossary);
   assert.deepEqual(JSON.parse(readFileSync(join(root, 'src', 'cheatsheet.json'), 'utf8')), compiledSuite.cheatsheet);
 });
+
+test('installPreviewHub deduplicates identical course.js into preview/assets/course.js and rewrites script paths', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'dedupe-course-js-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const makeCourse = (slug) => {
+    const cDir = join(dir, slug);
+    mkdirSync(join(cDir, 'preview', 'assets'), { recursive: true });
+    mkdirSync(join(cDir, 'preview', 'items'), { recursive: true });
+    writeFileSync(join(cDir, 'preview', 'assets', 'course.js'), '/* shared course runtime */\n');
+    writeFileSync(join(cDir, 'preview', 'index.html'), '<script src="assets/course.js" defer></script>');
+    writeFileSync(join(cDir, 'preview', 'items', 'lesson.html'), '<script src="../assets/course.js" defer></script>');
+    return { dir: cDir, slug, title: slug, packageName: `@linearbits/course-${slug}`, version: '1.0.0' };
+  };
+  const hub = join(dir, 'hub');
+  installPreviewHub([makeCourse('alpha'), makeCourse('beta')], hub);
+  assert.equal(readFileSync(join(hub, 'assets', 'course.js'), 'utf8'), '/* shared course runtime */\n');
+  for (const slug of ['alpha', 'beta']) {
+    assert.equal(existsSync(join(hub, slug, 'assets', 'course.js')), false);
+    assert.equal(readFileSync(join(hub, slug, 'index.html'), 'utf8'), '<script src="../assets/course.js" defer></script>');
+    assert.equal(readFileSync(join(hub, slug, 'items', 'lesson.html'), 'utf8'), '<script src="../../assets/course.js" defer></script>');
+  }
+});
