@@ -131,6 +131,9 @@ None of these variables is required.
 | `LINEARBITS_SOURCE_REMOTE` | unset | Fetch the pinned commit from this Git remote instead of using the bundle. |
 | `LINEARBITS_SOURCE_TOKEN` | unset | A token for a Git fetch from the default remote. The bundle does not need one. |
 | `LINEARBITS_ALLOW_UNPINNED_SIBLINGS` | unset | Set to `1` to build against a host checkout that differs from the pin. |
+| `LINEARBITS_BUILD_HOST_WORKSPACES` | `0` | Set to `1` to let `prepare:sources` rebuild stale packages inside a sibling or `LINEAR_BITS_ROOT` checkout. |
+| `LINEARBITS_PREPARE_SOURCES_DONE` | `0` | Set to `1` when `prepare:sources` already ran in the current command or CI job. |
+| `LINEARBITS_SKIP_COURSE_BUILD` | `0` | Set to `1` when course build outputs are already up to date (for example after `npm test` inside `npm run check`). |
 | `LINEARBITS_SKIP_PREPARE_SOURCES` | `0` | Set to `1` to skip source preparation after `npm ci`. |
 | `LINEAR_COURSE_RUNNER_GO_ROOT` | unset | Run the Go labs with the Go installation in this directory. The Go pack still needs `go` on `PATH` and checks both. |
 | `JAVA_HOME` | Homebrew's OpenJDK, then `PATH` | The JDK for the Java pack's tests. |
@@ -162,7 +165,7 @@ CI runs `npm run check` and `npm run pack:tarballs` with Go 1.16.2, Java 15.0.2 
 | --- | --- | --- |
 | `Missing typescript compiler at …; run npm ci first.` | The SDK sources were prepared before the dependencies were installed. `make install` does this in a clone without a sibling host. | Run `npm ci`, which installs first and then prepares the sources. |
 | `… does not match the LinearBits sources pinned in scripts/source-revisions.json` | The `../linear-bits` checkout has different SDK, runtime or architecture packages. | Check out the pinned commit there, move the pin with `npm run pin:linear-bits`, or set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1`. |
-| `The LinearBits packages in … are missing or stale` | The sibling host is not built. | In linear-bits, run `npm ci` and `npm run build:workspaces`. |
+| `The LinearBits packages in … are missing or stale` | The sibling host is not built. | In linear-bits, run `npm run build:workspaces` (or `npm ci && npm run build:workspaces` if `node_modules` is missing), or set `LINEARBITS_BUILD_HOST_WORKSPACES=1`. |
 | `Incomplete LinearBits checkout at …` | The source cache, `.sources/linear-bits/`, exists but lacks the required packages. | Move the directory aside and run `npm run prepare:sources`, or point `LINEAR_BITS_ROOT` at a complete checkout. |
 | `Unexpected LinearBits SDK bundle checksum.` | The downloaded or supplied bundle is not the pinned one. | Download the address in `scripts/source-revisions.json` again and check your proxy. Do not edit the checksum. |
 | `The LinearBits source cache at … has local edits.` | A file under `.sources/linear-bits/` was changed. | Move the directory aside and run `npm run prepare:sources`. |

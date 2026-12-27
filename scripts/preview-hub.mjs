@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import {
   cpSync,
@@ -16,7 +15,8 @@ import {
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, relative, resolve, isAbsolute, sep } from 'node:path';
-import { MONOREPO_ROOT, discoverCourses } from './lib/courses.mjs';
+import { MONOREPO_ROOT, discoverCourses, hasCourseBuildArtifacts } from './lib/courses.mjs';
+import { runCommand, runPool } from './lib/pool.mjs';
 import { renderHubHtml } from './lib/preview-html.mjs';
 import { writeCourseSiteSeoArtifacts } from './lib/preview-seo.mjs';
 import { siteRevision, writeSiteNotices } from './site-notices.mjs';
@@ -40,14 +40,36 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf',
 };
 
-export function buildPreviewHub() {
+const WORKER_CONCURRENCY = 4;
+
+export async function buildPreviewHub({
+  concurrency = WORKER_CONCURRENCY,
+  env = process.env,
+} = {}) {
   const courses = discoverCourses(MONOREPO_ROOT);
-  for (const course of courses) {
-    console.log(`\n=== [${course.packageName}] pages:build ===`);
-    execFileSync(npmBin, ['run', 'pages:build', '-w', course.packageName], {
+  const skipBuild = env.LINEARBITS_SKIP_COURSE_BUILD === '1';
+  const results = await runPool(courses, concurrency, async (course) => {
+    const canSkip = skipBuild && course.isTs && hasCourseBuildArtifacts(course);
+    const courseEnv = {
+      ...env,
+      LINEARBITS_SKIP_COURSE_BUILD: canSkip ? '1' : '0',
+    };
+    const res = await runCommand(npmBin, ['run', 'pages:build', '-w', course.packageName], {
       cwd: MONOREPO_ROOT,
-      stdio: 'inherit',
+      env: courseEnv,
     });
+    return { course, ...res };
+  });
+
+  const failed = [];
+  for (const res of results) {
+    console.log(`\n=== [${res.course.packageName}] pages:build ===`);
+    if (res.stdout) process.stdout.write(res.stdout);
+    if (res.stderr) process.stderr.write(res.stderr);
+    if (res.error || res.status !== 0) failed.push(res.course.packageName);
+  }
+  if (failed.length) {
+    throw new Error(`Preview build failed for ${failed.join(', ')}.`);
   }
 
   installPreviewHub(courses, HUB_DIR);
@@ -218,7 +240,10 @@ function servePreviewHub(port) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const mode = process.argv[2] ?? 'build';
   if (mode === 'build') {
-    buildPreviewHub();
+    buildPreviewHub().catch((error) => {
+      console.error(error.message);
+      process.exitCode = 1;
+    });
   } else if (mode === 'preview') {
     const portIndex = process.argv.indexOf('--port');
     const raw = portIndex >= 0 ? process.argv[portIndex + 1] ?? '' : '4173';
@@ -227,8 +252,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.exit(1);
     }
     const port = Number(raw);
-    buildPreviewHub();
-    servePreviewHub(port);
+    buildPreviewHub()
+      .then(() => servePreviewHub(port))
+      .catch((error) => {
+        console.error(error.message);
+        process.exitCode = 1;
+      });
   } else {
     console.error('Usage: node scripts/preview-hub.mjs [build|preview] [--port <port>]');
     process.exit(1);

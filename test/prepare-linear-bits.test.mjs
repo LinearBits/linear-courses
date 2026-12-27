@@ -131,7 +131,9 @@ test('a developer checkout builds its own SDK; no stub-typed output is written i
   assert.equal(prepareLinearBits(root, { LINEAR_BITS_ROOT: host }, { buildHost: (dir) => built.push(dir) }), host);
   assert.deepEqual(built, [host]);
   assert.equal(existsSync(join(host, 'packages/sdk/dist')), false);
-  assert.throws(() => buildHostWorkspaces(host), /npm run build:workspaces/);
+  assert.throws(() => buildHostWorkspaces(host, {}), /LINEARBITS_BUILD_HOST_WORKSPACES=1/);
+  put(join(host, 'node_modules/.bin/tsc'), '');
+  assert.throws(() => buildHostWorkspaces(host, {}), /LINEARBITS_BUILD_HOST_WORKSPACES=1/);
   const old = new Date(Date.now() - 60_000);
   for (const [dir, outputs] of [
     ['packages/anim-runtime', ['dist/core/types.d.ts', 'dist/core/types.js']],
@@ -144,7 +146,16 @@ test('a developer checkout builds its own SDK; no stub-typed output is written i
     }
     for (const rel of outputs) put(join(host, dir, rel), '');
   }
-  buildHostWorkspaces(host);
+  buildHostWorkspaces(host, {});
+});
+
+test('prepare-linear-bits exits immediately when LINEARBITS_PREPARE_SOURCES_DONE=1', () => {
+  const output = execFileSync(process.execPath, ['scripts/prepare-linear-bits.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    encoding: 'utf8',
+    env: { ...process.env, LINEARBITS_PREPARE_SOURCES_DONE: '1' },
+  });
+  assert.equal(output, '');
 });
 
 for (const fail of [false, true]) {

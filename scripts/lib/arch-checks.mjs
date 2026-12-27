@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
   extractSpecifiers,
@@ -160,6 +160,13 @@ export function checkMonorepoArchitecture(
   checkMarkdownLinks(rootDir, 'README.md', violations);
   checkMarkdownLinks(rootDir, 'CONTRIBUTING.md', violations);
   checkMarkdownLinks(rootDir, 'LICENSE-MAP.md', violations);
+  checkMarkdownLinks(rootDir, 'AGENTS.md', violations);
+  const docsDir = join(rootDir, 'docs');
+  if (existsSync(docsDir)) {
+    for (const name of readdirSync(docsDir).sort()) {
+      if (name.endsWith('.md')) checkMarkdownLinks(rootDir, `docs/${name}`, violations);
+    }
+  }
   checkRootScriptLoc(rootDir, { maxLoc: MAX_ROOT_SCRIPT_LOC, violations });
   checkLogicFileHygiene(rootDir, walkSources(join(rootDir, 'scripts')), {
     maxLines: maxProductionFileLines,
