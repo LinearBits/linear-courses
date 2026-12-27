@@ -38,6 +38,7 @@ export function writeSiteNotices(destination, courses) {
     manifest.additionalNotices ??= {};
     manifest.additionalNotices[file] = { sha256: sha256(bytes), generatorRevision: rev };
   }
+  writeFileSync(join(destination, '.nojekyll'), '');
   writeFileSync(join(destination, 'revision.txt'), `${rev ?? 'local'}\n`);
   writeFileSync(join(destination, 'notices.json'), JSON.stringify(manifest, null, 2) + '\n');
   return source;
