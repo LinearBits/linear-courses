@@ -19,7 +19,7 @@ import { dirname, extname, join, relative, resolve, isAbsolute, sep } from 'node
 import { MONOREPO_ROOT, discoverCourses } from './lib/courses.mjs';
 import { renderHubHtml } from './lib/preview-html.mjs';
 import { writeCourseSiteSeoArtifacts } from './lib/preview-seo.mjs';
-import { writeSiteNotices } from './site-notices.mjs';
+import { siteRevision, writeSiteNotices } from './site-notices.mjs';
 
 const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const HUB_DIR = join(MONOREPO_ROOT, 'preview');
@@ -92,6 +92,7 @@ function deduplicateSharedCourseJs(stage, courses) {
 export function installPreviewHub(courses, destination) {
   if (!courses.length) throw new Error('No course previews to publish');
   const parent = dirname(destination);
+  const revision = siteRevision();
   const stage = mkdtempSync(join(parent, '.preview-new-'));
   let previous;
   try {
@@ -113,7 +114,7 @@ export function installPreviewHub(courses, destination) {
       }
     }
     deduplicateSharedCourseJs(stage, courses);
-    const source = writeSiteNotices(stage, courses);
+    const source = writeSiteNotices(stage, courses, revision);
     writeFileSync(join(stage, 'index.html'), renderHubHtml(courses, { source }), 'utf8');
     writeCourseSiteSeoArtifacts(stage, courses);
     if (existsSync(destination)) {

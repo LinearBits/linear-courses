@@ -8,7 +8,7 @@ import { PACK_LEGAL_FILES } from './lib/courses.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const files = ['LICENSE', ...PACK_LEGAL_FILES];
 
-function revision() {
+export function siteRevision() {
   if (!existsSync(join(root, '.git'))) return null;
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   const status = git('status', '--porcelain');
@@ -19,8 +19,7 @@ function revision() {
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-export function writeSiteNotices(destination, courses) {
-  const rev = revision();
+export function writeSiteNotices(destination, courses, rev) {
   const repo = 'https://github.com/LinearBits/linear-courses';
   const source = rev ? `${repo}/tree/${rev}` : repo;
   const manifest = { siteRevision: rev, noticeRevision: rev, source, sha256: {} };
