@@ -17,7 +17,7 @@ export function prepackBuildScriptForCourse(course) {
   return null;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function main() {
   const { values } = parseArgs({
     options: {
       out: { type: 'string' },
@@ -51,8 +51,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   );
   if (unknown.length) throw new Error(`Unknown course selection: ${unknown.join(', ')}`);
   if (selected.length === 0) {
-    console.error(`No matching course workspaces found for: ${[...onlySet].join(', ')}`);
-    process.exit(1);
+    throw new Error(`No matching course workspaces found for: ${[...onlySet].join(', ')}`);
   }
 
   const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -74,4 +73,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
 
   console.log(`✓ Packed ${selected.length} course tarball(s) into ${outDir}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

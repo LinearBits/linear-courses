@@ -118,7 +118,7 @@ npm run --silent cli -w @linearbits/course-java -- anki > java.tsv
 | `quiz` | A random practice quiz. `--count` sets the length, from 1 to 50, and `--topic` limits it to one topic. |
 | `audit` | A completeness check that exits with an error when something is missing. |
 
-Add `--json` for structured output or `--format md`, `json` or `tsv` where a command supports it. A value the command does not support stops it with an error.
+Add `--json` for structured output or `--format md`, `json` or `tsv` where a command supports it. An option or value the command does not support, or a `--topic` the course does not have, stops it with an error.
 
 ## Configuration
 
