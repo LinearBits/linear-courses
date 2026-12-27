@@ -38,10 +38,15 @@ export function pinLinearBits({ from, revision = 'HEAD', file = SOURCE_REVISIONS
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const { values } = parseArgs({
-    options: { from: { type: 'string' }, revision: { type: 'string' } },
-  });
-  const from = resolve(values.from?.trim() || fileURLToPath(new URL('../../linear-bits', import.meta.url)));
-  const pinned = pinLinearBits({ from, ...(values.revision ? { revision: values.revision.trim() } : {}) });
-  console.log(`✓ pinned linear-bits ${pinned.revision}. Push that commit before merging this pin.`);
+  try {
+    const { values } = parseArgs({
+      options: { from: { type: 'string' }, revision: { type: 'string' } },
+    });
+    const from = resolve(values.from?.trim() || fileURLToPath(new URL('../../linear-bits', import.meta.url)));
+    const pinned = pinLinearBits({ from, ...(values.revision ? { revision: values.revision.trim() } : {}) });
+    console.log(`✓ pinned linear-bits ${pinned.revision}. Push that commit before merging this pin.`);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

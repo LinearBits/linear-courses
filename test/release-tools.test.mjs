@@ -172,6 +172,22 @@ test('auditCourses counts only courses that define scripts.cli', () => {
   assert.match(logs.at(-1), /✓ Audited 2 course\(s\) \(1 skipped without scripts\.cli\)\./);
 });
 
+test('auditCourses audits every course before it reports the failures', () => {
+  const audited = [];
+  const course = (name) => ({ packageName: name, isTs: false, pkg: { scripts: { cli: 'node scripts/cli.mjs' } } });
+  assert.throws(
+    () => auditCourses([course('a'), course('b'), course('c')], {
+      runNpm: (args) => {
+        audited.push(args[4]);
+        if (args[4] !== 'b') throw new Error('Command failed');
+      },
+      log: () => {},
+    }),
+    /^Error: Audit failed for a, c\.$/,
+  );
+  assert.deepEqual(audited, ['a', 'b', 'c']);
+});
+
 test('runJsonTrackPages reuses compiled preview course-data in build mode instead of compiling study suite twice', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'json-track-single-compile-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -482,7 +482,7 @@ export const GO_TINY_FOUNDATION_B1: Record<string, NotebookLessonContent> = {
         {
           speaker: 'a',
           mood: 'worried',
-          code: 'for _, v := range []int{2, 5, 3} { go func() { ch <- v }() }',
+          code: '// Go 1.21 and earlier\nfor _, v := range []int{2, 5, 3} { go func() { ch <- v }() }',
           output: '3 3 3',
           bubble: 'Every goroutine read the SAME loop variable v after the loop finished!',
         },

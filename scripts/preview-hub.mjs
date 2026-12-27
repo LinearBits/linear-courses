@@ -204,6 +204,12 @@ export function previewServer(root = HUB_DIR) {
 
 function servePreviewHub(port) {
   const server = previewServer();
+  server.on('error', (error) => {
+    console.error(error.code === 'EADDRINUSE'
+      ? `Port ${port} is already in use. Stop that server or pass --port <port>.`
+      : error.message);
+    process.exitCode = 1;
+  });
   server.listen(port, '127.0.0.1', () => {
     console.log(`LinearBits Courses Preview Hub listening at http://127.0.0.1:${server.address().port}/`);
   });
@@ -215,8 +221,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     buildPreviewHub();
   } else if (mode === 'preview') {
     const portIndex = process.argv.indexOf('--port');
-    const raw = portIndex >= 0 ? process.argv[portIndex + 1] : '4173';
-    if (!/^\d+$/.test(raw) || Number(raw) > 65535) throw new Error('Invalid preview port');
+    const raw = portIndex >= 0 ? process.argv[portIndex + 1] ?? '' : '4173';
+    if (!/^\d+$/.test(raw) || Number(raw) > 65535) {
+      console.error('--port must be a whole number from 0 to 65535.');
+      process.exit(1);
+    }
     const port = Number(raw);
     buildPreviewHub();
     servePreviewHub(port);
