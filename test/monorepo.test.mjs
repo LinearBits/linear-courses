@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { checkMonorepoArchitecture, findImportCycles } from '../scripts/lib/arch-checks.mjs';
-import { courseCliArgError, withJsonOutputAliases } from '../scripts/lib/cli-helpers.mjs';
+import { courseCliArgError, quizTopicError, splitOptionValues, withJsonOutputAliases } from '../scripts/lib/cli-helpers.mjs';
 import { MONOREPO_ROOT, discoverCourses } from '../scripts/lib/courses.mjs';
 import { escapeHtml, renderHubHtml } from '../scripts/lib/preview-html.mjs';
 
@@ -50,7 +50,7 @@ test('the course CLI names a bad option value instead of using its default', () 
   assert.match(courseCliArgError(['cheatsheet', '--format']), /md or json/);
   for (const argv of [
     [], ['stats'], ['quiz', '--count', '1'], ['quiz', '--count', '50', '--json'], ['stats', '--format', 'json'],
-    ['flashcards', '--format', 'tsv'], ['glossary', '--format', 'md'], ['search', '--count'], ['nope', '--format', 'xml'],
+    ['flashcards', '--format', 'tsv'], ['glossary', '--format', 'md'], ['quiz', '--topic', 'heaps'], ['nope', '--format', 'xml'],
   ]) assert.equal(courseCliArgError(argv), null, argv.join(' '));
 
   const cli = join(MONOREPO_ROOT, 'courses/algorithms/scripts/cli.mjs');
@@ -58,6 +58,23 @@ test('the course CLI names a bad option value instead of using its default', () 
   assert.equal(bad.status, 1);
   assert.equal(bad.stdout, '');
   assert.equal(bad.stderr, '--count must be a whole number from 1 to 50.\n');
+});
+
+test('the course CLI refuses options and topics it would otherwise ignore', () => {
+  assert.match(courseCliArgError(['search', 'heap', '--limit', '2']), /Unknown option --limit for search/);
+  assert.match(courseCliArgError(['flashcards', '--topic', 'heaps']), /Unknown option --topic for flashcards/);
+  assert.match(courseCliArgError(['audit', '--json']), /takes no options/);
+  assert.match(courseCliArgError(['quiz', '--topic']), /--topic needs/);
+  assert.deepEqual(splitOptionValues(['quiz', '--count=5', 'a=b']), ['quiz', '--count', '5', 'a=b']);
+
+  const studyData = { examBank: [{ topicId: 'heaps' }, { topicId: 'heaps' }, { topicId: 'trees' }] };
+  assert.equal(quizTopicError(studyData, ['quiz', '--topic', 'trees']), null);
+  assert.equal(quizTopicError(studyData, ['stats']), null);
+  assert.match(quizTopicError(studyData, ['quiz', '--topic', 'nope']), /Topics: heaps, trees\./);
+
+  const cli = join(MONOREPO_ROOT, 'courses/algorithms/scripts/cli.mjs');
+  const count = spawnSync(process.execPath, [cli, 'quiz', '--count=3', '--format=json'], { encoding: 'utf8' });
+  assert.equal(JSON.parse(count.stdout).length, 3);
 });
 
 test('renderHubHtml escapes untrusted characters and renders course cards', () => {

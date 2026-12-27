@@ -1,7 +1,8 @@
-import { isMainModule as isPackMain, runCoursePackCli } from '@linearbits/sdk/course-cli';
+import { isMainModule as isPackMain, runCourseCli } from '@linearbits/sdk/course-cli';
+import { compileCoursePackStudySuite } from '@linearbits/sdk/course-study-compiler';
 import {
+  compileTrackStudySuite,
   isMainModule as isTrackMain,
-  runJsonTrackCli,
 } from '@linearbits/sdk/course-track-review';
 
 export { MONOREPO_ROOT, DISPLAY_TITLES, discoverCourses } from './courses.mjs';
@@ -36,9 +37,33 @@ const OUTPUT_FORMATS = {
   glossary: ['md', 'json'],
 };
 
-/** Names an option value the SDK would otherwise replace with its default, or returns null. */
+const COMMAND_OPTIONS = {
+  stats: ['--json', '--format'],
+  search: ['--json', '--format'],
+  quiz: ['--json', '--format', '--count', '--topic'],
+  flashcards: ['--json', '--format'],
+  anki: ['--format'],
+  cheatsheet: ['--json', '--format'],
+  glossary: ['--json', '--format'],
+  audit: [],
+};
+
+/** Splits `--count=5` into `--count 5`, the only form the SDK reads. */
+export function splitOptionValues(argv) {
+  return argv.flatMap((arg) => {
+    const equals = arg.indexOf('=');
+    return arg.startsWith('--') && equals > 0 ? [arg.slice(0, equals), arg.slice(equals + 1)] : [arg];
+  });
+}
+
+/** Names an option or value the SDK would otherwise ignore or replace, or returns null. */
 export function courseCliArgError(argv) {
   const [command, ...args] = argv;
+  const known = COMMAND_OPTIONS[command];
+  const unknown = known && args.find((arg) => arg.startsWith('--') && !known.includes(arg));
+  if (unknown) {
+    return `Unknown option ${unknown} for ${command}. ${known.length ? `Use ${known.join(', ')}.` : 'It takes no options.'}`;
+  }
   const formatIndex = args.indexOf('--format');
   const formats = OUTPUT_FORMATS[command];
   if (formats && formatIndex >= 0 && !formats.includes(args[formatIndex + 1])) {
@@ -51,10 +76,26 @@ export function courseCliArgError(argv) {
       return '--count must be a whole number from 1 to 50.';
     }
   }
+  const topicIndex = args.indexOf('--topic');
+  if (topicIndex >= 0 && (!args[topicIndex + 1] || args[topicIndex + 1].startsWith('--'))) {
+    return '--topic needs a topic id.';
+  }
   return null;
 }
 
-function runCourseCli(run, input, argv) {
+/** Names a quiz topic the course does not have, or returns null. */
+export function quizTopicError(studyData, argv) {
+  const topicIndex = argv.indexOf('--topic');
+  if (argv[0] !== 'quiz' || topicIndex < 0) return null;
+  const topics = [...new Set(studyData.examBank.map((question) => question.topicId))];
+  const topic = argv[topicIndex + 1];
+  return topics.includes(topic)
+    ? null
+    : `No quiz questions for topic "${topic}". Topics: ${topics.join(', ')}.`;
+}
+
+function runCli(compile, input, rawArgv) {
+  const argv = splitOptionValues(rawArgv);
   const error = courseCliArgError(argv);
   if (error) {
     console.error(error);
@@ -65,17 +106,23 @@ function runCourseCli(run, input, argv) {
     if (cause.code !== 'EPIPE') throw cause;
     process.exit(0);
   });
-  return run(input, withJsonOutputAliases(argv));
+  const studyData = compile(input);
+  const topicError = quizTopicError(studyData, argv);
+  if (topicError) {
+    console.error(topicError);
+    return 1;
+  }
+  return runCourseCli(studyData, withJsonOutputAliases(argv));
 }
 
 export function runJsonTrackCourseCli(metaUrl, loadTrackReview, argv = process.argv.slice(2)) {
   if (isTrackMain(metaUrl)) {
-    process.exitCode = runCourseCli(runJsonTrackCli, loadTrackReview, argv);
+    process.exitCode = runCli((load) => compileTrackStudySuite(load()), loadTrackReview, argv);
   }
 }
 
 export function runPluginCourseCli(metaUrl, coursePackInput, argv = process.argv.slice(2)) {
   if (isPackMain(metaUrl)) {
-    process.exitCode = runCourseCli(runCoursePackCli, coursePackInput, argv);
+    process.exitCode = runCli(compileCoursePackStudySuite, coursePackInput, argv);
   }
 }
