@@ -89,6 +89,21 @@ function deduplicateSharedCourseJs(stage, courses) {
   for (const path of assetPaths) rmSync(path);
 }
 
+const SUITE_NAV_RE = /<nav class="suite-nav"[^>]*>/g;
+const HUB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"></path></svg>';
+
+/** Course pages are also built alone, where no hub exists, so the hub adds the way back. */
+function linkCoursePagesToHub(stage, courses) {
+  for (const course of courses) {
+    for (const htmlPath of walkHtmlFiles(join(stage, course.slug))) {
+      const html = readFileSync(htmlPath, 'utf8');
+      const hub = relative(dirname(htmlPath), join(stage, 'index.html')).split(sep).join('/');
+      const linked = html.replace(SUITE_NAV_RE, (nav) => `${nav}<a href="${hub}" class="suite-link">${HUB_ICON}All courses</a>`);
+      if (linked !== html) writeFileSync(htmlPath, linked, 'utf8');
+    }
+  }
+}
+
 export function installPreviewHub(courses, destination) {
   if (!courses.length) throw new Error('No course previews to publish');
   const parent = dirname(destination);
@@ -114,6 +129,7 @@ export function installPreviewHub(courses, destination) {
       }
     }
     deduplicateSharedCourseJs(stage, courses);
+    linkCoursePagesToHub(stage, courses);
     const source = writeSiteNotices(stage, courses, revision);
     writeFileSync(join(stage, 'index.html'), renderHubHtml(courses, { source }), 'utf8');
     writeCourseSiteSeoArtifacts(stage, courses);
