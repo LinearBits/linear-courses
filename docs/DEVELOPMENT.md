@@ -115,10 +115,10 @@ npm run --silent cli -w @linearbits/course-java -- anki > java.tsv
 | `flashcards`, `anki` | The deck as a tab-separated file that Anki can import. |
 | `cheatsheet` | The cheat sheet as Markdown. |
 | `glossary` | The glossary as Markdown. |
-| `quiz` | A random practice quiz. `--count` sets the length, up to 50, and `--topic` limits it to one topic. |
+| `quiz` | A random practice quiz. `--count` sets the length, from 1 to 50, and `--topic` limits it to one topic. |
 | `audit` | A completeness check that exits with an error when something is missing. |
 
-Add `--json` for structured output or `--format md`, `json` or `tsv` where a command supports it.
+Add `--json` for structured output or `--format md`, `json` or `tsv` where a command supports it. A value the command does not support stops it with an error.
 
 ## Configuration
 
