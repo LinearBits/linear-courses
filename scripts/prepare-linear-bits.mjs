@@ -110,17 +110,25 @@ function hostOutputsStale(packageDir, outputs) {
 /**
  * A LinearBits checkout of the developer's (the sibling or LINEAR_BITS_ROOT)
  * builds its own packages with its real dependencies, so stub-typed output
- * never lands in its tree.
+ * never lands in its tree. Refuse to mutate it unless explicitly opted in.
  */
-export function buildHostWorkspaces(linearBitsRoot) {
+export function buildHostWorkspaces(linearBitsRoot, environment = process.env) {
   const stale = [
     ['@linear-anim/runtime', 'packages/anim-runtime', RUNTIME_OUTPUTS],
     ['@linearbits/sdk', 'packages/sdk', SDK_OUTPUTS],
   ].filter(([, dir, outputs]) => hostOutputsStale(join(linearBitsRoot, dir), outputs));
   if (!stale.length) return;
+  const packages = stale.map(([name]) => name).join(', ');
+  if (environment.LINEARBITS_BUILD_HOST_WORKSPACES !== '1') {
+    throw new Error(
+      `The LinearBits packages in ${linearBitsRoot} are missing or stale (${packages}). ` +
+        'Build them there: npm run build:workspaces (or npm ci && npm run build:workspaces if node_modules is missing). ' +
+        'Set LINEARBITS_BUILD_HOST_WORKSPACES=1 to let linear-courses run that build instead.',
+    );
+  }
   if (!existsSync(join(linearBitsRoot, 'node_modules/.bin/tsc'))) {
     throw new Error(
-      `The LinearBits packages in ${linearBitsRoot} are missing or stale (${stale.map(([name]) => name).join(', ')}). ` +
+      `The LinearBits packages in ${linearBitsRoot} are missing or stale (${packages}). ` +
         'Build them there: npm ci && npm run build:workspaces',
     );
   }
@@ -156,10 +164,14 @@ function buildCachedSdk(linearBitsRoot, root, source) {
  * cache is compiled here against stub React types and rebuilt whenever the pin
  * moves; any other checkout builds itself.
  */
-export function ensurePluginSdkBuilt(linearBitsRoot, root = REPO_ROOT, { buildHost = buildHostWorkspaces } = {}) {
+export function ensurePluginSdkBuilt(
+  linearBitsRoot,
+  root = REPO_ROOT,
+  { buildHost = buildHostWorkspaces, environment = process.env } = {},
+) {
   const source = readLinearBitsSource();
   if (resolve(linearBitsRoot) === resolve(root, source.path)) buildCachedSdk(linearBitsRoot, root, source);
-  else buildHost(linearBitsRoot);
+  else buildHost(linearBitsRoot, environment);
 }
 
 export function prepareLinearBits(root = REPO_ROOT, environment = process.env, options = {}) {
@@ -170,11 +182,14 @@ export function prepareLinearBits(root = REPO_ROOT, environment = process.env, o
   ensureSymlink(join(nodeModules, '@linearbits/runtime'), join(linearBitsRoot, 'packages/anim-runtime'));
   ensureSymlink(join(nodeModules, '@linearbits/arch-tools'), join(linearBitsRoot, 'packages/arch-tools'));
   ensureSymlink(join(nodeModules, '@linearbits/sdk'), join(linearBitsRoot, 'packages/sdk'));
-  ensurePluginSdkBuilt(linearBitsRoot, root, options);
+  ensurePluginSdkBuilt(linearBitsRoot, root, { ...options, environment });
   return linearBitsRoot;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  if (process.env.LINEARBITS_PREPARE_SOURCES_DONE === '1') {
+    process.exit(0);
+  }
   try {
     const linearBitsRoot = prepareLinearBits();
     console.log(`✓ prepared @linearbits/{sdk,runtime,arch-tools} from ${linearBitsRoot}`);

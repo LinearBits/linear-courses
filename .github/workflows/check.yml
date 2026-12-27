@@ -5,6 +5,10 @@ on:
     branches: [development, main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -16,30 +20,110 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Determine verification scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            base="$BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            base="$BEFORE_SHA"
+          fi
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "Cannot resolve base commit; running full verification."
+            exit 0
+          fi
+          changed="$(git diff --name-only "$base" "$HEAD_SHA")"
+          if [ -z "$changed" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "No diff entries found; running full verification."
+            exit 0
+          fi
+          full=false
+          legal_changed=false
+          while IFS= read -r file; do
+            case "$file" in
+              courses/*)
+                full=true
+                break
+                ;;
+              docs/*|*.md|LICENSE)
+                case "$file" in
+                  LICENSE-CONTENT.md|LICENSE-MAP.md|CLA.md|COMMERCIAL-LICENSE.md|TRADEMARKS.md)
+                    legal_changed=true
+                    ;;
+                esac
+                ;;
+              NOTICE)
+                legal_changed=true
+                ;;
+              *)
+                full=true
+                break
+                ;;
+            esac
+          done <<< "$changed"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          if [ "$full" = "false" ] && [ "$legal_changed" = "true" ]; then
+            for legal in NOTICE LICENSE-CONTENT.md LICENSE-MAP.md CLA.md COMMERCIAL-LICENSE.md TRADEMARKS.md; do
+              for course in courses/*; do
+                [ -d "$course" ] || continue
+                if ! cmp -s "$legal" "$course/$legal"; then
+                  echo "::error::$course/$legal does not match root $legal"
+                  exit 1
+                fi
+              done
+            done
+            echo "Legal file copies match root across all courses."
+          fi
+          if [ "$full" = "false" ]; then
+            echo "Docs/license-only change detected; skipping Go/Java/Python/TS/Pages/Tarballs."
+          fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.scope.outputs.full == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        if: steps.scope.outputs.full == 'true'
         with:
           go-version: '1.16.2'
           cache: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: steps.scope.outputs.full == 'true'
         with:
           distribution: zulu
           java-version: '15.0.2'
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: steps.scope.outputs.full == 'true'
         with:
           python-version: '3.12'
       - name: Install dependencies
+        if: steps.scope.outputs.full == 'true'
         env:
           LINEARBITS_SKIP_PREPARE_SOURCES: '1'
         run: npm ci --no-audit --no-fund
       - name: Prepare LinearBits SDK and runtime sources
+        if: steps.scope.outputs.full == 'true'
         run: npm run prepare:sources
       - name: Run full verification suite
+        if: steps.scope.outputs.full == 'true'
+        env:
+          LINEARBITS_PREPARE_SOURCES_DONE: '1'
         run: npm run check
       - name: Verify tarball packaging
+        if: steps.scope.outputs.full == 'true'
+        env:
+          LINEARBITS_PREPARE_SOURCES_DONE: '1'
+          LINEARBITS_SKIP_COURSE_BUILD: '1'
         run: npm run pack:tarballs
 
   # The packs as the host consumes them: LinearBits at the commit pinned in
@@ -53,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # This checkout is the pull request, not the host's courses pin.
+      # This checkout is the pushed linear-courses commit, not the host's courses pin.
       LINEARBITS_ALLOW_UNPINNED_SIBLINGS: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

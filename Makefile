@@ -12,7 +12,7 @@ source:
 	@$(NODE) && npm run prepare:sources
 
 install: source
-	@$(NODE) && npm ci
+	@$(NODE) && LINEARBITS_SKIP_PREPARE_SOURCES=1 npm ci
 
 arch:
 	@$(NODE) && npm run arch

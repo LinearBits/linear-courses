@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildCoursePackNavigation } from '@linearbits/sdk/course-authoring';
 import { validateCourseToolkit } from '@linearbits/sdk/course-toolkit';
+import { javaTool } from '../../../scripts/lib/test-helpers/java-tool.mjs';
 import pack from '../dist/index.js';
 import curriculum from '../dist/curriculum.js';
 import { courseSource } from '../dist/courseSource.js';
@@ -20,16 +21,6 @@ import glossary from '../dist/course-glossary.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const [course] = curriculum.courses;
-
-function javaTool(tool) {
-  const home = process.env.JAVA_HOME;
-  const candidates = [
-    ...(home ? [join(home, 'bin', tool)] : []),
-    `/opt/homebrew/opt/openjdk/bin/${tool}`,
-    `/usr/local/opt/openjdk/bin/${tool}`,
-  ];
-  return candidates.find((candidate) => existsSync(candidate)) ?? tool;
-}
 
 test('validates the bespoke Java & JVM workbench toolkit and item links', () => {
   const result = validateCourseToolkit(toolkit);

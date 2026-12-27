@@ -20,6 +20,19 @@ export const DISPLAY_TITLES = Object.freeze({
   python: 'Python (Micro)',
 });
 
+const JSON_STUDY_EXPORTS = ['cheatsheet.json', 'flashcards.json', 'glossary.json'];
+
+/** Returns true when a course already has compiled build artifacts on disk. */
+export function hasCourseBuildArtifacts(course) {
+  if (course.isTs) {
+    return (
+      existsSync(join(course.dir, 'dist', 'index.js')) &&
+      existsSync(join(course.dir, 'dist', 'course-review.json'))
+    );
+  }
+  return JSON_STUDY_EXPORTS.every((file) => existsSync(join(course.dir, 'src', file)));
+}
+
 /**
  * Dynamically discovers every course workspace under `courses/<slug>/`.
  */

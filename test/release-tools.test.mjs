@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os';
 import { installPreviewHub, previewServer } from '../scripts/preview-hub.mjs';
 import { planCoursePack } from '../scripts/new-course-pack.mjs';
 import { prepackBuildScriptForCourse } from '../scripts/pack-tarballs.mjs';
-import { auditCourses } from '../scripts/run-audit.mjs';
+import { auditCourses, auditCoursesAsync } from '../scripts/run-audit.mjs';
+import { runCheck } from '../scripts/run-check.mjs';
+import { runPool } from '../scripts/lib/pool.mjs';
 import { runJsonTrackPages } from '../scripts/lib/course-runners.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -186,6 +188,75 @@ test('auditCourses audits every course before it reports the failures', () => {
     /^Error: Audit failed for a, c\.$/,
   );
   assert.deepEqual(audited, ['a', 'b', 'c']);
+});
+
+test('runPool preserves input order while bounding concurrency', async () => {
+  let active = 0;
+  let peak = 0;
+  const delays = [30, 5, 20, 10, 5];
+  const out = await runPool(delays, 2, async (ms, index) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((r) => setTimeout(r, ms));
+    active -= 1;
+    return index;
+  });
+  assert.deepEqual(out, [0, 1, 2, 3, 4]);
+  assert.ok(peak <= 2, `expected concurrency <= 2, got ${peak}`);
+});
+
+test('auditCoursesAsync flushes output in deterministic order and forwards skip-build flag', async () => {
+  const logs = [];
+  const stdout = [];
+  const seenEnvs = [];
+  const courses = [
+    { packageName: 'first', isTs: true, pkg: { scripts: { cli: 'node scripts/cli.mjs' } } },
+    { packageName: 'second', isTs: false, pkg: { scripts: { cli: 'node scripts/cli.mjs' } } },
+  ];
+  const result = await auditCoursesAsync(courses, {
+    concurrency: 2,
+    env: { LINEARBITS_SKIP_COURSE_BUILD: '1' },
+    hasBuiltDist: () => true,
+    exec: async (args, env) => {
+      seenEnvs.push({ pkg: args[4], skip: env.LINEARBITS_SKIP_COURSE_BUILD });
+      if (args[4] === 'first') await new Promise((r) => setTimeout(r, 20));
+      return { status: 0, stdout: `${args[4]} ok\n`, stderr: '', error: null };
+    },
+    log: (msg) => logs.push(msg),
+    writeOut: (msg) => stdout.push(msg),
+    writeErr: () => {},
+  });
+  assert.deepEqual(result, { audited: 2, skipped: 0 });
+  assert.deepEqual(stdout, ['first ok\n', 'second ok\n']);
+  assert.deepEqual(seenEnvs.sort((a, b) => a.pkg.localeCompare(b.pkg)), [
+    { pkg: 'first', skip: '1' },
+    { pkg: 'second', skip: '1' },
+  ]);
+  assert.match(logs[0], /first/);
+  assert.match(logs[1], /second/);
+});
+
+test('runCheck runs prepare:sources once and sets skip-build only for pages:build and audit', () => {
+  const calls = [];
+  runCheck({}, (args, env) => {
+    calls.push({
+      script: args[1],
+      prepDone: env.LINEARBITS_PREPARE_SOURCES_DONE ?? null,
+      skipBuild: env.LINEARBITS_SKIP_COURSE_BUILD ?? null,
+    });
+  });
+  assert.deepEqual(calls, [
+    { script: 'prepare:sources', prepDone: null, skipBuild: null },
+    { script: 'arch', prepDone: '1', skipBuild: null },
+    { script: 'typecheck', prepDone: '1', skipBuild: null },
+    { script: 'test', prepDone: '1', skipBuild: null },
+    { script: 'pages:build', prepDone: '1', skipBuild: '1' },
+    { script: 'audit', prepDone: '1', skipBuild: '1' },
+  ]);
+
+  const skippedPrep = [];
+  runCheck({ LINEARBITS_PREPARE_SOURCES_DONE: '1' }, (args) => skippedPrep.push(args[1]));
+  assert.deepEqual(skippedPrep, ['arch', 'typecheck', 'test', 'pages:build', 'audit']);
 });
 
 test('runJsonTrackPages reuses compiled preview course-data in build mode instead of compiling study suite twice', (t) => {

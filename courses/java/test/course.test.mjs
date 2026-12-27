@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { javaTool } from '../../../scripts/lib/test-helpers/java-tool.mjs';
 import pack from '../dist/index.js';
 import curriculum from '../dist/curriculum.js';
 import navigation from '../dist/navigation.js';
@@ -44,16 +45,6 @@ test('ships one complete Java course under its published identity', () => {
     for (const prereq of item.prereqs ?? []) assert.ok(itemIds.has(prereq), prereq);
   }
 });
-
-function javaTool(tool) {
-  const home = process.env.JAVA_HOME;
-  const candidates = [
-    ...(home ? [join(home, 'bin', tool)] : []),
-    `/opt/homebrew/opt/openjdk/bin/${tool}`,
-    `/usr/local/opt/openjdk/bin/${tool}`,
-  ];
-  return candidates.find((candidate) => existsSync(candidate)) ?? tool;
-}
 
 for (const lesson of course.topics.flatMap((topic) => topic.lessons)) {
   test(`lab for ${lesson.id} prints its expected output`, () => {
