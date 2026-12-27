@@ -26,7 +26,7 @@ export const calculators: readonly CourseCalculatorSpec[] = [
           options: [
             { value: 'int-array', label: 'int[] (unboxed contiguous primitives)' },
             { value: 'integer-list', label: 'ArrayList<Integer> (boxed refs + Integer objects)' },
-            { value: 'array-deque', label: 'ArrayDeque<Integer> (power-of-2 ring + boxed refs)' },
+            { value: 'array-deque', label: 'ArrayDeque<Integer> (circular array + boxed refs)' },
             { value: 'linked-list', label: 'LinkedList<Integer> (24B Node + 16B Integer per item)' },
           ],
         },

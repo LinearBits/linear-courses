@@ -97,16 +97,17 @@ System.out.println((a == b) + " " + (c == d) + " " + c.equals(d));`,
         {
           id: 'arraydeque-ring-wrap',
           title: '2. ArrayDeque Circular head/tail Wrap-Around',
-          code: `Deque<String> dq = new ArrayDeque<>(4); // 4-slot ring for trace
+          code: `Deque<String> dq = new ArrayDeque<>(3); // 3 elements + 1 spare = 4 slots
 dq.offerLast("A");
 dq.offerLast("B");
 dq.pollFirst();     // head advances to 1
-dq.addFirst("Z");   // head wraps via (0 - 1) & 3 -> 3`,
+dq.addFirst("Z");   // head moves back to 0
+dq.addFirst("Y");   // head wraps from 0 to the last slot, 3`,
           steps: [
             {
               label: 'Enqueue A and B at tail',
               explanation:
-                'offerLast writes at tail and masks (tail + 1) & (len - 1). Slots 0 and 1 hold A and B; tail sits at 2.',
+                'offerLast writes at tail, then moves tail one slot forward; after the last slot it returns to 0. Slots 0 and 1 hold A and B; tail sits at 2.',
               stack: [{ name: 'dq', value: '@deque1', targetId: 'ArrayDeque#1' }],
               heap: [
                 {
@@ -145,7 +146,7 @@ dq.addFirst("Z");   // head wraps via (0 - 1) & 3 -> 3`,
             {
               label: 'addFirst("Z") then addFirst("Y") wraps head',
               explanation:
-                'Decrementing head from 1 -> 0 -> (0 - 1) & 3 = 3 wraps around the end of the backing array in O(1) with zero shifting.',
+                'Head moves from 1 to 0 for Z, then wraps from 0 to the last slot, 3, for Y. Each step is O(1) with zero shifting.',
               stack: [{ name: 'dq', value: '@deque1', targetId: 'ArrayDeque#1' }],
               heap: [
                 {

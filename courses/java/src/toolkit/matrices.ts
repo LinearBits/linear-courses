@@ -25,7 +25,7 @@ export const comparisonMatrices: readonly CourseComparisonMatrix[] = [
         {
           name: 'ArrayDeque<E>',
           category: 'Ring Deque',
-          values: ['O(1) ends only', 'O(1) amort both ends', 'O(n) scan', '24B + 2^k * 4B refs'],
+          values: ['O(1) ends only', 'O(1) amort both ends', 'O(n) scan', '24B + 4B/slot (1+ kept free)'],
           takeaway: 'Replaces both Stack and LinkedList queue with cache-friendly circular array wrap-around; rejects null.',
           itemId: 'java-micro-deque-both-ends',
         },

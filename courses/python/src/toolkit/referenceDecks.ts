@@ -121,7 +121,7 @@ export const referenceDecks: readonly CourseReferenceDeck[] = [
             'Python `int` never overflows 64 bits; `pow(a, b, mod)` computes fast modular exponentiation in C.',
             '`a % b` has the sign of divisor `b`, so `(idx - 1) % n` wraps `-1` cleanly to `n - 1`!',
           ],
-          gotcha: 'For negative numbers toward-zero truncation (C/Java style), use `int(a / b)` or `math.trunc`, not `a // b` (which floors toward -∞).',
+          gotcha: 'For negative numbers toward-zero truncation (C/Java style), use `int(a / b)`, not `a // b` (which floors toward -∞). Above 2**53 the float loses digits; use `-(-a // b)` when exactly one operand is negative.',
           itemId: 'python-micro-numbers-conversions',
         },
         {

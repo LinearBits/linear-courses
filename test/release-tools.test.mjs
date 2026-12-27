@@ -98,6 +98,21 @@ test('a failed course build preserves the previous preview and replaces stale fi
   assert.equal(existsSync(join(destination, 'stale')), false);
 });
 
+test('every course page in the hub links back to the course list', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'preview-back-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, 'source/preview');
+  mkdirSync(join(source, 'chapters'), { recursive: true });
+  const page = '<main><nav class="suite-nav" aria-label="Course study tools"><a href="index.html">Syllabus</a></nav></main>';
+  writeFileSync(join(source, 'index.html'), page);
+  writeFileSync(join(source, 'chapters/one.html'), page);
+  const hub = join(root, 'hub');
+  installPreviewHub([{ dir: join(root, 'source'), slug: 'go', title: 'Go', description: 'Go' }], hub);
+  assert.match(readFileSync(join(hub, 'go/index.html'), 'utf8'), /<a href="\.\.\/index\.html" class="suite-link">.*All courses<\/a><a href="index\.html">Syllabus/);
+  assert.match(readFileSync(join(hub, 'go/chapters/one.html'), 'utf8'), /<a href="\.\.\/\.\.\/index\.html" class="suite-link">/);
+  assert.equal(readFileSync(join(source, 'index.html'), 'utf8'), page);
+});
+
 test('linked previews cannot expose content outside the hub through a directory or its index', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'preview-link-'));
   const root = join(dir, 'preview');

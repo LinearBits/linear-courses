@@ -34,11 +34,16 @@ function main() {
         lang: { type: 'string' },
         out: { type: 'string' },
         'dry-run': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
       },
     }));
   } catch (error) {
     console.error(`${error.message}\n${USAGE}`);
     process.exit(1);
+  }
+  if (values.help) {
+    console.log(USAGE);
+    return;
   }
   if (positional.length < 1 || positional.length > 2) {
     console.error(USAGE);

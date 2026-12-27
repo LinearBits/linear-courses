@@ -18,6 +18,15 @@ import { planCoursePack } from '../scripts/new-course-pack.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
+test('course-pack CLI prints its usage on request', () => {
+  for (const flag of ['--help', '-h']) {
+    const result = spawnSync(process.execPath, ['scripts/new-course-pack.mjs', flag], { cwd: repoRoot, encoding: 'utf8' });
+    assert.equal(result.status, 0, flag);
+    assert.match(result.stdout, /^Usage: /);
+    assert.equal(result.stderr, '');
+  }
+});
+
 test('course-pack CLI rejects malformed arguments before creating a pack', async (t) => {
   for (const args of [
     ['demo-pack', 'Demo Pack', '--dry-ru'],

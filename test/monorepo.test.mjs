@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { checkMonorepoArchitecture, findImportCycles } from '../scripts/lib/arch-checks.mjs';
-import { withJsonOutputAliases } from '../scripts/lib/cli-helpers.mjs';
+import { courseCliArgError, withJsonOutputAliases } from '../scripts/lib/cli-helpers.mjs';
 import { MONOREPO_ROOT, discoverCourses } from '../scripts/lib/courses.mjs';
 import { escapeHtml, renderHubHtml } from '../scripts/lib/preview-html.mjs';
 
@@ -38,6 +39,25 @@ test('withJsonOutputAliases normalizes --format json and --json without mutating
   ]);
   assert.deepEqual(withJsonOutputAliases(['audit']), ['audit']);
   assert.deepEqual(withJsonOutputAliases([]), []);
+});
+
+test('the course CLI names a bad option value instead of using its default', () => {
+  for (const count of ['0', '-3', 'abc', '2.5', '51']) {
+    assert.match(courseCliArgError(['quiz', '--count', count]), /--count must be/, count);
+  }
+  assert.match(courseCliArgError(['quiz', '--count']), /--count must be/);
+  assert.match(courseCliArgError(['flashcards', '--format', 'xml']), /tsv or json/);
+  assert.match(courseCliArgError(['cheatsheet', '--format']), /md or json/);
+  for (const argv of [
+    [], ['stats'], ['quiz', '--count', '1'], ['quiz', '--count', '50', '--json'], ['stats', '--format', 'json'],
+    ['flashcards', '--format', 'tsv'], ['glossary', '--format', 'md'], ['search', '--count'], ['nope', '--format', 'xml'],
+  ]) assert.equal(courseCliArgError(argv), null, argv.join(' '));
+
+  const cli = join(MONOREPO_ROOT, 'courses/algorithms/scripts/cli.mjs');
+  const bad = spawnSync(process.execPath, [cli, 'quiz', '--count', '0'], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+  assert.equal(bad.stdout, '');
+  assert.equal(bad.stderr, '--count must be a whole number from 1 to 50.\n');
 });
 
 test('renderHubHtml escapes untrusted characters and renders course cards', () => {
