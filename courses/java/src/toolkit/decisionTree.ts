@@ -102,7 +102,7 @@ export const decisionTree: CourseDecisionTree = {
               title: 'Deque<E> = new ArrayDeque<>() (LIFO)',
               complexity: 'O(1) amortized push / pop / peek',
               recommendation:
-                'Power-of-two circular Object[] ring buffer with zero per-element node allocations. Guard pop() with !stack.isEmpty() or use pollFirst().',
+                'Circular Object[] ring buffer with zero per-element node allocations. Guard pop() with !stack.isEmpty() or use pollFirst().',
               snippet: 'Deque<Integer> stack = new ArrayDeque<>();\nstack.push(index);\nint top = stack.pop();',
               itemIds: ['java-micro-arraydeque-stack'],
             },

@@ -30,7 +30,7 @@ export const calculators: readonly CourseCalculatorSpec[] = [
         },
       ],
       notes: [
-        'Below 1,024 elements, Go doubles backing capacity (0 -> 1 -> 2 -> 4 -> 8 -> 16 ...) when len + 1 exceeds cap; above 1,024 it grows smoothly (~1.25x+) plus size-class rounding.',
+        'Go 1.16 and 1.17 double capacity below 1,024 elements (0 -> 1 -> 2 -> 4 -> 8 -> 16 ...) and then grow it by about 1.25x. Since Go 1.18, doubling stops at 256 and growth eases from 2x toward 1.25x. Size-class rounding can add a few slots.',
         'Pre-sizing with make([]T, 0, expected) drops reallocations to <=1 and eliminates intermediate O(n) element copies.',
         'Whenever cap > len, spare slots remain shared across two-index subslices; cap capacity with s[:len(s):len(s)] before handing a prefix to code that may append.',
       ],
