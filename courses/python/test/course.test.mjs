@@ -274,3 +274,31 @@ test('function contracts quiz Q3 scopes return annotation question to call-time 
   assert.match(q3.explanation, /__annotations__/);
   assert.match(q3.explanation, /does not enforce return types on calls/i);
 });
+
+test('recursion @cache animation records base-case entries and marks repeated fib(1) as a cache hit', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-recursion-cache');
+  assert.ok(lesson?.book?.animation, 'missing recursion-cache animation');
+  const { animation } = lesson.book;
+  const frames = animation.scene.frames;
+
+  // Frame 1 caches base case 1:1; frame 2 adds 0:0 and 2:1.
+  assert.deepEqual(frames[1].strip?.items, ['1:1']);
+  assert.deepEqual(frames[2].strip?.items, ['1:1', '0:0', '2:1']);
+
+  // Frame 3 marks repeated fib(1) (b1) as a cache hit alongside 3:2.
+  assert.equal(frames[3].tags?.b1, 'hit');
+  assert.equal(frames[3].tones?.b1, 'orange');
+  assert.match(frames[3].hint, /cache hit/i);
+  assert.deepEqual(frames[3].strip?.items, ['1:1', '0:0', '2:1', '3:2']);
+
+  // Frame 5 holds all 6 @cache entries (currsize=6) and final frame reports 6 misses, 3 hits.
+  assert.deepEqual(frames[5].strip?.items, ['1:1', '0:0', '2:1', '3:2', '4:3', '5:5']);
+  const last = frames[6];
+  assert.equal(last.tags?.b1, 'hit');
+  assert.equal(last.tags?.h2, 'hit');
+  assert.equal(last.tags?.h3, 'hit');
+  assert.match(last.hint, /9 calls \(6 misses, 3 hits\) instead of 15/i);
+  assert.ok(last.board?.some((chip) => chip.value === '6 misses, 3 hits'));
+});
