@@ -376,16 +376,17 @@ export const PYTHON_MICRO_FLOW_1: Record<string, NotebookLessonContent> = {
           explanation: 'The call-site star spreads the list into separate positional arguments.',
         },
         {
-          prompt: 'What does the annotation `-> tuple[int, int]` change at runtime?',
+          prompt:
+            'What does the return annotation `-> tuple[int, int]` enforce when the function is called?',
           choices: [
-            'Python checks the returned tuple length at runtime',
-            'The returned tuple becomes immutable-only',
-            'Calls get slower but safer',
-            'Nothing — it is metadata for readers and tools',
+            'It checks that the returned value is a 2-int tuple',
+            'It converts the returned value into a 2-int tuple',
+            'It raises TypeError if an element is not an int',
+            'No automatic check — stored as metadata, not enforced on calls',
           ],
           answerIndex: 3,
           explanation:
-            'Annotations are metadata; enforcement comes from tools, never the interpreter.',
+            'Python keeps annotations as introspectable metadata (e.g. __annotations__) and may evaluate them, but does not enforce return types on calls; type checkers or opt-in libraries do.',
         },
       ],
     },

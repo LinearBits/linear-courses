@@ -257,3 +257,20 @@ test('dict CRUD quiz Q2 feedback states both missing-key insert and existing-key
   assert.match(q2.explanation, /when the key already exists/i);
   assert.match(q2.explanation, /existing value unchanged/i);
 });
+
+test('function contracts quiz Q3 scopes return annotation question to call-time enforcement', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-function-contracts');
+  assert.ok(lesson?.book?.quiz?.[2], 'missing function contracts quiz Q3');
+  const q3 = lesson.book.quiz[2];
+  const answer = q3.choices[q3.answerIndex];
+
+  assert.match(q3.prompt, /enforce/i);
+  assert.doesNotMatch(q3.prompt, /change at runtime/i);
+  assert.doesNotMatch(answer, /^nothing\b/i);
+  assert.match(answer, /metadata/i);
+  assert.match(answer, /not enforced/i);
+  assert.match(q3.explanation, /__annotations__/);
+  assert.match(q3.explanation, /does not enforce return types on calls/i);
+});
