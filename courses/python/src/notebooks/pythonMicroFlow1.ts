@@ -477,9 +477,9 @@ export const PYTHON_MICRO_FLOW_1: Record<string, NotebookLessonContent> = {
           prompt:
             'Two counters: `a = make_counter(0)` and `b = make_counter(0)`. Do they share state?',
           choices: [
-            'No — each factory call creates a fresh total for its own add',
-            'Yes — nonlocal makes total global',
-            'Yes — closures share captured names by default',
+            'No, each factory call creates its own fresh total',
+            'Yes, nonlocal makes total global',
+            'Yes, closures share captured names by default',
             'Only if both are called on the same line',
           ],
           answerIndex: 0,

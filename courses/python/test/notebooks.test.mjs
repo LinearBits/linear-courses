@@ -22,6 +22,14 @@ test('every notebook stays within the host notebook invariants', () => {
       assert.equal(question.choices.length, 4, at(`quiz "${question.prompt}" choices`));
       assert.ok(question.answerIndex >= 0 && question.answerIndex < 4, at(`quiz "${question.prompt}" answerIndex`));
       assert.ok(question.explanation?.trim(), at(`quiz "${question.prompt}" explanation`));
+      // QuizChoiceLabel splits "headline — detail" before reveal; ensure every
+      // choice stays distinguishable before selection.
+      const preRevealHeadlines = question.choices.map((choice) => choice.split(/\s+[—–]\s+/)[0].trim());
+      assert.equal(
+        new Set(preRevealHeadlines).size,
+        preRevealHeadlines.length,
+        at(`quiz "${question.prompt}" has duplicate pre-reveal headlines: ${preRevealHeadlines.join(', ')}`),
+      );
     }
     assert.ok(new Set(questions.map((question) => question.answerIndex)).size > 1, at('quiz answer positions vary'));
 
