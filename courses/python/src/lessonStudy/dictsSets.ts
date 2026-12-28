@@ -288,7 +288,7 @@ export const dictsSetsLessonStudy: Readonly<Record<string, CourseLessonStudy>> =
       "tone": "teal",
       "body": [
         "Four words stream past: **go, java, go, goal**. Each one updates three structures at once: a [[teal|set]] that only remembers presence, a [[orange|count map]] that adds 1 per sighting, and a [[purple|group map]] keyed by first letter.",
-        "Watch the second **go**: the set does not change, but its count climbs to 2."
+        "Watch the second **go**: the set stays at 2, while its count climbs to 2 and group g appends a second go."
       ],
       "note": "A set answers \"have I seen it?\". Reach for a map as soon as you need how many, or which ones.",
       "scene": {
@@ -473,7 +473,7 @@ export const dictsSetsLessonStudy: Readonly<Record<string, CourseLessonStudy>> =
             ]
           },
           {
-            "hint": "\"go\" again: already in the set, so the set stays at 2. Only its count moves, to 2.",
+            "hint": "\"go\" again: set stays at 2, while count rises to 2 and group g appends go.",
             "values": [
               [
                 "go",
@@ -546,7 +546,7 @@ export const dictsSetsLessonStudy: Readonly<Record<string, CourseLessonStudy>> =
               }
             ],
             "say": {
-              "text": "Duplicate: the set ignores it, the count does not.",
+              "text": "Duplicate: set ignores it; count and group g both update.",
               "tone": "orange"
             }
           },

@@ -368,7 +368,7 @@ export const PYTHON_MICRO_CORE_2: Record<string, NotebookLessonContent> = {
           ],
           answerIndex: 0,
           explanation:
-            'get only reads; setdefault writes the default into the dict, then returns it.',
+            'get only reads; when the key is missing, setdefault writes and returns the default, and when the key already exists, both return its existing value unchanged.',
         },
         {
           prompt: 'd = {"k": 0}. Which check proves "k" is present despite the falsey value?',
