@@ -10,10 +10,10 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
       "title": "Follow one run from entry to output",
       "tone": "blue",
       "body": [
-        "The top of the file only **declares** things. The runner then jumps into the one [[blue|entry point]] and runs its lines top to bottom.",
+        "Python executes top-level statements as it loads a file. In this script, the top only **defines** `main`; the `__main__` guard then enters that [[blue|entry point]] and runs its lines in order.",
         "Three values are set, then two print lines write output. Same code, same two lines, every run: [[green|deterministic output]]."
       ],
-      "note": "Nothing above the entry point prints. Output only happens when a line inside it runs.",
+      "note": "Python executes top-level statements (and could print there). In this script, only `def main` runs at top level, so nothing prints until `main()` runs.",
       "scene": {
         "kind": "array",
         "headline": "One entry point, lines run in order",
@@ -21,7 +21,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
           {
             "label": "lines",
             "values": [
-              "decl",
+              "def",
               "main",
               "set",
               "set",
@@ -40,7 +40,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
         ],
         "frames": [
           {
-            "hint": "The top of the file declares and imports. Nothing runs or prints yet.",
+            "hint": "Python runs top-level def to bind main here (imports run too); nothing prints yet.",
             "pointers": [
               {
                 "at": 0,
@@ -63,12 +63,12 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
               }
             ],
             "say": {
-              "text": "Declarations set the stage.",
+              "text": "Top-level def runs to bind main; no output yet.",
               "tone": "purple"
             }
           },
           {
-            "hint": "The runner jumps into the single entry point and starts its first line.",
+            "hint": "Direct execution passes the __name__ guard and calls main() at its first line.",
             "pointers": [
               {
                 "at": 1,
@@ -144,7 +144,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
             "hint": "The first print writes a fixed title, then ends the line.",
             "values": [
               [
-                "decl",
+                "def",
                 "main",
                 "set",
                 "set",
@@ -209,7 +209,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
             "hint": "The second print formats the three stored values into one line.",
             "values": [
               [
-                "decl",
+                "def",
                 "main",
                 "set",
                 "set",
@@ -274,7 +274,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
             "hint": "The entry point ends, so the program ends: exactly two lines, every run.",
             "values": [
               [
-                "decl",
+                "def",
                 "main",
                 "set",
                 "set",

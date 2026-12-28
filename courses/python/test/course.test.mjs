@@ -145,3 +145,41 @@ test('navigation tracks chapters derived from the installed course', () => {
   });
   assert.ok(next.chapters.every(({ id }) => id !== courseSource.checkpoint.id));
 });
+
+test('entry-shape animation distinguishes Python top-level execution from output in this script', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-complete-script-output');
+  assert.ok(lesson?.book?.animation, 'missing entry-shape animation');
+  const { animation, quiz } = lesson.book;
+  const [intro] = animation.body;
+  const [move1, move2] = animation.scene.frames;
+  const q3 = quiz[2];
+
+  assert.match(q3.explanation, /top-level statement/i);
+
+  // Guard against Go/Java-style claims that nothing executes or can print above main.
+  const combined = [intro, animation.note, move1.hint, move1.say?.text ?? ''].join('\n');
+  assert.doesNotMatch(combined, /nothing runs or prints yet/i);
+  assert.doesNotMatch(combined, /nothing above the entry point prints/i);
+  assert.doesNotMatch(combined, /output only happens when a line inside it runs/i);
+  assert.doesNotMatch(combined, /the top of the file only \*\*declares\*\*/i);
+
+  // Scoped accurately to this script while explaining Python top-level execution vs output.
+  assert.match(intro, /executes top-level statements/i);
+  assert.match(intro, /in this script/i);
+  assert.match(animation.note, /executes top-level statements/i);
+  assert.match(animation.note, /in this script/i);
+  assert.match(animation.note, /nothing prints until `main\(\)` runs/i);
+  assert.match(move1.hint, /runs top-level def/i);
+  assert.match(move1.hint, /imports run too/i);
+  assert.match(move1.hint, /nothing prints yet/i);
+  assert.match(move2.hint, /__name__ guard/i);
+
+  // Stay within the host Scribble/Doodles character budgets.
+  assert.ok(intro.length <= 280, `body[0] length ${intro.length} > 280`);
+  assert.ok(animation.note.length <= 160, `note length ${animation.note.length} > 160`);
+  assert.ok(move1.hint.length <= 90, `move1.hint length ${move1.hint.length} > 90`);
+  assert.ok((move1.say?.text.length ?? 0) <= 64, `move1.say length > 64`);
+  assert.ok(move2.hint.length <= 90, `move2.hint length ${move2.hint.length} > 90`);
+});
