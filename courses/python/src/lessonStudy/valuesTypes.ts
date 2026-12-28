@@ -924,7 +924,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
       "title": "Absence is None; unreachable is infinity",
       "tone": "purple",
       "body": [
-        "[[purple|None]] means no value at all. float(\"inf\") is a real number, larger than every finite score, so min can replace it.",
+        "[[purple|None]] is a singleton object marking an absent value. `float(\"inf\")` is a special floating-point value larger than every finite score, so `min` can replace it.",
         "Test absence with **is None**. A truthiness test treats 0 like None and gets the answer wrong."
       ],
       "note": "The hint int | None documents intent only. Python does not check it at runtime.",
@@ -943,7 +943,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
         ],
         "frames": [
           {
-            "hint": "limit: int | None = None. The hint allows an int, but nothing is stored yet.",
+            "hint": "limit: int | None = None binds limit to the None object; no int value is set yet.",
             "values": [
               [
                 "None",
@@ -1117,7 +1117,7 @@ export const valuesTypesLessonStudy: Readonly<Record<string, CourseLessonStudy>>
               }
             ],
             "say": {
-              "text": "0 is a value. None is the absence of one.",
+              "text": "0 is a valid int; None is the object marking absence.",
               "tone": "purple"
             }
           }

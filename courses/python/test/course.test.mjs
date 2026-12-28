@@ -183,3 +183,25 @@ test('entry-shape animation distinguishes Python top-level execution from output
   assert.ok((move1.say?.text.length ?? 0) <= 64, `move1.say length > 64`);
   assert.ok(move2.hint.length <= 90, `move2.hint length ${move2.hint.length} > 90`);
 });
+
+test('sentinels animation describes float("inf") as a special float and None as a bound object', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-none-sentinels-hints');
+  assert.ok(lesson?.book?.animation, 'missing sentinels animation');
+  const { animation } = lesson.book;
+  const [intro] = animation.body;
+  const move1 = animation.scene.frames[0];
+  const lastMove = animation.scene.frames.at(-1);
+
+  assert.doesNotMatch(intro, /\bis a real number\b/i);
+  assert.match(intro, /special floating-point value/i);
+  assert.match(intro, /singleton object/i);
+
+  assert.doesNotMatch(move1.hint, /nothing is stored yet/i);
+  assert.match(move1.hint, /binds limit to the None object/i);
+
+  assert.ok(intro.length <= 280, `body[0] length ${intro.length} > 280`);
+  assert.ok(move1.hint.length <= 90, `move1.hint length ${move1.hint.length} > 90`);
+  assert.ok((lastMove?.say?.text.length ?? 0) <= 64, `lastMove.say length > 64`);
+});
