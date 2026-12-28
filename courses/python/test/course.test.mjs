@@ -205,3 +205,18 @@ test('sentinels animation describes float("inf") as a special float and None as 
   assert.ok(move1.hint.length <= 90, `move1.hint length ${move1.hint.length} > 90`);
   assert.ok((lastMove?.say?.text.length ?? 0) <= 64, `lastMove.say length > 64`);
 });
+
+test('enumerate quiz Q2 specifies in-place slot replacement and distinguishes append mutation', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-enumerate-mutation');
+  assert.ok(lesson?.book?.quiz?.[1], 'missing enumerate quiz Q2');
+  const q2 = lesson.book.quiz[1];
+
+  assert.equal(q2.choices[q2.answerIndex], 'values[index] = value * 2');
+  assert.match(q2.prompt, /in place/i);
+  assert.match(q2.prompt, /length/i);
+  assert.doesNotMatch(q2.explanation, /only indexed assignment writes back/i);
+  assert.match(q2.explanation, /append mutates/i);
+  assert.match(q2.explanation, /replaces values\[index\] in place/i);
+});

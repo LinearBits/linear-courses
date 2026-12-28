@@ -156,7 +156,8 @@ export const PYTHON_MICRO_CORE_2: Record<string, NotebookLessonContent> = {
             'Enumerate yields (index, value) tuples, index first, starting at 0 by default.',
         },
         {
-          prompt: 'To change the original list inside the loop, which line is right?',
+          prompt:
+            'To double the current slot in place without changing list length, which line is right?',
           choices: [
             'value = value * 2',
             'values.append(value * 2)',
@@ -165,7 +166,7 @@ export const PYTHON_MICRO_CORE_2: Record<string, NotebookLessonContent> = {
           ],
           answerIndex: 3,
           explanation:
-            'Only indexed assignment writes back into the existing list; rebinding value changes nothing.',
+            'Indexed assignment replaces values[index] in place; append mutates the list by growing it mid-loop, while rebinding value or values leaves the original list untouched.',
         },
         {
           prompt: 'Which edit is safe while enumerating the same list?',
