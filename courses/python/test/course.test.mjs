@@ -145,3 +145,123 @@ test('navigation tracks chapters derived from the installed course', () => {
   });
   assert.ok(next.chapters.every(({ id }) => id !== courseSource.checkpoint.id));
 });
+
+test('entry-shape animation distinguishes Python top-level execution from output in this script', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-complete-script-output');
+  assert.ok(lesson?.book?.animation, 'missing entry-shape animation');
+  const { animation, quiz } = lesson.book;
+  const [intro] = animation.body;
+  const [move1, move2] = animation.scene.frames;
+  const q3 = quiz[2];
+
+  assert.match(q3.explanation, /top-level statement/i);
+
+  // Guard against Go/Java-style claims that nothing executes or can print above main.
+  const combined = [intro, animation.note, move1.hint, move1.say?.text ?? ''].join('\n');
+  assert.doesNotMatch(combined, /nothing runs or prints yet/i);
+  assert.doesNotMatch(combined, /nothing above the entry point prints/i);
+  assert.doesNotMatch(combined, /output only happens when a line inside it runs/i);
+  assert.doesNotMatch(combined, /the top of the file only \*\*declares\*\*/i);
+
+  // Scoped accurately to this script while explaining Python top-level execution vs output.
+  assert.match(intro, /executes top-level statements/i);
+  assert.match(intro, /in this script/i);
+  assert.match(animation.note, /executes top-level statements/i);
+  assert.match(animation.note, /in this script/i);
+  assert.match(animation.note, /nothing prints until `main\(\)` runs/i);
+  assert.match(move1.hint, /runs top-level def/i);
+  assert.match(move1.hint, /imports run too/i);
+  assert.match(move1.hint, /nothing prints yet/i);
+  assert.match(move2.hint, /__name__ guard/i);
+
+  // Stay within the host Scribble/Doodles character budgets.
+  assert.ok(intro.length <= 280, `body[0] length ${intro.length} > 280`);
+  assert.ok(animation.note.length <= 160, `note length ${animation.note.length} > 160`);
+  assert.ok(move1.hint.length <= 90, `move1.hint length ${move1.hint.length} > 90`);
+  assert.ok((move1.say?.text.length ?? 0) <= 64, `move1.say length > 64`);
+  assert.ok(move2.hint.length <= 90, `move2.hint length ${move2.hint.length} > 90`);
+});
+
+test('sentinels animation describes float("inf") as a special float and None as a bound object', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-none-sentinels-hints');
+  assert.ok(lesson?.book?.animation, 'missing sentinels animation');
+  const { animation } = lesson.book;
+  const [intro] = animation.body;
+  const move1 = animation.scene.frames[0];
+  const lastMove = animation.scene.frames.at(-1);
+
+  assert.doesNotMatch(intro, /\bis a real number\b/i);
+  assert.match(intro, /special floating-point value/i);
+  assert.match(intro, /singleton object/i);
+
+  assert.doesNotMatch(move1.hint, /nothing is stored yet/i);
+  assert.match(move1.hint, /binds limit to the None object/i);
+
+  assert.ok(intro.length <= 280, `body[0] length ${intro.length} > 280`);
+  assert.ok(move1.hint.length <= 90, `move1.hint length ${move1.hint.length} > 90`);
+  assert.ok((lastMove?.say?.text.length ?? 0) <= 64, `lastMove.say length > 64`);
+});
+
+test('enumerate quiz Q2 specifies in-place slot replacement and distinguishes append mutation', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-enumerate-mutation');
+  assert.ok(lesson?.book?.quiz?.[1], 'missing enumerate quiz Q2');
+  const q2 = lesson.book.quiz[1];
+
+  assert.equal(q2.choices[q2.answerIndex], 'values[index] = value * 2');
+  assert.match(q2.prompt, /in place/i);
+  assert.match(q2.prompt, /length/i);
+  assert.doesNotMatch(q2.explanation, /only indexed assignment writes back/i);
+  assert.match(q2.explanation, /append mutates/i);
+  assert.match(q2.explanation, /replaces values\[index\] in place/i);
+});
+
+test('function contracts quiz Q3 scopes return annotation question to call-time enforcement', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-function-contracts');
+  assert.ok(lesson?.book?.quiz?.[2], 'missing function contracts quiz Q3');
+  const q3 = lesson.book.quiz[2];
+  const answer = q3.choices[q3.answerIndex];
+
+  assert.match(q3.prompt, /enforce/i);
+  assert.doesNotMatch(q3.prompt, /change at runtime/i);
+  assert.doesNotMatch(answer, /^nothing\b/i);
+  assert.match(answer, /metadata/i);
+  assert.match(answer, /not enforced/i);
+  assert.match(q3.explanation, /__annotations__/);
+  assert.match(q3.explanation, /does not enforce return types on calls/i);
+});
+
+test('recursion @cache animation records base-case entries and marks repeated fib(1) as a cache hit', () => {
+  const lesson = course.topics
+    .flatMap((topic) => topic.lessons)
+    .find(({ id }) => id === 'python-micro-recursion-cache');
+  assert.ok(lesson?.book?.animation, 'missing recursion-cache animation');
+  const { animation } = lesson.book;
+  const frames = animation.scene.frames;
+
+  // Frame 1 caches base case 1:1; frame 2 adds 0:0 and 2:1.
+  assert.deepEqual(frames[1].strip?.items, ['1:1']);
+  assert.deepEqual(frames[2].strip?.items, ['1:1', '0:0', '2:1']);
+
+  // Frame 3 marks repeated fib(1) (b1) as a cache hit alongside 3:2.
+  assert.equal(frames[3].tags?.b1, 'hit');
+  assert.equal(frames[3].tones?.b1, 'orange');
+  assert.match(frames[3].hint, /cache hit/i);
+  assert.deepEqual(frames[3].strip?.items, ['1:1', '0:0', '2:1', '3:2']);
+
+  // Frame 5 holds all 6 @cache entries (currsize=6) and final frame reports 6 misses, 3 hits.
+  assert.deepEqual(frames[5].strip?.items, ['1:1', '0:0', '2:1', '3:2', '4:3', '5:5']);
+  const last = frames[6];
+  assert.equal(last.tags?.b1, 'hit');
+  assert.equal(last.tags?.h2, 'hit');
+  assert.equal(last.tags?.h3, 'hit');
+  assert.match(last.hint, /9 calls \(6 misses, 3 hits\) instead of 15/i);
+  assert.ok(last.board?.some((chip) => chip.value === '6 misses, 3 hits'));
+});

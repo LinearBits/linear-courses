@@ -634,9 +634,9 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
       "tone": "yellow",
       "body": [
         "fib(n) = fib(n − 1) + fib(n − 2), with base cases [[green|fib(1) = 1]] and [[green|fib(0) = 0]]. The calls dive down the left side first.",
-        "Each finished answer goes into the [[orange|memo]]. When the right branches ask for fib(2) and fib(3) again, they are **cache hits**: answered at once, no subtree."
+        "Under `@cache`, every finished return — including base cases — goes into the [[orange|memo]]. Repeat calls to fib(1), fib(2) and fib(3) are **cache hits** (fib(2) and fib(3) prune whole subtrees)."
       ],
-      "note": "Same shape for fib(8) = 21 or any stair count: memo keys are the arguments, values are finished answers.",
+      "note": "Same shape for fib(8) = 21: `@cache` stores every finished call (including base cases) by its argument key.",
       "scene": {
         "kind": "graph",
         "headline": "fib(5) with a memo",
@@ -750,7 +750,7 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             ]
           },
           {
-            "hint": "Dive left: fib(5) → fib(4) → fib(3) → fib(2) → fib(1), a base case that returns 1.",
+            "hint": "Dive left to base case fib(1) = 1; @cache saves 1:1 in the memo.",
             "hide": [
               "h3",
               "h2",
@@ -803,13 +803,19 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
                 "style": "bold"
               }
             ],
+            "strip": {
+              "label": "memo",
+              "items": [
+                "1:1"
+              ]
+            },
             "say": {
-              "text": "Base case: answer known, no more calls.",
+              "text": "Base case returns 1; @cache records 1:1.",
               "tone": "green"
             }
           },
           {
-            "hint": "fib(0) is the other base case: 0. So fib(2) = 1 + 0 = 1, and it goes in the memo.",
+            "hint": "Base case fib(0) = 0 caches 0:0, then fib(2) = 1 + 0 = 1 caches 2:1.",
             "hide": [
               "h3",
               "h2",
@@ -842,6 +848,8 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             "strip": {
               "label": "memo",
               "items": [
+                "1:1",
+                "0:0",
                 "2:1"
               ]
             },
@@ -854,7 +862,7 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             ]
           },
           {
-            "hint": "fib(3) needs fib(1) again: a base case, answered at once. fib(3) = 1 + 1 = 2.",
+            "hint": "fib(3) asks for fib(1) again: cache hit (1:1 already cached). fib(3) = 1 + 1 = 2.",
             "hide": [
               "h3",
               "h2"
@@ -880,22 +888,27 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             "tags": {
               "f3": "=2",
               "f2": "=1",
-              "b1": "=1"
+              "b1": "hit"
             },
             "tones": {
-              "b1": "green"
+              "b1": "orange"
+            },
+            "halos": {
+              "b1": 26
             },
             "edges": [
               {
                 "from": "f3",
                 "to": "b1",
-                "tone": "green",
-                "style": "bold"
+                "tone": "orange",
+                "style": "dashed"
               }
             ],
             "strip": {
               "label": "memo",
               "items": [
+                "1:1",
+                "0:0",
                 "2:1",
                 "3:2"
               ]
@@ -906,7 +919,11 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
                 "value": "1 + 1 = 2",
                 "tone": "orange"
               }
-            ]
+            ],
+            "say": {
+              "text": "@cache hits on repeated base case fib(1) too.",
+              "tone": "orange"
+            }
           },
           {
             "hint": "fib(4) asks for fib(2) again: cache hit, 1 straight from the memo. fib(4) = 2 + 1 = 3.",
@@ -955,6 +972,8 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             "strip": {
               "label": "memo",
               "items": [
+                "1:1",
+                "0:0",
                 "2:1",
                 "3:2",
                 "4:3"
@@ -1019,6 +1038,8 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             "strip": {
               "label": "memo",
               "items": [
+                "1:1",
+                "0:0",
                 "2:1",
                 "3:2",
                 "4:3",
@@ -1034,7 +1055,7 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             ]
           },
           {
-            "hint": "Done: 9 calls instead of 15. Two hits pruned whole subtrees.",
+            "hint": "Done: 9 calls (6 misses, 3 hits) instead of 15; fib(2) and fib(3) pruned subtrees.",
             "nodes": {
               "f5": "done",
               "f4": "done",
@@ -1042,7 +1063,7 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
               "f3": "done",
               "h2": "visited",
               "f2": "done",
-              "b1": "done",
+              "b1": "visited",
               "f1": "done",
               "f0": "done"
             },
@@ -1060,12 +1081,14 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
             "tags": {
               "f5": "=5",
               "h3": "hit",
-              "h2": "hit"
+              "h2": "hit",
+              "b1": "hit"
             },
             "tones": {
               "f5": "green",
               "h3": "orange",
-              "h2": "orange"
+              "h2": "orange",
+              "b1": "orange"
             },
             "board": [
               {
@@ -1077,10 +1100,15 @@ export const functionsRecursionLessonStudy: Readonly<Record<string, CourseLesson
                 "label": "calls",
                 "value": "9, not 15",
                 "tone": "orange"
+              },
+              {
+                "label": "cache",
+                "value": "6 misses, 3 hits",
+                "tone": "orange"
               }
             ],
             "say": {
-              "text": "Each answer is computed once, then reused.",
+              "text": "Each key (0..5) is computed once, then reused.",
               "tone": "green"
             }
           }
