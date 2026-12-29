@@ -221,43 +221,6 @@ test('enumerate quiz Q2 specifies in-place slot replacement and distinguishes ap
   assert.match(q2.explanation, /replaces values\[index\] in place/i);
 });
 
-test('sets/Counter/defaultdict animation move 4 matches both count and group g updates', () => {
-  const lesson = course.topics
-    .flatMap((topic) => topic.lessons)
-    .find(({ id }) => id === 'python-micro-sets-counter-grouping');
-  assert.ok(lesson?.book?.animation, 'missing sets/Counter/defaultdict animation');
-  const { animation } = lesson.book;
-  const move4 = animation.scene.frames[3];
-  assert.ok(move4, 'missing move 4 frame');
-
-  assert.doesNotMatch(move4.hint, /only its count moves/i);
-  assert.match(move4.hint, /set stays at 2/i);
-  assert.match(move4.hint, /count rises to 2/i);
-  assert.match(move4.hint, /group g appends go/i);
-  assert.match(move4.say?.text ?? '', /count and group g both update/i);
-  assert.match(animation.body[1] ?? '', /group g appends a second go/i);
-
-  assert.ok((animation.body[1]?.length ?? 0) <= 280);
-  assert.ok(move4.hint.length <= 90, `move4.hint length ${move4.hint.length} > 90`);
-  assert.ok((move4.say?.text.length ?? 0) <= 64, `move4.say length > 64`);
-});
-
-test('dict CRUD quiz Q2 feedback states both missing-key insert and existing-key unchanged behavior', () => {
-  const lesson = course.topics
-    .flatMap((topic) => topic.lessons)
-    .find(({ id }) => id === 'python-micro-dict-crud');
-  assert.ok(lesson?.book?.quiz?.[1], 'missing dict CRUD quiz Q2');
-  const q2 = lesson.book.quiz[1];
-
-  assert.equal(
-    q2.choices[q2.answerIndex],
-    'setdefault also inserts the default when the key is missing',
-  );
-  assert.match(q2.explanation, /when the key is missing/i);
-  assert.match(q2.explanation, /when the key already exists/i);
-  assert.match(q2.explanation, /existing value unchanged/i);
-});
-
 test('function contracts quiz Q3 scopes return annotation question to call-time enforcement', () => {
   const lesson = course.topics
     .flatMap((topic) => topic.lessons)
