@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DISPLAY_TITLES } from './courses.mjs';
+import { renderHubSearchScript } from './hub-search.mjs';
 
 const QUICK_LINKS = [
   ['Course Home', 'index.html'],
@@ -223,65 +224,7 @@ ${cards}
       · <a class="secondary" href="NOTICE">Attribution</a>
     </footer>
   </main>
-  <script>
-    const filters = document.querySelector('.filters');
-    const search = filters.querySelector('input');
-    const tool = filters.querySelector('select');
-    const output = filters.querySelector('output');
-    const clear = filters.querySelector('button');
-    const courses = [...document.querySelectorAll('.card')];
-    const tools = new Set(courses.flatMap(course =>
-      [...course.querySelectorAll('.pill')].map(link => link.getAttribute('href').split('/').pop())
-    ));
-    for (const option of [...tool.options]) {
-      if (option.value && !tools.has(option.value)) option.remove();
-    }
-    function filterCourses() {
-      const query = search.value.trim().toLowerCase();
-      let count = 0;
-      for (const course of courses) {
-        const text = course.querySelector('h2').textContent + ' ' + course.querySelector('.desc').textContent;
-        const hasTool = !tool.value || course.querySelector('.pill[href$="/' + tool.value + '"]');
-        course.hidden = !text.toLowerCase().includes(query) || !hasTool;
-        if (!course.hidden) count++;
-      }
-      output.textContent = count + ' of ' + courses.length + ' courses';
-      clear.disabled = !search.value && !tool.value;
-      const url = new URL(location.href);
-      for (const [key, value] of [['q', search.value.trim()], ['tool', tool.value]]) {
-        if (value) url.searchParams.set(key, value);
-        else url.searchParams.delete(key);
-      }
-      if (location.protocol !== 'file:' && url.href !== location.href) {
-        history.replaceState(history.state, '', url);
-      }
-    }
-    function restoreFilters() {
-      const params = new URLSearchParams(location.search);
-      search.value = params.get('q') || '';
-      const selected = params.get('tool');
-      tool.value = [...tool.options].some(option => option.value === selected) ? selected : '';
-      filterCourses();
-    }
-    clear.addEventListener('click', () => {
-      search.value = tool.value = '';
-      filterCourses();
-      search.focus();
-    });
-    search.addEventListener('input', filterCourses);
-    tool.addEventListener('change', filterCourses);
-    search.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.isComposing) return;
-      const first = courses.find(course => !course.hidden);
-      if (!first) return;
-      const link = tool.value ? '.pill[href$="/' + tool.value + '"]' : '.primary';
-      first.querySelector(link).focus();
-    });
-    window.addEventListener('pageshow', restoreFilters);
-    window.addEventListener('popstate', restoreFilters);
-    restoreFilters();
-    filters.hidden = false;
-  </script>
+${renderHubSearchScript()}
 </body>
 </html>
 `;
