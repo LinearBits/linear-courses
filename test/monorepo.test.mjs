@@ -100,6 +100,12 @@ test('renderHubHtml escapes untrusted characters and renders course cards', () =
   assert.match(html, /A &amp; B/);
   assert.match(html, /href="\.\/demo\/workbench\.html"/);
   assert.doesNotMatch(html, /href="\.\/demo\/bugs\.html"/);
+  assert.match(html, /aria-label="Search courses"/);
+  assert.match(html, /aria-label="Study tool"/);
+  assert.match(html, /<output role="status">/);
+  assert.match(html, /Clear filters/);
+  assert.match(html, /params.get\('tool'\)/);
+  assert.match(html, /first.querySelector\(link\).focus\(\)/);
 });
 
 test('findImportCycles detects directed cycles and ignores acyclic graphs', () => {
