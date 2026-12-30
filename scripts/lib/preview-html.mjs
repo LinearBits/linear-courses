@@ -141,6 +141,20 @@ export function renderHubHtml(courses, {
     header { margin-bottom: 2rem; }
     header h1 { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 3vw, 2.35rem); font-weight: 650; letter-spacing: -0.035em; }
     header p { margin: 0; color: var(--muted); max-width: 68ch; }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+    .filters[hidden], .card[hidden] { display: none; }
+    .filters input, .filters select {
+      min-height: 2.5rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem;
+      font: inherit;
+    }
+    .filters input { flex: 1 1 16rem; min-width: 0; }
+    .filters select { max-width: 100%; }
+    .filters output { color: var(--muted); font-size: 0.875rem; }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
@@ -180,7 +194,7 @@ export function renderHubHtml(courses, {
     @media (pointer: coarse) {
       .pill, .primary, .secondary { display: inline-flex; align-items: center; min-height: 44px; }
     }
-    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   </style>
 </head>
 <body>
@@ -189,7 +203,15 @@ export function renderHubHtml(courses, {
       <h1>LinearBits Courses</h1>
       <p>Static Study Suites, interactive workbenches, flashcards, mock exams, and runnable labs built from <code>linear-courses</code> (${courses.length} courses). <a class="secondary" href="${escapeHtml(appOrigin)}/learn" target="_blank" rel="noreferrer">Open LinearBits Learn ↗</a></p>
     </header>
-    <section class="grid">
+    <div class="filters" role="search" hidden>
+      <input type="search" aria-label="Search courses" placeholder="Search courses" aria-controls="courses" />
+      <select aria-label="Study tool" aria-controls="courses">
+        <option value="">All study tools</option>
+        ${QUICK_LINKS.slice(1).map(([label, file]) => `<option value="${file}">${label}</option>`).join('')}
+      </select>
+      <output role="status"></output>
+    </div>
+    <section class="grid" id="courses">
 ${cards}
     </section>
     <footer>
@@ -198,6 +220,42 @@ ${cards}
       · <a class="secondary" href="NOTICE">Attribution</a>
     </footer>
   </main>
+  <script>
+    const filters = document.querySelector('.filters');
+    const search = filters.querySelector('input');
+    const tool = filters.querySelector('select');
+    const output = filters.querySelector('output');
+    const courses = [...document.querySelectorAll('.card')];
+    const tools = new Set(courses.flatMap(course =>
+      [...course.querySelectorAll('.pill')].map(link => link.getAttribute('href').split('/').pop())
+    ));
+    for (const option of [...tool.options]) {
+      if (option.value && !tools.has(option.value)) option.remove();
+    }
+    function filterCourses() {
+      const query = search.value.trim().toLowerCase();
+      let count = 0;
+      for (const course of courses) {
+        const text = course.querySelector('h2').textContent + ' ' + course.querySelector('.desc').textContent;
+        const hasTool = !tool.value || course.querySelector('.pill[href$="/' + tool.value + '"]');
+        course.hidden = !text.toLowerCase().includes(query) || !hasTool;
+        if (!course.hidden) count++;
+      }
+      output.textContent = count + ' of ' + courses.length + ' courses';
+    }
+    search.addEventListener('input', filterCourses);
+    tool.addEventListener('change', filterCourses);
+    search.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      const visible = courses.filter(course => !course.hidden);
+      if (visible.length !== 1) return;
+      const link = tool.value ? '.pill[href$="/' + tool.value + '"]' : '.primary';
+      visible[0].querySelector(link).focus();
+    });
+    window.addEventListener('pageshow', filterCourses);
+    filterCourses();
+    filters.hidden = false;
+  </script>
 </body>
 </html>
 `;
