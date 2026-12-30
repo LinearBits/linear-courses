@@ -143,7 +143,7 @@ export function renderHubHtml(courses, {
     header p { margin: 0; color: var(--muted); max-width: 68ch; }
     .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
     .filters[hidden], .card[hidden] { display: none; }
-    .filters input, .filters select {
+    .filters input, .filters select, .filters button {
       min-height: 2.5rem;
       color: var(--text);
       background: var(--surface);
@@ -154,6 +154,8 @@ export function renderHubHtml(courses, {
     }
     .filters input { flex: 1 1 16rem; min-width: 0; }
     .filters select { max-width: 100%; }
+    .filters button { cursor: pointer; color: var(--accent); }
+    .filters button:disabled { cursor: default; color: var(--muted); }
     .filters output { color: var(--muted); font-size: 0.875rem; }
     .grid {
       display: grid;
@@ -209,6 +211,7 @@ export function renderHubHtml(courses, {
         <option value="">All study tools</option>
         ${QUICK_LINKS.slice(1).map(([label, file]) => `<option value="${file}">${label}</option>`).join('')}
       </select>
+      <button type="button" disabled>Clear filters</button>
       <output role="status"></output>
     </div>
     <section class="grid" id="courses">
@@ -225,6 +228,7 @@ ${cards}
     const search = filters.querySelector('input');
     const tool = filters.querySelector('select');
     const output = filters.querySelector('output');
+    const clear = filters.querySelector('button');
     const courses = [...document.querySelectorAll('.card')];
     const tools = new Set(courses.flatMap(course =>
       [...course.querySelectorAll('.pill')].map(link => link.getAttribute('href').split('/').pop())
@@ -242,18 +246,40 @@ ${cards}
         if (!course.hidden) count++;
       }
       output.textContent = count + ' of ' + courses.length + ' courses';
+      clear.disabled = !search.value && !tool.value;
+      const url = new URL(location.href);
+      for (const [key, value] of [['q', search.value.trim()], ['tool', tool.value]]) {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      }
+      if (location.protocol !== 'file:' && url.href !== location.href) {
+        history.replaceState(history.state, '', url);
+      }
     }
+    function restoreFilters() {
+      const params = new URLSearchParams(location.search);
+      search.value = params.get('q') || '';
+      const selected = params.get('tool');
+      tool.value = [...tool.options].some(option => option.value === selected) ? selected : '';
+      filterCourses();
+    }
+    clear.addEventListener('click', () => {
+      search.value = tool.value = '';
+      filterCourses();
+      search.focus();
+    });
     search.addEventListener('input', filterCourses);
     tool.addEventListener('change', filterCourses);
     search.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.isComposing) return;
-      const visible = courses.filter(course => !course.hidden);
-      if (visible.length !== 1) return;
+      const first = courses.find(course => !course.hidden);
+      if (!first) return;
       const link = tool.value ? '.pill[href$="/' + tool.value + '"]' : '.primary';
-      visible[0].querySelector(link).focus();
+      first.querySelector(link).focus();
     });
-    window.addEventListener('pageshow', filterCourses);
-    filterCourses();
+    window.addEventListener('pageshow', restoreFilters);
+    window.addEventListener('popstate', restoreFilters);
+    restoreFilters();
     filters.hidden = false;
   </script>
 </body>
