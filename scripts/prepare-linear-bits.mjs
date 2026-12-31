@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { installPinnedSource } from './vendor/pinned-source.mjs';
+import { installPinnedSource, useSiblingWorktree } from './vendor/pinned-source.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
@@ -55,9 +55,12 @@ export function resolveLinearBitsRoot(root = REPO_ROOT, environment = process.en
     return configured;
   }
   const sibling = resolve(root, source.siblingPath);
+  let installEnvironment = environment;
   if (hasRequired(sibling, source.required)) {
-    checkHostCheckout(sibling, source, environment);
-    return sibling;
+    if (useSiblingWorktree(sibling, source, environment, checkHostCheckout)) return sibling;
+    if (!environment[source.remoteEnv] && !environment.LINEARBITS_SOURCE_BUNDLE) {
+      installEnvironment = { ...environment, [source.remoteEnv]: sibling };
+    }
   }
   const cached = resolve(root, source.path);
   if (hasRequired(cached, source.required)) {
@@ -80,7 +83,7 @@ export function resolveLinearBitsRoot(root = REPO_ROOT, environment = process.en
   } else if (lstatSync(cached, { throwIfNoEntry: false })) {
     throw new Error(`Incomplete LinearBits checkout at ${cached}. Move it aside or set LINEAR_BITS_ROOT before retrying.`);
   }
-  installPinnedSource(source, cached, environment, { hasRequired, verify: verifySourceObjects, replace: true });
+  installPinnedSource(source, cached, installEnvironment, { hasRequired, verify: verifySourceObjects, replace: true });
   return cached;
 }
 

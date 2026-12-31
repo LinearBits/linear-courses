@@ -191,7 +191,7 @@ The first command tests one course. The second runs the same gates as CI: archit
 
 | Problem | Fix |
 | --- | --- |
-| `prepare:sources` reports that a checkout does not match the pinned sources | Your `../linear-bits` checkout has a different SDK. Check out the pinned commit, or set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1` to use it as it is. |
+| `prepare:sources` reports that a checkout does not match the pinned sources | Check the listed package paths for local edits and make sure the pinned commit exists in the host checkout. Set `LINEARBITS_ALLOW_UNPINNED_SIBLINGS=1` for intentional development against a different SDK. |
 | `Missing typescript compiler` | Run `npm ci` before any other command. |
 | `README syllabus is stale` | Run `npm run docs:build` and commit the regenerated table. |
 | Port 4173 is in use | Run `npm run preview -- --port 4180`. |

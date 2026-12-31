@@ -1,3 +1,4 @@
+import { useSiblingWorktree } from '../scripts/vendor/pinned-source.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -84,6 +85,26 @@ test('a sibling checkout must match the pinned objects unless explicitly allowed
     console.warn = original;
   }
   assert.match(warnings.join('\n'), /packages\/sdk at HEAD is [0-9a-f]{40} \(pinned /);
+});
+
+test('a clean newer host can supply the exact pin without using its working files', (t) => {
+  const root = fixture(t);
+  const sibling = hostFixture(join(root, source.siblingPath));
+  gitRepo(sibling);
+  const git = (...args) => execFileSync('git', args, { cwd: sibling, encoding: 'utf8' }).trim();
+  const pinned = {
+    ...source,
+    revision: git('rev-parse', 'HEAD'),
+    objects: Object.fromEntries(source.sparse.map(path => [path, git('rev-parse', 'HEAD:' + path)])),
+  };
+  assert.equal(useSiblingWorktree(sibling, pinned, {}, checkHostCheckout), true);
+  writeFileSync(join(sibling, source.required[0]), 'edited');
+  assert.throws(() => useSiblingWorktree(sibling, pinned, {}, checkHostCheckout), /uncommitted/);
+  git('add', source.required[0]);
+  git('commit', '--quiet', '-m', 'newer SDK');
+  assert.equal(useSiblingWorktree(sibling, pinned, {}, checkHostCheckout), false);
+  assert.throws(() => useSiblingWorktree(sibling, { ...pinned, revision: '0'.repeat(40) }, {}, checkHostCheckout),
+    /does not match/);
 });
 
 test('a host checkout passes at its pinned trees and fails on uncommitted edits', (t) => {

@@ -123,19 +123,19 @@ The packs compile against three packages from the host repository: `@linearbits/
 ```mermaid
 flowchart TD
     A["npm run prepare:sources"] --> B{"LINEAR_BITS_ROOT set?"}
-    B -- yes --> H["Host checkout"]
-    B -- no --> C{"../linear-bits present?"}
-    C -- yes --> H
-    C -- no --> D{"Verified .sources cache?"}
-    D -- yes --> K["Pinned source cache"]
-    D -- no --> E["Download the Git bundle, check SHA-256 and tree IDs"]
+    B -- yes --> H["Validate configured package trees"]
+    B -- no --> C{"Sibling host checkout"}
+    C -- matching trees --> H
+    C -- clean with pinned commit --> D["Verify cache or populate it from local Git"]
+    C -- absent --> E["Verify cache or fetch published sources"]
+    C -- incompatible --> M["Report differing package paths"]
+    D --> K["Pinned source cache"]
     E --> K
-    H --> F["Compare package trees with the pin"]
-    F --> G["Link packages into node_modules, build the SDK if stale"]
+    H --> G["Link packages and build the SDK if stale"]
     K --> G
 ```
 
-- **Host checkout.** The package trees must match the pin. The host builds its own SDK. If the trees differ, the script stops and names each difference.
+- **Host checkout.** Matching package trees use the host’s SDK. When a clean sibling has moved ahead and still contains the pinned commit, its Git history supplies the verified source cache. Edited package trees and unavailable pins produce a diagnostic.
 - **Source cache.** The bundle holds one commit with the three package trees and their licenses. The script unpacks it into `.sources/linear-bits/` and compiles the SDK there with this repository's TypeScript. The cache is refreshed when the pin moves. The script refuses to replace a cache that contains local edits.
 
 The bundle needs no GitHub credentials. The [development guide](DEVELOPMENT.md#configuration) lists the environment variables that change this behavior.
