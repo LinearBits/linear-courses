@@ -23,6 +23,9 @@ export function runCheck(
   }
   const baseEnv = { ...env, LINEARBITS_PREPARE_SOURCES_DONE: '1' };
   for (const step of CHECK_STEPS) {
+    if (step.script === 'pages:build' && env.LINEARBITS_SKIP_PAGES_BUILD === '1') {
+      continue;
+    }
     const stepEnv = step.skipCourseBuild
       ? { ...baseEnv, LINEARBITS_SKIP_COURSE_BUILD: '1' }
       : baseEnv;
