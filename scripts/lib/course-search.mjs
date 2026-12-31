@@ -15,26 +15,33 @@ export function oramaTolerance(query) {
   return 0;
 }
 
-export function createCourseMatcher(documents) {
-  const rows = documents.map(({ slug, title, description, pkg }) => ({
-    slug,
-    text: [title, description, slug, pkg].join(' ').toLowerCase(),
-  }));
+export function createCourseMatcher(courses, documentFor) {
+  const rows = courses.map(course => {
+    const document = documentFor(course);
+    const { title, description, slug, pkg } = document;
+    return { course, document, text: [title, description, slug, pkg].join(' ').toLowerCase() };
+  });
+  const bySlug = new Map(rows.map(row => [row.document.slug, row.course]));
   let db;
   return (rawQuery, limit = rows.length) => {
     const term = String(rawQuery ?? '').trim().toLowerCase();
-    const slugs = new Set(rows.filter(row => row.text.includes(term)).map(row => row.slug));
+    const matches = new Map();
+    for (const row of rows) {
+      if (row.text.includes(term)) matches.set(row.document.slug, row.course);
+    }
     const tolerance = oramaTolerance(term);
     if (tolerance && rows.length) {
-      db ??= indexCourseDocuments(documents);
+      db ??= indexCourseDocuments(rows.map(row => row.document));
       const { hits } = search(db, {
         term,
         tolerance,
         limit: Math.max(limit, rows.length),
         boost: { title: 4, slug: 3, pkg: 2, description: 1 },
       });
-      for (const hit of hits) slugs.add(hit.document.slug);
+      for (const { document } of hits) {
+        if (!matches.has(document.slug)) matches.set(document.slug, bySlug.get(document.slug));
+      }
     }
-    return [...slugs].slice(0, limit);
+    return [...matches.values()].slice(0, limit);
   };
 }

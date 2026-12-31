@@ -24,9 +24,7 @@ export function createCourseSearchIndex(courses) {
 
 export function searchCoursesWithOrama(courses, rawQuery, { limit = courses.length } = {}) {
   if (!String(rawQuery ?? '').trim()) return [...courses];
-  const matchSlugs = createCourseMatcher(courses.map(courseSearchDocument));
-  const bySlug = new Map(courses.map(course => [course.slug, course]));
-  return matchSlugs(rawQuery, limit).map(slug => bySlug.get(slug));
+  return createCourseMatcher(courses, courseSearchDocument)(rawQuery, limit);
 }
 
 /**
@@ -68,19 +66,19 @@ export function renderHubSearchScript() {
     for (const option of [...tool.options]) {
       if (option.value && !tools.has(option.value)) option.remove();
     }
-    const matchSlugs = __LINEAR_COURSES_ORAMA__.createCourseMatcher(courses.map(course => ({
+    const matchCourses = __LINEAR_COURSES_ORAMA__.createCourseMatcher(courses, course => ({
       slug: course.dataset.slug,
       title: course.querySelector('h2').textContent || '',
       pkg: course.querySelector('.pkg').textContent || '',
       description: course.querySelector('.desc').textContent || '',
-    })));
+    }));
     function filterCourses() {
       const query = search.value.trim().toLowerCase();
-      const matched = new Set(matchSlugs(query));
+      const matched = new Set(matchCourses(query));
       let count = 0;
       courses.forEach((course) => {
         const hasTool = !tool.value || course.querySelector('.pill[href$="/' + tool.value + '"]');
-        course.hidden = !matched.has(course.dataset.slug) || !hasTool;
+        course.hidden = !matched.has(course) || !hasTool;
         if (!course.hidden) count++;
       });
       output.textContent = count + ' of ' + courses.length + ' courses';

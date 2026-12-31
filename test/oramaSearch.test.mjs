@@ -43,6 +43,14 @@ test('Orama hub search handles typos and preserves exact prefix hits', () => {
   assert.equal(searchCoursesWithOrama(SAMPLE_COURSES, 'distributd systms')[0]?.slug, 'design');
 });
 
+test('returns the matching original course when titles share a slug or lack one', () => {
+  const linked = { slug: 'shared', title: 'Linear Algebra' };
+  const other = { slug: 'shared', title: 'Rendering' };
+  const draft = { title: 'Draft Navigation' };
+  assert.equal(searchCoursesWithOrama([linked, other, draft], 'Linear Algebra')[0], linked);
+  assert.equal(searchCoursesWithOrama([linked, other, draft], 'Draft Navigation')[0], draft);
+});
+
 test('rendered hub script filters cards via Orama typo tolerance and tool facet', () => {
   const courses = SAMPLE_COURSES.map(course =>
     course.slug === 'go' ? { ...course, slug: 'concurrency-handbook' } : course);
