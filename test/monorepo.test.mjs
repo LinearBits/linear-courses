@@ -65,14 +65,23 @@ test('the course CLI refuses options and topics it would otherwise ignore', () =
   assert.match(courseCliArgError(['flashcards', '--topic', 'heaps']), /Unknown option --topic for flashcards/);
   assert.match(courseCliArgError(['audit', '--json']), /takes no options/);
   assert.match(courseCliArgError(['quiz', '--topic']), /--topic needs/);
+  assert.match(courseCliArgError(['quiz', '--topic', '   ']), /--topic needs/);
+  assert.match(courseCliArgError(['quiz', '--count', '5', '--count', '999']), /Duplicate --count/);
+  assert.match(courseCliArgError(['flashcards', '--format', 'tsv', '--format', 'xml']), /Duplicate --format/);
+  assert.match(courseCliArgError(['quiz', '--topic', 'heaps', '--topic', 'nope']), /Duplicate --topic/);
+  assert.equal(courseCliArgError(['flashcards', '--json', '--format', 'tsv']), null);
   assert.deepEqual(splitOptionValues(['quiz', '--count=5', 'a=b']), ['quiz', '--count', '5', 'a=b']);
 
   const studyData = { examBank: [{ topicId: 'heaps' }, { topicId: 'heaps' }, { topicId: 'trees' }] };
   assert.equal(quizTopicError(studyData, ['quiz', '--topic', 'trees']), null);
   assert.equal(quizTopicError(studyData, ['stats']), null);
   assert.match(quizTopicError(studyData, ['quiz', '--topic', 'nope']), /Topics: heaps, trees\./);
+  assert.match(quizTopicError(studyData, ['quiz', '--topic', 'heaps', '--topic', 'nope']), /Topics: heaps, trees\./);
 
   const cli = join(MONOREPO_ROOT, 'courses/algorithms/scripts/cli.mjs');
+  const dupCount = spawnSync(process.execPath, [cli, 'quiz', '--count', '5', '--count', '999'], { encoding: 'utf8' });
+  assert.equal(dupCount.status, 1);
+  assert.match(dupCount.stderr, /Duplicate --count/);
   const count = spawnSync(process.execPath, [cli, 'quiz', '--count=3', '--format=json'], { encoding: 'utf8' });
   assert.equal(JSON.parse(count.stdout).length, 3);
 });

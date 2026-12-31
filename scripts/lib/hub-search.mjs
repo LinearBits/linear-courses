@@ -23,7 +23,8 @@ export function createCourseSearchIndex(courses) {
 }
 
 export function searchCoursesWithOrama(courses, rawQuery, { limit = courses.length } = {}) {
-  if (!String(rawQuery ?? '').trim()) return [...courses];
+  if (limit <= 0) return [];
+  if (!String(rawQuery ?? '').trim()) return courses.slice(0, limit);
   return createCourseMatcher(courses, courseSearchDocument)(rawQuery, limit);
 }
 
@@ -59,6 +60,8 @@ export function renderHubSearchScript() {
     const tool = filters.querySelector('select');
     const output = filters.querySelector('output');
     const clear = filters.querySelector('button');
+    const empty = document.querySelector('.empty');
+    const emptyReset = empty ? empty.querySelector('button') : null;
     const courses = [...document.querySelectorAll('.card')];
     const tools = new Set(courses.flatMap(course =>
       [...course.querySelectorAll('.pill')].map(link => link.getAttribute('href').split('/').pop())
@@ -82,6 +85,7 @@ export function renderHubSearchScript() {
         if (!course.hidden) count++;
       });
       output.textContent = count + ' of ' + courses.length + ' courses';
+      if (empty) empty.hidden = count > 0;
       clear.disabled = !search.value && !tool.value;
       const url = new URL(location.href);
       for (const [key, value] of [['q', search.value.trim()], ['tool', tool.value]]) {
@@ -99,11 +103,13 @@ export function renderHubSearchScript() {
       tool.value = [...tool.options].some(option => option.value === selected) ? selected : '';
       filterCourses();
     }
-    clear.addEventListener('click', () => {
+    function resetFilters() {
       search.value = tool.value = '';
       filterCourses();
       search.focus();
-    });
+    }
+    clear.addEventListener('click', resetFilters);
+    if (emptyReset) emptyReset.addEventListener('click', resetFilters);
     search.addEventListener('input', filterCourses);
     tool.addEventListener('change', filterCourses);
     search.addEventListener('keydown', event => {
