@@ -75,7 +75,7 @@ export function renderHubHtml(courses, {
         )
         .join('\n          ');
 
-      return `      <article class="card">
+      return `      <article class="card" data-slug="${escapeHtml(course.slug)}">
         <div class="card-head">
           <h2><a href="./${encodeURIComponent(course.slug)}/index.html">${escapeHtml(title)}</a></h2>
           <span class="meta">v${escapeHtml(course.version)} · ${escapeHtml(badge)}</span>

@@ -44,7 +44,9 @@ test('Orama hub search handles typos and preserves exact prefix hits', () => {
 });
 
 test('rendered hub script filters cards via Orama typo tolerance and tool facet', () => {
-  const html = renderHubHtml(SAMPLE_COURSES, {
+  const courses = SAMPLE_COURSES.map(course =>
+    course.slug === 'go' ? { ...course, slug: 'concurrency-handbook' } : course);
+  const html = renderHubHtml(courses, {
     hasPreviewPage: (course, file) =>
       file === 'index.html' || (course.slug === 'design' && file === 'workbench.html') || file === 'flashcards.html',
   });
@@ -65,6 +67,7 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
     ];
     return {
       slug: course.slug,
+      dataset: { slug: course.slug },
       hidden: false,
       querySelector(sel) {
         if (sel === 'h2') return h2;
@@ -84,7 +87,7 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
     };
   };
 
-  const cards = SAMPLE_COURSES.map(makeCard);
+  const cards = courses.map(makeCard);
   const searchEl = {
     value: '',
     listeners: {},
@@ -166,6 +169,11 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
   searchEl.listeners.input();
   assert.deepEqual(
     cards.filter((c) => !c.hidden).map((c) => c.slug),
-    ['go'],
+    ['concurrency-handbook'],
   );
+  searchEl.value = 'concurrency-handbook';
+  searchEl.listeners.input();
+  assert.deepEqual(cards.filter(card => !card.hidden).map(card => card.slug),
+    searchCoursesWithOrama(courses, searchEl.value).map(course => course.slug));
+  assert.match(html, /data-slug="concurrency-handbook"/);
 });
