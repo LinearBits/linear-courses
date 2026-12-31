@@ -158,6 +158,9 @@ export function renderHubHtml(courses, {
     .filters button { cursor: pointer; color: var(--accent); }
     .filters button:disabled { cursor: default; color: var(--muted); }
     .filters output { color: var(--muted); font-size: 0.875rem; }
+    .empty { margin: 1.25rem 0; padding: 1.25rem; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); text-align: center; }
+    .empty[hidden] { display: none; }
+    .empty button { margin-left: 0.5rem; padding: 0.3rem 0.65rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--accent); font: inherit; cursor: pointer; }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
@@ -218,6 +221,7 @@ export function renderHubHtml(courses, {
     <section class="grid" id="courses">
 ${cards}
     </section>
+    <p class="empty" role="status" hidden>No courses match your current filters. <button type="button">Clear filters</button></p>
     <footer>
       <a class="secondary" href="${escapeHtml(source)}">LinearBits Courses source</a>
       · <a class="secondary" href="LICENSE-MAP.md">Code, lesson and artwork licenses</a>

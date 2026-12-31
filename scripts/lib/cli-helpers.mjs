@@ -56,6 +56,14 @@ export function splitOptionValues(argv) {
   });
 }
 
+function optionIndexes(args, flag) {
+  const indexes = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === flag) indexes.push(i);
+  }
+  return indexes;
+}
+
 /** Names an option or value the SDK would otherwise ignore or replace, or returns null. */
 export function courseCliArgError(argv) {
   const [command, ...args] = argv;
@@ -64,34 +72,48 @@ export function courseCliArgError(argv) {
   if (unknown) {
     return `Unknown option ${unknown} for ${command}. ${known.length ? `Use ${known.join(', ')}.` : 'It takes no options.'}`;
   }
-  const formatIndex = args.indexOf('--format');
+  const formatIndexes = optionIndexes(args, '--format');
+  if (formatIndexes.length > 1) return `Duplicate --format for ${command}.`;
+  const formatIndex = formatIndexes[0] ?? -1;
   const formats = OUTPUT_FORMATS[command];
-  if (formats && formatIndex >= 0 && !formats.includes(args[formatIndex + 1])) {
+  const formatValue = formatIndex >= 0 ? args[formatIndex + 1] : undefined;
+  if (formats && formatIndex >= 0 && !formats.includes(formatValue)) {
     return `--format for ${command} must be ${formats.join(' or ')}.`;
   }
-  const countIndex = args.indexOf('--count');
+  const countIndexes = optionIndexes(args, '--count');
+  if (countIndexes.length > 1) return `Duplicate --count for ${command}.`;
+  const countIndex = countIndexes[0] ?? -1;
   if (command === 'quiz' && countIndex >= 0) {
     const count = args[countIndex + 1] ?? '';
     if (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > 50) {
       return '--count must be a whole number from 1 to 50.';
     }
   }
-  const topicIndex = args.indexOf('--topic');
-  if (topicIndex >= 0 && (!args[topicIndex + 1] || args[topicIndex + 1].startsWith('--'))) {
-    return '--topic needs a topic id.';
+  const topicIndexes = optionIndexes(args, '--topic');
+  if (topicIndexes.length > 1) return `Duplicate --topic for ${command}.`;
+  const topicIndex = topicIndexes[0] ?? -1;
+  if (topicIndex >= 0) {
+    const topic = args[topicIndex + 1];
+    if (!topic?.trim() || topic.startsWith('--')) {
+      return '--topic needs a topic id.';
+    }
   }
   return null;
 }
 
 /** Names a quiz topic the course does not have, or returns null. */
 export function quizTopicError(studyData, argv) {
-  const topicIndex = argv.indexOf('--topic');
-  if (argv[0] !== 'quiz' || topicIndex < 0) return null;
+  if (argv[0] !== 'quiz') return null;
+  const topicIndexes = optionIndexes(argv.slice(1), '--topic');
+  if (topicIndexes.length === 0) return null;
   const topics = [...new Set(studyData.examBank.map((question) => question.topicId))];
-  const topic = argv[topicIndex + 1];
-  return topics.includes(topic)
-    ? null
-    : `No quiz questions for topic "${topic}". Topics: ${topics.join(', ')}.`;
+  for (const idx of topicIndexes) {
+    const topic = argv[idx + 2];
+    if (!topics.includes(topic)) {
+      return `No quiz questions for topic "${topic}". Topics: ${topics.join(', ')}.`;
+    }
+  }
+  return null;
 }
 
 function runCli(compile, input, rawArgv) {

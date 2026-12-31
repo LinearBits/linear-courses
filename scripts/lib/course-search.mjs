@@ -16,22 +16,39 @@ export function oramaTolerance(query) {
 }
 
 export function createCourseMatcher(courses, documentFor) {
-  const rows = courses.map(course => {
+  const rows = courses.map((course, index) => {
     const document = documentFor(course);
     const { title, description, slug, pkg } = document;
-    return { course, document, text: [title, description, slug, pkg].join(' ').toLowerCase() };
+    return {
+      key: String(index),
+      course,
+      document,
+      text: [title, description, slug, pkg].join(' ').toLowerCase(),
+    };
   });
-  const bySlug = new Map(rows.map(row => [row.document.slug, row.course]));
+  const byKey = new Map(rows.map(row => [row.key, row.course]));
   let db;
   return (rawQuery, limit = rows.length) => {
+    if (limit <= 0 || !rows.length) return [];
     const term = String(rawQuery ?? '').trim().toLowerCase();
-    const matches = new Map();
+    const matchedKeys = new Set();
     for (const row of rows) {
-      if (row.text.includes(term)) matches.set(row.document.slug, row.course);
+      if (row.text.includes(term)) matchedKeys.add(row.key);
     }
     const tolerance = oramaTolerance(term);
-    if (tolerance && rows.length) {
-      db ??= indexCourseDocuments(rows.map(row => row.document));
+    if (tolerance) {
+      if (!db) {
+        db = create({
+          schema: {
+            key: 'string',
+            slug: 'string',
+            title: 'string',
+            description: 'string',
+            pkg: 'string',
+          },
+        });
+        insertMultiple(db, rows.map(row => ({ key: row.key, ...row.document })));
+      }
       const { hits } = search(db, {
         term,
         tolerance,
@@ -39,9 +56,9 @@ export function createCourseMatcher(courses, documentFor) {
         boost: { title: 4, slug: 3, pkg: 2, description: 1 },
       });
       for (const { document } of hits) {
-        if (!matches.has(document.slug)) matches.set(document.slug, bySlug.get(document.slug));
+        matchedKeys.add(document.key);
       }
     }
-    return [...matches.values()].slice(0, limit);
+    return [...matchedKeys].slice(0, limit).map(key => byKey.get(key));
   };
 }

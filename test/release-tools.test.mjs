@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -51,6 +52,18 @@ test('preview serves nested links and recovers from malformed paths', async (t) 
   assert.equal(result.url, base + '/math/?lesson=1');
   assert.equal(await result.text(), 'page');
   assert.equal((await fetch(base + '/math/', { method: 'HEAD' })).headers.get('content-length'), '4');
+
+  const rawRedirect = (path) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: server.address().port, path, method: 'GET' }, (res) => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode, location: res.headers.location }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  assert.deepEqual(await rawRedirect('/math/..'), { status: 308, location: '/' });
+  assert.deepEqual(await rawRedirect('/math/..?lesson=1'), { status: 308, location: '/?lesson=1' });
+  assert.deepEqual(await rawRedirect('/math/.'), { status: 308, location: '/math/' });
 });
 
 test('external packs carry the legal files and scaffolding rejects mismatched workspace paths', (t) => {

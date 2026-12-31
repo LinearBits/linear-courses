@@ -44,11 +44,16 @@ test('Orama hub search handles typos and preserves exact prefix hits', () => {
 });
 
 test('returns the matching original course when titles share a slug or lack one', () => {
-  const linked = { slug: 'shared', title: 'Linear Algebra' };
-  const other = { slug: 'shared', title: 'Rendering' };
-  const draft = { title: 'Draft Navigation' };
+  const linked = { slug: 'shared', title: 'Linear Algebra', description: 'Matrices' };
+  const other = { slug: 'shared', title: 'Rendering', description: 'Shaders' };
+  const draft = { title: 'Draft Navigation', description: 'Waypoints' };
   assert.equal(searchCoursesWithOrama([linked, other, draft], 'Linear Algebra')[0], linked);
   assert.equal(searchCoursesWithOrama([linked, other, draft], 'Draft Navigation')[0], draft);
+  assert.deepEqual(searchCoursesWithOrama([linked, other, draft], 'shared'), [linked, other]);
+  assert.deepEqual(searchCoursesWithOrama([linked, other, draft], 'Linear Algbra'), [linked]);
+  assert.deepEqual(searchCoursesWithOrama([linked, other, draft], '', { limit: 0 }), []);
+  assert.deepEqual(searchCoursesWithOrama([linked, other, draft], '', { limit: 1 }), [linked]);
+  assert.deepEqual(searchCoursesWithOrama([linked, other, draft], 'shared', { limit: -1 }), []);
 });
 
 test('rendered hub script filters cards via Orama typo tolerance and tool facet', () => {
@@ -114,7 +119,14 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
     addEventListener() {},
   };
   const outputEl = { textContent: '' };
-  const clearEl = { disabled: true, addEventListener() {} };
+  const clearEl = { disabled: true, listeners: {}, addEventListener(ev, fn) { this.listeners[ev] = fn; } };
+  const emptyResetEl = { listeners: {}, addEventListener(ev, fn) { this.listeners[ev] = fn; } };
+  const emptyEl = {
+    hidden: true,
+    querySelector(sel) {
+      return sel === 'button' ? emptyResetEl : null;
+    },
+  };
   const filtersEl = {
     hidden: true,
     querySelector(sel) {
@@ -152,7 +164,9 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
     window: windowObj,
     document: {
       querySelector(sel) {
-        return sel === '.filters' ? filtersEl : null;
+        if (sel === '.filters') return filtersEl;
+        if (sel === '.empty') return emptyEl;
+        return null;
       },
       querySelectorAll(sel) {
         return sel === '.card' ? cards : [];
@@ -184,4 +198,18 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
   assert.deepEqual(cards.filter(card => !card.hidden).map(card => card.slug),
     searchCoursesWithOrama(courses, searchEl.value).map(course => course.slug));
   assert.match(html, /data-slug="concurrency-handbook"/);
+
+  assert.match(html, /<p class="empty" role="status" hidden>/);
+  let focused = false;
+  searchEl.focus = () => { focused = true; };
+  searchEl.value = 'zzzz-no-course-xyz';
+  searchEl.listeners.input();
+  assert.equal(emptyEl.hidden, false);
+  assert.equal(outputEl.textContent, '0 of 3 courses');
+  emptyResetEl.listeners.click();
+  assert.equal(searchEl.value, '');
+  assert.equal(toolEl.value, '');
+  assert.equal(emptyEl.hidden, true);
+  assert.equal(outputEl.textContent, '3 of 3 courses');
+  assert.equal(focused, true);
 });

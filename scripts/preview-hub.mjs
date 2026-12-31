@@ -203,7 +203,12 @@ export function previewServer(root = HUB_DIR) {
         if (!route.endsWith('/')) {
           const reqUrl = req.url ?? '';
           const search = reqUrl.includes('?') ? reqUrl.slice(reqUrl.indexOf('?')) : '';
-          res.writeHead(308, { Location: './' + encodeURIComponent(route.split('/').at(-1)) + '/' + search });
+          const last = route.split('/').at(-1);
+          const location =
+            last === '.' || last === '..'
+              ? '/' + (rel ? rel.split(sep).map(encodeURIComponent).join('/') + '/' : '') + search
+              : './' + encodeURIComponent(last) + '/' + search;
+          res.writeHead(308, { Location: location });
           return res.end();
         }
         file = join(file, 'index.html');
