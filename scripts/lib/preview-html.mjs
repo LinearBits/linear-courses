@@ -99,8 +99,8 @@ export function renderHubHtml(courses, {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fdfdfd" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#131413" media="(prefers-color-scheme: dark)" />
   <title>LinearBits Courses — Study Suites &amp; Open Curriculum</title>
   <meta name="description" content="${escapeHtml(hubDescription)}" />
   <meta name="robots" content="index,follow" />
@@ -120,14 +120,14 @@ export function renderHubHtml(courses, {
   <style>
     :root {
       color-scheme: light dark;
-      --bg: light-dark(#fcfcfc, #171717);
-      --surface: light-dark(#ffffff, #1f1f1f);
-      --border: light-dark(#e6e6e6, #2e2e2e);
-      --text: light-dark(#171717, #f2f2f2);
-      --muted: light-dark(#525252, #b4b4b4);
-      --accent: light-dark(#06734d, #3ecf8e);
-      --accent-ink: light-dark(#ffffff, #09271a);
-      --accent-hover: light-dark(#066746, #6cdda8);
+      --bg: light-dark(#fdfdfd, #131413);
+      --surface: light-dark(#ffffff, #181a19);
+      --border: light-dark(oklch(0.1 0 0 / 8.1%), oklch(0.95 0.0015 157.5 / 7.5%));
+      --text: light-dark(#030303, #edefee);
+      --muted: light-dark(#4b4b4b, #bcbdbc);
+      --accent: light-dark(#0e7e4e, #4acd8b);
+      --accent-ink: light-dark(#ffffff, #0a2417);
+      --accent-hover: light-dark(#0a663f, #68dca0);
     }
     * { box-sizing: border-box; }
     body {
