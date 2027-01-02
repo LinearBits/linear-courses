@@ -105,7 +105,11 @@ test('renderHubHtml escapes untrusted characters and renders course cards', () =
   );
   assert.match(html, /Demo &lt;Course&gt;/);
   assert.match(html, /name="color-scheme" content="light dark"/);
-  assert.match(html, /--accent: light-dark\(#06734d, #3ecf8e\)/);
+  assert.match(html, /--accent: light-dark\(#0e7e4e, #4acd8b\)/);
+  assert.match(html, /--primary-solid: light-dark\(#0e7e4e, #006338\)/);
+  assert.match(html, /\.primary:hover \{ background-color: var\(--primary-hover\)/);
+  assert.match(html, /\.filters input, \.filters select \{ min-height: 44px; font-size: 1rem;/);
+  assert.match(html, /:focus-visible \{ outline: 2px solid var\(--accent\)/);
   assert.match(html, /A &amp; B/);
   assert.match(html, /href="\.\/demo\/workbench\.html"/);
   assert.doesNotMatch(html, /href="\.\/demo\/bugs\.html"/);

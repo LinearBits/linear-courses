@@ -99,8 +99,8 @@ export function renderHubHtml(courses, {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fdfdfd" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#131413" media="(prefers-color-scheme: dark)" />
   <title>LinearBits Courses — Study Suites &amp; Open Curriculum</title>
   <meta name="description" content="${escapeHtml(hubDescription)}" />
   <meta name="robots" content="index,follow" />
@@ -120,14 +120,19 @@ export function renderHubHtml(courses, {
   <style>
     :root {
       color-scheme: light dark;
-      --bg: light-dark(#fcfcfc, #171717);
-      --surface: light-dark(#ffffff, #1f1f1f);
-      --border: light-dark(#e6e6e6, #2e2e2e);
-      --text: light-dark(#171717, #f2f2f2);
-      --muted: light-dark(#525252, #b4b4b4);
-      --accent: light-dark(#06734d, #3ecf8e);
-      --accent-ink: light-dark(#ffffff, #09271a);
-      --accent-hover: light-dark(#066746, #6cdda8);
+      --bg: light-dark(#fdfdfd, #131413);
+      --surface: light-dark(#ffffff, #181a19);
+      --border: light-dark(oklch(0.1 0 0 / 8.1%), oklch(0.95 0.0015 157.5 / 7.5%));
+      --text: light-dark(#030303, #edefee);
+      --muted: light-dark(#4b4b4b, #bcbdbc);
+      --accent: light-dark(#0e7e4e, #4acd8b);
+      --field: light-dark(#fafafa, #151716);
+      --control-line: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 15%));
+      --control-hover: light-dark(#f7f7f7, #252726);
+      --control-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 20%));
+      --primary-solid: light-dark(#0e7e4e, #006338);
+      --primary-hover: light-dark(#0a693f, #006e3e);
+      --primary-ink: light-dark(#fff, #edefee);
     }
     * { box-sizing: border-box; }
     body {
@@ -145,22 +150,24 @@ export function renderHubHtml(courses, {
     .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
     .filters[hidden], .card[hidden] { display: none; }
     .filters input, .filters select, .filters button {
-      min-height: 2.5rem;
+      min-height: 2.125rem;
       color: var(--text);
       background: var(--surface);
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-line);
       border-radius: 6px;
-      padding: 0.5rem;
-      font: inherit;
+      padding: 0.375rem 0.625rem;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      line-height: 1.4;
     }
-    .filters input { flex: 1 1 16rem; min-width: 0; }
-    .filters select { max-width: 100%; }
-    .filters button { cursor: pointer; color: var(--accent); }
-    .filters button:disabled { cursor: default; color: var(--muted); }
+    .filters input { flex: 1 1 16rem; min-width: 0; background: var(--field); }
+    .filters input:focus { border-color: var(--accent); }
+    .filters select { max-width: 100%; cursor: pointer; }
+    .filters button:disabled { cursor: not-allowed; color: var(--muted); opacity: 0.6; }
     .filters output { color: var(--muted); font-size: 0.875rem; }
     .empty { margin: 1.25rem 0; padding: 1.25rem; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); text-align: center; }
     .empty[hidden] { display: none; }
-    .empty button { margin-left: 0.5rem; padding: 0.3rem 0.65rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--accent); font: inherit; cursor: pointer; }
+    .empty button { margin-left: 0.5rem; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
@@ -193,12 +200,40 @@ export function renderHubHtml(courses, {
     }
     .pill:hover { border-color: var(--accent); color: var(--accent); }
     .card-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.7rem; border-top: 1px solid var(--border); font-size: 0.88rem; }
-    .primary { background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 0.3rem 0.65rem; font-weight: 600; text-decoration: none; }
-    .primary:hover { background: var(--accent-hover); }
+    .filters select, .filters button, .empty button, .primary {
+      box-shadow: var(--control-shadow);
+      transition: background-color 150ms, border-color 150ms;
+    }
+    .filters button, .empty button, .primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.125rem;
+      padding: 0.375rem 0.75rem;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .filters button:enabled:hover, .filters select:hover, .empty button:hover { background: var(--control-hover); }
+    .primary {
+      background: linear-gradient(rgb(255 255 255 / 1.5%), rgb(0 0 0 / 1%)) var(--primary-solid);
+      color: var(--primary-ink);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), var(--control-shadow);
+      text-decoration: none;
+    }
+    .primary:hover { background-color: var(--primary-hover); }
     .secondary { color: var(--muted); text-decoration: underline; text-underline-offset: 0.18em; }
     .secondary:hover { color: var(--accent); }
     @media (pointer: coarse) {
+      .filters input, .filters select { min-height: 44px; font-size: 1rem; }
+      .filters button, .empty button { min-height: 44px; }
       .pill, .primary, .secondary { display: inline-flex; align-items: center; min-height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .filters select, .filters button, .empty button, .primary { transition: none; }
     }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   </style>

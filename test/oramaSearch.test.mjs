@@ -86,12 +86,7 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
         if (sel === 'h2') return h2;
         if (sel === '.pkg') return pkg;
         if (sel === '.desc') return desc;
-        if (sel === '.pill[href$="/workbench.html"]') {
-          return pills.find((p) => p.getAttribute().endsWith('/workbench.html')) || null;
-        }
-        if (sel === '.pill[href$="/flashcards.html"]') {
-          return pills.find((p) => p.getAttribute().endsWith('/flashcards.html')) || null;
-        }
+        assert.ok(!sel.startsWith('.pill'), 'tool links are indexed before filtering');
         return { focus() {} };
       },
       querySelectorAll(sel) {
@@ -178,6 +173,11 @@ test('rendered hub script filters cards via Orama typo tolerance and tool facet'
 
   vm.runInNewContext(scriptMatch[1], sandbox);
   assert.equal(filtersEl.hidden, false);
+
+  toolEl.value = 'workbench.html';
+  searchEl.listeners.input();
+  assert.deepEqual(cards.filter(card => !card.hidden).map(card => card.slug), ['design']);
+  toolEl.value = '';
 
   searchEl.value = 'algrithms';
   searchEl.listeners.input();
