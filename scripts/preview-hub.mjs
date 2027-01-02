@@ -198,11 +198,15 @@ export function previewServer(root = HUB_DIR) {
       return res.end('Forbidden');
     }
     try {
-      if (!insidePreview(root, file)) throw new Error();
+      if (!insidePreview(root, file)) {
+        res.writeHead(404);
+        return res.end('Not Found');
+      }
       if (statSync(file).isDirectory()) {
         if (!route.endsWith('/')) {
           const reqUrl = req.url ?? '';
-          const search = reqUrl.includes('?') ? reqUrl.slice(reqUrl.indexOf('?')) : '';
+          const rawSearch = reqUrl.includes('?') ? reqUrl.slice(reqUrl.indexOf('?')) : '';
+          const search = rawSearch ? encodeURI(rawSearch).replace(/[\r\n]/g, '') : '';
           const last = route.split('/').at(-1);
           const location =
             last === '.' || last === '..'
@@ -212,19 +216,29 @@ export function previewServer(root = HUB_DIR) {
           return res.end();
         }
         file = join(file, 'index.html');
-        if (!insidePreview(root, file)) throw new Error();
+        if (!insidePreview(root, file)) {
+          res.writeHead(404);
+          return res.end('Not Found');
+        }
       }
       const info = statSync(file);
-      if (!info.isFile()) throw new Error();
+      if (!info.isFile()) {
+        res.writeHead(404);
+        return res.end('Not Found');
+      }
       const bytes = req.method === 'HEAD' ? undefined : readFileSync(file);
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
         'Content-Length': bytes?.length ?? info.size,
       });
       res.end(bytes);
-    } catch {
-      res.writeHead(404);
-      res.end('Not Found');
+    } catch (err) {
+      if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
+        res.writeHead(404);
+        return res.end('Not Found');
+      }
+      res.writeHead(500);
+      res.end('Internal Server Error');
     }
   });
 }
