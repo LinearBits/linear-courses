@@ -63,9 +63,17 @@ export function renderHubSearchScript() {
     const empty = document.querySelector('.empty');
     const emptyReset = empty ? empty.querySelector('button') : null;
     const courses = [...document.querySelectorAll('.card')];
-    const tools = new Set(courses.flatMap(course =>
-      [...course.querySelectorAll('.pill')].map(link => link.getAttribute('href').split('/').pop())
-    ));
+    const tools = new Set();
+    const courseTools = new Map();
+    for (const course of courses) {
+      const available = new Set();
+      for (const link of course.querySelectorAll('.pill')) {
+        const file = link.getAttribute('href').split('/').pop();
+        available.add(file);
+        tools.add(file);
+      }
+      courseTools.set(course, available);
+    }
     for (const option of [...tool.options]) {
       if (option.value && !tools.has(option.value)) option.remove();
     }
@@ -80,9 +88,9 @@ export function renderHubSearchScript() {
       const matched = new Set(matchCourses(query));
       let count = 0;
       courses.forEach((course) => {
-        const hasTool = !tool.value || course.querySelector('.pill[href$="/' + tool.value + '"]');
-        course.hidden = !matched.has(course) || !hasTool;
-        if (!course.hidden) count++;
+        const show = matched.has(course) && (!tool.value || courseTools.get(course).has(tool.value));
+        if (course.hidden === show) course.hidden = !show;
+        if (show) count++;
       });
       output.textContent = count + ' of ' + courses.length + ' courses';
       if (empty) empty.hidden = count > 0;
